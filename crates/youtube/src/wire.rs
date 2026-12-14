@@ -208,6 +208,7 @@ pub fn cover_large(thumbnails: &[ytmusic::Thumbnail]) -> Option<String> {
 /// Shrinks matching width and height options or a longest-side option on a Google cover URL.
 /// Without `-c` the server fits the picture inside that square rather than cropping it, so the
 /// side leaves room for a wide one. Returns `None` if no smaller size covers `edge`.
+#[cfg(feature = "desktop")]
 pub fn thumbnail_at(url: &str, edge: u32) -> Option<String> {
     let (base, options) = url.rsplit_once('=')?;
     let host = base.strip_prefix("https://")?.split('/').next()?;
@@ -293,7 +294,7 @@ fn resized(url: &str, edge: u32) -> String {
     format!("{base}={options}")
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "desktop"))]
 mod tests {
     use super::*;
 

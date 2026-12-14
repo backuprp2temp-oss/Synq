@@ -1,0 +1,289 @@
+package org.sonora.app.ui
+
+import android.Manifest
+import android.app.Activity
+import android.app.Application
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import androidx.navigation.NavType
+import org.sonora.app.SonoraApplication
+import org.sonora.app.playback.PlaybackViewModel
+import org.sonora.app.ui.components.NowPlayingBar
+import org.sonora.app.ui.components.QueueSheet
+import org.sonora.app.ui.detail.DetailScreen
+import org.sonora.app.ui.detail.DetailViewModel
+import org.sonora.app.ui.home.HomeScreen
+import org.sonora.app.ui.home.HomeViewModel
+import org.sonora.app.ui.library.LibraryScreen
+import org.sonora.app.ui.navigation.AppDestination
+import org.sonora.app.ui.navigation.DetailKind
+import org.sonora.app.ui.navigation.SonoraRoutes
+import org.sonora.app.ui.search.SearchScreen
+import org.sonora.app.ui.search.SearchViewModel
+import org.sonora.app.ui.settings.SettingsScreen
+
+/** The responsive Material 3 shell and its navigation graph. */
+@Composable
+fun SonoraApp() {
+    val context = LocalContext.current
+    val application = context.applicationContext as SonoraApplication
+    val coreClient = application.coreClient
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val playbackViewModel: PlaybackViewModel = viewModel()
+    val playbackState by playbackViewModel.state.collectAsStateWithLifecycle()
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
+
+    val notificationPermission = rememberNotificationPermission()
+
+    LaunchedEffect(playbackViewModel) {
+        playbackViewModel.events.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            Column {
+                NowPlayingBar(
+                    track = playbackState.currentTrack,
+                    playing = playbackState.playing,
+                    onPlayPause = playbackViewModel::togglePlayPause,
+                    onOpenQueue = { queueOpen = true },
+                )
+                NavigationBar {
+                    AppDestination.entries.forEach { destination ->
+                        NavigationBarItem(
+                            selected = backStackEntry?.destination?.route == destination.route,
+                            onClick = {
+                                navController.navigate(destination.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = destination.icon,
+                                    contentDescription = null,
+                                )
+                            },
+                            label = { Text(stringResource(destination.label)) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { contentPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = SonoraRoutes.HOME,
+            modifier = Modifier.padding(contentPadding),
+        ) {
+            composable(SonoraRoutes.HOME) {
+                val homeViewModel: HomeViewModel = viewModel()
+                val state by homeViewModel.state.collectAsStateWithLifecycle()
+                HomeScreen(
+                    state = state,
+                    onRetry = homeViewModel::refresh,
+                    onPlayTrack = playbackViewModel::play,
+                    onQueueTrack = playbackViewModel::queue,
+                    onOpenAlbum = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Album, id))
+                    },
+                    onOpenArtist = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Artist, id))
+                    },
+                    onOpenPlaylist = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, id))
+                    },
+                )
+            }
+            composable(SonoraRoutes.SEARCH) {
+                val searchViewModel: SearchViewModel = viewModel()
+                val state by searchViewModel.state.collectAsStateWithLifecycle()
+                SearchScreen(
+                    state = state,
+                    onQueryChange = searchViewModel::onQueryChange,
+                    onClear = searchViewModel::clear,
+                    onPlayTrack = playbackViewModel::play,
+                    onQueueTrack = playbackViewModel::queue,
+                    onOpenAlbum = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Album, id))
+                    },
+                    onOpenArtist = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Artist, id))
+                    },
+                    onOpenPlaylist = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, id))
+                    },
+                )
+            }
+            composable(SonoraRoutes.LIBRARY) {
+                LibraryScreen(
+                    onBrowseHome = {
+                        navController.navigate(SonoraRoutes.HOME) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                        }
+                    },
+                    onBrowseSearch = {
+                        navController.navigate(SonoraRoutes.SEARCH) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable(SonoraRoutes.SETTINGS) {
+                val coreStatus by coreClient.status.collectAsStateWithLifecycle()
+                SettingsScreen(
+                    nativeState = coreStatus.state,
+                    notificationsRequired = notificationPermission.required,
+                    notificationsAllowed = notificationPermission.allowed,
+                    onRequestNotifications = { notificationPermission.request() },
+                )
+            }
+            composable(
+                route = SonoraRoutes.DETAIL,
+                arguments = listOf(
+                    navArgument("kind") { type = NavType.StringType },
+                    navArgument("id") { type = NavType.StringType },
+                ),
+            ) {
+                val detailViewModel: DetailViewModel = viewModel()
+                val state by detailViewModel.state.collectAsStateWithLifecycle()
+                DetailScreen(
+                    state = state,
+                    onBack = navController::navigateUp,
+                    onRetry = detailViewModel::refresh,
+                    onPlayTrack = playbackViewModel::play,
+                    onQueueTrack = playbackViewModel::queue,
+                    onOpenAlbum = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Album, id))
+                    },
+                )
+            }
+        }
+    }
+
+    if (queueOpen) {
+        QueueSheet(
+            queue = playbackState.queue,
+            onPlay = { index ->
+                playbackViewModel.playQueueIndex(index)
+                queueOpen = false
+            },
+            onRemove = playbackViewModel::removeQueueIndex,
+            onClear = playbackViewModel::clearQueue,
+            onDismiss = { queueOpen = false },
+        )
+    }
+}
+
+private data class NotificationPermissionState(
+    val required: Boolean,
+    val allowed: Boolean,
+    val request: () -> Unit,
+)
+
+@Composable
+private fun rememberNotificationPermission(): NotificationPermissionState {
+    val context = LocalContext.current
+    var requested by rememberSaveable { mutableStateOf(false) }
+    var allowed by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED &&
+                NotificationManagerCompat.from(context).areNotificationsEnabled(),
+        )
+    }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        requested = true
+        allowed = granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+
+    val request: () -> Unit = {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        } else if (
+            requested &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(
+                context as Activity,
+                Manifest.permission.POST_NOTIFICATIONS,
+            )
+        ) {
+            (context as Activity).startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                },
+            )
+        } else {
+            requested = true
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !allowed
+        ) {
+            request()
+        }
+    }
+
+    return NotificationPermissionState(
+        required = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+        allowed = allowed,
+        request = request,
+    )
+}

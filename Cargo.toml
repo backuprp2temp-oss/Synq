@@ -120,6 +120,7 @@ jiff = { version = "1.0", default-features = false, features = [
     "tzdb-bundle-platform",
     "tzdb-zoneinfo",
 ] }
+jni = "0.22"
 kakasi = "0.1"
 ksni = { version = "0.3", default-features = false, features = [
     "async-io",
@@ -293,6 +294,10 @@ rodio = { git = "https://github.com/sonorahq/rodio", rev = "aae5ad20127b258f293c
 # Sonora.
 cpal = { git = "https://github.com/sonorahq/cpal", rev = "a37ee787063ba91ba78d3c5edd54b5a1fc44036d" }
 opensubsonic = { git = "https://github.com/sonorahq/opensubsonic-rs", rev = "addaa7a4a17b796cc3b6d4bcdea2aa9559d6132c" }
+# rquickjs-sys 0.12.2 has no bundled Android bindings. This copy adds the two 64-bit Android
+# targets, whose LP64 ABI matches the upstream GNU/Linux bindings, so the Android build does not
+# need a separate libclang installation.
+rquickjs-sys = { path = "third_party/rquickjs-sys" }
 
 [workspace.lints.clippy]
 redundant_clone = "warn"

@@ -10,6 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Settings → Appearance has a Background image. Pick a picture or an animated GIF and it shows behind the whole app, and Opacity sets how much of it shows.
+- Add an Android guest app for YouTube Music with background and lock-screen playback.
 - Show or hide the sidebar with Cmd+B, or Ctrl+B on Linux and Windows.
 - Jump to Home, Recents, your library pages and Radio with keyboard shortcuts.
 - Album and playlist pages show their blurred cover behind the header.

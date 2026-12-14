@@ -28,6 +28,17 @@ const KEEP: Duration = Duration::from_secs(6 * 60 * 60);
 const SOONEST: Duration = Duration::from_secs(5);
 const SLOWEST: Duration = Duration::from_secs(5 * 60);
 
+/// What asking for a proof-of-origin token produced.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TokenRequest {
+    /// A fresh token is already available for the binding.
+    Ready(String),
+    /// The ask was recorded and a minter may answer it.
+    Pending,
+    /// A recent failure is being held off, so no ask was recorded.
+    Held,
+}
+
 #[derive(Default)]
 struct Shared {
     /// What the client last asked for and has no token for.
@@ -53,16 +64,20 @@ fn shared() -> &'static Mutex<Shared> {
     SHARED.get_or_init(Mutex::default)
 }
 
-/// The token for `binding`, if one has been minted and is still fresh. Records the ask otherwise,
-/// which is what [`wanted`] hands the app, and answers `None` straight away: a track must never
-/// wait on a browser window. An ask made while a failure is being held off is not recorded.
-pub fn token(binding: &str) -> Option<String> {
-    let mut shared = shared().lock().ok()?;
+/// Asks for the proof-of-origin token bound to `binding`.
+///
+/// A fresh token is returned at once. Otherwise the ask is recorded for [`wanted`] and the
+/// answer is [`TokenRequest::Pending`]. A recent failure is held off and produces
+/// [`TokenRequest::Held`] without recording another ask.
+pub fn request(binding: &str) -> TokenRequest {
+    let Ok(mut shared) = shared().lock() else {
+        return TokenRequest::Held;
+    };
     if let Some(token) = shared.fresh(binding) {
-        return Some(token);
+        return TokenRequest::Ready(token);
     }
     if shared.held() {
-        return None;
+        return TokenRequest::Held;
     }
     shared.wanted = Some(binding.to_string());
     let waiter = shared.waiter.take();
@@ -70,7 +85,17 @@ pub fn token(binding: &str) -> Option<String> {
     if let Some(waiter) = waiter {
         waiter.wake();
     }
-    None
+    TokenRequest::Pending
+}
+
+/// The token for `binding`, if one has been minted and is still fresh. Records the ask otherwise,
+/// which is what [`wanted`] hands the app, and answers `None` straight away: a track must never
+/// wait on a browser window. An ask made while a failure is being held off is not recorded.
+pub fn token(binding: &str) -> Option<String> {
+    match request(binding) {
+        TokenRequest::Ready(token) => Some(token),
+        TokenRequest::Pending | TokenRequest::Held => None,
+    }
 }
 
 /// The token for `binding` if one is minted and fresh. Unlike [`token`] it never records an ask,
@@ -141,6 +166,11 @@ pub fn failed() {
     shared.failed_at = Some(Instant::now());
 }
 
+/// Whether a recent mint failure is being held off.
+pub fn held() -> bool {
+    shared().lock().is_ok_and(|shared| shared.held())
+}
+
 impl Shared {
     fn fresh(&self, binding: &str) -> Option<String> {
         self.minted
@@ -160,4 +190,21 @@ impl Shared {
 fn hold(failures: u32) -> Duration {
     let doublings = failures.saturating_sub(1).min(16);
     SOONEST.saturating_mul(1u32 << doublings).min(SLOWEST)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fresh_token_answers_a_request_without_a_new_ask() {
+        let binding = "sonora-potoken-test-ready";
+        give(binding, "fresh-token".to_owned());
+
+        assert_eq!(
+            request(binding),
+            TokenRequest::Ready("fresh-token".to_owned())
+        );
+        assert!(wanted().is_none());
+    }
 }

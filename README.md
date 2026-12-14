@@ -27,6 +27,15 @@
 Stream from your favorite services and play local files — all in one **native** app.
 </div>
 
+> **Android port fork**
+>
+> This repository is an independent Android-focused fork of
+> [Sonora](https://github.com/sonorahq/sonora), maintained by
+> [backuprp2temp-oss](https://github.com/backuprp2temp-oss). It currently hosts
+> the YouTube Music guest prototype and is not an official Sonora release. The
+> original cross-platform project continues at
+> [`sonorahq/sonora`](https://github.com/sonorahq/sonora).
+
 <div align="center">
     <table>
       <tr>
@@ -60,6 +69,13 @@ Stream from your favorite services and play local files — all in one **native*
 > Features aimed at ripping, downloading, distributing, or gaining access to protected streaming content are out of scope for the project.
 
 ## Installation
+
+### Android guest preview
+
+A native Android build is available for YouTube Music guest browsing, search,
+playback, and queueing. It targets Android 8.0 (API 26) and newer and packages
+`arm64-v8a` and `x86_64` binaries. See [Android development](docs/ANDROID.md) for
+the repository-local build and test workflow.
 
 ### macOS
 

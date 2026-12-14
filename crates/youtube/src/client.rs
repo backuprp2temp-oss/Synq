@@ -63,6 +63,7 @@ impl YouTubeClient {
 
     /// Hands out `remote` as the devices this client casts to. It must be called on the tokio
     /// runtime, since the handle's worker is already running.
+    #[cfg(feature = "desktop")]
     pub(crate) fn with_remote(mut self, remote: Arc<Connect>) -> Self {
         self.remote = Some(remote);
         self
