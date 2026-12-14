@@ -74,8 +74,14 @@ Stream from your favorite services and play local files — all in one **native*
 
 A native Android build is available for YouTube Music guest browsing, search,
 playback, and queueing. It targets Android 8.0 (API 26) and newer and packages
-`arm64-v8a` and `x86_64` binaries. See [Android development](docs/ANDROID.md) for
-the repository-local build and test workflow.
+`arm64-v8a` and `x86_64` binaries.
+
+- [Download the Android v0.1.0 prototype APK](https://github.com/backuprp2temp-oss/sonora-android-port/releases/download/android-v0.1.0-prototype/sonora-android-v0.1.0-prototype-debug.apk)
+- [View all GitHub releases](https://github.com/backuprp2temp-oss/sonora-android-port/releases)
+
+The APK is debug-signed for testing and is not a Play Store release. See
+[Android development](docs/ANDROID.md) for the repository-local build and test
+workflow.
 
 ### macOS
 
