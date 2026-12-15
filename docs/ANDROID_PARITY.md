@@ -81,6 +81,14 @@ The current `feature/desktop-parity` branch additionally provides:
 - reported incomplete credential and browser cleanup in the native status, so
   the listener can see that Android will retry the cleanup;
 - signed-in YouTube library tabs for songs, albums, artists, and playlists;
+- library editing through the provider's own contract: save and unsave songs,
+  releases, artists, and playlists; create, rename, and delete playlists; add
+  and remove songs in a playlist; reorder a playlist; and change a playlist's
+  visibility, with the capability-gated operations refusing providers that
+  cannot perform them;
+- one shared library-actions view model behind the library screen, the detail
+  pages, and the song menus, with every edit reported through one snackbar
+  channel;
 - stable, typed provider capability descriptors and a separate record of the
   operations implemented by Android;
 - API 26 instrumentation coverage for encrypted credential write, read, clear,
@@ -334,12 +342,15 @@ Status values:
 | YouTube sign-out and stored-session recovery | Rust provider restore/sign-out plus Android storage | done |
 | Saved songs | Library songs tab | done |
 | Saved albums, artists, and playlists | Library tabs | done |
+| Save and unsave songs, albums, artists, and playlists | Track, library, and detail menus | done |
 | Merged streaming and local library | Provider adapter plus local provider | planned |
 | Recently played and cross-device history | Provider history plus Android-local history | planned |
-| Playlist create, rename, delete, cover, visibility, and reorder | Capability-gated playlist editor | planned |
+| Playlist create, rename, delete, and visibility | Capability-gated playlist editor | done |
+| Playlist cover editing | Capability-gated cover picker | planned |
 | Playlist folders and nested outline | Capability-gated folder tree | planned |
 | Smart playlists | Capability-gated rule editor | planned |
-| Add to playlist, including duplicate handling | Capability-gated playlist picker | planned |
+| Add to playlist, including duplicate handling | Capability-gated playlist picker | done |
+| Playlist reorder | Capability-gated move actions in the playlist page | done |
 | Pins | Provider feature capability plus Sonora-local pins | planned |
 | Local music folders | MediaStore or Storage Access Framework picker | adapted |
 | Local tag editing and file deletion | MediaStore metadata editor and scoped-delete flow | adapted |
@@ -517,8 +528,37 @@ downloaded from the prerelease, checked against its published SHA-256, and
 played back on the API 26 emulator to confirm the release artifact itself
 works.
 
-The remaining work is playlist editing, saved-track actions, provider-side
-credential refresh, and a user-visible history separate from provider history.
+The remaining work is playlist cover editing, provider-side credential refresh,
+and a user-visible history separate from provider history.
+
+### Phase 3.1 — library editing
+
+**Status: landed.** The signed-in library now edits itself through the native
+bridge rather than only reading it:
+
+- the Rust bridge exposes the provider's own library mutations — save and
+  unsave a song, release, artist, or playlist; create, rename, and delete a
+  playlist; add and remove a song in a playlist; reorder a playlist; and change
+  a playlist's visibility — against the existing `music::MusicApi` contract, with
+  playlist order and visibility behind the provider's own capability traits;
+- playlist reorder travels as one typed JSON request carrying the playlist id,
+  the songs it held before the move, and the order the listener left them in,
+  so a provider whose playlist changed refuses the move rather than land a song
+  somewhere else; the playlist page moves a song up or down behind the
+  provider's own `playlist_order` capability;
+- the Android app keeps one library view model that owns both the saved library
+  and the edits the listener can make, so the library screen, the detail pages,
+  and the song menus all agree on what the library holds and an edit made in one
+  place is visible in the others;
+- the library screen gained a new-playlist button and per-row menus for
+  renaming, deleting, and unsaving; the playlist page gained rename, delete,
+  visibility, and remove-song actions; and every song row — in the library,
+  search, home, and detail pages — gained save and add-to-playlist actions
+  backed by a playlist picker that can also create a playlist on the spot;
+- every edit reports through one snackbar channel, and the provider's failure
+  reaches the listener instead of silently disappearing.
+
+The bridge protocol stays at version 2: every new endpoint is additive.
 
 ### Phase 4 — self-hosted and local providers
 

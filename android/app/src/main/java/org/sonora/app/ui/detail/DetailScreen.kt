@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,11 +30,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.core.model.Album
+import org.sonora.app.core.model.Artist
+import org.sonora.app.core.model.Playlist
 import org.sonora.app.core.model.Track
 import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
+import org.sonora.app.ui.components.MoreActionsMenu
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.navigation.DetailKind
 
@@ -49,9 +53,160 @@ fun DetailScreen(
     onPlayLastTrack: (Track) -> Unit,
     onOpenAlbum: (String) -> Unit,
     modifier: Modifier = Modifier,
+    savedAlbum: Boolean = false,
+    savedArtist: Boolean = false,
+    savedPlaylist: Boolean = false,
+    savedTrackIds: Set<String> = emptySet(),
+    onToggleTrackSaved: ((Track) -> Unit)? = null,
+    onMoveTrack: ((Int, Int) -> Unit)? = null,
+    onToggleAlbumSaved: ((Album) -> Unit)? = null,
+    onToggleArtistSaved: ((Artist) -> Unit)? = null,
+    onRenamePlaylist: ((Playlist) -> Unit)? = null,
+    onDeletePlaylist: ((Playlist) -> Unit)? = null,
+    onTogglePlaylistVisibility: ((Playlist) -> Unit)? = null,
+    onSavePlaylist: ((Playlist) -> Unit)? = null,
+    onRemoveTrackFromPlaylist: ((String, Track) -> Unit)? = null,
+    onAddTrackToPlaylist: ((Track) -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        DetailTopBar(kind = state.kind, onBack = onBack)
+        DetailTopBar(
+            kind = state.kind,
+            onBack = onBack,
+            actions = {
+                when (state.kind) {
+                    DetailKind.Album -> state.album?.album?.let { album ->
+                        if (onToggleAlbumSaved != null) {
+                            MoreActionsMenu(
+                                contentDescription = stringResource(
+                                    R.string.common_row_options,
+                                    album.name,
+                                ),
+                            ) { dismiss ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                if (savedAlbum) {
+                                                    R.string.common_remove_saved
+                                                } else {
+                                                    R.string.common_save
+                                                },
+                                            ),
+                                        )
+                                    },
+                                    onClick = {
+                                        dismiss()
+                                        onToggleAlbumSaved(album)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    DetailKind.Artist -> state.artist?.let { detail ->
+                        val artist = detail.artist
+                        if (onToggleArtistSaved != null) {
+                            MoreActionsMenu(
+                                contentDescription = stringResource(
+                                    R.string.common_row_options,
+                                    artist.name,
+                                ),
+                            ) { dismiss ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                if (savedArtist) {
+                                                    R.string.common_remove_saved
+                                                } else {
+                                                    R.string.common_save
+                                                },
+                                            ),
+                                        )
+                                    },
+                                    onClick = {
+                                        dismiss()
+                                        onToggleArtistSaved(artist)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    DetailKind.Playlist -> state.playlist?.playlist?.let { playlist ->
+                        if (
+                            onRenamePlaylist != null ||
+                            onDeletePlaylist != null ||
+                            onTogglePlaylistVisibility != null ||
+                            onSavePlaylist != null
+                        ) {
+                            MoreActionsMenu(
+                                contentDescription = stringResource(
+                                    R.string.common_row_options,
+                                    playlist.name,
+                                ),
+                            ) { dismiss ->
+                                if (playlist.owned && onRenamePlaylist != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.playlist_rename)) },
+                                        onClick = {
+                                            dismiss()
+                                            onRenamePlaylist(playlist)
+                                        },
+                                    )
+                                }
+                                if (playlist.owned && onTogglePlaylistVisibility != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    if (playlist.isPublic) {
+                                                        R.string.playlist_make_private
+                                                    } else {
+                                                        R.string.playlist_make_public
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onTogglePlaylistVisibility(playlist)
+                                        },
+                                    )
+                                }
+                                if (playlist.owned && onDeletePlaylist != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.playlist_delete)) },
+                                        onClick = {
+                                            dismiss()
+                                            onDeletePlaylist(playlist)
+                                        },
+                                    )
+                                }
+                                if (!playlist.owned && onSavePlaylist != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    if (savedPlaylist) {
+                                                        R.string.common_remove_saved
+                                                    } else {
+                                                        R.string.common_save
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onSavePlaylist(playlist)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    null -> Unit
+                }
+            },
+        )
         HorizontalDivider()
         when {
             state.loading -> LoadingState()
@@ -63,6 +218,11 @@ fun DetailScreen(
                 onPlayNextTrack = onPlayNextTrack,
                 onPlayLastTrack = onPlayLastTrack,
                 onOpenAlbum = onOpenAlbum,
+                onAddTrackToPlaylist = onAddTrackToPlaylist,
+                onRemoveTrackFromPlaylist = onRemoveTrackFromPlaylist,
+                savedTrackIds = savedTrackIds,
+                onToggleTrackSaved = onToggleTrackSaved,
+                onMoveTrack = onMoveTrack,
             )
         }
     }
@@ -72,6 +232,7 @@ fun DetailScreen(
 private fun DetailTopBar(
     kind: DetailKind?,
     onBack: () -> Unit,
+    actions: @Composable () -> Unit = {},
 ) {
     Row(
         modifier = Modifier
@@ -93,7 +254,9 @@ private fun DetailTopBar(
                 null -> stringResource(R.string.app_name)
             },
             style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f),
         )
+        actions()
     }
 }
 
@@ -105,6 +268,11 @@ private fun DetailContent(
     onPlayNextTrack: (Track) -> Unit,
     onPlayLastTrack: (Track) -> Unit,
     onOpenAlbum: (String) -> Unit,
+    onAddTrackToPlaylist: ((Track) -> Unit)?,
+    onRemoveTrackFromPlaylist: ((String, Track) -> Unit)?,
+    savedTrackIds: Set<String>,
+    onToggleTrackSaved: ((Track) -> Unit)?,
+    onMoveTrack: ((Int, Int) -> Unit)?,
 ) {
     when (state.kind) {
         DetailKind.Album -> state.album?.let { album ->
@@ -123,6 +291,9 @@ private fun DetailContent(
                     onQueueTrack = onQueueTrack,
                     onPlayNextTrack = onPlayNextTrack,
                     onPlayLastTrack = onPlayLastTrack,
+                    onAddTrackToPlaylist = onAddTrackToPlaylist,
+                    savedTrackIds = savedTrackIds,
+                    onToggleTrackSaved = onToggleTrackSaved,
                 )
             }
         }
@@ -168,6 +339,9 @@ private fun DetailContent(
                     onQueueTrack = onQueueTrack,
                     onPlayNextTrack = onPlayNextTrack,
                     onPlayLastTrack = onPlayLastTrack,
+                    onAddTrackToPlaylist = onAddTrackToPlaylist,
+                    savedTrackIds = savedTrackIds,
+                    onToggleTrackSaved = onToggleTrackSaved,
                 )
             }
         }
@@ -187,6 +361,12 @@ private fun DetailContent(
                     onQueueTrack = onQueueTrack,
                     onPlayNextTrack = onPlayNextTrack,
                     onPlayLastTrack = onPlayLastTrack,
+                    onAddTrackToPlaylist = onAddTrackToPlaylist,
+                    onRemoveTrackFromPlaylist = onRemoveTrackFromPlaylist,
+                    playlistId = playlist.playlist.id,
+                    savedTrackIds = savedTrackIds,
+                    onToggleTrackSaved = onToggleTrackSaved,
+                    onMoveTrack = onMoveTrack,
                 )
             }
         }
@@ -253,6 +433,12 @@ private fun TrackList(
     onQueueTrack: (Track) -> Unit,
     onPlayNextTrack: (Track) -> Unit,
     onPlayLastTrack: (Track) -> Unit,
+    onAddTrackToPlaylist: ((Track) -> Unit)? = null,
+    onRemoveTrackFromPlaylist: ((String, Track) -> Unit)? = null,
+    playlistId: String? = null,
+    savedTrackIds: Set<String> = emptySet(),
+    onToggleTrackSaved: ((Track) -> Unit)? = null,
+    onMoveTrack: ((Int, Int) -> Unit)? = null,
 ) {
     Column {
         Text(
@@ -263,13 +449,39 @@ private fun TrackList(
         if (tracks.isEmpty()) {
             EmptyState(message = stringResource(R.string.detail_empty))
         } else {
-            tracks.forEach { track ->
+            tracks.forEachIndexed { index, track ->
                 TrackRow(
                     track = track,
                     onPlay = { onPlayTrack(track) },
                     onQueue = { onQueueTrack(track) },
                     onPlayNext = { onPlayNextTrack(track) },
                     onPlayLast = { onPlayLastTrack(track) },
+                    onAddToPlaylist = if (onAddTrackToPlaylist != null) {
+                        { onAddTrackToPlaylist(track) }
+                    } else {
+                        null
+                    },
+                    onRemoveFromPlaylist = if (playlistId != null) {
+                        { onRemoveTrackFromPlaylist?.invoke(playlistId, track) }
+                    } else {
+                        null
+                    },
+                    saved = track.id in savedTrackIds,
+                    onToggleSaved = if (onToggleTrackSaved != null) {
+                        { onToggleTrackSaved(track) }
+                    } else {
+                        null
+                    },
+                    onMoveUp = if (onMoveTrack != null && index > 0) {
+                        { onMoveTrack(index, index - 1) }
+                    } else {
+                        null
+                    },
+                    onMoveDown = if (onMoveTrack != null && index < tracks.lastIndex) {
+                        { onMoveTrack(index, index + 1) }
+                    } else {
+                        null
+                    },
                 )
             }
         }

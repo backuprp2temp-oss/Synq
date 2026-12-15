@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use music::{
     Album, Artist, CapabilityDescriptor, GenreItem, HomeFeed, ItemId, Playlist, ReleaseType, Track,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// The value returned after the native client has been initialized.
 #[derive(Debug, Serialize)]
@@ -97,6 +97,20 @@ pub(crate) struct HomeDto {
 pub(crate) struct PlaylistDto {
     pub playlist: PlaylistSummaryDto,
     pub tracks: Vec<TrackDto>,
+}
+
+/// The order the listener chose for one playlist's songs.
+///
+/// `seen` holds every song the playlist held before the move, in order, and `wanted` the
+/// same songs in the order the listener left them. A provider whose playlist changed since
+/// it was seen refuses the move rather than land a song somewhere else.
+#[derive(Debug, Deserialize)]
+pub(crate) struct PlaylistOrderRequest {
+    pub playlist_id: String,
+    #[serde(default)]
+    pub seen: Vec<String>,
+    #[serde(default)]
+    pub wanted: Vec<String>,
 }
 
 /// The selected provider's saved library.

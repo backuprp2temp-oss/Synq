@@ -67,6 +67,13 @@ data class Playlist(
     val coverLarge: String? = null,
     @JsonNames("track_count")
     val trackCount: Int = 0,
+    /** Whether the signed-in listener owns this playlist and may edit it. */
+    val owned: Boolean = false,
+    /** Whether other listeners may add songs to this playlist. */
+    val collaborative: Boolean = false,
+    /** Whether other listeners may see this playlist. */
+    @JsonNames("is_public")
+    val isPublic: Boolean = false,
 ) {
     val artworkUrl: String?
         get() = coverLarge ?: cover
@@ -96,7 +103,11 @@ data class ArtistDetail(
     @JsonNames("top_tracks")
     val topTracks: List<Track> = emptyList(),
     val albums: List<Album> = emptyList(),
-)
+) {
+    /** The artist card this page describes, for the library actions that need one. */
+    val artist: Artist
+        get() = Artist(id = id, name = name, coverLarge = coverLarge)
+}
 
 /** The complete playlist page returned by the native bridge. */
 @Serializable

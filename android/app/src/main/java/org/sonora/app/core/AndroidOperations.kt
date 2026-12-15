@@ -30,6 +30,15 @@ enum class AndroidOperation(
 
     /** Create and edit provider smart playlists. */
     SMART_PLAYLISTS(setOf("smart_playlists")),
+
+    /** Put a playlist's songs in the order the listener chose. */
+    PLAYLIST_ORDER(setOf("playlist_order")),
+
+    /** Change whether other listeners may see a playlist. */
+    PLAYLIST_VISIBILITY(setOf("playlist_visibility")),
+
+    /** Change a playlist's cover. */
+    PLAYLIST_COVERS(setOf("playlist_covers")),
 }
 
 /**
@@ -44,6 +53,8 @@ object AndroidOperations {
         AndroidOperation.BROWSE_LIBRARY,
         AndroidOperation.SEARCH,
         AndroidOperation.PLAYBACK,
+        AndroidOperation.PLAYLIST_ORDER,
+        AndroidOperation.PLAYLIST_VISIBILITY,
     )
 
     /** Whether Android implements [operation] for the provider session. */

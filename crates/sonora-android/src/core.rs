@@ -6,7 +6,8 @@ use tokio::runtime::Runtime;
 
 use crate::dto::{
     AlbumDto, ArtistDto, GenreDetailDto, GenreDto, HomeDto, InitializeDto, LibraryDto, PlaylistDto,
-    SearchDto, SessionDto, StreamSourceDto, YouTubeAccountsDto, YouTubeSignInDto,
+    PlaylistOrderRequest, SearchDto, SessionDto, StreamSourceDto, TrackDto, YouTubeAccountsDto,
+    YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -214,6 +215,139 @@ pub(crate) async fn artist(id: &str) -> Result<ArtistDto> {
         .await
         .context("cannot read the provider's artist page")?;
     Ok(ArtistDto::from_artist(id.to_owned(), &artist))
+}
+
+/// Saves or unsaves one song in the selected provider's library.
+pub(crate) async fn set_track_saved(track_id: &str, saved: bool) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    api.set_track_saved(track_id, saved)
+        .await
+        .context("cannot change the song's saved state")
+}
+
+/// Saves or unsaves one release in the selected provider's library.
+pub(crate) async fn set_album_saved(album_id: &str, saved: bool) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    api.set_album_saved(album_id, saved)
+        .await
+        .context("cannot change the release's saved state")
+}
+
+/// Saves or unsaves one artist in the selected provider's library.
+pub(crate) async fn set_artist_saved(artist_id: &str, saved: bool) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    api.set_artist_saved(artist_id, saved)
+        .await
+        .context("cannot change the artist's saved state")
+}
+
+/// Creates a playlist in the selected provider's library and answers its id.
+pub(crate) async fn create_playlist(name: &str) -> Result<String> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    let id = api
+        .create_playlist(name)
+        .await
+        .context("cannot create the playlist")?;
+    Ok(id)
+}
+
+/// Renames a playlist in the selected provider's library.
+pub(crate) async fn rename_playlist(playlist_id: &str, name: &str) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    api.rename_playlist(playlist_id, name)
+        .await
+        .context("cannot rename the playlist")
+}
+
+/// Deletes a playlist from the selected provider's library.
+pub(crate) async fn delete_playlist(playlist_id: &str) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    api.delete_playlist(playlist_id)
+        .await
+        .context("cannot delete the playlist")
+}
+
+/// Saves or unsaves a playlist in the selected provider's library.
+pub(crate) async fn set_playlist_saved(playlist_id: &str, saved: bool) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    if saved {
+        api.add_playlist_to_library(playlist_id)
+            .await
+            .context("cannot save the playlist")
+    } else {
+        api.remove_playlist_from_library(playlist_id)
+            .await
+            .context("cannot remove the playlist from the library")
+    }
+}
+
+/// Adds one song to a playlist in the selected provider's library.
+pub(crate) async fn add_track_to_playlist(playlist_id: &str, track_id: &str) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    api.add_track_to_playlist(playlist_id, track_id)
+        .await
+        .context("cannot add the song to the playlist")
+}
+
+/// Removes one song from a playlist in the selected provider's library.
+pub(crate) async fn remove_track_from_playlist(playlist_id: &str, track_id: &str) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    api.remove_track_from_playlist(playlist_id, track_id)
+        .await
+        .context("cannot remove the song from the playlist")
+}
+
+/// Puts a playlist's songs in the order the listener chose.
+pub(crate) async fn reorder_playlist(request: &PlaylistOrderRequest) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let order = active
+        .catalog
+        .features
+        .get::<dyn music::features::PlaylistOrder>()
+        .context("the provider cannot reorder playlists")?;
+    order
+        .reorder_playlist(&request.playlist_id, &request.seen, &request.wanted)
+        .await
+        .context("cannot reorder the playlist")
+}
+
+/// Makes a playlist public or private.
+pub(crate) async fn set_playlist_public(playlist_id: &str, public: bool) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let visibility = active
+        .catalog
+        .features
+        .get::<dyn music::features::PlaylistVisibility>()
+        .context("the provider cannot change a playlist's visibility")?;
+    visibility
+        .set_playlist_public(playlist_id, public)
+        .await
+        .context("cannot change the playlist's visibility")
+}
+
+/// Reads the songs the listener played recently.
+pub(crate) async fn recently_played() -> Result<Vec<TrackDto>> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    let tracks = api
+        .recently_played()
+        .await
+        .context("cannot read the provider's play history")?;
+    Ok(tracks
+        .iter()
+        .map(crate::dto::TrackDto::from_track)
+        .collect())
 }
 
 /// Resolves a track to a playable source for the selected provider.

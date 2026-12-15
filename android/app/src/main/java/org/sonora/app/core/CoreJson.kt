@@ -31,6 +31,20 @@ internal object CoreJson {
         isLenient = true
     }
 
+    /**
+     * The encoder for requests the native bridge reads field by field.
+     *
+     * Every field is written even when it holds its default, so the native side reads the
+     * request the app meant to send rather than guessing what a missing field meant.
+     */
+    val requestJson: Json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        explicitNulls = false
+        coerceInputValues = true
+        isLenient = true
+    }
+
     /** Returns the value from a successful `{ok:true,value:…}` envelope. */
     fun envelopeValue(raw: String): JsonElement = when (val envelope = decodeEnvelope(raw)) {
         is NativeEnvelope.Success -> envelope.value

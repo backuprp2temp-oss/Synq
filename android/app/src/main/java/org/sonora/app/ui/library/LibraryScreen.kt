@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +42,7 @@ import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
+import org.sonora.app.ui.components.MoreActionsMenu
 import org.sonora.app.ui.components.TrackRow
 
 /** The saved library for a signed-in account, with a guest explanation otherwise. */
@@ -58,6 +61,13 @@ fun LibraryScreen(
     onBrowseHome: () -> Unit,
     onBrowseSearch: () -> Unit,
     modifier: Modifier = Modifier,
+    onCreatePlaylist: () -> Unit = {},
+    onUnsavedTrack: (Track) -> Unit = {},
+    onUnsavedAlbum: (Album) -> Unit = {},
+    onUnsavedArtist: (Artist) -> Unit = {},
+    onRenamePlaylist: (Playlist) -> Unit = {},
+    onDeletePlaylist: (Playlist) -> Unit = {},
+    onUnsavedPlaylist: (Playlist) -> Unit = {},
 ) {
     if (session?.authenticated != true) {
         GuestLibrary(
@@ -85,6 +95,13 @@ fun LibraryScreen(
             onOpenAlbum = onOpenAlbum,
             onOpenArtist = onOpenArtist,
             onOpenPlaylist = onOpenPlaylist,
+            onCreatePlaylist = onCreatePlaylist,
+            onUnsavedTrack = onUnsavedTrack,
+            onUnsavedAlbum = onUnsavedAlbum,
+            onUnsavedArtist = onUnsavedArtist,
+            onRenamePlaylist = onRenamePlaylist,
+            onDeletePlaylist = onDeletePlaylist,
+            onUnsavedPlaylist = onUnsavedPlaylist,
             modifier = modifier,
         )
     }
@@ -156,6 +173,13 @@ private fun SignedInLibrary(
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    onCreatePlaylist: () -> Unit,
+    onUnsavedTrack: (Track) -> Unit,
+    onUnsavedAlbum: (Album) -> Unit,
+    onUnsavedArtist: (Artist) -> Unit,
+    onRenamePlaylist: (Playlist) -> Unit,
+    onDeletePlaylist: (Playlist) -> Unit,
+    onUnsavedPlaylist: (Playlist) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val library = state.library
@@ -168,19 +192,30 @@ private fun SignedInLibrary(
     )
 
     Column(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(R.string.library_title),
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            Text(
-                text = session.profile.displayName,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.library_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                Text(
+                    text = session.profile.displayName,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            FilledTonalButton(onClick = onCreatePlaylist) {
+                Icon(imageVector = Icons.Rounded.Add, contentDescription = null)
+                Text(
+                    text = stringResource(R.string.library_new_playlist),
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
         }
         TabRow(selectedTabIndex = selectedTab) {
             tabs.forEachIndexed { index, label ->
@@ -198,18 +233,24 @@ private fun SignedInLibrary(
                 onQueueTrack = onQueueTrack,
                 onPlayNextTrack = onPlayNextTrack,
                 onPlayLastTrack = onPlayLastTrack,
+                onUnsavedTrack = onUnsavedTrack,
             )
             1 -> AlbumLibrary(
                 albums = library?.albums.orEmpty(),
                 onOpen = onOpenAlbum,
+                onUnsavedAlbum = onUnsavedAlbum,
             )
             2 -> ArtistLibrary(
                 artists = library?.artists.orEmpty(),
                 onOpen = onOpenArtist,
+                onUnsavedArtist = onUnsavedArtist,
             )
             else -> PlaylistLibrary(
                 playlists = library?.playlists.orEmpty(),
                 onOpen = onOpenPlaylist,
+                onRenamePlaylist = onRenamePlaylist,
+                onDeletePlaylist = onDeletePlaylist,
+                onUnsavedPlaylist = onUnsavedPlaylist,
             )
         }
     }
@@ -222,6 +263,7 @@ private fun TrackLibrary(
     onQueueTrack: (Track) -> Unit,
     onPlayNextTrack: (Track) -> Unit,
     onPlayLastTrack: (Track) -> Unit,
+    onUnsavedTrack: (Track) -> Unit,
 ) {
     if (tracks.isEmpty()) {
         EmptyState(message = stringResource(R.string.library_empty_tab))
@@ -235,13 +277,19 @@ private fun TrackLibrary(
                 onQueue = { onQueueTrack(track) },
                 onPlayNext = { onPlayNextTrack(track) },
                 onPlayLast = { onPlayLastTrack(track) },
+                saved = true,
+                onToggleSaved = { onUnsavedTrack(track) },
             )
         }
     }
 }
 
 @Composable
-private fun AlbumLibrary(albums: List<Album>, onOpen: (String) -> Unit) {
+private fun AlbumLibrary(
+    albums: List<Album>,
+    onOpen: (String) -> Unit,
+    onUnsavedAlbum: (Album) -> Unit,
+) {
     if (albums.isEmpty()) {
         EmptyState(message = stringResource(R.string.library_empty_tab))
         return
@@ -254,13 +302,26 @@ private fun AlbumLibrary(albums: List<Album>, onOpen: (String) -> Unit) {
                 cover = album.cover,
                 contentDescription = stringResource(R.string.common_artwork, album.name),
                 onClick = { album.id?.let(onOpen) },
+                actions = { dismiss ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_remove_saved)) },
+                        onClick = {
+                            dismiss()
+                            onUnsavedAlbum(album)
+                        },
+                    )
+                },
             )
         }
     }
 }
 
 @Composable
-private fun ArtistLibrary(artists: List<Artist>, onOpen: (String) -> Unit) {
+private fun ArtistLibrary(
+    artists: List<Artist>,
+    onOpen: (String) -> Unit,
+    onUnsavedArtist: (Artist) -> Unit,
+) {
     if (artists.isEmpty()) {
         EmptyState(message = stringResource(R.string.library_empty_tab))
         return
@@ -273,13 +334,28 @@ private fun ArtistLibrary(artists: List<Artist>, onOpen: (String) -> Unit) {
                 cover = artist.artworkUrl,
                 contentDescription = stringResource(R.string.common_artist_artwork, artist.name),
                 onClick = { artist.id?.let(onOpen) },
+                actions = { dismiss ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_remove_saved)) },
+                        onClick = {
+                            dismiss()
+                            onUnsavedArtist(artist)
+                        },
+                    )
+                },
             )
         }
     }
 }
 
 @Composable
-private fun PlaylistLibrary(playlists: List<Playlist>, onOpen: (String) -> Unit) {
+private fun PlaylistLibrary(
+    playlists: List<Playlist>,
+    onOpen: (String) -> Unit,
+    onRenamePlaylist: (Playlist) -> Unit,
+    onDeletePlaylist: (Playlist) -> Unit,
+    onUnsavedPlaylist: (Playlist) -> Unit,
+) {
     if (playlists.isEmpty()) {
         EmptyState(message = stringResource(R.string.library_empty_tab))
         return
@@ -292,6 +368,31 @@ private fun PlaylistLibrary(playlists: List<Playlist>, onOpen: (String) -> Unit)
                 cover = playlist.artworkUrl,
                 contentDescription = stringResource(R.string.common_artwork, playlist.name),
                 onClick = { playlist.id?.let(onOpen) },
+                actions = { dismiss ->
+                    if (playlist.owned) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.playlist_rename)) },
+                            onClick = {
+                                dismiss()
+                                onRenamePlaylist(playlist)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.playlist_delete)) },
+                            onClick = {
+                                dismiss()
+                                onDeletePlaylist(playlist)
+                            },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_remove_saved)) },
+                        onClick = {
+                            dismiss()
+                            onUnsavedPlaylist(playlist)
+                        },
+                    )
+                },
             )
         }
     }
@@ -304,6 +405,7 @@ private fun CatalogRow(
     cover: String?,
     contentDescription: String,
     onClick: () -> Unit,
+    actions: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -334,6 +436,12 @@ private fun CatalogRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (actions != null) {
+            MoreActionsMenu(
+                contentDescription = stringResource(R.string.common_row_options, name),
+                actions = actions,
+            )
         }
     }
 }

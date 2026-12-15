@@ -9,10 +9,10 @@ mod runtime;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JClass, JObject, JString};
-use jni::sys::jstring;
+use jni::sys::{jboolean, jstring};
 use jni::{Env, EnvUnowned};
 use serde::Serialize;
 
@@ -261,6 +261,207 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeArtist<'local>(
             let id = read_java_string(env, &id)?;
             core::block_on(core::artist(&id))
         });
+        java_string(env, body)
+    })
+}
+
+/// Saves or unsaves one song in the selected provider's library.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetTrackSaved<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    track_id: JString<'local>,
+    saved: jboolean,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let track_id = read_java_string(env, &track_id)?;
+            core::block_on(core::set_track_saved(&track_id, saved))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Saves or unsaves one release in the selected provider's library.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetAlbumSaved<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    album_id: JString<'local>,
+    saved: jboolean,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let album_id = read_java_string(env, &album_id)?;
+            core::block_on(core::set_album_saved(&album_id, saved))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Saves or unsaves one artist in the selected provider's library.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetArtistSaved<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    artist_id: JString<'local>,
+    saved: jboolean,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let artist_id = read_java_string(env, &artist_id)?;
+            core::block_on(core::set_artist_saved(&artist_id, saved))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Creates a playlist in the selected provider's library and answers its id.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCreatePlaylist<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    name: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let name = read_java_string(env, &name)?;
+            core::block_on(core::create_playlist(&name))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Renames a playlist in the selected provider's library.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRenamePlaylist<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    playlist_id: JString<'local>,
+    name: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let playlist_id = read_java_string(env, &playlist_id)?;
+            let name = read_java_string(env, &name)?;
+            core::block_on(core::rename_playlist(&playlist_id, &name))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Deletes a playlist from the selected provider's library.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDeletePlaylist<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    playlist_id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let playlist_id = read_java_string(env, &playlist_id)?;
+            core::block_on(core::delete_playlist(&playlist_id))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Saves or unsaves a playlist in the selected provider's library.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetPlaylistSaved<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    playlist_id: JString<'local>,
+    saved: jboolean,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let playlist_id = read_java_string(env, &playlist_id)?;
+            core::block_on(core::set_playlist_saved(&playlist_id, saved))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Adds one song to a playlist in the selected provider's library.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeAddTrackToPlaylist<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    playlist_id: JString<'local>,
+    track_id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let playlist_id = read_java_string(env, &playlist_id)?;
+            let track_id = read_java_string(env, &track_id)?;
+            core::block_on(core::add_track_to_playlist(&playlist_id, &track_id))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Removes one song from a playlist in the selected provider's library.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRemoveTrackFromPlaylist<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    playlist_id: JString<'local>,
+    track_id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let playlist_id = read_java_string(env, &playlist_id)?;
+            let track_id = read_java_string(env, &track_id)?;
+            core::block_on(core::remove_track_from_playlist(&playlist_id, &track_id))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Puts a playlist's songs in the order the listener chose.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeReorderPlaylist<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    request: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let request = read_java_string(env, &request)?;
+            let request: crate::dto::PlaylistOrderRequest =
+                serde_json::from_str(&request).context("cannot read the playlist order")?;
+            core::block_on(core::reorder_playlist(&request))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Makes a playlist public or private.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetPlaylistPublic<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    playlist_id: JString<'local>,
+    public: jboolean,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let playlist_id = read_java_string(env, &playlist_id)?;
+            core::block_on(core::set_playlist_public(&playlist_id, public))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Reads the songs the listener played recently.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRecentlyPlayed<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::recently_played()));
         java_string(env, body)
     })
 }
@@ -573,6 +774,48 @@ mod tests {
         assert_eq!(value["albums"], serde_json::json!([]));
         assert_eq!(value["artists"], serde_json::json!([]));
         assert_eq!(value["playlists"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn a_playlist_summary_keeps_ownership_and_visibility() {
+        let value = serde_json::to_value(crate::dto::PlaylistSummaryDto {
+            id: "playlist-3".to_owned(),
+            title: "A Playlist".to_owned(),
+            owner: "A Listener".to_owned(),
+            owner_id: "owner-1".to_owned(),
+            artwork: None,
+            track_count: 4,
+            owned: true,
+            collaborative: false,
+            is_public: true,
+        })
+        .unwrap();
+
+        assert_eq!(value["owned"], true);
+        assert_eq!(value["collaborative"], false);
+        assert_eq!(value["is_public"], true);
+        assert_eq!(value["track_count"], 4);
+    }
+
+    #[test]
+    fn a_playlist_order_request_reads_the_order_the_listener_chose() {
+        let request: crate::dto::PlaylistOrderRequest = serde_json::from_str(
+            r#"{"playlist_id":"playlist-3","seen":["a","b","c"],"wanted":["c","a","b"]}"#,
+        )
+        .unwrap();
+
+        assert_eq!(request.playlist_id, "playlist-3");
+        assert_eq!(request.seen, ["a", "b", "c"]);
+        assert_eq!(request.wanted, ["c", "a", "b"]);
+    }
+
+    #[test]
+    fn a_playlist_order_request_without_an_order_is_empty() {
+        let request: crate::dto::PlaylistOrderRequest =
+            serde_json::from_str(r#"{"playlist_id":"playlist-3"}"#).unwrap();
+
+        assert!(request.seen.is_empty());
+        assert!(request.wanted.is_empty());
     }
 
     #[test]

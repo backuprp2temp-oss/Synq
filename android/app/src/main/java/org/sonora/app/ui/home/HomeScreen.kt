@@ -51,6 +51,9 @@ fun HomeScreen(
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
     modifier: Modifier = Modifier,
+    savedTrackIds: Set<String> = emptySet(),
+    onToggleTrackSaved: ((Track) -> Unit)? = null,
+    onAddTrackToPlaylist: ((Track) -> Unit)? = null,
 ) {
     when {
         state.loading && state.feed == null -> LoadingState(modifier)
@@ -68,6 +71,9 @@ fun HomeScreen(
             onOpenAlbum = onOpenAlbum,
             onOpenArtist = onOpenArtist,
             onOpenPlaylist = onOpenPlaylist,
+            savedTrackIds = savedTrackIds,
+            onToggleTrackSaved = onToggleTrackSaved,
+            onAddTrackToPlaylist = onAddTrackToPlaylist,
             modifier = modifier,
         )
     }
@@ -83,6 +89,9 @@ private fun HomeFeedContent(
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    savedTrackIds: Set<String>,
+    onToggleTrackSaved: ((Track) -> Unit)?,
+    onAddTrackToPlaylist: ((Track) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val hasContent = feed.quickPicks.isNotEmpty() ||
@@ -174,6 +183,13 @@ private fun HomeFeedContent(
                                 onQueue = { onQueueTrack(track) },
                                 onPlayNext = { onPlayNextTrack(track) },
                                 onPlayLast = { onPlayLastTrack(track) },
+                                saved = track.id in savedTrackIds,
+                                onToggleSaved = onToggleTrackSaved?.let { action ->
+                                    { action(track) }
+                                },
+                                onAddToPlaylist = onAddTrackToPlaylist?.let { action ->
+                                    { action(track) }
+                                },
                             )
                         }
                     }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import java.util.concurrent.atomic.AtomicLong
@@ -29,6 +30,7 @@ import org.sonora.app.core.model.InitializeSnapshot
 import org.sonora.app.core.model.Library
 import org.sonora.app.core.model.MusicGenre
 import org.sonora.app.core.model.PlaylistDetail
+import org.sonora.app.core.model.PlaylistOrderRequest
 import org.sonora.app.core.model.SearchResults
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamSource
@@ -697,6 +699,72 @@ class SonoraCoreClient(
         if (detail.id == null) detail.copy(id = id) else detail
     }
 
+    /** Saves or unsaves one song in the provider's library. */
+    suspend fun setTrackSaved(trackId: String, saved: Boolean) = mutate {
+        SonoraCore.nativeSetTrackSaved(trackId, saved)
+    }
+
+    /** Saves or unsaves one release in the provider's library. */
+    suspend fun setAlbumSaved(albumId: String, saved: Boolean) = mutate {
+        SonoraCore.nativeSetAlbumSaved(albumId, saved)
+    }
+
+    /** Saves or unsaves one artist in the provider's library. */
+    suspend fun setArtistSaved(artistId: String, saved: Boolean) = mutate {
+        SonoraCore.nativeSetArtistSaved(artistId, saved)
+    }
+
+    /** Creates a playlist in the provider's library and answers its id. */
+    suspend fun createPlaylist(name: String): String = call(
+        nativeCall = { SonoraCore.nativeCreatePlaylist(name) },
+        serializer = String.serializer(),
+        fallback = null,
+    )
+
+    /** Renames a playlist in the provider's library. */
+    suspend fun renamePlaylist(playlistId: String, name: String) = mutate {
+        SonoraCore.nativeRenamePlaylist(playlistId, name)
+    }
+
+    /** Deletes a playlist from the provider's library. */
+    suspend fun deletePlaylist(playlistId: String) = mutate {
+        SonoraCore.nativeDeletePlaylist(playlistId)
+    }
+
+    /** Saves or unsaves a playlist in the provider's library. */
+    suspend fun setPlaylistSaved(playlistId: String, saved: Boolean) = mutate {
+        SonoraCore.nativeSetPlaylistSaved(playlistId, saved)
+    }
+
+    /** Adds one song to a playlist in the provider's library. */
+    suspend fun addTrackToPlaylist(playlistId: String, trackId: String) = mutate {
+        SonoraCore.nativeAddTrackToPlaylist(playlistId, trackId)
+    }
+
+    /** Removes one song from a playlist in the provider's library. */
+    suspend fun removeTrackFromPlaylist(playlistId: String, trackId: String) = mutate {
+        SonoraCore.nativeRemoveTrackFromPlaylist(playlistId, trackId)
+    }
+
+    /** Puts a playlist's songs in the order the listener chose. */
+    suspend fun reorderPlaylist(request: PlaylistOrderRequest) = mutate {
+        SonoraCore.nativeReorderPlaylist(
+            CoreJson.requestJson.encodeToString(PlaylistOrderRequest.serializer(), request),
+        )
+    }
+
+    /** Makes a playlist public or private. */
+    suspend fun setPlaylistPublic(playlistId: String, public: Boolean) = mutate {
+        SonoraCore.nativeSetPlaylistPublic(playlistId, public)
+    }
+
+    /** Reads the songs the listener played recently. */
+    suspend fun recentlyPlayed(): List<Track> = call(
+        nativeCall = { SonoraCore.nativeRecentlyPlayed() },
+        serializer = ListSerializer(Track.serializer()),
+        fallback = null,
+    )
+
     /** Resolves the network source and request headers for one track. */
     suspend fun streamSource(trackId: String): StreamSource {
         initialize()
@@ -770,6 +838,30 @@ class SonoraCoreClient(
             throw cancelled
         } catch (error: Exception) {
             throw error.asCoreException("Cannot check a proof-of-origin token")
+        }
+    }
+
+    /**
+     * Runs one native mutation whose result carries no value.
+     *
+     * The mutation still refuses to finish when the provider session changed underneath it,
+     * so a stale write never lands in a different account's library.
+     */
+    private suspend fun mutate(nativeCall: () -> String) {
+        initialize()
+        val state = mutableStatus.value.state
+        if (state !is CoreState.Ready) {
+            val detail = (state as? CoreState.Failed)?.message
+                ?: "The native bridge is not ready"
+            throw SonoraCoreException(detail)
+        }
+        val transition = sessionTransition.get()
+        nativeElement(nativeCall)
+        if (sessionTransition.get() != transition) {
+            throw SonoraCoreException(
+                message = "The provider session changed while the request was running",
+                code = "provider",
+            )
         }
     }
 

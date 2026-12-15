@@ -11,8 +11,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.BookmarkRemove
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LowPriority
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -41,6 +46,12 @@ fun TrackRow(
     onPlayNext: () -> Unit,
     onPlayLast: () -> Unit,
     modifier: Modifier = Modifier,
+    saved: Boolean = false,
+    onToggleSaved: (() -> Unit)? = null,
+    onAddToPlaylist: (() -> Unit)? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Row(
@@ -138,6 +149,111 @@ fun TrackRow(
                         onPlayLast()
                     },
                 )
+                if (onToggleSaved != null) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (saved) {
+                                        R.string.common_remove_saved
+                                    } else {
+                                        R.string.common_save
+                                    },
+                                ),
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (saved) {
+                                    Icons.Rounded.BookmarkRemove
+                                } else {
+                                    Icons.Rounded.BookmarkAdd
+                                },
+                                contentDescription = stringResource(
+                                    if (saved) {
+                                        R.string.common_remove_saved
+                                    } else {
+                                        R.string.common_save
+                                    },
+                                ),
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onToggleSaved()
+                        },
+                    )
+                }
+                if (onAddToPlaylist != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_add_to_playlist)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                contentDescription = stringResource(
+                                    R.string.common_add_to_playlist,
+                                ),
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onAddToPlaylist()
+                        },
+                    )
+                }
+                if (onRemoveFromPlaylist != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_remove_from_playlist)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.PlaylistRemove,
+                                contentDescription = stringResource(
+                                    R.string.common_remove_from_playlist,
+                                ),
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onRemoveFromPlaylist()
+                        },
+                    )
+                }
+                if (onMoveUp != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_move_up)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowUp,
+                                contentDescription = stringResource(
+                                    R.string.common_move_up_track,
+                                    track.name,
+                                ),
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onMoveUp()
+                        },
+                    )
+                }
+                if (onMoveDown != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_move_down)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = stringResource(
+                                    R.string.common_move_down_track,
+                                    track.name,
+                                ),
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onMoveDown()
+                        },
+                    )
+                }
             }
         }
     }

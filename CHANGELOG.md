@@ -16,6 +16,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Android can pause playback after the current song or a timer.
 - Android search now returns artists, albums, and playlists.
 - Android can sign in to YouTube Music and browse saved library tabs.
+- Android can save songs, albums, artists, and playlists to your library.
+- Android can create, rename, and delete playlists, and change who sees them.
+- Android can add and remove songs in a playlist.
+- Android can move the songs of a playlist into the order you chose.
 - Android restores the selected YouTube profile after restarting.
 - Android can switch between the YouTube profiles in one signed-in browser session.
 - Show or hide the sidebar with Cmd+B, or Ctrl+B on Linux and Windows.

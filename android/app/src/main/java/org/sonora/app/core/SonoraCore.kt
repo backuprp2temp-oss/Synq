@@ -78,6 +78,54 @@ object SonoraCore {
     @JvmStatic
     external fun nativeArtist(id: String): String
 
+    /** Saves or unsaves one song in the selected provider's library. */
+    @JvmStatic
+    external fun nativeSetTrackSaved(trackId: String, saved: Boolean): String
+
+    /** Saves or unsaves one release in the selected provider's library. */
+    @JvmStatic
+    external fun nativeSetAlbumSaved(albumId: String, saved: Boolean): String
+
+    /** Saves or unsaves one artist in the selected provider's library. */
+    @JvmStatic
+    external fun nativeSetArtistSaved(artistId: String, saved: Boolean): String
+
+    /** Creates a playlist in the selected provider's library and answers its id. */
+    @JvmStatic
+    external fun nativeCreatePlaylist(name: String): String
+
+    /** Renames a playlist in the selected provider's library. */
+    @JvmStatic
+    external fun nativeRenamePlaylist(playlistId: String, name: String): String
+
+    /** Deletes a playlist from the selected provider's library. */
+    @JvmStatic
+    external fun nativeDeletePlaylist(playlistId: String): String
+
+    /** Saves or unsaves a playlist in the selected provider's library. */
+    @JvmStatic
+    external fun nativeSetPlaylistSaved(playlistId: String, saved: Boolean): String
+
+    /** Adds one song to a playlist in the selected provider's library. */
+    @JvmStatic
+    external fun nativeAddTrackToPlaylist(playlistId: String, trackId: String): String
+
+    /** Removes one song from a playlist in the selected provider's library. */
+    @JvmStatic
+    external fun nativeRemoveTrackFromPlaylist(playlistId: String, trackId: String): String
+
+    /** Puts a playlist's songs in the order the listener chose. */
+    @JvmStatic
+    external fun nativeReorderPlaylist(request: String): String
+
+    /** Makes a playlist public or private. */
+    @JvmStatic
+    external fun nativeSetPlaylistPublic(playlistId: String, public: Boolean): String
+
+    /** Reads the songs the listener played recently. */
+    @JvmStatic
+    external fun nativeRecentlyPlayed(): String
+
     /** Resolves the playable stream URL and native HTTP headers for a track. */
     @JvmStatic
     external fun nativeStreamSource(trackId: String): String

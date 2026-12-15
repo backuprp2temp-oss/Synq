@@ -42,18 +42,25 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.NavType
 import org.sonora.app.NavigationRequest
+import org.sonora.app.R
 import org.sonora.app.SonoraApplication
+import org.sonora.app.core.AndroidOperation
+import org.sonora.app.core.AndroidOperations
 import org.sonora.app.playback.PlaybackViewModel
 import org.sonora.app.playback.QueueMoveDirection
 import org.sonora.app.ui.account.YouTubeSignInActivity
+import org.sonora.app.ui.components.AddToPlaylistSheet
+import org.sonora.app.ui.components.NameDialog
 import org.sonora.app.ui.components.NowPlayingBar
 import org.sonora.app.ui.components.QueueSheet
 import org.sonora.app.ui.detail.DetailScreen
 import org.sonora.app.ui.detail.DetailViewModel
 import org.sonora.app.ui.home.HomeScreen
 import org.sonora.app.ui.home.HomeViewModel
+import org.sonora.app.ui.library.LibraryActionsViewModel
+import org.sonora.app.ui.library.LibraryMessage
 import org.sonora.app.ui.library.LibraryScreen
-import org.sonora.app.ui.library.LibraryViewModel
+import org.sonora.app.ui.library.libraryMessageResource
 import org.sonora.app.ui.navigation.AppDestination
 import org.sonora.app.ui.navigation.DetailKind
 import org.sonora.app.ui.navigation.SonoraRoutes
@@ -74,6 +81,17 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val snackbarHostState = remember { SnackbarHostState() }
     val playbackViewModel: PlaybackViewModel = viewModel()
     val playbackState by playbackViewModel.state.collectAsStateWithLifecycle()
+    val libraryActionsViewModel: LibraryActionsViewModel = viewModel()
+    val pickerTrack by libraryActionsViewModel.pickerTrack.collectAsStateWithLifecycle()
+    val playlists by libraryActionsViewModel.playlists.collectAsStateWithLifecycle()
+    val libraryState by libraryActionsViewModel.state.collectAsStateWithLifecycle()
+    val session by coreClient.session.collectAsStateWithLifecycle()
+    val savedTrackIds = remember(libraryState.library) {
+        libraryState.library?.tracks?.mapNotNull { it.id }?.toSet().orEmpty()
+    }
+    var createPlaylistOpen by rememberSaveable { mutableStateOf(false) }
+    var renamePlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
+    var renamePlaylistName by rememberSaveable { mutableStateOf("") }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     val showBottomBar = backStackEntry?.destination?.route != SonoraRoutes.NOW_PLAYING
 
@@ -82,6 +100,47 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     LaunchedEffect(playbackViewModel) {
         playbackViewModel.events.collect { message ->
             snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    LaunchedEffect(libraryActionsViewModel) {
+        libraryActionsViewModel.messages.collect { message ->
+            val resource = libraryMessageResource(message)
+            snackbarHostState.showSnackbar(
+                when (message) {
+                    is LibraryMessage.AddedToPlaylist ->
+                        context.getString(resource, message.track, message.playlist)
+                    is LibraryMessage.CreatedPlaylist ->
+                        context.getString(resource, message.name)
+                    is LibraryMessage.RenamedPlaylist ->
+                        context.getString(resource, message.name)
+                    is LibraryMessage.PlaylistUnsaved ->
+                        context.getString(resource, message.name)
+                    is LibraryMessage.Saved ->
+                        context.getString(resource, message.name)
+                    is LibraryMessage.Unsaved ->
+                        context.getString(resource, message.name)
+                    is LibraryMessage.RemovedFromPlaylist ->
+                        context.getString(resource, message.name)
+                    is LibraryMessage.PlaylistVisibilityChanged ->
+                        context.getString(
+                            resource,
+                            message.name,
+                            context.getString(
+                                if (message.isPublic) {
+                                    R.string.playlist_visibility_public
+                                } else {
+                                    R.string.playlist_visibility_private
+                                },
+                            ),
+                        )
+                    is LibraryMessage.Invalid ->
+                        context.getString(resource)
+                    is LibraryMessage.Failed ->
+                        context.getString(resource, message.detail)
+                    LibraryMessage.DeletedPlaylist -> context.getString(resource)
+                },
+            )
         }
     }
 
@@ -162,6 +221,15 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onOpenPlaylist = { id ->
                         navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, id))
                     },
+                    savedTrackIds = savedTrackIds,
+                    onToggleTrackSaved = { track ->
+                        val id = track.id
+                        if (id != null) {
+                            val saved = id in savedTrackIds
+                            libraryActionsViewModel.setTrackSaved(id, !saved, track.name)
+                        }
+                    },
+                    onAddTrackToPlaylist = libraryActionsViewModel::requestAddToPlaylist,
                 )
             }
             composable(SonoraRoutes.SEARCH) {
@@ -184,16 +252,22 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onOpenPlaylist = { id ->
                         navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, id))
                     },
+                    savedTrackIds = savedTrackIds,
+                    onToggleTrackSaved = { track ->
+                        val id = track.id
+                        if (id != null) {
+                            val saved = id in savedTrackIds
+                            libraryActionsViewModel.setTrackSaved(id, !saved, track.name)
+                        }
+                    },
+                    onAddTrackToPlaylist = libraryActionsViewModel::requestAddToPlaylist,
                 )
             }
             composable(SonoraRoutes.LIBRARY) {
-                val session by coreClient.session.collectAsStateWithLifecycle()
-                val libraryViewModel: LibraryViewModel = viewModel()
-                val libraryState by libraryViewModel.state.collectAsStateWithLifecycle()
                 LibraryScreen(
                     session = session,
                     state = libraryState,
-                    onRetry = libraryViewModel::refresh,
+                    onRetry = libraryActionsViewModel::refresh,
                     onPlayTrack = playbackViewModel::play,
                     onQueueTrack = playbackViewModel::queue,
                     onPlayNextTrack = playbackViewModel::playNext,
@@ -221,6 +295,41 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                                 saveState = true
                             }
                             launchSingleTop = true
+                        }
+                    },
+                    onCreatePlaylist = { createPlaylistOpen = true },
+                    onUnsavedTrack = { track ->
+                        val id = track.id
+                        if (id != null) {
+                            libraryActionsViewModel.setTrackSaved(id, false, track.name)
+                        }
+                    },
+                    onUnsavedAlbum = { album ->
+                        val id = album.id
+                        if (id != null) {
+                            libraryActionsViewModel.setAlbumSaved(id, false, album.name)
+                        }
+                    },
+                    onUnsavedArtist = { artist ->
+                        val id = artist.id
+                        if (id != null) {
+                            libraryActionsViewModel.setArtistSaved(id, false, artist.name)
+                        }
+                    },
+                    onRenamePlaylist = { playlist ->
+                        renamePlaylistId = playlist.id
+                        renamePlaylistName = playlist.name
+                    },
+                    onDeletePlaylist = { playlist ->
+                        val id = playlist.id
+                        if (id != null) {
+                            libraryActionsViewModel.deletePlaylist(id)
+                        }
+                    },
+                    onUnsavedPlaylist = { playlist ->
+                        val id = playlist.id
+                        if (id != null) {
+                            libraryActionsViewModel.setPlaylistSaved(id, false, playlist.name)
                         }
                     },
                 )
@@ -276,6 +385,22 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
             ) {
                 val detailViewModel: DetailViewModel = viewModel()
                 val state by detailViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(detailViewModel) {
+                    libraryActionsViewModel.changes.collect { detailViewModel.refresh() }
+                }
+                val savedAlbum = state.album?.album?.id?.let { id ->
+                    libraryState.library?.albums?.any { it.id == id } == true
+                } == true
+                val savedArtist = state.artist?.id?.let { id ->
+                    libraryState.library?.artists?.any { it.id == id } == true
+                } == true
+                val savedPlaylist = state.playlist?.playlist?.id?.let { id ->
+                    libraryState.library?.playlists?.any { it.id == id } == true
+                } == true
+                val activeSession = session
+                val canReorderPlaylist = activeSession != null &&
+                    AndroidOperations.supports(activeSession, AndroidOperation.PLAYLIST_ORDER) &&
+                    state.playlist?.playlist?.owned == true
                 DetailScreen(
                     state = state,
                     onBack = navController::navigateUp,
@@ -286,6 +411,87 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onPlayLastTrack = playbackViewModel::playLast,
                     onOpenAlbum = { id ->
                         navController.navigate(SonoraRoutes.detail(DetailKind.Album, id))
+                    },
+                    savedAlbum = savedAlbum,
+                    savedArtist = savedArtist,
+                    savedPlaylist = savedPlaylist,
+                    savedTrackIds = savedTrackIds,
+                    onToggleTrackSaved = { track ->
+                        val id = track.id
+                        if (id != null) {
+                            val saved = id in savedTrackIds
+                            libraryActionsViewModel.setTrackSaved(id, !saved, track.name)
+                        }
+                    },
+                    onToggleAlbumSaved = { album ->
+                        val id = album.id
+                        if (id != null) {
+                            val saved = libraryState.library?.albums?.any { it.id == id } == true
+                            libraryActionsViewModel.setAlbumSaved(id, !saved, album.name)
+                        }
+                    },
+                    onToggleArtistSaved = { artist ->
+                        val id = artist.id
+                        if (id != null) {
+                            val saved = libraryState.library?.artists?.any { it.id == id } == true
+                            libraryActionsViewModel.setArtistSaved(id, !saved, artist.name)
+                        }
+                    },
+                    onRenamePlaylist = { playlist ->
+                        renamePlaylistId = playlist.id
+                        renamePlaylistName = playlist.name
+                    },
+                    onDeletePlaylist = { playlist ->
+                        val id = playlist.id
+                        if (id != null) {
+                            libraryActionsViewModel.deletePlaylist(id)
+                        }
+                    },
+                    onTogglePlaylistVisibility = { playlist ->
+                        val id = playlist.id
+                        if (id != null) {
+                            libraryActionsViewModel.setPlaylistPublic(
+                                playlistId = id,
+                                isPublic = !playlist.isPublic,
+                                name = playlist.name,
+                            )
+                        }
+                    },
+                    onMoveTrack = if (canReorderPlaylist) {
+                        { from, to ->
+                            val playlistId = state.playlist?.playlist?.id
+                            val tracks = state.playlist?.tracks
+                            if (playlistId != null && tracks != null) {
+                                libraryActionsViewModel.moveTrackInPlaylist(
+                                    playlistId = playlistId,
+                                    tracks = tracks,
+                                    from = from,
+                                    to = to,
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    onSavePlaylist = { playlist ->
+                        val id = playlist.id
+                        if (id != null) {
+                            val saved = libraryState.library?.playlists?.any { it.id == id } == true
+                            libraryActionsViewModel.setPlaylistSaved(id, !saved, playlist.name)
+                        }
+                    },
+                    onRemoveTrackFromPlaylist = { playlistId, track ->
+                        val trackId = track.id
+                        if (trackId != null) {
+                            libraryActionsViewModel.removeTrackFromPlaylist(
+                                playlistId = playlistId,
+                                trackId = trackId,
+                                name = track.name,
+                            )
+                        }
+                    },
+                    onAddTrackToPlaylist = { track ->
+                        libraryActionsViewModel.requestAddToPlaylist(track)
                     },
                 )
             }
@@ -308,6 +514,43 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
             onRemove = playbackViewModel::removeQueueIndex,
             onClear = playbackViewModel::clearQueue,
             onDismiss = { queueOpen = false },
+        )
+    }
+
+    pickerTrack?.let { track ->
+        AddToPlaylistSheet(
+            track = track,
+            playlists = playlists,
+            onAddToPlaylist = libraryActionsViewModel::addToPlaylist,
+            onCreatePlaylist = libraryActionsViewModel::createPlaylist,
+            onDismiss = libraryActionsViewModel::dismissPicker,
+        )
+    }
+
+    if (createPlaylistOpen) {
+        NameDialog(
+            title = stringResource(R.string.playlist_create),
+            label = stringResource(R.string.playlist_new_name),
+            confirmLabel = stringResource(R.string.playlist_create),
+            onConfirm = { name ->
+                createPlaylistOpen = false
+                libraryActionsViewModel.createPlaylist(name)
+            },
+            onDismiss = { createPlaylistOpen = false },
+        )
+    }
+
+    renamePlaylistId?.let { playlistId ->
+        NameDialog(
+            title = stringResource(R.string.playlist_rename),
+            label = stringResource(R.string.playlist_new_name),
+            confirmLabel = stringResource(R.string.playlist_rename),
+            initialValue = renamePlaylistName,
+            onConfirm = { name ->
+                renamePlaylistId = null
+                libraryActionsViewModel.renamePlaylist(playlistId, name)
+            },
+            onDismiss = { renamePlaylistId = null },
         )
     }
 }

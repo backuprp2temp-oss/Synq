@@ -57,6 +57,9 @@ fun SearchScreen(
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
     modifier: Modifier = Modifier,
+    savedTrackIds: Set<String> = emptySet(),
+    onToggleTrackSaved: ((Track) -> Unit)? = null,
+    onAddTrackToPlaylist: ((Track) -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     Column(modifier = modifier.fillMaxSize()) {
@@ -108,6 +111,9 @@ fun SearchScreen(
                     onOpenAlbum = onOpenAlbum,
                     onOpenArtist = onOpenArtist,
                     onOpenPlaylist = onOpenPlaylist,
+                    savedTrackIds = savedTrackIds,
+                    onToggleTrackSaved = onToggleTrackSaved,
+                    onAddTrackToPlaylist = onAddTrackToPlaylist,
                 )
             }
         }
@@ -124,6 +130,9 @@ private fun SearchResultsContent(
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    savedTrackIds: Set<String>,
+    onToggleTrackSaved: ((Track) -> Unit)?,
+    onAddTrackToPlaylist: ((Track) -> Unit)?,
 ) {
     val results = state.results ?: return
     LazyColumn(
@@ -144,6 +153,13 @@ private fun SearchResultsContent(
                     onQueue = { onQueueTrack(track) },
                     onPlayNext = { onPlayNextTrack(track) },
                     onPlayLast = { onPlayLastTrack(track) },
+                    saved = track.id in savedTrackIds,
+                    onToggleSaved = onToggleTrackSaved?.let { action ->
+                        { action(track) }
+                    },
+                    onAddToPlaylist = onAddTrackToPlaylist?.let { action ->
+                        { action(track) }
+                    },
                 )
             }
         }
