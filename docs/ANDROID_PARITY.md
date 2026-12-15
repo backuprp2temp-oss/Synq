@@ -214,6 +214,13 @@ fallback when no WebView provider is installed or Google rejects the embedded
 browser. A Custom Tab can open YouTube Music, but Android does not expose the
 browser's cookie jar to the app, so it is not a credential handoff.
 
+The browser sign-in screen was exercised on an API 26 image that carries a
+WebView provider: the private WebView loads the real Google sign-in page, the
+handoff button stays disabled until a signed-in cookie header is captured, and
+leaving the screen stores nothing, so the app's no-backup directory stays empty
+and the listener remains a guest. Completing a real sign-in still needs Google
+credentials.
+
 Credential state is encrypted as a whole with an Android Keystore AES-256-GCM
 key and stored below `Context.getNoBackupFilesDir()`. One atomic credential
 record contains the browser cookie header and selected YouTube profile.
@@ -505,7 +512,10 @@ choosing.
 The API 26 acceptance pass was repeated against the rebuilt release libraries:
 guest startup, search, playback, foreground notification publication, media-key
 pause and resume, background playback, Activity recreation, and queue insertion
-and removal all behaved as expected.
+and removal all behaved as expected. The published `android-v0.2.0` APK was
+downloaded from the prerelease, checked against its published SHA-256, and
+played back on the API 26 emulator to confirm the release artifact itself
+works.
 
 The remaining work is playlist editing, saved-track actions, provider-side
 credential refresh, and a user-visible history separate from provider history.

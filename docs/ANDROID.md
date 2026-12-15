@@ -273,6 +273,12 @@ A system image without an Android WebView provider is still useful for the cold
 start playback path. If such a device needs a proof-of-origin token, the helper
 reports the missing provider and playback attempts the stream without it.
 
+A `google_apis` system image carries a WebView provider, so the browser sign-in
+screen can be opened there. The private WebView loads the real Google sign-in
+page, the handoff button stays disabled until a signed-in cookie header is
+captured, and leaving the screen stores nothing: the app's `no_backup`
+directory stays empty and the listener remains a guest.
+
 ## Limitations
 
 - The bootstrap supports 64-bit Windows hosts only and does not provision an
