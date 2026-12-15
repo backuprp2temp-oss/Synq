@@ -93,6 +93,9 @@ The current `feature/desktop-parity` branch additionally provides:
   with the artists and the release it names opening their own pages;
 - a lyrics sheet of its own, with the line being sung lit, the sheet following
   the song, and every sheet credited with the source it came from;
+- radio stations from a song, release, artist, or playlist, kept going by the
+  playback service with the shared lookahead, unheard, and dry-stretch rules the
+  desktop uses;
 - detail pages that carry what the desktop pages carry: a release page with its
   date, label, song count, copyright lines, and related releases; an artist page
   with its listener and follower counts and its whole discography; and a
@@ -334,7 +337,7 @@ Status values:
 | New releases and followed-artist releases | Provider feature capability | planned |
 | Editors' Picks and provider shelf pages | Provider feature capability | planned |
 | Internet radio stations | Sonora-owned station records and provider capability | planned |
-| Track and collection radio | Provider radio capability | planned |
+| Track and collection radio | Provider radio capability | done |
 | ISRC cross-service lookup | Provider feature capability | planned |
 | AI-generated music marks | Provider feature capability and queue filter | planned |
 | SponsorBlock segment skipping | Provider feature capability and Media3 seek policy | planned |
@@ -391,8 +394,8 @@ Status values:
 | Shuffle and repeat | Media3 player state | done |
 | Sleep timer | Playback-service timer | done |
 | Queue persistence across restarts | Room/DataStore queue snapshot with source re-resolution | planned |
-| Similar tracks and radio continuation | Provider radio capability | planned |
-| Start radio from song, album, artist, or playlist | Provider radio capability | planned |
+| Similar tracks and radio continuation | Provider radio capability | done |
+| Start radio from song, album, artist, or playlist | Provider radio capability | done |
 | Stream quality, format, and bitrate | Provider quality capability and Media3 selection | planned |
 | Loudness normalization and gapless | Android audio pipeline or provider-supported playback path | planned |
 | Keep-played cache | App-private storage with a configurable limit | planned |
@@ -615,6 +618,33 @@ slice; the provider's own counts are shown when it keeps them.
 
 The lyrics settings — choosing which sources to ask and which scripts to
 romanize — wait for the Android settings store.
+
+### Phase 3.4 — radio stations
+
+**Status: landed.** A song, release, artist, or playlist can now seed a station
+that keeps playing:
+
+- the Android app asks the active session for the radio capability the
+  provider registered, and asks the shared `logic` rules to blend a collection
+  the provider cannot build a station from, so the desktop and the Android app
+  rank the same songs;
+- the bridge carries one wire shape for where a station goes on from — the
+  provider's own continuation token, or the seeds and cursor of a station
+  Sonora blends itself — so a station resumes where it stopped instead of
+  starting over;
+- the shared lookahead rule decides how few songs may be left before the next
+  stretch is asked for, so Android asks for more at the same point the desktop
+  app does;
+- the shared rules leave out the songs the queue has already heard and count a
+  stretch that brings nothing new, so a station that keeps repeating itself is
+  given up on at the same point the desktop app gives it up;
+- the playback service owns the station beside the queue: it asks for the next
+  stretch when the queue runs low, appends it behind what is playing, and stops
+  following the station when the listener replaces the queue or clears it;
+- every song row gained a "start radio" action, the release, artist, and
+  playlist pages gained one in their own menus, and the song page gained one
+  beside its play and queue buttons; the actions appear only for a provider
+  that can start a station.
 
 ### Phase 4 — self-hosted and local providers
 

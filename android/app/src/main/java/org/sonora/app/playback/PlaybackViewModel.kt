@@ -98,6 +98,67 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         addToQueue(track, QueuePlacement.APPEND)
     }
 
+    /** Starts a radio station from one song and plays it. */
+    fun startRadio(track: Track) {
+        val id = track.id
+        if (id.isNullOrBlank()) {
+            emitMissingId()
+            return
+        }
+        startRadio(RadioSeedKind.TRACK, id)
+    }
+
+    /** Starts a radio station from one collection and plays it. */
+    fun startRadio(seed: RadioSeedKind, id: String) {
+        if (mutableState.value.resolving) return
+
+        viewModelScope.launch {
+            mutableState.update { it.copy(resolving = true, error = null) }
+            try {
+                val station = when (seed) {
+                    RadioSeedKind.TRACK -> coreClient.trackRadio(id)
+                    else -> coreClient.collectionRadio(seed.wireName, id)
+                }
+                val entries = resolveStationEntries(station.tracks)
+                if (entries.isEmpty()) {
+                    throw IllegalStateException("The radio station has no song that can be played")
+                }
+                val args = ownerBundle()
+                    ?: throw IllegalStateException("The provider session is not ready")
+                args.putString(
+                    PlaybackSessionCommands.EXTRA_QUEUE_STATION_ITEMS,
+                    PlaybackQueueCodec.encodeStationItems(
+                        entries.map { (track, source) ->
+                            PlaybackStationItem(track, PlaybackQueueCodec.sourcePayload(source))
+                        },
+                    ),
+                )
+                args.putString(
+                    PlaybackSessionCommands.EXTRA_QUEUE_STATION,
+                    PlaybackQueueCodec.encodeStation(
+                        PlaybackStation(
+                            seed = seed,
+                            id = id,
+                            continuation = station.next,
+                            lookahead = station.lookahead,
+                            dry = station.dry,
+                        ),
+                    ),
+                )
+                val result = sendQueueCommand(
+                    PlaybackSessionCommands.QUEUE_START_STATION,
+                    args,
+                )
+                requireQueueSuccess(result)
+            } catch (error: Exception) {
+                emitPlaybackError(error)
+            } finally {
+                mutableState.update { it.copy(resolving = false) }
+                refreshState()
+            }
+        }
+    }
+
     /** Inserts a track immediately after the current queue item. */
     fun playNext(track: Track) {
         addToQueue(track, QueuePlacement.NEXT)
@@ -472,6 +533,26 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         PoTokenHelper.start(getApplication())
         return try {
             coreClient.streamSource(id)
+        } finally {
+            PoTokenHelper.stop()
+        }
+    }
+
+    /** Resolves the playable source of every song in one stretch of a radio station. */
+    private suspend fun resolveStationEntries(
+        tracks: List<Track>,
+    ): List<Pair<Track, StreamSource>> {
+        PoTokenHelper.start(getApplication())
+        try {
+            return tracks.take(MAX_STATION_TRACKS).mapNotNull { track ->
+                val id = track.id ?: return@mapNotNull null
+                val source = runCatching {
+                    val resolved = coreClient.streamSource(id)
+                    requireCurrentScope(resolved)
+                    resolved
+                }.getOrNull() ?: return@mapNotNull null
+                track to source
+            }
         } finally {
             PoTokenHelper.stop()
         }

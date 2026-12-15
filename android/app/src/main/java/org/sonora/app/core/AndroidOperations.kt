@@ -16,11 +16,16 @@ enum class AndroidOperation(
     /** Resolve and play provider tracks in Media3. */
     PLAYBACK(emptySet()),
 
-    /** Start a provider radio station from a track or collection. */
+    /** Start a provider radio station from a track. */
     RADIO(setOf("radio")),
 
-    /** Start a provider radio station from a collection. */
-    COLLECTION_RADIO(setOf("collection_radio")),
+    /**
+     * Start a provider radio station from a collection.
+     *
+     * A provider that builds such a radio itself answers with its own songs. One that does
+     * not still offers a station, blended from the track radios of the collection's songs.
+     */
+    COLLECTION_RADIO(setOf("radio")),
 
     /** Download provider media for offline playback. */
     DOWNLOADS(setOf("downloads")),
@@ -53,6 +58,8 @@ object AndroidOperations {
         AndroidOperation.BROWSE_LIBRARY,
         AndroidOperation.SEARCH,
         AndroidOperation.PLAYBACK,
+        AndroidOperation.RADIO,
+        AndroidOperation.COLLECTION_RADIO,
         AndroidOperation.PLAYLIST_ORDER,
         AndroidOperation.PLAYLIST_VISIBILITY,
     )

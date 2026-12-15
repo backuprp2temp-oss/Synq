@@ -19,6 +19,7 @@ object PlaybackSessionCommands {
     const val ACTION_QUEUE_CLEAR = "org.sonora.app.playback.QUEUE_CLEAR"
     const val ACTION_QUEUE_SNAPSHOT = "org.sonora.app.playback.QUEUE_SNAPSHOT"
     const val ACTION_QUEUE_PLAY = "org.sonora.app.playback.QUEUE_PLAY"
+    const val ACTION_QUEUE_START_STATION = "org.sonora.app.playback.QUEUE_START_STATION"
 
     const val EXTRA_SLEEP_TIMER_MODE = "sleep_timer_mode"
     const val EXTRA_SLEEP_TIMER_MINUTES = "sleep_timer_minutes"
@@ -31,6 +32,8 @@ object PlaybackSessionCommands {
     const val EXTRA_QUEUE_OCCURRENCE_ID = "queue_occurrence_id"
     const val EXTRA_QUEUE_PLACEMENT = "queue_placement"
     const val EXTRA_QUEUE_DIRECTION = "queue_direction"
+    const val EXTRA_QUEUE_STATION_ITEMS = "queue_station_items"
+    const val EXTRA_QUEUE_STATION = "queue_station"
 
     val SET_SLEEP_TIMER by lazy { SessionCommand(ACTION_SET_SLEEP_TIMER, Bundle.EMPTY) }
     val TOGGLE_SHUFFLE by lazy { SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY) }
@@ -43,6 +46,7 @@ object PlaybackSessionCommands {
     val QUEUE_CLEAR by lazy { SessionCommand(ACTION_QUEUE_CLEAR, Bundle.EMPTY) }
     val QUEUE_SNAPSHOT by lazy { SessionCommand(ACTION_QUEUE_SNAPSHOT, Bundle.EMPTY) }
     val QUEUE_PLAY by lazy { SessionCommand(ACTION_QUEUE_PLAY, Bundle.EMPTY) }
+    val QUEUE_START_STATION by lazy { SessionCommand(ACTION_QUEUE_START_STATION, Bundle.EMPTY) }
 
     /** Returns the custom command names every media controller may use. */
     fun publicActions(): List<String> = listOf(
@@ -61,6 +65,7 @@ object PlaybackSessionCommands {
         ACTION_QUEUE_CLEAR,
         ACTION_QUEUE_SNAPSHOT,
         ACTION_QUEUE_PLAY,
+        ACTION_QUEUE_START_STATION,
     )
 
     /** Returns the custom commands every media controller may use. */
@@ -80,6 +85,7 @@ object PlaybackSessionCommands {
         QUEUE_CLEAR,
         QUEUE_SNAPSHOT,
         QUEUE_PLAY,
+        QUEUE_START_STATION,
     )
 
     /** Returns every custom command name exposed by the playback session. */

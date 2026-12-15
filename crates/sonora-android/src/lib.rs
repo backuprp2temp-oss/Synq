@@ -6,6 +6,7 @@
 mod core;
 mod dto;
 mod lyrics;
+mod radio;
 mod runtime;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -328,6 +329,46 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeLyrics<'local>(
         let body = json_operation(|| {
             let id = read_java_string(env, &id)?;
             core::block_on(core::lyrics(&id))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Reads the radio of one song from the selected provider.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeTrackRadio<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    track_id: JString<'local>,
+    request: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let track_id = read_java_string(env, &track_id)?;
+            let request = read_radio_request(env, &request)?;
+            core::block_on(core::track_radio(&track_id, &request))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Reads the radio of one collection from the selected provider.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCollectionRadio<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    seed: JString<'local>,
+    id: JString<'local>,
+    request: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let seed = read_java_string(env, &seed)?;
+            let seed: music::RadioSeed = serde_json::from_str(&format!("\"{seed}\""))
+                .context("cannot read the radio's seed")?;
+            let id = read_java_string(env, &id)?;
+            let request = read_radio_request(env, &request)?;
+            core::block_on(core::collection_radio(seed, &id, &request))
         });
         java_string(env, body)
     })
@@ -656,6 +697,24 @@ fn read_java_string(env: &mut Env<'_>, value: &JString<'_>) -> Result<String> {
             Err(anyhow::Error::new(error).context("cannot read the Java string"))
         }
     }
+}
+
+/// Reads what the app knows of the station it is following.
+///
+/// A blank request means the station starts from the beginning.
+fn read_radio_request(env: &mut Env<'_>, value: &JString<'_>) -> Result<crate::dto::RadioRequest> {
+    let body = read_java_string(env, value)?;
+    parse_radio_request(&body)
+}
+
+/// Reads the request the app sends when it asks for the next stretch of a station.
+///
+/// A blank request means the station starts from the beginning.
+fn parse_radio_request(body: &str) -> Result<crate::dto::RadioRequest> {
+    if body.trim().is_empty() {
+        return Ok(crate::dto::RadioRequest::default());
+    }
+    serde_json::from_str(body).context("cannot read the radio's request")
 }
 
 /// Encodes the successful JSON envelope.
@@ -1030,6 +1089,86 @@ mod tests {
         assert_eq!(value["synced"], false);
         assert_eq!(value["text"], "First line\nSecond line");
         assert_eq!(value["lines"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn a_radio_stretch_keeps_its_tracks_and_its_continuation() {
+        let value = serde_json::to_value(crate::dto::RadioDto {
+            tracks: vec![TrackDto::from_track(&track())],
+            next: Some(crate::dto::RadioContinuationDto {
+                provider: Some("token-1".to_owned()),
+                blend: None,
+            }),
+            lookahead: 10,
+            dry: 0,
+        })
+        .unwrap();
+
+        assert_eq!(value["tracks"][0]["id"], "track-1");
+        assert_eq!(value["next"]["provider"], "token-1");
+        assert_eq!(value["lookahead"], 10);
+        assert_eq!(value["dry"], 0);
+    }
+
+    #[test]
+    fn a_provider_continuation_resumes_the_station() {
+        let continuation: crate::dto::RadioContinuationDto =
+            serde_json::from_str(r#"{"provider":"token-1","blend":null}"#).unwrap();
+
+        let next = crate::radio::continuation_from(&continuation);
+
+        assert_eq!(
+            next,
+            Some(logic::station::Next::Provider("token-1".to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_blend_continuation_carries_its_seeds_and_its_cursor() {
+        let continuation: crate::dto::RadioContinuationDto =
+            serde_json::from_str(r#"{"provider":null,"blend":{"seeds":["a","b"],"at":1}}"#)
+                .unwrap();
+
+        let next = crate::radio::continuation_from(&continuation);
+
+        assert_eq!(
+            next,
+            Some(logic::station::Next::Blend {
+                seeds: Arc::from(["a".to_owned(), "b".to_owned()]),
+                at: 1,
+            })
+        );
+    }
+
+    #[test]
+    fn a_continuation_without_a_place_starts_the_station_again() {
+        let continuation: crate::dto::RadioContinuationDto =
+            serde_json::from_str(r#"{"provider":null,"blend":null}"#).unwrap();
+
+        assert_eq!(crate::radio::continuation_from(&continuation), None);
+    }
+
+    #[test]
+    fn a_blank_request_starts_the_station_again() {
+        assert!(parse_radio_request("").unwrap().continuation.is_none());
+        assert!(parse_radio_request("   ").unwrap().continuation.is_none());
+    }
+
+    #[test]
+    fn a_request_carries_the_station_the_queue_follows() {
+        let request = parse_radio_request(
+            r#"{"continuation":{"provider":"token-1","blend":null},"dry":2,"heard":["a","b"]}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            request
+                .continuation
+                .and_then(|continuation| crate::radio::continuation_from(&continuation)),
+            Some(logic::station::Next::Provider("token-1".to_owned()))
+        );
+        assert_eq!(request.dry, 2);
+        assert_eq!(request.heard, vec!["a".to_owned(), "b".to_owned()]);
     }
 
     #[test]

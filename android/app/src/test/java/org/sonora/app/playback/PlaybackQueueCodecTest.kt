@@ -80,4 +80,60 @@ class PlaybackQueueCodecTest {
         assertNull(PlaybackQueueCodec.decodeSnapshot("not json"))
         assertNull(PlaybackQueueCodec.decodeTrack("not json"))
     }
+
+    @Test
+    fun `the songs of a radio station round trip with their sources`() {
+        val source = StreamSource(
+            scope = ProviderScope(
+                provider = "youtube",
+                account = "youtube-guest",
+                profile = "guest",
+            ),
+            sessionEpoch = 7L,
+            sourceId = "source-1",
+            trackId = "track-1",
+            kind = StreamSourceKind.HTTP,
+            url = "https://example.test/stream",
+        )
+        val items = listOf(
+            PlaybackStationItem(
+                track = Track(id = "track-1", name = "Track One"),
+                source = PlaybackQueueCodec.sourcePayload(source),
+            ),
+        )
+
+        val decoded = PlaybackQueueCodec.decodeStationItems(
+            PlaybackQueueCodec.encodeStationItems(items),
+        )
+
+        assertNotNull(decoded)
+        assertEquals(1, decoded!!.size)
+        assertEquals("track-1", decoded.first().track.id)
+        assertEquals(source, PlaybackQueueCodec.sourceFrom(decoded.first().source))
+    }
+
+    @Test
+    fun `a radio station round trips with its seed and its continuation`() {
+        val station = PlaybackStation(
+            seed = RadioSeedKind.ARTIST,
+            id = "artist-1",
+            continuation = org.sonora.app.core.model.RadioContinuation(
+                provider = "token-1",
+            ),
+            lookahead = 10,
+            dry = 2,
+        )
+
+        val decoded = PlaybackQueueCodec.decodeStation(
+            PlaybackQueueCodec.encodeStation(station),
+        )
+
+        assertEquals(station, decoded)
+    }
+
+    @Test
+    fun `a malformed radio station is rejected`() {
+        assertNull(PlaybackQueueCodec.decodeStation("not json"))
+        assertNull(PlaybackQueueCodec.decodeStationItems("not json"))
+    }
 }

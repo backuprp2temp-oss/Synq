@@ -113,6 +113,62 @@ pub(crate) struct PlaylistOrderRequest {
     pub wanted: Vec<String>,
 }
 
+/// One stretch of a radio station.
+#[derive(Debug, Default, Serialize)]
+pub(crate) struct RadioDto {
+    /// The songs this stretch of the station holds.
+    pub tracks: Vec<TrackDto>,
+    /// Where the station goes on from, when it has more to give.
+    pub next: Option<RadioContinuationDto>,
+    /// How few songs may be left before the next stretch of the station is asked for.
+    ///
+    /// The shared rules decide this, so Android asks for more at the same point the
+    /// desktop app does.
+    pub lookahead: usize,
+    /// How many stretches in a row have come back without a song the queue has not heard.
+    pub dry: u8,
+}
+
+/// What the app knows of the station it is following when it asks for the next stretch.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub(crate) struct RadioRequest {
+    /// Where the station goes on from, when it has more to give.
+    #[serde(default)]
+    pub continuation: Option<RadioContinuationDto>,
+    /// How many stretches in a row have come back without a song the queue has not heard.
+    #[serde(default)]
+    pub dry: u8,
+    /// The songs the queue already holds, which the next stretch leaves out.
+    #[serde(default)]
+    pub heard: Vec<String>,
+}
+
+/// Where a radio station goes on from.
+///
+/// A provider that builds the station itself hands back its own continuation. A station
+/// Sonora blends from a collection carries the songs it was seeded from and how far it has
+/// got through them.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct RadioContinuationDto {
+    /// The provider's own continuation token.
+    #[serde(default)]
+    pub provider: Option<String>,
+    /// The blend seeds and cursor, when Sonora blends the station itself.
+    #[serde(default)]
+    pub blend: Option<RadioBlendDto>,
+}
+
+/// The songs a blended radio was seeded from and where it has got to.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct RadioBlendDto {
+    /// The songs the station grew from, in order.
+    #[serde(default)]
+    pub seeds: Vec<String>,
+    /// How many of the seeds the station has already dealt out.
+    #[serde(default)]
+    pub at: usize,
+}
+
 /// The selected provider's saved library.
 #[derive(Debug, Serialize)]
 pub(crate) struct LibraryDto {

@@ -154,6 +154,7 @@
     <string name="common_move_down_track">Move %1$s down</string>
     <string name="common_row_options">More options for %1$s</string>
     <string name="common_song_details">Song details</string>
+    <string name="common_start_radio">Start radio</string>
     <string name="common_playlist_public">Public</string>
     <string name="common_playlist_collaborative">Collaborative</string>
 

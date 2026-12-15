@@ -91,6 +91,11 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val savedTrackIds = remember(libraryState.library) {
         libraryState.library?.tracks?.mapNotNull { it.id }?.toSet().orEmpty()
     }
+    val activeSession = session
+    val canStartRadio = activeSession != null &&
+        AndroidOperations.supports(activeSession, AndroidOperation.RADIO)
+    val canStartCollectionRadio = activeSession != null &&
+        AndroidOperations.supports(activeSession, AndroidOperation.COLLECTION_RADIO)
     var createPlaylistOpen by rememberSaveable { mutableStateOf(false) }
     var renamePlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     var renamePlaylistName by rememberSaveable { mutableStateOf("") }
@@ -239,6 +244,11 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                             navController.navigate(SonoraRoutes.detail(DetailKind.Song, id))
                         }
                     },
+                    onStartRadio = if (canStartRadio) {
+                        { track -> playbackViewModel.startRadio(track) }
+                    } else {
+                        null
+                    },
                 )
             }
             composable(SonoraRoutes.SEARCH) {
@@ -275,6 +285,11 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         if (id != null) {
                             navController.navigate(SonoraRoutes.detail(DetailKind.Song, id))
                         }
+                    },
+                    onStartRadio = if (canStartRadio) {
+                        { track -> playbackViewModel.startRadio(track) }
+                    } else {
+                        null
                     },
                 )
             }
@@ -352,6 +367,11 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         if (id != null) {
                             navController.navigate(SonoraRoutes.detail(DetailKind.Song, id))
                         }
+                    },
+                    onStartRadio = if (canStartRadio) {
+                        { track -> playbackViewModel.startRadio(track) }
+                    } else {
+                        null
                     },
                 )
             }
@@ -544,6 +564,11 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         if (id != null) {
                             navController.navigate(SonoraRoutes.detail(DetailKind.Song, id))
                         }
+                    },
+                    onStartRadio = if (canStartCollectionRadio) {
+                        { seed, id -> playbackViewModel.startRadio(seed, id) }
+                    } else {
+                        null
                     },
                 )
             }

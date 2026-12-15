@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -46,6 +47,7 @@ import org.sonora.app.core.model.Credit
 import org.sonora.app.core.model.CreditSection
 import org.sonora.app.core.model.Playlist
 import org.sonora.app.core.model.Track
+import org.sonora.app.playback.RadioSeedKind
 import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
@@ -82,6 +84,7 @@ fun DetailScreen(
     onRemoveTrackFromPlaylist: ((String, Track) -> Unit)? = null,
     onAddTrackToPlaylist: ((Track) -> Unit)? = null,
     onShowSongDetails: ((Track) -> Unit)? = null,
+    onStartRadio: ((RadioSeedKind, String) -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         DetailTopBar(
@@ -90,59 +93,85 @@ fun DetailScreen(
             actions = {
                 when (state.kind) {
                     DetailKind.Album -> state.album?.album?.let { album ->
-                        if (onToggleAlbumSaved != null) {
+                        if (onToggleAlbumSaved != null || onStartRadio != null) {
                             MoreActionsMenu(
                                 contentDescription = stringResource(
                                     R.string.common_row_options,
                                     album.name,
                                 ),
                             ) { dismiss ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(
-                                                if (savedAlbum) {
-                                                    R.string.common_remove_saved
-                                                } else {
-                                                    R.string.common_save
-                                                },
-                                            ),
-                                        )
-                                    },
-                                    onClick = {
-                                        dismiss()
-                                        onToggleAlbumSaved(album)
-                                    },
-                                )
+                                if (onStartRadio != null && album.id != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(stringResource(R.string.common_start_radio))
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onStartRadio(RadioSeedKind.ALBUM, album.id)
+                                        },
+                                    )
+                                }
+                                if (onToggleAlbumSaved != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    if (savedAlbum) {
+                                                        R.string.common_remove_saved
+                                                    } else {
+                                                        R.string.common_save
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onToggleAlbumSaved(album)
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
                     DetailKind.Artist -> state.artist?.let { detail ->
                         val artist = detail.artist
-                        if (onToggleArtistSaved != null) {
+                        if (onToggleArtistSaved != null || onStartRadio != null) {
                             MoreActionsMenu(
                                 contentDescription = stringResource(
                                     R.string.common_row_options,
                                     artist.name,
                                 ),
                             ) { dismiss ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(
-                                                if (savedArtist) {
-                                                    R.string.common_remove_saved
-                                                } else {
-                                                    R.string.common_save
-                                                },
-                                            ),
-                                        )
-                                    },
-                                    onClick = {
-                                        dismiss()
-                                        onToggleArtistSaved(artist)
-                                    },
-                                )
+                                if (onStartRadio != null && artist.id != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(stringResource(R.string.common_start_radio))
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onStartRadio(RadioSeedKind.ARTIST, artist.id)
+                                        },
+                                    )
+                                }
+                                if (onToggleArtistSaved != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    if (savedArtist) {
+                                                        R.string.common_remove_saved
+                                                    } else {
+                                                        R.string.common_save
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onToggleArtistSaved(artist)
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -151,7 +180,8 @@ fun DetailScreen(
                             onRenamePlaylist != null ||
                             onDeletePlaylist != null ||
                             onTogglePlaylistVisibility != null ||
-                            onSavePlaylist != null
+                            onSavePlaylist != null ||
+                            onStartRadio != null
                         ) {
                             MoreActionsMenu(
                                 contentDescription = stringResource(
@@ -159,6 +189,17 @@ fun DetailScreen(
                                     playlist.name,
                                 ),
                             ) { dismiss ->
+                                if (onStartRadio != null && playlist.id != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(stringResource(R.string.common_start_radio))
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onStartRadio(RadioSeedKind.PLAYLIST, playlist.id)
+                                        },
+                                    )
+                                }
                                 if (playlist.owned && onRenamePlaylist != null) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.playlist_rename)) },
@@ -268,6 +309,7 @@ fun DetailScreen(
                 onToggleTrackSaved = onToggleTrackSaved,
                 onMoveTrack = onMoveTrack,
                 onShowSongDetails = onShowSongDetails,
+                onStartRadio = onStartRadio,
             )
         }
     }
@@ -321,6 +363,7 @@ private fun DetailContent(
     onToggleTrackSaved: ((Track) -> Unit)?,
     onMoveTrack: ((Int, Int) -> Unit)?,
     onShowSongDetails: ((Track) -> Unit)?,
+    onStartRadio: ((RadioSeedKind, String) -> Unit)?,
 ) {
     when (state.kind) {
         DetailKind.Album -> state.album?.let { album ->
@@ -347,6 +390,7 @@ private fun DetailContent(
                         savedTrackIds = savedTrackIds,
                         onToggleTrackSaved = onToggleTrackSaved,
                         onShowSongDetails = onShowSongDetails,
+                        onStartRadio = onStartRadio,
                     )
                 }
                 item { Copyrights(album.copyrights) }
@@ -413,6 +457,7 @@ private fun DetailContent(
                         savedTrackIds = savedTrackIds,
                         onToggleTrackSaved = onToggleTrackSaved,
                         onShowSongDetails = onShowSongDetails,
+                        onStartRadio = onStartRadio,
                     )
                 }
                 state.artistCatalogue?.let { catalogue ->
@@ -459,6 +504,7 @@ private fun DetailContent(
                         onToggleTrackSaved = onToggleTrackSaved,
                         onMoveTrack = onMoveTrack,
                         onShowSongDetails = onShowSongDetails,
+                        onStartRadio = onStartRadio,
                     )
                 }
             }
@@ -505,6 +551,19 @@ private fun DetailContent(
                                 text = stringResource(R.string.common_queue),
                                 modifier = Modifier.padding(start = 8.dp),
                             )
+                        }
+                        val trackId = song.track.id
+                        if (onStartRadio != null && trackId != null && song.track.playable) {
+                            Button(onClick = { onStartRadio(RadioSeedKind.TRACK, trackId) }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Radio,
+                                    contentDescription = null,
+                                )
+                                Text(
+                                    text = stringResource(R.string.common_start_radio),
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -860,6 +919,7 @@ private fun TrackList(
     onToggleTrackSaved: ((Track) -> Unit)? = null,
     onMoveTrack: ((Int, Int) -> Unit)? = null,
     onShowSongDetails: ((Track) -> Unit)? = null,
+    onStartRadio: ((RadioSeedKind, String) -> Unit)? = null,
 ) {
     Column {
         Text(
@@ -905,6 +965,11 @@ private fun TrackList(
                     },
                     onShowDetails = if (onShowSongDetails != null) {
                         { onShowSongDetails(track) }
+                    } else {
+                        null
+                    },
+                    onStartRadio = if (onStartRadio != null && track.id != null) {
+                        { onStartRadio(RadioSeedKind.TRACK, track.id) }
                     } else {
                         null
                     },

@@ -94,6 +94,14 @@ object SonoraCore {
     @JvmStatic
     external fun nativeLyrics(id: String): String
 
+    /** Reads the radio of one song from the selected provider. */
+    @JvmStatic
+    external fun nativeTrackRadio(trackId: String, request: String): String
+
+    /** Reads the radio of one collection from the selected provider. */
+    @JvmStatic
+    external fun nativeCollectionRadio(seed: String, id: String, request: String): String
+
     /** Saves or unsaves one song in the selected provider's library. */
     @JvmStatic
     external fun nativeSetTrackSaved(trackId: String, saved: Boolean): String

@@ -24,16 +24,25 @@ class AndroidOperationsTest {
 
     @Test
     fun `a provider capability does not imply an unimplemented Android operation`() {
-        val session = session(capabilities = listOf(capability("radio")))
+        val session = session(capabilities = listOf(capability("comments")))
 
-        assertFalse(AndroidOperations.supports(session, AndroidOperation.RADIO))
+        assertFalse(AndroidOperations.supports(session, AndroidOperation.COMMENTS))
     }
 
     @Test
     fun `an Android operation also requires every provider capability it names`() {
+        val session = session(capabilities = emptyList())
+
+        assertFalse(AndroidOperations.supports(session, AndroidOperation.RADIO))
+        assertFalse(AndroidOperations.supports(session, AndroidOperation.COLLECTION_RADIO))
+    }
+
+    @Test
+    fun `a provider that can start a radio offers both radio stations`() {
         val session = session(capabilities = listOf(capability("radio")))
 
-        assertFalse(AndroidOperations.supports(session, AndroidOperation.COLLECTION_RADIO))
+        assertTrue(AndroidOperations.supports(session, AndroidOperation.RADIO))
+        assertTrue(AndroidOperations.supports(session, AndroidOperation.COLLECTION_RADIO))
     }
 
     private fun session(capabilities: List<ProviderCapability>): SessionSnapshot = SessionSnapshot(

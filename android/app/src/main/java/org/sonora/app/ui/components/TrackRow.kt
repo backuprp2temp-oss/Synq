@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LowPriority
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlaylistRemove
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -54,6 +55,7 @@ fun TrackRow(
     onMoveUp: (() -> Unit)? = null,
     onMoveDown: (() -> Unit)? = null,
     onShowDetails: (() -> Unit)? = null,
+    onStartRadio: (() -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Row(
@@ -270,6 +272,24 @@ fun TrackRow(
                         onClick = {
                             menuExpanded = false
                             onShowDetails()
+                        },
+                    )
+                }
+                if (onStartRadio != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_start_radio)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Radio,
+                                contentDescription = stringResource(
+                                    R.string.common_start_radio,
+                                ),
+                            )
+                        },
+                        enabled = track.playable && track.id != null,
+                        onClick = {
+                            menuExpanded = false
+                            onStartRadio()
                         },
                     )
                 }

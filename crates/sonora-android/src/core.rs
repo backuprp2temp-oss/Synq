@@ -2,13 +2,14 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use anyhow::{Context as _, Result};
+use music::RadioSeed;
 use tokio::runtime::Runtime;
 
 use crate::dto::{
     AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, GenreDetailDto, GenreDto, HomeDto,
     InitializeDto, LibraryDto, LyricsDto, LyricsHitDto, PlaylistDto, PlaylistOrderRequest,
-    SearchDto, SessionDto, StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto,
-    YouTubeSignInDto,
+    RadioDto, RadioRequest, SearchDto, SessionDto, StreamSourceDto, TrackDetailDto, TrackDto,
+    YouTubeAccountsDto, YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -458,6 +459,20 @@ pub(crate) async fn set_playlist_public(playlist_id: &str, public: bool) -> Resu
         .set_playlist_public(playlist_id, public)
         .await
         .context("cannot change the playlist's visibility")
+}
+
+/// Reads the radio of one song from the selected provider.
+pub(crate) async fn track_radio(track_id: &str, request: &RadioRequest) -> Result<RadioDto> {
+    crate::radio::track_radio(track_id, request).await
+}
+
+/// Reads the radio of one collection from the selected provider.
+pub(crate) async fn collection_radio(
+    seed: RadioSeed,
+    id: &str,
+    request: &RadioRequest,
+) -> Result<RadioDto> {
+    crate::radio::collection_radio(seed, id, request).await
 }
 
 /// Reads the songs the listener played recently.

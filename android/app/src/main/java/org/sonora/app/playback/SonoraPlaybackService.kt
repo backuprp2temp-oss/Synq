@@ -35,6 +35,9 @@ import kotlinx.coroutines.launch
 import org.sonora.app.MainActivity
 import org.sonora.app.R
 import org.sonora.app.SonoraApplication
+import org.sonora.app.core.model.RadioRequest
+import org.sonora.app.core.model.StreamSource
+import org.sonora.app.core.model.Track
 
 /** Hosts the foreground Media3 player and its lock-screen media session. */
 @UnstableApi
@@ -47,6 +50,9 @@ class SonoraPlaybackService : MediaSessionService() {
     private val sleepTimer = SleepTimerController { SystemClock.elapsedRealtime() }
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val completedOperations = PlaybackOperationLedger()
+    private var station: PlaybackStation? = null
+    private var stationLookahead = 0
+    private var toppingUp = false
     private val coreClient
         get() = (application as SonoraApplication).coreClient
 
@@ -202,6 +208,7 @@ class SonoraPlaybackService : MediaSessionService() {
                 PlaybackSessionCommands.ACTION_QUEUE_CLEAR -> clearQueue(args)
                 PlaybackSessionCommands.ACTION_QUEUE_SNAPSHOT -> snapshotQueue()
                 PlaybackSessionCommands.ACTION_QUEUE_PLAY -> playQueue(args)
+                PlaybackSessionCommands.ACTION_QUEUE_START_STATION -> startStation(args)
                 else -> Futures.immediateFuture(
                     SessionResult(SessionError.ERROR_NOT_SUPPORTED),
                 )
@@ -216,6 +223,7 @@ class SonoraPlaybackService : MediaSessionService() {
             if (PlaybackTrackBoundary.isTrackEnd(reason) && sleepTimer.trackEnded()) {
                 pauseForSleepTimer()
             }
+            maybeTopUpStation()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -252,6 +260,7 @@ class SonoraPlaybackService : MediaSessionService() {
             ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
         return mutateQueue(args) { writer, owner ->
             writer.replace(owner, track, source)
+            forgetStation()
             startPlayback()
         }
     }
@@ -296,7 +305,14 @@ class SonoraPlaybackService : MediaSessionService() {
     private fun clearQueue(args: Bundle): ListenableFuture<SessionResult> =
         mutateQueue(args) { writer, owner ->
             writer.clear(owner)
+            forgetStation()
         }
+
+    /** Stops following a radio station, so the queue is no longer topped up. */
+    private fun forgetStation() {
+        station = null
+        stationLookahead = 0
+    }
 
     private fun playQueue(args: Bundle): ListenableFuture<SessionResult> {
         val occurrenceId = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID)
@@ -306,6 +322,109 @@ class SonoraPlaybackService : MediaSessionService() {
                 throw IllegalArgumentException("The queue occurrence does not exist")
             }
             startPlayback()
+        }
+    }
+
+    /**
+     * Replaces the queue with the songs of a radio station and follows it from then on.
+     *
+     * The station is remembered beside the queue, so the next stretch can be asked for when
+     * the queue runs low. A queue the listener starts any other way is not a station.
+     */
+    private fun startStation(args: Bundle): ListenableFuture<SessionResult> {
+        val items = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_STATION_ITEMS)
+            ?.let(PlaybackQueueCodec::decodeStationItems)
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        val station = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_STATION)
+            ?.let(PlaybackQueueCodec::decodeStation)
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        if (items.isEmpty()) {
+            return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        }
+        val entries = items.map { item ->
+            item.track to PlaybackQueueCodec.sourceFrom(item.source)
+        }
+        return mutateQueue(args) { writer, owner ->
+            writer.replaceAll(owner, entries)
+            // A station with nowhere to go on from has ended, so the queue is left to play out.
+            this.station = station.takeIf { it.continuation != null }
+            stationLookahead = station.lookahead
+            startPlayback()
+            maybeTopUpStation()
+        }
+    }
+
+    /** Asks for the next stretch of the station when the queue has nearly run out. */
+    private fun maybeTopUpStation() {
+        val active = station ?: return
+        if (toppingUp) return
+        val writer = queueWriter ?: return
+        if (writer.upcomingCount() >= stationLookahead) return
+        toppingUp = true
+        serviceScope.launch {
+            try {
+                topUpStation(active)
+            } catch (error: Exception) {
+                Log.w("playback", "Cannot fetch the next stretch of the radio station", error)
+            } finally {
+                toppingUp = false
+            }
+        }
+    }
+
+    /** Fetches the next stretch of the station and appends it to the queue. */
+    private suspend fun topUpStation(active: PlaybackStation) {
+        val writer = queueWriter ?: return
+        val request = RadioRequest(
+            continuation = active.continuation,
+            dry = active.dry,
+            heard = writer.heardTrackIds().toList(),
+        )
+        val next = when (active.seed) {
+            RadioSeedKind.TRACK -> coreClient.trackRadio(active.id, request)
+            else -> coreClient.collectionRadio(
+                active.seed.wireName,
+                active.id,
+                request,
+            )
+        }
+        stationLookahead = next.lookahead
+        val owner = coreClient.withCurrentSession { session ->
+            session?.let { active -> PlaybackQueueOwner(active.scope, active.sessionEpoch) }
+        } ?: return
+        val entries = resolveStationEntries(next.tracks)
+        if (entries.isEmpty()) {
+            station = null
+            return
+        }
+        // The listener may have started another station while this stretch was on its way.
+        if (station != active) return
+        if (runCatching { writer.append(owner, entries) }.isFailure) {
+            // The queue no longer belongs to this session, so the station cannot go on.
+            station = null
+            return
+        }
+        // A station with nowhere to go on from has ended, so the queue is left to play out.
+        station = next.next?.let { continuation ->
+            active.copy(continuation = continuation, dry = next.dry)
+        }
+        publishSessionState()
+    }
+
+    /** Resolves the playable source of every song in one stretch of a station. */
+    private suspend fun resolveStationEntries(
+        tracks: List<Track>,
+    ): List<Pair<Track, StreamSource>> {
+        PoTokenHelper.start(this)
+        try {
+            return tracks.take(MAX_STATION_TRACKS).mapNotNull { track ->
+                val id = track.id ?: return@mapNotNull null
+                val source = runCatching { coreClient.streamSource(id) }.getOrNull()
+                    ?: return@mapNotNull null
+                track to source
+            }
+        } finally {
+            PoTokenHelper.stop()
         }
     }
 
@@ -376,6 +495,7 @@ class SonoraPlaybackService : MediaSessionService() {
         val writer = queueWriter ?: return
         if (writer.snapshot().owner == owner) return
         completedOperations.clear()
+        forgetStation()
         try {
             writer.reset(owner)
         } catch (error: Exception) {

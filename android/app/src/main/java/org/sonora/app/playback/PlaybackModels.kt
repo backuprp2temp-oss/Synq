@@ -1,8 +1,10 @@
 package org.sonora.app.playback
 
 import androidx.media3.common.Player
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.sonora.app.core.model.ProviderScope
+import org.sonora.app.core.model.RadioContinuation
 import org.sonora.app.core.model.Track
 
 /** A track and its stable occurrence id in the Media3 timeline. */
@@ -93,11 +95,59 @@ object PlaybackTrackBoundary {
             reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
 }
 
+/** How many songs of one stretch of a radio station are queued at a time. */
+internal const val MAX_STATION_TRACKS = 20
+
 /** The direction of an accessible queue reorder action. */
 enum class QueueMoveDirection {
     UP,
     DOWN,
 }
+
+/** What a radio station was started from. */
+@Serializable
+enum class RadioSeedKind {
+    /** The station grew from one song. */
+    @SerialName("track")
+    TRACK,
+
+    /** The station grew from one release. */
+    @SerialName("album")
+    ALBUM,
+
+    /** The station grew from one playlist. */
+    @SerialName("playlist")
+    PLAYLIST,
+
+    /** The station grew from one artist. */
+    @SerialName("artist")
+    ARTIST,
+    ;
+
+    /** The seed name the native bridge knows this kind by. */
+    val wireName: String
+        get() = when (this) {
+            TRACK -> "track"
+            ALBUM -> "album"
+            PLAYLIST -> "playlist"
+            ARTIST -> "artist"
+        }
+}
+
+/** The radio station the playback queue is following. */
+@Serializable
+internal data class PlaybackStation(
+    /** What the station grew from. */
+    val seed: RadioSeedKind,
+    /** The provider id of the song or collection the station grew from. */
+    val id: String,
+    /** Where the station goes on from. */
+    val continuation: RadioContinuation? = null,
+    /** How few songs may be left before the next stretch of the station is asked for. */
+    val lookahead: Int = 0,
+    /** How many stretches in a row have come back without a song the queue has not heard. */
+    val dry: Int = 0,
+)
 
 /** The supported queue insertion positions. */
 internal enum class QueuePlacement {

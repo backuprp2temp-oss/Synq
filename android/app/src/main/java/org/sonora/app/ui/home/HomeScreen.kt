@@ -55,6 +55,7 @@ fun HomeScreen(
     onToggleTrackSaved: ((Track) -> Unit)? = null,
     onAddTrackToPlaylist: ((Track) -> Unit)? = null,
     onShowSongDetails: ((Track) -> Unit)? = null,
+    onStartRadio: ((Track) -> Unit)? = null,
 ) {
     when {
         state.loading && state.feed == null -> LoadingState(modifier)
@@ -76,6 +77,7 @@ fun HomeScreen(
             onToggleTrackSaved = onToggleTrackSaved,
             onAddTrackToPlaylist = onAddTrackToPlaylist,
             onShowSongDetails = onShowSongDetails,
+            onStartRadio = onStartRadio,
             modifier = modifier,
         )
     }
@@ -95,6 +97,7 @@ private fun HomeFeedContent(
     onToggleTrackSaved: ((Track) -> Unit)?,
     onAddTrackToPlaylist: ((Track) -> Unit)?,
     onShowSongDetails: ((Track) -> Unit)?,
+    onStartRadio: ((Track) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val hasContent = feed.quickPicks.isNotEmpty() ||
@@ -194,6 +197,9 @@ private fun HomeFeedContent(
                                     { action(track) }
                                 },
                                 onShowDetails = onShowSongDetails?.let { action ->
+                                    { action(track) }
+                                },
+                                onStartRadio = onStartRadio?.let { action ->
                                     { action(track) }
                                 },
                             )

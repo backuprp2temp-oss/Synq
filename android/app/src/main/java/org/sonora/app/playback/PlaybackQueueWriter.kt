@@ -207,6 +207,17 @@ internal class PlaybackQueueStore(
         item.occurrenceId == occurrenceId
     }
 
+    /** Returns how many tracks are queued after the current one. */
+    fun upcomingCount(): Int {
+        val index = currentIndex()
+        return if (index < 0) items.size else items.size - index - 1
+    }
+
+    /** Returns the provider ids of the songs the queue already holds. */
+    fun heardTrackIds(): Set<String> = items.mapNotNullTo(mutableSetOf()) { item ->
+        item.track.id
+    }
+
     /** Returns the track currently selected in the semantic queue. */
     fun currentTrack(): Track? = items.firstOrNull { item ->
         item.occurrenceId == currentOccurrenceId
@@ -235,6 +246,35 @@ internal class PlaybackQueueStore(
         install(
             items = listOf(item),
             currentOccurrenceId = item.occurrenceId,
+            owner = expectedOwner,
+            revision = revision + 1L,
+        )
+    }
+
+    /** Replaces the whole semantic queue with the songs of a radio station. */
+    fun replaceAll(expectedOwner: PlaybackQueueOwner, items: List<PlaybackQueueItem>) {
+        require(owner == null || owner == expectedOwner) {
+            "The playback queue belongs to another provider session"
+        }
+        install(
+            items = items,
+            currentOccurrenceId = items.firstOrNull()?.occurrenceId,
+            owner = expectedOwner,
+            revision = revision + 1L,
+        )
+    }
+
+    /** Appends several occurrences to the end of the semantic queue. */
+    fun append(expectedOwner: PlaybackQueueOwner, newItems: List<PlaybackQueueItem>) {
+        require(owner == null || owner == expectedOwner) {
+            "The playback queue belongs to another provider session"
+        }
+        require(newItems.isNotEmpty()) { "Cannot append an empty set of queue items" }
+        val next = items.toMutableList()
+        next.addAll(newItems)
+        install(
+            items = next,
+            currentOccurrenceId = currentOccurrenceId ?: newItems.first().occurrenceId,
             owner = expectedOwner,
             revision = revision + 1L,
         )
@@ -450,6 +490,50 @@ internal class PlaybackQueueWriter(
         )
     }
 
+    /** Replaces the whole queue with the songs of a radio station. */
+    fun replaceAll(
+        expectedOwner: PlaybackQueueOwner,
+        entries: List<Pair<Track, StreamSource>>,
+    ): List<PlaybackQueueItem> {
+        require(entries.isNotEmpty()) { "Cannot replace the queue with an empty radio station" }
+        val items = entries.map { (track, source) -> store.newItem(expectedOwner, track, source) }
+        mutate(
+            semantic = {
+                store.replaceAll(expectedOwner, items)
+                items
+            },
+            projection = { projected ->
+                timeline.replaceAll(
+                    items = projected,
+                    currentOccurrenceId = projected.firstOrNull()?.occurrenceId,
+                    positionMillis = 0L,
+                    playWhenReady = false,
+                )
+            },
+        )
+        return items
+    }
+
+    /** Appends several tracks to the end of the queue. */
+    fun append(
+        expectedOwner: PlaybackQueueOwner,
+        entries: List<Pair<Track, StreamSource>>,
+    ): List<PlaybackQueueItem> {
+        require(entries.isNotEmpty()) { "Cannot append an empty set of queue items" }
+        val newItems = entries.map { (track, source) -> store.newItem(expectedOwner, track, source) }
+        mutate(
+            semantic = {
+                store.append(expectedOwner, newItems)
+                newItems
+            },
+            projection = { projected ->
+                val start = store.items().size - projected.size
+                projected.forEachIndexed { index, item -> timeline.insert(start + index, item) }
+            },
+        )
+        return newItems
+    }
+
     /** Removes one upcoming occurrence and its live source. */
     fun remove(expectedOwner: PlaybackQueueOwner, index: Int): Boolean {
         val occurrenceId = store.items().getOrNull(index)?.occurrenceId ?: return false
@@ -602,6 +686,12 @@ internal class PlaybackQueueWriter(
 
     /** Returns the track currently selected by the semantic queue. */
     fun currentTrack(): Track? = store.currentTrack()
+
+    /** Returns how many tracks are queued after the current one. */
+    fun upcomingCount(): Int = store.upcomingCount()
+
+    /** Returns the provider ids of the songs the queue already holds. */
+    fun heardTrackIds(): Set<String> = store.heardTrackIds()
 
     private fun <T> mutate(
         semantic: () -> T,

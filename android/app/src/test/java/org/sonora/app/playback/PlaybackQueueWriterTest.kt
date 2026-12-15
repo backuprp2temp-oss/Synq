@@ -417,6 +417,95 @@ class PlaybackQueueWriterTest {
         }
     }
 
+    @Test
+    fun `a radio station replaces the queue with its own songs`() {
+        val fixture = fixture()
+        fixture.writer.replace(fixture.owner, track("track-1"), source("source-1"))
+
+        val items = fixture.writer.replaceAll(
+            fixture.owner,
+            listOf(
+                track("track-2") to source("source-2"),
+                track("track-3") to source("source-3"),
+            ),
+        )
+
+        val queue = fixture.writer.snapshot().entries
+        assertEquals(listOf("track-2", "track-3"), queue.map { entry -> entry.track.id })
+        assertEquals(items.first().occurrenceId, fixture.writer.snapshot().currentOccurrenceId)
+        assertEquals(setOf("source-2", "source-3"), fixture.registry.sourceIds)
+    }
+
+    @Test
+    fun `the next stretch of a radio station is appended behind the songs already queued`() {
+        val fixture = fixture()
+
+        fixture.writer.replaceAll(
+            fixture.owner,
+            listOf(track("track-1") to source("source-1")),
+        )
+        fixture.writer.append(
+            fixture.owner,
+            listOf(
+                track("track-2") to source("source-2"),
+                track("track-3") to source("source-3"),
+            ),
+        )
+
+        val queue = fixture.writer.snapshot().entries
+        assertEquals(listOf("track-1", "track-2", "track-3"), queue.map { entry -> entry.track.id })
+        assertEquals(
+            listOf("occurrence-1", "occurrence-2", "occurrence-3"),
+            fixture.timeline.occurrenceIds,
+        )
+    }
+
+    @Test
+    fun `an empty stretch of a radio station cannot be appended`() {
+        val fixture = fixture()
+        fixture.writer.replace(fixture.owner, track("track-1"), source("source-1"))
+
+        val result = runCatching { fixture.writer.append(fixture.owner, emptyList()) }
+
+        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(1, fixture.writer.snapshot().entries.size)
+    }
+
+    @Test
+    fun `the queue tells what it has already heard`() {
+        val fixture = fixture()
+        fixture.writer.replaceAll(
+            fixture.owner,
+            listOf(
+                track("track-1") to source("source-1"),
+                track("track-2") to source("source-2"),
+            ),
+        )
+
+        assertEquals(setOf("track-1", "track-2"), fixture.writer.heardTrackIds())
+
+        fixture.writer.remove(fixture.owner, 1)
+
+        assertEquals(setOf("track-1"), fixture.writer.heardTrackIds())
+    }
+
+    @Test
+    fun `a radio station cannot be queued under another provider session`() {
+        val fixture = fixture()
+        fixture.writer.replace(fixture.owner, track("track-1"), source("source-1"))
+        val otherOwner = fixture.owner.copy(epoch = fixture.owner.epoch + 1L)
+
+        val result = runCatching {
+            fixture.writer.append(
+                otherOwner,
+                listOf(track("track-2") to source("source-2").copy(sessionEpoch = otherOwner.epoch)),
+            )
+        }
+
+        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(1, fixture.writer.snapshot().entries.size)
+    }
+
     private fun fixture(): Fixture {
         val registry = FakeSourceRegistry()
         val timeline = FakeTimeline()

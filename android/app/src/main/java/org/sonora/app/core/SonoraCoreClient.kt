@@ -34,6 +34,8 @@ import org.sonora.app.core.model.LyricsSheet
 import org.sonora.app.core.model.MusicGenre
 import org.sonora.app.core.model.PlaylistDetail
 import org.sonora.app.core.model.PlaylistOrderRequest
+import org.sonora.app.core.model.RadioRequest
+import org.sonora.app.core.model.RadioStation
 import org.sonora.app.core.model.SearchResults
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamSource
@@ -736,6 +738,39 @@ class SonoraCoreClient(
         serializer = LyricsSheet.serializer(),
         fallback = null,
     )
+
+    /** Loads the radio of one song, from its start or from the continuation it gave. */
+    suspend fun trackRadio(
+        trackId: String,
+        request: RadioRequest = RadioRequest(),
+    ): RadioStation {
+        val body = CoreJson.requestJson.encodeToString(
+            RadioRequest.serializer(),
+            request,
+        )
+        return call(
+            nativeCall = { SonoraCore.nativeTrackRadio(trackId, body) },
+            serializer = RadioStation.serializer(),
+            fallback = null,
+        )
+    }
+
+    /** Loads the radio of one collection, from its start or from the continuation it gave. */
+    suspend fun collectionRadio(
+        seed: String,
+        id: String,
+        request: RadioRequest = RadioRequest(),
+    ): RadioStation {
+        val body = CoreJson.requestJson.encodeToString(
+            RadioRequest.serializer(),
+            request,
+        )
+        return call(
+            nativeCall = { SonoraCore.nativeCollectionRadio(seed, id, body) },
+            serializer = RadioStation.serializer(),
+            fallback = null,
+        )
+    }
 
     /** Saves or unsaves one song in the provider's library. */
     suspend fun setTrackSaved(trackId: String, saved: Boolean) = mutate {
