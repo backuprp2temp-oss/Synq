@@ -107,11 +107,16 @@ jobs:
 
       - name: API 26 instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Some hosted runners expose no hardware accelerator. The emulator refuses
+          # to start without one unless it is told to use software emulation.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 26
           target: default
           arch: x86_64
           disable-animations: true
+          emulator-boot-timeout: 1800
           script: bash android/gradlew --project-dir android connectedDebugAndroidTest --no-daemon --stacktrace
 
       - name: inspect APK
