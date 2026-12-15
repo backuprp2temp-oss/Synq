@@ -223,6 +223,10 @@ The release job publishes `sonora-android-<version>-debug.apk` together with a
 that holds both files. The APK is debug-signed and is a testing artifact, not a
 store release.
 
+Hosted runners without a hardware accelerator boot the API 26 emulator in
+software emulation, which is why the workflow sets `ANDROID_I_WANT_MY_TCG` and
+allows the emulator half an hour to start.
+
 ## Host checks
 
 Run the local checks with:

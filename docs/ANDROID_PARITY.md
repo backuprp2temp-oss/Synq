@@ -584,7 +584,9 @@ sign-out paths work on Android, not merely when its catalogue opens.
   both Android ABI builds, API 26 instrumentation, APK inspection, and artifact
   upload;
 - the `android-v*` tag path publishes a debug-signed prerelease with the APK
-  and its SHA-256 sidecar; `android-v0.2.0` is the first parity prerelease;
+  and its SHA-256 sidecar; `android-v0.2.0` is the first parity prerelease,
+  published from commit `63432dd2` with the APK digest
+  `d9447caab5f64e5e7614162696b18cdafc496df1e5a963a3c91d41a9e2d496b7`;
 - add an unsigned release build, signing instructions, and a reproducible
   Android App Bundle;
 - add crash reporting that is off by default and privacy-conscious;
