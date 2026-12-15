@@ -41,17 +41,16 @@ const SEPARATOR: &str = " • ";
 /// only once all four are in does the rest come, in one message at the end, so the page
 /// settles quickly and then fills below the fold rather than reshuffling lot by lot.
 ///
-/// "From your library" is among the last shelves YouTube sends, yet it opens the page, so
-/// the first lot carries a stand-in built from the library's own playlists, fetched beside
-/// the first page; YouTube's shelf takes its place when it comes.
+/// "From your library" is among the last shelves YouTube sends, yet it opens the page. A
+/// signed-in session fetches its own playlists after the first lot and adds the stand-in then;
+/// a guest session skips that work because it has no library to stand in for.
 pub(crate) fn home(api: Arc<YtMusic>, account: String) -> Feed {
     let (sink, feed) = tokio::sync::mpsc::channel(PAGES);
     tokio::spawn(async move {
-        let (first, playlists) = tokio::join!(
-            api.execute("browse", Client::Music, json!({ "browseId": HOME })),
-            api.library_playlists(),
-        );
-        let mut answer = match first {
+        let mut answer = match api
+            .execute("browse", Client::Music, json!({ "browseId": HOME }))
+            .await
+        {
             Ok(answer) => answer,
             Err(error) => {
                 sink.send(Err(error)).await.ok();
@@ -59,14 +58,21 @@ pub(crate) fn home(api: Arc<YtMusic>, account: String) -> Feed {
             }
         };
         let mut whole = HomeFeed::default();
-        match playlists {
-            Ok(playlists) => whole.sections.extend(stand_in(playlists, &account)),
-            Err(error) => log::warn!("youtube: cannot list the library playlists: {error:#}"),
-        }
         gather(&answer, &mut whole);
         let mut opening = !opened(&whole);
         if sink.send(Ok(arranged(&whole, opening))).await.is_err() {
             return;
+        }
+        if !account.is_empty() {
+            match api.library_playlists().await {
+                Ok(playlists) => {
+                    whole.sections.extend(stand_in(playlists, &account));
+                    if sink.send(Ok(arranged(&whole, opening))).await.is_err() {
+                        return;
+                    }
+                }
+                Err(error) => log::warn!("youtube: cannot list the library playlists: {error:#}"),
+            }
         }
         for page in 2..=PAGES {
             let Some(token) = continuation(&answer).map(str::to_owned) else {

@@ -1,18 +1,87 @@
 use std::collections::BTreeMap;
 
-use music::{Album, Artist, GenreItem, HomeFeed, ItemId, Playlist, ReleaseType, Track};
+use music::{
+    Album, Artist, CapabilityDescriptor, GenreItem, HomeFeed, ItemId, Playlist, ReleaseType, Track,
+};
 use serde::Serialize;
 
 /// The value returned after the native client has been initialized.
 #[derive(Debug, Serialize)]
 pub(crate) struct InitializeDto {
     pub ready: bool,
+    pub session: Option<SessionDto>,
 }
 
-/// The tracks found by a search.
+/// The provider and account that own the active session's provider-native ids.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ProviderScopeDto {
+    pub provider: String,
+    pub account: String,
+    pub profile: String,
+}
+
+/// The listener profile reported by the active provider.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ProfileDto {
+    pub id: String,
+    pub display_name: String,
+    pub avatar: Option<String>,
+}
+
+/// The provider session currently selected in the native runtime.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SessionDto {
+    pub scope: ProviderScopeDto,
+    pub profile: ProfileDto,
+    pub authenticated: bool,
+    pub shape: String,
+    #[serde(flatten)]
+    pub capabilities: CapabilityDescriptor,
+}
+
+/// One YouTube profile available in a browser cookie session.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct YouTubeAccountDto {
+    pub id: String,
+    pub name: String,
+    pub detail: Option<String>,
+    pub authuser: usize,
+    pub page_id: Option<String>,
+}
+
+impl From<&youtube::YouTubeAccount> for YouTubeAccountDto {
+    fn from(account: &youtube::YouTubeAccount) -> Self {
+        let choice = account.choice();
+        Self {
+            id: choice.id,
+            name: choice.name,
+            detail: choice.detail,
+            authuser: account.index,
+            page_id: account.page_id().map(str::to_owned),
+        }
+    }
+}
+
+/// The YouTube profiles available in one browser cookie session.
+#[derive(Debug, Serialize)]
+pub(crate) struct YouTubeAccountsDto {
+    pub accounts: Vec<YouTubeAccountDto>,
+}
+
+/// The signed-in YouTube session and the profile selected for it.
+#[derive(Debug, Serialize)]
+pub(crate) struct YouTubeSignInDto {
+    pub session: SessionDto,
+    pub account: YouTubeAccountDto,
+}
+
+/// Every kind of result found by a search.
 #[derive(Debug, Serialize)]
 pub(crate) struct SearchDto {
     pub tracks: Vec<TrackDto>,
+    pub albums: Vec<AlbumSummaryDto>,
+    pub artists: Vec<ArtistSummaryDto>,
+    pub playlists: Vec<PlaylistSummaryDto>,
 }
 
 /// The guest session's home page.
@@ -28,6 +97,33 @@ pub(crate) struct HomeDto {
 pub(crate) struct PlaylistDto {
     pub playlist: PlaylistSummaryDto,
     pub tracks: Vec<TrackDto>,
+}
+
+/// The selected provider's saved library.
+#[derive(Debug, Serialize)]
+pub(crate) struct LibraryDto {
+    pub tracks: Vec<TrackDto>,
+    pub albums: Vec<AlbumSummaryDto>,
+    pub artists: Vec<ArtistSummaryDto>,
+    pub playlists: Vec<PlaylistSummaryDto>,
+}
+
+/// One browse category.
+#[derive(Debug, Serialize)]
+pub(crate) struct GenreDto {
+    pub id: String,
+    pub name: String,
+    pub cover: Option<String>,
+}
+
+/// A browse category and the shelves it holds.
+#[derive(Debug, Serialize)]
+pub(crate) struct GenreDetailDto {
+    pub id: String,
+    pub name: String,
+    pub cover: Option<String>,
+    pub featured: Vec<HomeItemDto>,
+    pub sections: Vec<HomeSectionDto>,
 }
 
 /// An album and its tracks.
@@ -49,15 +145,27 @@ pub(crate) struct ArtistDto {
     pub albums: Vec<AlbumSummaryDto>,
 }
 
-/// A playable audio stream for a media player.
+/// A playable source for the Android media player.
+///
+/// The tag lets the Android side select a source adapter without adding
+/// provider-specific fields to the bridge. The source id is an opaque live
+/// handle; Android binds it to its local session epoch after validation.
+/// Signed URLs and headers never become durable identifiers.
 #[derive(Debug, Serialize)]
-pub(crate) struct StreamSourceDto {
-    pub url: String,
-    pub headers: BTreeMap<String, String>,
-    pub duration_ms: Option<u64>,
-    pub mime_type: Option<String>,
-    pub codec: String,
-    pub bitrate: u32,
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub(crate) enum StreamSourceDto {
+    /// A direct HTTP media resource.
+    Http {
+        scope: ProviderScopeDto,
+        source_id: String,
+        track_id: String,
+        url: String,
+        headers: BTreeMap<String, String>,
+        duration_ms: Option<u64>,
+        mime_type: Option<String>,
+        codec: String,
+        bitrate: u32,
+    },
 }
 
 /// A song as the Android app sees it.
@@ -224,7 +332,7 @@ impl PlaylistSummaryDto {
 
 impl ArtistSummaryDto {
     /// Converts an artist saved by the guest session.
-    fn from_saved(artist: &music::SavedArtist) -> Self {
+    pub(crate) fn from_saved(artist: &music::SavedArtist) -> Self {
         Self {
             id: item_id(&artist.id),
             title: artist.name.clone(),
@@ -235,7 +343,7 @@ impl ArtistSummaryDto {
 
 impl HomeItemDto {
     /// Converts one mixed item from a home shelf.
-    fn from_item(item: &GenreItem) -> Self {
+    pub(crate) fn from_item(item: &GenreItem) -> Self {
         match item {
             GenreItem::Playlist(playlist) => Self::Playlist {
                 playlist: PlaylistSummaryDto::from_playlist(playlist),
@@ -284,6 +392,41 @@ impl HomeDto {
     }
 }
 
+impl GenreDto {
+    /// Converts one browse category.
+    pub(crate) fn from_genre(genre: &music::Genre) -> Self {
+        Self {
+            id: item_id(&genre.id),
+            name: genre.name.clone(),
+            cover: genre.cover.clone(),
+        }
+    }
+}
+
+impl GenreDetailDto {
+    /// Converts one browse category page while keeping the id that named it.
+    pub(crate) fn from_genre(id: String, detail: &music::GenreDetail) -> Self {
+        Self {
+            id,
+            name: detail.name.clone(),
+            cover: detail.cover(),
+            featured: detail
+                .featured
+                .iter()
+                .map(|featured| HomeItemDto::from_item(&featured.item))
+                .collect(),
+            sections: detail
+                .sections
+                .iter()
+                .map(|section| HomeSectionDto {
+                    title: section.title.clone(),
+                    items: section.items.iter().map(HomeItemDto::from_item).collect(),
+                })
+                .collect(),
+        }
+    }
+}
+
 impl ArtistDto {
     /// Converts an artist page, keeping the id that named it.
     pub(crate) fn from_artist(id: String, artist: &Artist) -> Self {
@@ -299,20 +442,6 @@ impl ArtistDto {
                 .iter()
                 .map(AlbumSummaryDto::from_album)
                 .collect(),
-        }
-    }
-}
-
-impl From<&youtube::StreamSource> for StreamSourceDto {
-    /// Converts a YouTube stream into the media player's stable fields.
-    fn from(source: &youtube::StreamSource) -> Self {
-        Self {
-            url: source.url.clone(),
-            headers: source.headers.clone(),
-            duration_ms: source.duration_ms,
-            mime_type: source.mime_type.clone(),
-            codec: source.codec.clone(),
-            bitrate: source.bitrate,
         }
     }
 }

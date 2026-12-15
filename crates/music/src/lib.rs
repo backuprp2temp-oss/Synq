@@ -5,11 +5,13 @@
 
 pub mod ai_lists;
 pub mod calendar;
+#[cfg(feature = "desktop")]
 pub mod cenc;
 pub mod challenge;
 pub mod connect;
 pub mod cover;
 pub mod credentials;
+#[cfg(feature = "desktop")]
 pub mod drm;
 pub mod escape;
 pub mod features;
@@ -30,10 +32,13 @@ pub use item_id::ItemId;
 mod track_id;
 pub use track_id::TrackId;
 pub mod trouble;
+#[cfg(feature = "desktop")]
 pub mod vault;
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+#[cfg(feature = "desktop")]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
@@ -42,7 +47,10 @@ use async_trait::async_trait;
 use jiff::fmt::temporal::DateTimeParser;
 
 pub use calendar::ReleaseDate;
-pub use features::{Feature, Features};
+pub use features::{
+    CAPABILITY_VERSION, Capability, CapabilityDescriptor, CapabilityKey, CapabilityValue, Feature,
+    Features,
+};
 pub use models::SearchPart;
 pub use models::{
     Album, AlbumCatalogue, AlbumDetail, Arrival, Artist, ArtistCatalogue, ArtistProfile, ArtistRef,
@@ -60,9 +68,13 @@ pub use smart::{
     Condition, FieldKind, Operand, OperandShape, Operator, Problem, Rule, RuleGroup, RuleProblem,
     RuleVocabulary, SmartPlaylist, SmartPlaylistUpdate, SmartRules, field_kind, parse_number,
 };
+#[cfg(feature = "desktop")]
 pub use sound::audio::Meter;
+#[cfg(feature = "desktop")]
 pub use sound::equalizer::{self, Equalizer};
+#[cfg(feature = "desktop")]
 pub use sound::output::{self, Server as SoundServer, missing_bridge};
+#[cfg(feature = "desktop")]
 pub use sound::spectrum::{Analyzer, Level, Listening, Spectrum, Watch};
 
 pub const LOCAL_TRACK_PREFIX: &str = "local:";
@@ -639,6 +651,7 @@ pub trait LyricsProvider: Send + Sync {
 
 /// What an engine is started with. `equalizer` is shared rather than copied: the engine keeps
 /// reading it, so a change reaches the output without a restart.
+#[cfg(feature = "desktop")]
 #[derive(Clone, Debug)]
 pub struct PlaybackConfig {
     pub tuning: Tuning,
@@ -655,6 +668,7 @@ pub struct PlaybackConfig {
 }
 
 /// The settings a running player can take without being rebuilt, through [`Player::retune`].
+#[cfg(feature = "desktop")]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Tuning {
     pub normalisation: bool,
@@ -766,6 +780,7 @@ pub enum Encoding {
 
 /// What an engine knows about one track, reported as `PlaybackEvent::Signal` as it starts
 /// decoding it.
+#[cfg(feature = "desktop")]
 #[derive(Clone, Debug, PartialEq)]
 pub struct TrackSignal {
     /// How the provider encodes it, when it says.
@@ -780,6 +795,7 @@ pub struct TrackSignal {
 }
 
 /// What loudness normalisation does to a track.
+#[cfg(feature = "desktop")]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Normalisation {
     Off,
@@ -838,6 +854,7 @@ impl Codec {
 
 /// What an engine reports back. `Playing` and `Seeked` mean audio from `at` is reaching the
 /// output, not that a decoder is ready, so whatever follows the sound can start on them.
+#[cfg(feature = "desktop")]
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlaybackEvent {
     Loading {
@@ -925,6 +942,7 @@ pub enum PlaybackEvent {
     },
 }
 
+#[cfg(feature = "desktop")]
 impl PlaybackEvent {
     pub fn id(&self) -> Option<&TrackId> {
         match self {
@@ -948,6 +966,7 @@ impl PlaybackEvent {
 
 /// Transport control of one engine. Every call is fire-and-forget: the outcome arrives as a
 /// `PlaybackEvent`, never as a return value.
+#[cfg(feature = "desktop")]
 pub trait Player: Send + Sync {
     /// Fetches a track and plays it from `at`. A `seamless` load is a queue segue: a gapless
     /// engine keeps what it has queued so the join has no gap, any other load drops it.
@@ -1046,6 +1065,7 @@ pub trait Player: Send + Sync {
     }
 }
 
+#[cfg(feature = "desktop")]
 #[async_trait]
 pub trait PlaybackEvents: Send {
     async fn next(&mut self) -> Option<PlaybackEvent>;
@@ -1053,9 +1073,11 @@ pub trait PlaybackEvents: Send {
 
 /// How far a download has got, from 0 to 1, shared between the player that fetches it and the
 /// app that shows it. It reads `None` until the player can tell.
+#[cfg(feature = "desktop")]
 #[derive(Clone, Debug)]
 pub struct Fraction(Arc<std::sync::atomic::AtomicU32>);
 
+#[cfg(feature = "desktop")]
 impl Default for Fraction {
     fn default() -> Self {
         Self(Arc::new(std::sync::atomic::AtomicU32::new(
@@ -1064,6 +1086,7 @@ impl Default for Fraction {
     }
 }
 
+#[cfg(feature = "desktop")]
 impl Fraction {
     pub fn get(&self) -> Option<f32> {
         let value = f32::from_bits(self.0.load(std::sync::atomic::Ordering::Relaxed));
@@ -1081,6 +1104,7 @@ impl Fraction {
 /// Builds a provider's player from the app's playback settings. The app builds a fresh one when
 /// the session changes, when the output device changes, and when a setting reaches a player that
 /// cannot take it while running.
+#[cfg(feature = "desktop")]
 pub trait PlaybackFactory: Send + Sync {
     fn start(&self, config: PlaybackConfig) -> (Box<dyn Player>, Box<dyn PlaybackEvents>);
 
@@ -1142,6 +1166,7 @@ pub enum Catalog {
     Editable,
 }
 
+#[cfg(feature = "desktop")]
 pub struct ProviderSession {
     pub profile: UserProfile,
     pub api: Arc<dyn MusicApi>,
@@ -1369,6 +1394,7 @@ pub struct Libraries {
     pub several: bool,
 }
 
+#[cfg(feature = "desktop")]
 #[async_trait]
 pub trait MusicProvider: Send + Sync {
     fn name(&self) -> &'static str;

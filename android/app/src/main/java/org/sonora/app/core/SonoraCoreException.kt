@@ -4,4 +4,8 @@ package org.sonora.app.core
 class SonoraCoreException(
     message: String,
     cause: Throwable? = null,
+    /** The stable machine-readable failure category. */
+    val code: String = "unknown",
+    /** Whether trying the same operation again may succeed. */
+    val retryable: Boolean = false,
 ) : Exception(message, cause)

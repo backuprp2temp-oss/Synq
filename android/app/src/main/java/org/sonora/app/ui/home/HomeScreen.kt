@@ -45,6 +45,8 @@ fun HomeScreen(
     onRetry: () -> Unit,
     onPlayTrack: (Track) -> Unit,
     onQueueTrack: (Track) -> Unit,
+    onPlayNextTrack: (Track) -> Unit,
+    onPlayLastTrack: (Track) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
@@ -61,6 +63,8 @@ fun HomeScreen(
             feed = state.feed ?: HomeFeed(),
             onPlayTrack = onPlayTrack,
             onQueueTrack = onQueueTrack,
+            onPlayNextTrack = onPlayNextTrack,
+            onPlayLastTrack = onPlayLastTrack,
             onOpenAlbum = onOpenAlbum,
             onOpenArtist = onOpenArtist,
             onOpenPlaylist = onOpenPlaylist,
@@ -74,6 +78,8 @@ private fun HomeFeedContent(
     feed: HomeFeed,
     onPlayTrack: (Track) -> Unit,
     onQueueTrack: (Track) -> Unit,
+    onPlayNextTrack: (Track) -> Unit,
+    onPlayLastTrack: (Track) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
@@ -166,6 +172,8 @@ private fun HomeFeedContent(
                                 track = track,
                                 onPlay = { onPlayTrack(track) },
                                 onQueue = { onQueueTrack(track) },
+                                onPlayNext = { onPlayNextTrack(track) },
+                                onPlayLast = { onPlayLastTrack(track) },
                             )
                         }
                     }

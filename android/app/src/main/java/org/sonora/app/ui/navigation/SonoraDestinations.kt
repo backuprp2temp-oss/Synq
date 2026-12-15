@@ -35,6 +35,7 @@ object SonoraRoutes {
     const val SEARCH = "search"
     const val LIBRARY = "library"
     const val SETTINGS = "settings"
+    const val NOW_PLAYING = "now_playing"
     const val DETAIL = "detail/{kind}/{id}"
 
     /** Builds a detail route with a provider id that may contain URL punctuation. */

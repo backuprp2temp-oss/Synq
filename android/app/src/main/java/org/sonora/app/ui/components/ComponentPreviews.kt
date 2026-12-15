@@ -19,6 +19,8 @@ private fun TrackRowPreview() {
             ),
             onPlay = {},
             onQueue = {},
+            onPlayNext = {},
+            onPlayLast = {},
         )
     }
 }

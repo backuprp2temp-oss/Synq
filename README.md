@@ -31,8 +31,8 @@ Stream from your favorite services and play local files — all in one **native*
 >
 > This repository is an independent Android-focused fork of
 > [Sonora](https://github.com/sonorahq/sonora), maintained by
-> [backuprp2temp-oss](https://github.com/backuprp2temp-oss). It currently hosts
-> the YouTube Music guest prototype and is not an official Sonora release. The
+> [backuprp2temp-oss](https://github.com/backuprp2temp-oss). It hosts the native
+> Android app and its prereleases and is not an official Sonora release. The
 > original cross-platform project continues at
 > [`sonorahq/sonora`](https://github.com/sonorahq/sonora).
 
@@ -70,18 +70,22 @@ Stream from your favorite services and play local files — all in one **native*
 
 ## Installation
 
-### Android guest preview
+### Android prerelease
 
 A native Android build is available for YouTube Music guest browsing, search,
-playback, and queueing. It targets Android 8.0 (API 26) and newer and packages
-`arm64-v8a` and `x86_64` binaries.
+playback, and queueing, and for signed-in YouTube Music with saved library
+tabs. It targets Android 8.0 (API 26) and newer and packages `arm64-v8a` and
+`x86_64` binaries.
 
+- [Download the Android v0.2.0 APK](https://github.com/backuprp2temp-oss/sonora-android-port/releases/download/android-v0.2.0/sonora-android-v0.2.0-debug.apk)
 - [Download the Android v0.1.0 prototype APK](https://github.com/backuprp2temp-oss/sonora-android-port/releases/download/android-v0.1.0-prototype/sonora-android-v0.1.0-prototype-debug.apk)
 - [View all GitHub releases](https://github.com/backuprp2temp-oss/sonora-android-port/releases)
 
-The APK is debug-signed for testing and is not a Play Store release. See
-[Android development](docs/ANDROID.md) for the repository-local build and test
-workflow.
+The APK is debug-signed for testing and is not a Play Store release. Google may
+reject sign-in through an embedded WebView; pasting the cookie header by hand
+remains available as a fallback. See [Android development](docs/ANDROID.md) for
+the repository-local build and test workflow, and
+[Android desktop parity](docs/ANDROID_PARITY.md) for the delivery plan.
 
 ### macOS
 

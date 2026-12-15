@@ -1,0 +1,669 @@
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
+use std::time::Duration;
+
+use anyhow::{Context as _, Result};
+use async_trait::async_trait;
+use music::{MusicApi, Shape, SignIn, SignInFailure, SignInProblem, UserProfile};
+use provider_session::{
+    AccountBackend, AccountDescriptor, AccountKey, AccountSlot, ActiveSession, OpenedSession,
+    ProviderBackend, ProviderDescriptor, ProviderId, ProviderRegistry, SessionManager,
+    SessionServices, SignInMethod,
+};
+use tokio::sync::{OwnedRwLockReadGuard, RwLock as AsyncRwLock};
+use youtube::{AuthenticatedClient, GuestClient, YouTubeAccount};
+
+use crate::dto::{
+    ProfileDto, ProviderScopeDto, SessionDto, StreamSourceDto, YouTubeAccountDto,
+    YouTubeAccountsDto, YouTubeSignInDto,
+};
+
+const PROFILE_VALIDATION_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// The native runtime's active provider session.
+pub(crate) struct ProviderRuntime {
+    manager: SessionManager,
+    guest: Arc<YouTubeGuestAccount>,
+    signed_in: Arc<YouTubeSignedInAccount>,
+    transition: Arc<AsyncRwLock<()>>,
+    prepared: Mutex<Option<PreparedYouTubeSession>>,
+}
+
+/// One validated signed-in session waiting for Android's durable credential commit.
+struct PreparedYouTubeSession {
+    account_id: String,
+    session: SessionDto,
+    opened: OpenedSession,
+}
+
+/// Resolves one provider track to a source the Android media player can request.
+#[async_trait]
+pub(crate) trait SourceResolver: Send + Sync {
+    /// Resolves `track_id` to its current playable source in the given provider scope.
+    async fn resolve(&self, track_id: &str, scope: ProviderScopeDto) -> Result<StreamSourceDto>;
+}
+
+/// Starts the default guest provider below the Android app's private directories.
+pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
+    std::fs::create_dir_all(data_root)
+        .context("cannot create the Android app's private data directory")?;
+    let guest = Arc::new(
+        GuestClient::new(cache_root).context("cannot initialize the YouTube guest client")?,
+    );
+    let source: Arc<dyn SourceResolver> = Arc::new(YouTubeSource {
+        client: YouTubeStreams::Guest(Arc::clone(&guest)),
+    });
+    let guest_account = Arc::new(YouTubeGuestAccount {
+        key: guest_key()?,
+        guest: Arc::clone(&guest),
+        source: Arc::clone(&source),
+    });
+    let signed_in = Arc::new(YouTubeSignedInAccount {
+        key: signed_in_key()?,
+        cache_root: PathBuf::from(cache_root),
+    });
+    let mut registry = ProviderRegistry::new();
+    registry
+        .register(Arc::new(YouTubeProviderBackend {
+            guest: Arc::clone(&guest_account),
+            signed_in: Arc::clone(&signed_in),
+        }))
+        .context("cannot register the YouTube provider")?;
+    let manager = SessionManager::new(registry);
+    manager
+        .activate(
+            guest_account.key.clone(),
+            open_guest_session(guest_account.guest.clone(), guest_account.source.clone()),
+        )
+        .context("cannot activate the YouTube guest provider")?;
+
+    let slot = RUNTIME.get_or_init(|| RwLock::new(None));
+    let mut active = slot
+        .write()
+        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?;
+    *active = Some(Arc::new(ProviderRuntime {
+        manager,
+        guest: guest_account,
+        signed_in,
+        transition: Arc::new(AsyncRwLock::new(())),
+        prepared: Mutex::new(None),
+    }));
+    Ok(())
+}
+
+/// The active provider session, whose catalog API and source resolver are replaced together.
+pub(crate) fn active_session() -> Result<Arc<ActiveSession>> {
+    runtime()?
+        .manager
+        .active()
+        .context("the native provider has no active session")
+}
+
+/// Keeps the active provider session stable while an ordinary request runs.
+///
+/// Session changes take the write lock, so a request cannot finish against a
+/// session that was replaced while its network work was in flight.
+pub(crate) async fn provider_read_guard() -> Result<OwnedRwLockReadGuard<()>> {
+    let active = runtime()?;
+    Ok(active.transition.clone().read_owned().await)
+}
+
+/// The active provider's catalog and library API.
+pub(crate) fn api() -> Result<Arc<dyn MusicApi>> {
+    Ok(active_session()?.catalog.api.clone())
+}
+
+/// The active provider's playback source resolver and the scope that owns its ids.
+pub(crate) fn source() -> Result<(ProviderScopeDto, Arc<dyn SourceResolver>)> {
+    let active = active_session()?;
+    let scope = ProviderScopeDto {
+        provider: active.account.provider.as_str().to_owned(),
+        account: active.account.slot.as_str().to_owned(),
+        profile: active.catalog.profile.id.clone(),
+    };
+    let resolver = active
+        .services
+        .get::<AndroidSourceResolver>()
+        .context("the active provider has no Android source resolver")?
+        .0
+        .clone();
+    Ok((scope, resolver))
+}
+
+/// The active provider session shown to the Android application.
+pub(crate) fn session() -> Result<SessionDto> {
+    let active = runtime()?
+        .manager
+        .active()
+        .context("the native provider has no active session")?;
+    Ok(session_dto(&active.account, &active.catalog))
+}
+
+/// Builds the stable Android view of one provider catalog session.
+fn session_dto(key: &AccountKey, catalog: &provider_session::CatalogSession) -> SessionDto {
+    SessionDto {
+        scope: ProviderScopeDto {
+            provider: key.provider.as_str().to_owned(),
+            account: key.slot.as_str().to_owned(),
+            profile: catalog.profile.id.clone(),
+        },
+        profile: ProfileDto {
+            id: catalog.profile.id.clone(),
+            display_name: catalog.profile.display_name.clone(),
+            avatar: catalog.profile.avatar.clone(),
+        },
+        authenticated: catalog.authenticated,
+        shape: match catalog.shape {
+            Shape::Saved => "saved",
+            Shape::Catalog(music::Catalog::Fixed) => "catalog_fixed",
+            Shape::Catalog(music::Catalog::Editable) => "catalog_editable",
+        }
+        .to_owned(),
+        capabilities: catalog.capabilities(),
+    }
+}
+
+/// Finds the YouTube profiles available in one browser cookie session.
+pub(crate) async fn discover_youtube_accounts(cookie_header: &str) -> Result<YouTubeAccountsDto> {
+    let accounts = runtime()?
+        .signed_in
+        .discover_accounts(cookie_header)
+        .await?;
+    Ok(YouTubeAccountsDto {
+        accounts: accounts.iter().map(YouTubeAccountDto::from).collect(),
+    })
+}
+
+/// Validates one selected YouTube profile without changing the active provider session.
+pub(crate) async fn prepare_youtube_session(
+    cookie_header: &str,
+    account_id: &str,
+) -> Result<YouTubeSignInDto> {
+    let active = runtime()?;
+    let _transition = active.transition.write().await;
+    active
+        .prepared
+        .lock()
+        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
+        .take();
+    let (opened, account) = active
+        .signed_in
+        .open_session(cookie_header, account_id)
+        .await?;
+    let account = YouTubeAccountDto::from(&account);
+    let session = session_dto(&active.signed_in.key, &opened.catalog);
+    let prepared = PreparedYouTubeSession {
+        account_id: account.id.clone(),
+        session: session.clone(),
+        opened,
+    };
+    *active
+        .prepared
+        .lock()
+        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))? = Some(prepared);
+    Ok(YouTubeSignInDto { session, account })
+}
+
+/// Makes the prepared YouTube profile active after Android persists its credential.
+pub(crate) async fn commit_prepared_youtube_session(account_id: &str) -> Result<SessionDto> {
+    let active = runtime()?;
+    let _transition = active.transition.write().await;
+    let prepared = {
+        let mut pending = active
+            .prepared
+            .lock()
+            .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?;
+        match pending.as_ref() {
+            Some(current) => {
+                anyhow::ensure!(
+                    current.account_id == account_id,
+                    "the prepared YouTube session belongs to another profile"
+                );
+                Some(
+                    pending
+                        .take()
+                        .context("the prepared YouTube session disappeared")?,
+                )
+            }
+            None => None,
+        }
+    };
+    if let Some(prepared) = prepared {
+        active
+            .manager
+            .activate(active.signed_in.key.clone(), prepared.opened)
+            .context("cannot activate the signed-in YouTube account")?;
+        return Ok(prepared.session);
+    }
+
+    let current = active
+        .manager
+        .active()
+        .context("there is no prepared YouTube session")?;
+    anyhow::ensure!(
+        current.account == active.signed_in.key && current.catalog.profile.id == account_id,
+        "there is no prepared YouTube session"
+    );
+    Ok(session_dto(&current.account, &current.catalog))
+}
+
+/// Drops a prepared YouTube session without changing the active provider session.
+pub(crate) async fn discard_prepared_youtube_session() -> Result<()> {
+    let active = runtime()?;
+    let _transition = active.transition.write().await;
+    active
+        .prepared
+        .lock()
+        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
+        .take();
+    Ok(())
+}
+
+/// Signs out of YouTube and returns to the guest session.
+pub(crate) async fn sign_out_youtube() -> Result<SessionDto> {
+    let active = runtime()?;
+    let _transition = active.transition.write().await;
+    active
+        .prepared
+        .lock()
+        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
+        .take();
+    let guest = open_guest_session(active.guest.guest.clone(), active.guest.source.clone());
+    let session = session_dto(&active.guest.key, &guest.catalog);
+    active
+        .manager
+        .sign_out(&active.signed_in.key)
+        .context("cannot sign out of the YouTube account")?;
+    active
+        .manager
+        .activate(active.guest.key.clone(), guest)
+        .context("cannot activate the YouTube guest account")?;
+    Ok(session)
+}
+
+/// The initialized provider runtime.
+fn runtime() -> Result<Arc<ProviderRuntime>> {
+    let slot = RUNTIME.get_or_init(|| RwLock::new(None));
+    let active = slot
+        .read()
+        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?;
+    active
+        .clone()
+        .context("the native provider has not been initialized")
+}
+
+/// The stable identity of the built-in YouTube guest account.
+fn guest_key() -> Result<AccountKey> {
+    Ok(AccountKey::new(
+        ProviderId::new("youtube")?,
+        AccountSlot::new("youtube-guest")?,
+    ))
+}
+
+/// The stable identity of the one stored YouTube browser session.
+fn signed_in_key() -> Result<AccountKey> {
+    Ok(AccountKey::new(
+        ProviderId::new("youtube")?,
+        AccountSlot::new("youtube")?,
+    ))
+}
+
+/// The YouTube client used by either the guest or signed-in source resolver.
+#[derive(Clone)]
+enum YouTubeStreams {
+    Guest(Arc<GuestClient>),
+    Signed(Arc<AuthenticatedClient>),
+}
+
+/// The YouTube stream resolver used by the Android provider sessions.
+struct YouTubeSource {
+    client: YouTubeStreams,
+}
+
+#[async_trait]
+impl SourceResolver for YouTubeSource {
+    async fn resolve(&self, track_id: &str, scope: ProviderScopeDto) -> Result<StreamSourceDto> {
+        let source = match &self.client {
+            YouTubeStreams::Guest(guest) => guest.stream_source(track_id).await,
+            YouTubeStreams::Signed(signed_in) => signed_in.stream_source(track_id).await,
+        }
+        .context("cannot resolve the YouTube stream source")?;
+        Ok(StreamSourceDto::Http {
+            scope,
+            source_id: next_source_id(),
+            track_id: track_id.to_owned(),
+            url: source.url,
+            headers: source.headers,
+            duration_ms: source.duration_ms,
+            mime_type: source.mime_type,
+            codec: source.codec,
+            bitrate: source.bitrate,
+        })
+    }
+}
+
+/// The Android-only playback service attached to an active provider session.
+struct AndroidSourceResolver(Arc<dyn SourceResolver>);
+
+/// The registered YouTube provider family.
+struct YouTubeProviderBackend {
+    guest: Arc<YouTubeGuestAccount>,
+    signed_in: Arc<YouTubeSignedInAccount>,
+}
+
+impl ProviderBackend for YouTubeProviderBackend {
+    fn descriptor(&self) -> ProviderDescriptor {
+        ProviderDescriptor {
+            id: ProviderId::new("youtube").expect("the YouTube provider id is valid"),
+            name: "YouTube Music".to_owned(),
+            sign_in_methods: vec![SignInMethod::Anonymous, SignInMethod::Secret],
+            keeps_several_accounts: false,
+            protected: false,
+            public_artwork: true,
+        }
+    }
+
+    fn accounts(&self) -> Vec<Arc<dyn AccountBackend>> {
+        vec![self.guest.clone(), self.signed_in.clone()]
+    }
+}
+
+/// The built-in anonymous YouTube Music account.
+struct YouTubeGuestAccount {
+    key: AccountKey,
+    guest: Arc<GuestClient>,
+    source: Arc<dyn SourceResolver>,
+}
+
+#[async_trait]
+impl AccountBackend for YouTubeGuestAccount {
+    fn key(&self) -> &AccountKey {
+        &self.key
+    }
+
+    fn descriptor(&self) -> AccountDescriptor {
+        AccountDescriptor {
+            key: self.key.clone(),
+            name: Some("Guest".to_owned()),
+            detail: None,
+            location: None,
+            stored: false,
+            guest: true,
+        }
+    }
+
+    async fn restore(&self) -> Result<Option<OpenedSession>> {
+        Ok(Some(open_guest_session(
+            self.guest.clone(),
+            self.source.clone(),
+        )))
+    }
+
+    async fn sign_in(
+        &self,
+        method: SignIn,
+        _prompt: music::PromptSink,
+        _input: music::InputSource,
+    ) -> Result<OpenedSession> {
+        anyhow::ensure!(
+            method == SignIn::Anonymous,
+            "the Android YouTube guest account cannot sign in another way"
+        );
+        Ok(open_guest_session(self.guest.clone(), self.source.clone()))
+    }
+
+    fn sign_out(&self) {}
+}
+
+/// The one stored signed-in YouTube Music browser session.
+struct YouTubeSignedInAccount {
+    key: AccountKey,
+    cache_root: PathBuf,
+}
+
+impl YouTubeSignedInAccount {
+    /// Finds every profile accepted by one browser cookie session.
+    async fn discover_accounts(&self, cookie_header: &str) -> Result<Vec<YouTubeAccount>> {
+        let cookies = youtube::normalize_cookie_header(cookie_header)?;
+        let accounts = youtube::discover_accounts(&cookies)
+            .await
+            .context("cannot discover the YouTube profiles")?;
+        Ok(accounts)
+    }
+
+    /// Opens one selected profile after validating it with YouTube.
+    async fn open_session(
+        &self,
+        cookie_header: &str,
+        account_id: &str,
+    ) -> Result<(OpenedSession, YouTubeAccount)> {
+        let cookies = youtube::normalize_cookie_header(cookie_header)?;
+        let accounts = youtube::discover_accounts(&cookies)
+            .await
+            .context("cannot discover the YouTube profiles")?;
+        let account = selected_youtube_account(&accounts, account_id)?;
+        let client = Arc::new(
+            AuthenticatedClient::new(&cookies, account.index, account.page_id(), &self.cache_root)
+                .context("cannot initialize the signed-in YouTube client")?,
+        );
+        let profile = tokio::time::timeout(PROFILE_VALIDATION_TIMEOUT, client.profile())
+            .await
+            .map_err(|_| anyhow::anyhow!("YouTube profile validation timed out"))?
+            .map_err(|error| {
+                youtube_validation_error(
+                    error,
+                    "the signed-in YouTube account could not be verified",
+                )
+            })?;
+        if !account.matches_profile(&profile) {
+            return Err(youtube_profile_mismatch());
+        }
+        let source: Arc<dyn SourceResolver> = Arc::new(YouTubeSource {
+            client: YouTubeStreams::Signed(Arc::clone(&client)),
+        });
+        let opened = open_signed_session(client, profile, source, account.id());
+        Ok((opened, account))
+    }
+}
+
+#[async_trait]
+impl AccountBackend for YouTubeSignedInAccount {
+    fn key(&self) -> &AccountKey {
+        &self.key
+    }
+
+    fn descriptor(&self) -> AccountDescriptor {
+        AccountDescriptor {
+            key: self.key.clone(),
+            name: Some("YouTube Music".to_owned()),
+            detail: None,
+            location: None,
+            stored: false,
+            guest: false,
+        }
+    }
+
+    async fn restore(&self) -> Result<Option<OpenedSession>> {
+        Ok(None)
+    }
+
+    async fn sign_in(
+        &self,
+        method: SignIn,
+        _prompt: music::PromptSink,
+        mut input: music::InputSource,
+    ) -> Result<OpenedSession> {
+        anyhow::ensure!(
+            method == SignIn::Secret,
+            "the Android YouTube account signs in with a cookie header"
+        );
+        let cookie_header = input
+            .recv()
+            .await
+            .context("the YouTube sign-in was cancelled")?;
+        let account_id = input
+            .recv()
+            .await
+            .context("the YouTube sign-in was cancelled")?;
+        let (opened, _) = self.open_session(&cookie_header, &account_id).await?;
+        Ok(opened)
+    }
+
+    fn sign_out(&self) {}
+}
+
+/// Opens the catalog and Android source service for the guest account.
+fn open_guest_session(guest: Arc<GuestClient>, source: Arc<dyn SourceResolver>) -> OpenedSession {
+    let mut services = SessionServices::default();
+    services.insert(Arc::new(AndroidSourceResolver(source)));
+    OpenedSession {
+        catalog: guest_catalog(&guest),
+        services,
+    }
+}
+
+/// Opens the catalog and Android source service for a signed-in account.
+fn open_signed_session(
+    client: Arc<AuthenticatedClient>,
+    profile: UserProfile,
+    source: Arc<dyn SourceResolver>,
+    profile_id: String,
+) -> OpenedSession {
+    let api = client.api();
+    let mut services = SessionServices::default();
+    services.insert(Arc::new(AndroidSourceResolver(source)));
+    OpenedSession {
+        catalog: provider_session::CatalogSession {
+            profile: UserProfile {
+                id: profile_id,
+                ..profile
+            },
+            features: youtube::authenticated_features(&api),
+            api,
+            shape: Shape::Saved,
+            authenticated: true,
+        },
+        services,
+    }
+}
+
+/// Opens the catalog half of the built-in YouTube guest account.
+pub(crate) fn guest_catalog(guest: &Arc<GuestClient>) -> provider_session::CatalogSession {
+    let api = guest.api();
+    provider_session::CatalogSession {
+        profile: UserProfile {
+            id: "guest".to_owned(),
+            display_name: "YouTube Music guest".to_owned(),
+            avatar: None,
+        },
+        features: youtube::catalog_features(&api),
+        api,
+        shape: Shape::Saved,
+        authenticated: false,
+    }
+}
+
+/// Finds the exact YouTube profile selected by the listener.
+///
+/// A profile that is no longer present is an ordinary provider failure. It does not
+/// prove that the stored credential was rejected, so Android must not retire it as
+/// an authentication failure.
+fn selected_youtube_account(
+    accounts: &[YouTubeAccount],
+    account_id: &str,
+) -> Result<YouTubeAccount> {
+    youtube::account_by_id(accounts, account_id)
+        .cloned()
+        .ok_or_else(|| anyhow::anyhow!("that YouTube account is no longer signed in"))
+}
+
+/// Builds the explicit credential rejection for a live profile that names another account.
+///
+/// The provider did answer with a signed-in profile, and that profile differs from the
+/// one selected for this browser-session slot. This is stronger evidence than a
+/// missing selected id and may retire the stored credential.
+fn youtube_profile_mismatch() -> anyhow::Error {
+    anyhow::Error::new(SignInFailure(SignInProblem::Credentials))
+        .context("YouTube opened a different profile than the one selected")
+}
+
+/// Adds context to a failed YouTube account validation without changing its kind.
+///
+/// An invalid browser session is represented explicitly by `SignInFailure`.
+/// Provider and transport failures keep their own category so Android never
+/// mistakes a temporary outage for a credential that must be deleted.
+fn youtube_validation_error(error: anyhow::Error, context: &'static str) -> anyhow::Error {
+    if youtube::is_credential_rejection(&error) {
+        anyhow::Error::new(music::SignInFailure(music::SignInProblem::Credentials)).context(context)
+    } else {
+        error.context(context)
+    }
+}
+
+static RUNTIME: OnceLock<RwLock<Option<Arc<ProviderRuntime>>>> = OnceLock::new();
+static SOURCE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+/// Returns an opaque identifier for one source in this native process.
+fn next_source_id() -> String {
+    let sequence = SOURCE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    format!("source-{sequence}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_explicit_youtube_rejection_becomes_an_authentication_failure() {
+        let error = youtube_validation_error(
+            anyhow::anyhow!("account/account_menu failed with status 401"),
+            "the account could not be verified",
+        );
+
+        assert!(
+            error
+                .chain()
+                .any(|cause| cause.downcast_ref::<music::SignInFailure>().is_some())
+        );
+    }
+
+    #[test]
+    fn a_missing_selected_youtube_profile_stays_a_provider_failure() {
+        let error = match selected_youtube_account(&[], "ytp1-missing") {
+            Ok(_) => panic!("the missing profile must not be selected"),
+            Err(error) => error,
+        };
+
+        assert!(
+            !error
+                .chain()
+                .any(|cause| cause.downcast_ref::<music::SignInFailure>().is_some())
+        );
+    }
+
+    #[test]
+    fn a_different_live_youtube_profile_is_an_explicit_credential_rejection() {
+        let error = youtube_profile_mismatch();
+
+        assert!(
+            error
+                .chain()
+                .any(|cause| cause.downcast_ref::<music::SignInFailure>().is_some())
+        );
+    }
+
+    #[test]
+    fn a_youtube_transport_failure_keeps_its_own_kind() {
+        let error = youtube_validation_error(
+            anyhow::anyhow!("error sending request"),
+            "the account could not be verified",
+        );
+
+        assert!(
+            !error
+                .chain()
+                .any(|cause| cause.downcast_ref::<music::SignInFailure>().is_some())
+        );
+    }
+}

@@ -7,20 +7,19 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::{Context as _, Result};
 use async_trait::async_trait;
-use music::features::{
-    AiMarks, ArtistBios, CollectionRadio, Comments, Downloads, Keeps, PlaylistArrival,
-    PlaylistCovers, PlaylistOrder, PlaylistVisibility, PublicService, Qualities, Radio, ServiceIds,
-    SkipSegments, SongArrival, SongPages,
-};
+use music::features::{AiMarks, Downloads, Keeps, Qualities};
 use music::{
-    AccountChoices, AccountKind, Arrival, Features, InputSource, MusicProvider, PlaybackFactory,
-    PromptSink, ProviderSession, Shape, SignIn, SignInFailure, SignInProblem, SignInPrompt,
-    UserProfile, WebSignIn, credentials,
+    AccountChoices, AccountKind, Features, InputSource, MusicProvider, PlaybackFactory, PromptSink,
+    ProviderSession, Shape, SignIn, SignInFailure, SignInProblem, SignInPrompt, UserProfile,
+    WebSignIn, credentials,
 };
 use serde::{Deserialize, Serialize};
 use ytmusic::YtMusic;
 
-use crate::{Minter, YouTubeClient, accounts, ai, auth, cast, links, lounge, playback, wire};
+use crate::{
+    Minter, YouTubeClient, accounts, ai, auth, authenticated_features, cast, catalog_features,
+    links, lounge, playback, wire,
+};
 
 const GUEST_ID: &str = "youtube-guest";
 /// Google's sign-in page, told to come back to YouTube Music once the account is in: the same url
@@ -143,10 +142,7 @@ impl YouTubeProvider {
             authenticated: true,
             // Your own playlists carry no dates, and add a song at the bottom unless set
             // otherwise.
-            features: features(&client)
-                .with::<dyn PlaylistCovers>(client.clone())
-                .with::<dyn PlaylistOrder>(client.clone())
-                .fact(PlaylistArrival(Arrival::OldestFirst)),
+            features: authenticated_features(&client),
             api: client,
         }
     }
@@ -286,23 +282,11 @@ impl YouTubeProvider {
 /// What a YouTube session offers whether or not it is signed in. Liked music carries no dates,
 /// but it lists the latest like first.
 fn features(client: &Arc<YouTubeClient>) -> Features {
-    Features::default()
-        .fact(ArtistBios)
-        .with::<dyn Radio>(client.clone())
-        .with::<dyn CollectionRadio>(client.clone())
-        .with::<dyn PlaylistVisibility>(client.clone())
-        .with::<dyn SkipSegments>(client.clone())
+    catalog_features(client)
         .with::<dyn AiMarks>(Arc::new(ai::Marks::default()))
-        .with::<dyn Comments>(client.clone())
-        .with::<dyn SongPages>(client.clone())
         .fact(Keeps)
         .fact(Downloads)
         .fact(Qualities(playback::QUALITIES))
-        .fact(SongArrival(Arrival::NewestFirst))
-        .fact(PublicService {
-            domain: "music.youtube.com",
-            ids: ServiceIds::YouTube,
-        })
 }
 
 /// Rotates the session cookies every `ROTATION` of wall-clock time, counted from `since`, for as

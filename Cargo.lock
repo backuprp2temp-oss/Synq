@@ -5996,6 +5996,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "provider-session"
+version = "0.53.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "log",
+ "music",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "psl-types"
 version = "2.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7379,11 +7392,14 @@ name = "sonora-android"
 version = "0.53.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "jni",
  "music",
+ "provider-session",
  "rustls-platform-verifier",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "youtube",
 ]

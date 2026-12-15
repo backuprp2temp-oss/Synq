@@ -16,6 +16,7 @@ desktop = [
     "dep:mdns-sd",
     "dep:sha1",
     "dep:sound",
+    "music/desktop",
 ]
 
 [dependencies]
@@ -29,7 +30,7 @@ futures.workspace = true
 log.workspace = true
 lyrics = { workspace = true, optional = true }
 mdns-sd = { workspace = true, optional = true }
-music.workspace = true
+music = { workspace = true, default-features = false }
 reqwest.workspace = true
 rustls = { workspace = true, features = ["tls12"] }
 serde.workspace = true

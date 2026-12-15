@@ -1,29 +1,41 @@
 package org.sonora.app.core
 
 import android.content.Context
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonElement
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantReadWriteLock
 import org.sonora.app.core.model.AlbumDetail
 import org.sonora.app.core.model.ArtistDetail
+import org.sonora.app.core.model.GenreDetail
 import org.sonora.app.core.model.HomeFeed
 import org.sonora.app.core.model.HomeSection
+import org.sonora.app.core.model.InitializeSnapshot
+import org.sonora.app.core.model.Library
+import org.sonora.app.core.model.MusicGenre
 import org.sonora.app.core.model.PlaylistDetail
 import org.sonora.app.core.model.SearchResults
+import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.Track
+import org.sonora.app.core.model.YouTubeAccount
+import org.sonora.app.core.model.YouTubeAccounts
+import org.sonora.app.core.model.YouTubeSignIn
 
 /** The lifecycle of the native Rust core. */
 sealed interface CoreState {
@@ -33,11 +45,182 @@ sealed interface CoreState {
     data class Failed(val message: String) : CoreState
 }
 
+/** A non-fatal failure recorded while the native core remains available. */
+data class CoreFailure(
+    /** The stable machine-readable failure category. */
+    val code: String,
+    /** The failure detail shown to the user or recorded in diagnostics. */
+    val message: String,
+)
+
 /** A snapshot of native-core readiness for the settings screen. */
 data class CoreStatus(
     val state: CoreState = CoreState.NotStarted,
     val detail: String? = null,
+    /** The latest failure recorded alongside the current core state. */
+    val failure: CoreFailure? = null,
 )
+
+/** What Android should do with a stored session after restore fails. */
+internal enum class StoredSessionDisposition {
+    /** Keep the encrypted session because the failure does not reject its credential. */
+    KEEP,
+
+    /** Remove the encrypted session because the provider explicitly rejected it. */
+    REMOVE,
+}
+
+/** Keeps a stored credential unless the provider explicitly rejects it. */
+internal fun storedSessionDisposition(error: SonoraCoreException): StoredSessionDisposition =
+    if (error.code == "authentication") {
+        StoredSessionDisposition.REMOVE
+    } else {
+        StoredSessionDisposition.KEEP
+    }
+
+/** The provider-session facts that prove one native mutation reached its commit point. */
+internal data class SessionExpectation(
+    /** The expected provider family. */
+    val provider: String? = null,
+    /** The expected account slot. */
+    val account: String? = null,
+    /** The expected stable profile id. */
+    val profileId: String? = null,
+    /** The expected authentication state. */
+    val authenticated: Boolean? = null,
+) {
+    /** Whether one native session satisfies this expectation. */
+    fun matches(session: SessionSnapshot): Boolean =
+        (provider == null || provider == session.scope.provider) &&
+            (account == null || account == session.scope.account) &&
+            (profileId == null || profileId == session.scope.profile) &&
+            (authenticated == null || authenticated == session.authenticated)
+
+    companion object {
+        /** Requires an exact provider, account, profile, and authentication state. */
+        fun exact(session: SessionSnapshot): SessionExpectation = SessionExpectation(
+            provider = session.scope.provider,
+            account = session.scope.account,
+            profileId = session.scope.profile,
+            authenticated = session.authenticated,
+        )
+    }
+}
+
+/** The result of one commit-safe native session mutation. */
+internal sealed interface SessionCommitOutcome {
+    /** The native runtime now owns the expected session. */
+    data class Committed(val session: SessionSnapshot) : SessionCommitOutcome
+
+    /** The mutation failed, and Android knows whether its commit point was uncertain. */
+    data class Failed(
+        val error: SonoraCoreException,
+        val uncertain: Boolean,
+    ) : SessionCommitOutcome
+}
+
+/** The observable reconciliation failures that can follow a native mutation. */
+internal enum class SessionReconciliationFailure {
+    /** The native runtime owns a different session. */
+    DIFFERENT,
+
+    /** Android could not read the native session. */
+    UNAVAILABLE,
+}
+
+/**
+ * Classifies one native failure without treating an unreadable session as a stable rejection.
+ */
+internal fun failedSessionCommit(
+    error: SonoraCoreException,
+    reconciliation: SessionReconciliationFailure,
+): SessionCommitOutcome.Failed = SessionCommitOutcome.Failed(
+    error = error,
+    uncertain = reconciliation == SessionReconciliationFailure.UNAVAILABLE,
+)
+
+/** The safety rules that apply after one native sign-out attempt. */
+internal data class SignOutPolicy(
+    /** Whether a native failure must leave the durable sign-out marker in place. */
+    val retainTombstoneAfterFailure: Boolean,
+    /** Whether the idempotent native sign-out may be attempted again. */
+    val retryNativeSignOut: Boolean,
+    /** Whether Android must publish the guest session after the request. */
+    val publishGuestSession: Boolean,
+)
+
+/**
+ * Keeps a failed sign-out durable while still allowing the idempotent native operation to retry.
+ *
+ * A reported native failure is not proof that the provider session stayed signed in, and a failed
+ * reconciliation read is not proof that it did. Neither outcome may cancel the durable marker.
+ */
+internal fun signOutPolicy(outcome: SessionCommitOutcome): SignOutPolicy = when (outcome) {
+    is SessionCommitOutcome.Committed -> SignOutPolicy(
+        retainTombstoneAfterFailure = false,
+        retryNativeSignOut = false,
+        publishGuestSession = true,
+    )
+    is SessionCommitOutcome.Failed -> SignOutPolicy(
+        retainTombstoneAfterFailure = true,
+        retryNativeSignOut = true,
+        publishGuestSession = true,
+    )
+}
+
+/** One attempt to read and decode a native session mutation. */
+private sealed interface NativeSessionAttempt {
+    /** The native runtime acknowledged the expected session. */
+    data class Success(val session: SessionSnapshot) : NativeSessionAttempt
+
+    /** The native runtime reported a stable failure. */
+    data class Reported(val error: SonoraCoreException) : NativeSessionAttempt
+
+    /** Android could not tell whether the native mutation reached its commit point. */
+    data class Uncertain(
+        val error: Exception,
+        val acknowledged: Boolean,
+    ) : NativeSessionAttempt
+}
+
+/** The result of observing the native session after a mutation. */
+private sealed interface NativeSessionObservation {
+    /** The native runtime owns the expected session. */
+    data class Matching(val session: SessionSnapshot) : NativeSessionObservation
+
+    /** The native runtime owns a different, observable session. */
+    data object Different : NativeSessionObservation
+
+    /** Android could not observe the native session after the mutation. */
+    data class Unavailable(val error: Exception) : NativeSessionObservation
+}
+
+/** The guest session and any incomplete cleanup found while restoring stored state. */
+private data class StoredYouTubeRestore(
+    /** The native session Android may publish after restore. */
+    val session: SessionSnapshot?,
+    /** The cleanup failure that must remain visible to the caller. */
+    val failure: CoreFailure? = null,
+)
+
+/**
+ * Converts one granular credential cleanup result into a reportable storage failure.
+ *
+ * The individual removal results stay in the message so a caller can tell which cleanup step
+ * remains incomplete. A fully successful cleanup returns no failure.
+ */
+internal fun credentialCleanupFailure(
+    result: YouTubeCredentialClearResult,
+): CoreFailure? = if (result.removed) {
+    null
+} else {
+    CoreFailure(
+        code = "storage",
+        message = "The YouTube credential cleanup was incomplete " +
+            "(fileRemoved=${result.fileRemoved}, keyRemoved=${result.keyRemoved}, " +
+            "signOutRemoved=${result.signOutRemoved})",
+    )
+}
 
 /**
  * The Kotlin boundary around the native bridge.
@@ -50,44 +233,385 @@ class SonoraCoreClient(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val appContext = context.applicationContext
+    private val credentialStore = YouTubeCredentialStore(appContext)
     private val initializeMutex = Mutex()
+    private val sessionMutex = Mutex()
+    private val sessionStateLock = ReentrantReadWriteLock()
     private val mutableStatus = MutableStateFlow(CoreStatus())
+    private val mutableSession = MutableStateFlow<SessionSnapshot?>(null)
+    private var guestSession: SessionSnapshot? = null
+    private var sessionEpoch = 0L
+    private val sessionTransition = AtomicLong(0L)
 
     /** The current native-core status. */
     val status: StateFlow<CoreStatus> = mutableStatus.asStateFlow()
+
+    /** The provider session selected by the native runtime. */
+    val session: StateFlow<SessionSnapshot?> = mutableSession.asStateFlow()
 
     /** Initializes the Rust core once, using the app's private files directory. */
     suspend fun initialize(): CoreStatus = initializeMutex.withLock {
         when (val current = mutableStatus.value.state) {
             CoreState.Ready -> return@withLock mutableStatus.value
             CoreState.Initializing -> return@withLock mutableStatus.value
-            is CoreState.Failed -> return@withLock mutableStatus.value
+            is CoreState.Failed -> Unit
             CoreState.NotStarted -> Unit
         }
 
         mutableStatus.value = CoreStatus(CoreState.Initializing)
         try {
+            val browserCleanupFailure = try {
+                BrowserSessionCleaner.clear()
+                null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                Log.w("session", "The browser session could not be cleared at startup", failure)
+                failure
+            }
             SonoraCore.requireNativeLibrary()
             val raw = withContext(ioDispatcher) {
-                SonoraCore.nativeInitialize(appContext.filesDir.absolutePath, appContext)
+                SonoraCore.nativeInitialize(
+                    appContext.cacheDir.absolutePath,
+                    appContext.filesDir.absolutePath,
+                    appContext,
+                )
             }
             val value = CoreJson.envelopeValue(raw)
-            val detail = when (value) {
-                is JsonPrimitive -> value.contentOrNull
-                is JsonObject -> value["message"]?.let { (it as? JsonPrimitive)?.contentOrNull }
-                else -> null
+            val snapshot = CoreJson.json.decodeFromJsonElement(
+                InitializeSnapshot.serializer(),
+                value,
+            )
+            guestSession = snapshot.session
+            val restored = withContext(NonCancellable) {
+                restoreStoredYouTube(snapshot.session, browserCleanupFailure)
             }
-            mutableStatus.value = CoreStatus(CoreState.Ready, detail)
+            val published = restored.session?.let(::publishSession)
+            val detail = published?.let { session ->
+                "${session.scope.provider} · ${session.scope.account}"
+            }
+            mutableStatus.value = CoreStatus(
+                state = CoreState.Ready,
+                detail = detail,
+                failure = restored.failure,
+            )
         } catch (cancelled: CancellationException) {
+            mutableStatus.value = CoreStatus(CoreState.NotStarted)
             throw cancelled
         } catch (error: Exception) {
             val message = error.message ?: "The native bridge could not be initialized"
-            mutableStatus.value = CoreStatus(CoreState.Failed(message))
+            val failure = CoreFailure(
+                code = (error as? SonoraCoreException)?.code ?: "unknown",
+                message = message,
+            )
+            mutableStatus.value = CoreStatus(
+                state = CoreState.Failed(message),
+                failure = failure,
+            )
         }
         mutableStatus.value
     }
 
-    /** Searches the guest catalog and returns every result category. */
+    /** Finds the YouTube profiles available in one browser cookie session. */
+    suspend fun discoverYouTubeAccounts(cookieHeader: String): YouTubeAccounts = call(
+        nativeCall = { SonoraCore.nativeDiscoverYouTubeAccounts(cookieHeader) },
+        serializer = YouTubeAccounts.serializer(),
+        fallback = null,
+    )
+
+    /** Signs in one selected YouTube profile and stores its browser session encrypted. */
+    suspend fun signInYouTube(cookieHeader: String, accountId: String): YouTubeSignIn {
+        initialize()
+        return sessionMutex.withLock {
+            activateAndStoreYouTube(cookieHeader, accountId)
+        }
+    }
+
+    /** Finds the profiles in the stored browser session without exposing its cookie header. */
+    suspend fun storedYouTubeAccounts(): List<YouTubeAccount> {
+        initialize()
+        return sessionMutex.withLock {
+            val stored = readStoredYouTubeSession()
+            nativeValue(
+                nativeCall = { SonoraCore.nativeDiscoverYouTubeAccounts(stored.cookieHeader) },
+                serializer = YouTubeAccounts.serializer(),
+            ).accounts
+        }
+    }
+
+    /** Switches to another profile in the stored YouTube browser session. */
+    suspend fun switchYouTubeAccount(accountId: String): YouTubeSignIn {
+        initialize()
+        return sessionMutex.withLock {
+            val stored = readStoredYouTubeSession()
+            activateAndStoreYouTube(stored.cookieHeader, accountId)
+        }
+    }
+
+    /** Signs out of YouTube, removes its encrypted session, and returns to the guest session. */
+    suspend fun signOutYouTube(): SessionSnapshot {
+        initialize()
+        return sessionMutex.withLock {
+            withContext(NonCancellable) {
+                try {
+                    withContext(ioDispatcher) { credentialStore.beginSignOut() }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    throw SonoraCoreException(
+                        message = "The YouTube sign-out could not be recorded securely",
+                        cause = failure,
+                        code = "storage",
+                    )
+                }
+                discardPreparedYouTubeSession()
+                val expected = guestSession?.let { guest ->
+                    SessionExpectation.exact(guest)
+                } ?: SessionExpectation(authenticated = false)
+                val outcome = nativeSignOutOutcome(expected)
+                val policy = signOutPolicy(outcome)
+                val guest = when (outcome) {
+                    is SessionCommitOutcome.Committed -> outcome.session
+                    is SessionCommitOutcome.Failed -> {
+                        guestSession
+                            ?: withCurrentSession { current ->
+                                current?.takeIf { !it.authenticated }
+                            }
+                            ?: throw nativeSignOutException(outcome)
+                    }
+                }
+                if (policy.publishGuestSession) {
+                    markSessionTransition()
+                    publishSession(guest)
+                }
+
+                val browserFailure = try {
+                    BrowserSessionCleaner.clear()
+                    null
+                } catch (failure: Throwable) {
+                    Log.w("session", "The browser session could not be cleared", failure)
+                    failure
+                }
+                if (browserFailure != null) {
+                    val failure = browserCleanupStorageException(browserFailure)
+                    if (outcome is SessionCommitOutcome.Failed) {
+                        failure.addSuppressed(nativeSignOutException(outcome))
+                    }
+                    throw failure
+                }
+                if (outcome is SessionCommitOutcome.Failed) {
+                    // The durable marker stays in place, so a retained credential cannot be restored.
+                    throw nativeSignOutException(outcome)
+                }
+
+                val cleanup = try {
+                    withContext(ioDispatcher) { credentialStore.completeSignOut() }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    throw SonoraCoreException(
+                        message = "The YouTube credential cleanup could not be completed",
+                        cause = failure,
+                        code = "storage",
+                    )
+                }
+                credentialCleanupFailure(cleanup)?.let { failure ->
+                    throw SonoraCoreException(
+                        message = failure.message,
+                        code = failure.code,
+                    )
+                }
+                guest
+            }
+        }
+    }
+
+    /** Prepares, stores, and only then activates one YouTube profile. */
+    private suspend fun activateAndStoreYouTube(
+        cookieHeader: String,
+        accountId: String,
+    ): YouTubeSignIn {
+        // The network validation stays cancellable: a dismissed sign-in must not persist a
+        // credential the listener never finished choosing.
+        val prepared = nativeValue(
+            nativeCall = { SonoraCore.nativePrepareYouTubeSession(cookieHeader, accountId) },
+            serializer = YouTubeSignIn.serializer(),
+        )
+        currentCoroutineContext().ensureActive()
+        // Once the durable transition starts, it finishes even if the caller goes away, so the
+        // encrypted credential and the native session can never disagree.
+        return withContext(NonCancellable) {
+            try {
+                withContext(ioDispatcher) {
+                    credentialStore.write(
+                        YouTubeStoredSession(
+                            cookieHeader = cookieHeader,
+                            accountId = prepared.account.id,
+                            authuser = prepared.account.authuser,
+                            pageId = prepared.account.pageId,
+                        ),
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                discardPreparedYouTubeSession()
+                val retired = retireFailedYouTubeTransition()
+                throw SonoraCoreException(
+                    message = if (retired) {
+                        "The signed-in YouTube session could not be stored"
+                    } else {
+                        "The signed-in YouTube session could not be stored or retired"
+                    },
+                    cause = error,
+                    code = "storage",
+                )
+            }
+            val outcome = nativeSessionCommitOutcome(
+                nativeCall = { SonoraCore.nativeCommitYouTubeSession(prepared.account.id) },
+                expected = SessionExpectation.exact(prepared.session),
+            )
+            val session = when (outcome) {
+                is SessionCommitOutcome.Committed -> outcome.session
+                is SessionCommitOutcome.Failed -> {
+                    discardPreparedYouTubeSession()
+                    val retired = retireFailedYouTubeTransition()
+                    val failure = if (outcome.uncertain) {
+                        SonoraCoreException(
+                            message = "The YouTube profile change could not be confirmed",
+                            cause = outcome.error,
+                            code = "provider",
+                            retryable = true,
+                        )
+                    } else {
+                        outcome.error
+                    }
+                    if (!retired) {
+                        failure.addSuppressed(
+                            SonoraCoreException(
+                                message = "The failed YouTube profile change could not be fully retired",
+                                code = "storage",
+                            ),
+                        )
+                    }
+                    throw failure
+                }
+            }
+            markSessionTransition()
+            val published = publishSession(session)
+            prepared.copy(session = published)
+        }
+    }
+
+    /** Retires every encrypted profile and returns the native runtime to guest mode. */
+    private suspend fun retireFailedYouTubeTransition(): Boolean {
+        val markerReady = try {
+            withContext(ioDispatcher) { credentialStore.beginSignOut() }
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+        val expected = guestSession?.let { guest ->
+            SessionExpectation.exact(guest)
+        } ?: SessionExpectation(authenticated = false)
+        val outcome = nativeSignOutOutcome(expected)
+        val guest = when (outcome) {
+            is SessionCommitOutcome.Committed -> outcome.session
+            is SessionCommitOutcome.Failed -> {
+                guestSession
+                    ?: withCurrentSession { current ->
+                        current?.takeIf { !it.authenticated }
+                    }
+                    ?: return false
+            }
+        }
+        markSessionTransition()
+        publishSession(guest)
+        if (outcome !is SessionCommitOutcome.Committed || !markerReady) {
+            // A failed native sign-out keeps the tombstone, so the credential cannot be restored.
+            return false
+        }
+        val cleanup = try {
+            withContext(ioDispatcher) { credentialStore.completeSignOut() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return false
+        }
+        return cleanup.removed
+    }
+
+    /** Reads the encrypted credential that owns the current YouTube profile. */
+    private suspend fun readStoredYouTubeSession(): YouTubeStoredSession {
+        return when (val state = withContext(ioDispatcher) { credentialStore.readState() }) {
+            is YouTubeCredentialState.Active -> state.session
+            YouTubeCredentialState.Absent -> {
+                throw SonoraCoreException("There is no stored YouTube browser session")
+            }
+            YouTubeCredentialState.SigningOut -> {
+                val cleanup = withContext(ioDispatcher) { credentialStore.completeSignOut() }
+                credentialCleanupFailure(cleanup)?.let { failure ->
+                    throw SonoraCoreException(
+                        message = failure.message,
+                        code = failure.code,
+                    )
+                }
+                throw SonoraCoreException("There is no stored YouTube browser session")
+            }
+            is YouTubeCredentialState.Unavailable -> {
+                throw SonoraCoreException(
+                    message = "The stored YouTube browser session could not be read",
+                    cause = state.cause,
+                    code = "storage",
+                )
+            }
+        }
+    }
+
+    /** Drops a prepared native session after Android could not complete its durable commit. */
+    private suspend fun discardPreparedYouTubeSession() {
+        try {
+            withContext(ioDispatcher) {
+                CoreJson.envelopeValue(SonoraCore.nativeDiscardPreparedYouTubeSession())
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.w("session", "The prepared YouTube session could not be discarded", failure)
+        }
+    }
+
+    /** Runs one block while the published provider session cannot change. */
+    internal fun <T> withCurrentSession(block: (SessionSnapshot?) -> T): T {
+        val lock = sessionStateLock.readLock()
+        lock.lock()
+        return try {
+            block(mutableSession.value)
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    /** Marks a committed native provider transition. */
+    private fun markSessionTransition(): Long = sessionTransition.incrementAndGet()
+
+    /** Publishes one provider session with a fresh Android-local epoch. */
+    private fun publishSession(session: SessionSnapshot): SessionSnapshot {
+        val lock = sessionStateLock.writeLock()
+        lock.lock()
+        return try {
+            sessionEpoch += 1L
+            val published = session.copy(sessionEpoch = sessionEpoch)
+            mutableSession.value = published
+            published
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    /** Searches the selected provider and returns every result category. */
     suspend fun search(query: String): SearchResults = call(
         nativeCall = { SonoraCore.nativeSearch(query) },
         serializer = SearchResults.serializer(),
@@ -105,7 +629,7 @@ class SonoraCoreClient(
         },
     )
 
-    /** Loads the guest home feed. */
+    /** Loads the selected provider's home feed. */
     suspend fun home(): HomeFeed = call(
         nativeCall = { SonoraCore.nativeHome() },
         serializer = HomeFeed.serializer(),
@@ -122,6 +646,29 @@ class SonoraCoreClient(
             }
         },
     )
+
+    /** Loads the selected provider's saved library. */
+    suspend fun library(): Library = call(
+        nativeCall = { SonoraCore.nativeLibrary() },
+        serializer = Library.serializer(),
+        fallback = null,
+    )
+
+    /** Loads the provider's browse categories. */
+    suspend fun genres(): List<MusicGenre> = call(
+        nativeCall = { SonoraCore.nativeGenres() },
+        serializer = ListSerializer(MusicGenre.serializer()),
+        fallback = null,
+    )
+
+    /** Loads one browse category and its shelves. */
+    suspend fun genre(id: String): GenreDetail = call(
+        nativeCall = { SonoraCore.nativeGenre(id) },
+        serializer = GenreDetail.serializer(),
+        fallback = null,
+    ).let { detail ->
+        if (detail.id == null) detail.copy(id = id) else detail
+    }
 
     /** Loads a playlist page. */
     suspend fun playlist(id: String): PlaylistDetail = call(
@@ -151,11 +698,32 @@ class SonoraCoreClient(
     }
 
     /** Resolves the network source and request headers for one track. */
-    suspend fun streamSource(trackId: String): StreamSource = call(
-        nativeCall = { SonoraCore.nativeStreamSource(trackId) },
-        serializer = StreamSource.serializer(),
-        fallback = null,
-    )
+    suspend fun streamSource(trackId: String): StreamSource {
+        initialize()
+        val transition = sessionTransition.get()
+        val owner = withCurrentSession { session ->
+            session ?: throw SonoraCoreException("The provider session is not ready")
+        }
+        val source = call(
+            nativeCall = { SonoraCore.nativeStreamSource(trackId) },
+            serializer = StreamSource.serializer(),
+            fallback = null,
+            expectedTransition = transition,
+        )
+        val current = withCurrentSession { session ->
+            session ?: throw SonoraCoreException("The provider session is not ready")
+        }
+        if (
+            owner.sessionEpoch != current.sessionEpoch ||
+            owner.scope != source.scope
+        ) {
+            throw SonoraCoreException(
+                message = "The provider session changed while the source was resolving",
+                code = "provider",
+            )
+        }
+        return source.copy(sessionEpoch = owner.sessionEpoch)
+    }
 
     /** Takes a proof-of-origin binding, if native playback is waiting for one. */
     suspend fun takePoTokenRequest(): String? = withContext(ioDispatcher) {
@@ -209,6 +777,7 @@ class SonoraCoreClient(
         nativeCall: () -> String,
         serializer: DeserializationStrategy<T>,
         fallback: ((kotlinx.serialization.json.JsonElement) -> T?)? = null,
+        expectedTransition: Long? = null,
     ): T {
         initialize()
         val state = mutableStatus.value.state
@@ -217,15 +786,416 @@ class SonoraCoreClient(
                 ?: "The native bridge is not ready"
             throw SonoraCoreException(detail)
         }
+        val transition = expectedTransition ?: sessionTransition.get()
+        val result = nativeValue(nativeCall, serializer, fallback)
+        if (sessionTransition.get() != transition) {
+            throw SonoraCoreException(
+                message = "The provider session changed while the request was running",
+                code = "provider",
+            )
+        }
+        return result
+    }
 
+    /** Runs and decodes one native call after the runtime is ready. */
+    private suspend fun <T> nativeValue(
+        nativeCall: () -> String,
+        serializer: DeserializationStrategy<T>,
+        fallback: ((JsonElement) -> T?)? = null,
+    ): T {
+        val value = nativeElement(nativeCall)
+        return fallback?.invoke(value) ?: CoreJson.json.decodeFromJsonElement(serializer, value)
+    }
+
+    /** Runs one native call and returns the value from its successful envelope. */
+    private suspend fun nativeElement(nativeCall: () -> String): JsonElement {
         return try {
             val raw = withContext(ioDispatcher) { nativeCall() }
-            val value = CoreJson.envelopeValue(raw)
-            fallback?.invoke(value) ?: CoreJson.json.decodeFromJsonElement(serializer, value)
+            CoreJson.envelopeValue(raw)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             throw error.asCoreException("The native bridge call failed")
+        }
+    }
+
+    /** Signs out natively and retries once because the operation is idempotent. */
+    private suspend fun nativeSignOutOutcome(
+        expected: SessionExpectation,
+    ): SessionCommitOutcome {
+        val first = nativeSessionCommitOutcome(
+            nativeCall = { SonoraCore.nativeSignOutYouTube() },
+            expected = expected,
+        )
+        if (first !is SessionCommitOutcome.Failed) return first
+        val policy = signOutPolicy(first)
+        if (!policy.retryNativeSignOut) return first
+        return nativeSessionCommitOutcome(
+            nativeCall = { SonoraCore.nativeSignOutYouTube() },
+            expected = expected,
+        )
+    }
+
+    /** Converts a failed native sign-out into the failure shown to the account UI. */
+    private fun nativeSignOutException(
+        outcome: SessionCommitOutcome.Failed,
+    ): SonoraCoreException = SonoraCoreException(
+        message = if (outcome.uncertain) {
+            "The YouTube sign-out could not be confirmed"
+        } else {
+            "The YouTube sign-out could not be completed"
+        },
+        cause = outcome.error,
+        code = "provider",
+        retryable = true,
+    )
+
+    /** Converts a failed browser cleanup into a local security failure. */
+    private fun browserCleanupStorageException(failure: Throwable): SonoraCoreException =
+        SonoraCoreException(
+            message = "The browser session could not be cleared after the YouTube sign-out",
+            cause = failure,
+            code = "storage",
+        )
+
+    /** Records a failed browser cleanup while leaving the native core available. */
+    private fun browserCleanupCoreFailure(failure: Throwable): CoreFailure = CoreFailure(
+        code = "storage",
+        message = "The browser session could not be cleared completely: " +
+            (failure.message ?: failure::class.java.simpleName),
+    )
+
+    /** Commits one native session and reconciles every acknowledgement that follows the commit. */
+    private suspend fun nativeSessionCommitOutcome(
+        nativeCall: () -> String,
+        expected: SessionExpectation,
+    ): SessionCommitOutcome {
+        val first = runNativeSessionAttempt(nativeCall)
+        return when (first) {
+            is NativeSessionAttempt.Success -> {
+                if (expected.matches(first.session)) {
+                    SessionCommitOutcome.Committed(first.session)
+                } else {
+                    when (val observation = observeCurrentSession(expected)) {
+                        is NativeSessionObservation.Matching -> {
+                            SessionCommitOutcome.Committed(observation.session)
+                        }
+                        is NativeSessionObservation.Unavailable -> {
+                            SessionCommitOutcome.Failed(
+                                error = SonoraCoreException(
+                                    message = "The native runtime acknowledged a different provider session",
+                                    code = "provider",
+                                ),
+                                uncertain = true,
+                            )
+                        }
+                        NativeSessionObservation.Different -> {
+                            SessionCommitOutcome.Failed(
+                                error = SonoraCoreException(
+                                    message = "The native runtime acknowledged a different provider session",
+                                    code = "provider",
+                                ),
+                                uncertain = true,
+                            )
+                        }
+                    }
+                }
+            }
+            is NativeSessionAttempt.Reported -> {
+                when (val observation = observeCurrentSession(expected)) {
+                    is NativeSessionObservation.Matching -> {
+                        SessionCommitOutcome.Committed(observation.session)
+                    }
+                    is NativeSessionObservation.Unavailable -> {
+                        failedSessionCommit(
+                            error = first.error,
+                            reconciliation = SessionReconciliationFailure.UNAVAILABLE,
+                        )
+                    }
+                    NativeSessionObservation.Different -> {
+                        failedSessionCommit(
+                            error = first.error,
+                            reconciliation = SessionReconciliationFailure.DIFFERENT,
+                        )
+                    }
+                }
+            }
+            is NativeSessionAttempt.Uncertain -> {
+                when (val observation = observeCurrentSession(expected)) {
+                    is NativeSessionObservation.Matching -> {
+                        SessionCommitOutcome.Committed(observation.session)
+                    }
+                    is NativeSessionObservation.Unavailable -> {
+                        if (first.acknowledged) {
+                            SessionCommitOutcome.Failed(
+                                error = first.error.asCoreException(
+                                    "The native session acknowledgement could not be decoded",
+                                ),
+                                uncertain = true,
+                            )
+                        } else {
+                            reconcileUncertainSessionAttempt(nativeCall, expected, first.error)
+                        }
+                    }
+                    NativeSessionObservation.Different -> {
+                        if (first.acknowledged) {
+                            SessionCommitOutcome.Failed(
+                                error = first.error.asCoreException(
+                                    "The native session acknowledgement could not be decoded",
+                                ),
+                                uncertain = true,
+                            )
+                        } else {
+                            reconcileUncertainSessionAttempt(nativeCall, expected, first.error)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Retries one uncertain native mutation and checks the native session around it. */
+    private suspend fun reconcileUncertainSessionAttempt(
+        nativeCall: () -> String,
+        expected: SessionExpectation,
+        originalError: Exception,
+    ): SessionCommitOutcome {
+        return when (val retry = runNativeSessionAttempt(nativeCall)) {
+            is NativeSessionAttempt.Success -> {
+                if (expected.matches(retry.session)) {
+                    SessionCommitOutcome.Committed(retry.session)
+                } else {
+                    when (val observation = observeCurrentSession(expected)) {
+                        is NativeSessionObservation.Matching -> {
+                            SessionCommitOutcome.Committed(observation.session)
+                        }
+                        is NativeSessionObservation.Unavailable -> {
+                            SessionCommitOutcome.Failed(
+                                error = SonoraCoreException(
+                                    message = "The native runtime acknowledged a different provider session",
+                                    code = "provider",
+                                ),
+                                uncertain = true,
+                            )
+                        }
+                        NativeSessionObservation.Different -> {
+                            SessionCommitOutcome.Failed(
+                                error = SonoraCoreException(
+                                    message = "The native runtime acknowledged a different provider session",
+                                    code = "provider",
+                                ),
+                                uncertain = true,
+                            )
+                        }
+                    }
+                }
+            }
+            is NativeSessionAttempt.Reported -> {
+                when (val observation = observeCurrentSession(expected)) {
+                    is NativeSessionObservation.Matching -> {
+                        SessionCommitOutcome.Committed(observation.session)
+                    }
+                    is NativeSessionObservation.Unavailable -> {
+                        failedSessionCommit(
+                            error = retry.error,
+                            reconciliation = SessionReconciliationFailure.UNAVAILABLE,
+                        )
+                    }
+                    NativeSessionObservation.Different -> {
+                        failedSessionCommit(
+                            error = retry.error,
+                            reconciliation = SessionReconciliationFailure.DIFFERENT,
+                        )
+                    }
+                }
+            }
+            is NativeSessionAttempt.Uncertain -> {
+                when (val observation = observeCurrentSession(expected)) {
+                    is NativeSessionObservation.Matching -> {
+                        SessionCommitOutcome.Committed(observation.session)
+                    }
+                    is NativeSessionObservation.Unavailable,
+                    NativeSessionObservation.Different,
+                    -> SessionCommitOutcome.Failed(
+                        error = originalError.asCoreException(
+                            "The native session mutation could not be confirmed",
+                        ),
+                        uncertain = true,
+                    )
+                }
+            }
+        }
+    }
+
+    /** Runs and decodes one native session mutation without losing its commit state. */
+    private suspend fun runNativeSessionAttempt(
+        nativeCall: () -> String,
+    ): NativeSessionAttempt {
+        val raw = try {
+            withContext(ioDispatcher) { nativeCall() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            return NativeSessionAttempt.Uncertain(error, acknowledged = false)
+        }
+        val envelope = try {
+            CoreJson.decodeEnvelope(raw)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            return NativeSessionAttempt.Uncertain(error, acknowledged = false)
+        }
+        return when (envelope) {
+            is NativeEnvelope.Failure -> NativeSessionAttempt.Reported(envelope.error)
+            is NativeEnvelope.Success -> try {
+                NativeSessionAttempt.Success(
+                    CoreJson.json.decodeFromJsonElement(
+                        SessionSnapshot.serializer(),
+                        envelope.value,
+                    ),
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                NativeSessionAttempt.Uncertain(error, acknowledged = true)
+            }
+        }
+    }
+
+    /** Reads the native provider session after an uncertain session mutation. */
+    private suspend fun currentNativeSession(): SessionSnapshot = nativeValue(
+        nativeCall = { SonoraCore.nativeCurrentSession() },
+        serializer = SessionSnapshot.serializer(),
+    )
+
+    /** Observes the native provider session without hiding a reconciliation read failure. */
+    private suspend fun observeCurrentSession(
+        expected: SessionExpectation,
+    ): NativeSessionObservation {
+        return try {
+            val session = currentNativeSession()
+            if (expected.matches(session)) {
+                NativeSessionObservation.Matching(session)
+            } else {
+                NativeSessionObservation.Different
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            NativeSessionObservation.Unavailable(failure)
+        }
+    }
+
+    /** Restores the encrypted YouTube session when one was stored by an earlier sign-in. */
+    private suspend fun restoreStoredYouTube(
+        guest: SessionSnapshot?,
+        startupBrowserFailure: Throwable?,
+    ): StoredYouTubeRestore = sessionMutex.withLock {
+        val state = withContext(ioDispatcher) { credentialStore.readState() }
+        when (state) {
+            YouTubeCredentialState.Absent -> StoredYouTubeRestore(guest)
+            YouTubeCredentialState.SigningOut -> {
+                if (startupBrowserFailure != null) {
+                    Log.w(
+                        "session",
+                        "A pending YouTube sign-out kept its credential because browser cleanup failed",
+                        startupBrowserFailure,
+                    )
+                    return@withLock StoredYouTubeRestore(
+                        session = guest,
+                        failure = browserCleanupCoreFailure(startupBrowserFailure),
+                    )
+                }
+                val cleanup = withContext(ioDispatcher) { credentialStore.completeSignOut() }
+                val failure = credentialCleanupFailure(cleanup)
+                if (failure != null) {
+                    Log.w(
+                        "session",
+                        "A pending YouTube sign-out could not be cleaned up completely",
+                    )
+                }
+                StoredYouTubeRestore(guest, failure)
+            }
+            is YouTubeCredentialState.Unavailable -> {
+                Log.w("session", "The stored YouTube session is temporarily unavailable", state.cause)
+                StoredYouTubeRestore(
+                    session = guest,
+                    failure = CoreFailure(
+                        code = "storage",
+                        message = "The stored YouTube session could not be read: " +
+                            (state.cause.message ?: state.cause::class.java.simpleName),
+                    ),
+                )
+            }
+            is YouTubeCredentialState.Active -> {
+                val stored = state.session
+                val prepared = try {
+                    nativeValue(
+                        nativeCall = {
+                            SonoraCore.nativePrepareYouTubeSession(
+                                stored.cookieHeader,
+                                stored.accountId,
+                            )
+                        },
+                        serializer = YouTubeSignIn.serializer(),
+                    )
+                } catch (error: SonoraCoreException) {
+                    if (storedSessionDisposition(error) == StoredSessionDisposition.REMOVE) {
+                        val cleanup = try {
+                            withContext(ioDispatcher) { credentialStore.clear() }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            Log.w(
+                                "session",
+                                "YouTube rejected the stored session, but its cleanup failed",
+                                failure,
+                            )
+                            return@withLock StoredYouTubeRestore(
+                                session = guest,
+                                failure = CoreFailure(
+                                    code = "storage",
+                                    message = "The rejected YouTube credential could not be cleaned up: " +
+                                        (failure.message ?: failure::class.java.simpleName),
+                                ),
+                            )
+                        }
+                        val failure = credentialCleanupFailure(cleanup)
+                        if (failure != null) {
+                            Log.w(
+                                "session",
+                                "YouTube rejected the stored session, but its cleanup will be retried",
+                            )
+                        }
+                        return@withLock StoredYouTubeRestore(guest, failure)
+                    } else {
+                        Log.w("session", "The stored YouTube session could not be restored", error)
+                        return@withLock StoredYouTubeRestore(guest)
+                    }
+                }
+                when (
+                    val outcome = nativeSessionCommitOutcome(
+                        nativeCall = {
+                            SonoraCore.nativeCommitYouTubeSession(prepared.account.id)
+                        },
+                        expected = SessionExpectation.exact(prepared.session),
+                    )
+                ) {
+                    is SessionCommitOutcome.Committed -> {
+                        markSessionTransition()
+                        StoredYouTubeRestore(outcome.session)
+                    }
+                    is SessionCommitOutcome.Failed -> {
+                        discardPreparedYouTubeSession()
+                        Log.w(
+                            "session",
+                            "The stored YouTube session could not be activated",
+                            outcome.error,
+                        )
+                        StoredYouTubeRestore(guest)
+                    }
+                }
+            }
         }
     }
 

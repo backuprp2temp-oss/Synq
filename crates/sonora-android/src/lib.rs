@@ -1,10 +1,11 @@
-//! The JNI bridge between the native Android app and the YouTube Music provider.
+//! The JNI bridge between the native Android app and Sonora's portable provider runtime.
 //!
 //! Expected failures cross the boundary as a small JSON envelope. No provider error or panic
 //! is turned into a Java exception, so the Kotlin side always receives a value it can decode.
 
 mod core;
 mod dto;
+mod runtime;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -15,10 +16,14 @@ use jni::sys::jstring;
 use jni::{Env, EnvUnowned};
 use serde::Serialize;
 
+/// The version of the JSON contract shared by the Kotlin and Rust sides.
+const PROTOCOL_VERSION: u32 = 2;
+
 /// The successful JSON envelope returned by every JSON-valued native method.
 #[derive(Debug, Serialize)]
 struct SuccessEnvelope<T> {
     ok: bool,
+    version: u32,
     value: T,
 }
 
@@ -26,7 +31,10 @@ struct SuccessEnvelope<T> {
 #[derive(Debug, Serialize)]
 struct ErrorEnvelope {
     ok: bool,
+    version: u32,
     error: String,
+    code: &'static str,
+    retryable: bool,
 }
 
 /// Initializes the YouTube guest client below the Android app's cache directory.
@@ -35,14 +43,108 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeInitialize<'loc
     env: EnvUnowned<'local>,
     _class: JClass<'local>,
     cache_dir: JString<'local>,
+    data_dir: JString<'local>,
     context: JObject<'local>,
 ) -> jstring {
     with_jni_env(env, |env| {
         let body = json_operation(|| {
             initialize_tls(env, context)?;
             let cache_dir = read_java_string(env, &cache_dir)?;
-            core::initialize(&cache_dir)
+            let data_dir = read_java_string(env, &data_dir)?;
+            core::initialize(&cache_dir, &data_dir)
         });
+        java_string(env, body)
+    })
+}
+
+/// Finds the YouTube profiles available in one browser cookie session.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDiscoverYouTubeAccounts<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    cookie_header: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let cookie_header = read_java_string(env, &cookie_header)?;
+            core::block_on(core::discover_youtube_accounts(&cookie_header))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Validates one selected YouTube profile without changing the active provider session.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePrepareYouTubeSession<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    cookie_header: JString<'local>,
+    account_id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let cookie_header = read_java_string(env, &cookie_header)?;
+            let account_id = read_java_string(env, &account_id)?;
+            core::block_on(core::prepare_youtube_session(&cookie_header, &account_id))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Makes the prepared YouTube profile active after Android persists its credential.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCommitYouTubeSession<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    account_id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let account_id = read_java_string(env, &account_id)?;
+            anyhow::ensure!(
+                !account_id.is_empty(),
+                "the YouTube account id cannot be empty"
+            );
+            core::block_on(core::commit_prepared_youtube_session(&account_id))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Drops a prepared YouTube session without changing the active provider session.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDiscardPreparedYouTubeSession<
+    'local,
+>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::discard_prepared_youtube_session()));
+        java_string(env, body)
+    })
+}
+
+/// Returns the active provider session for Android's reconciliation path.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCurrentSession<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::current_session()));
+        java_string(env, body)
+    })
+}
+
+/// Signs out of YouTube and returns to the guest session.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSignOutYouTube<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::sign_out_youtube()));
         java_string(env, body)
     })
 }
@@ -71,6 +173,46 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeHome<'local>(
 ) -> jstring {
     with_jni_env(env, |env| {
         let body = json_operation(|| core::block_on(core::home()));
+        java_string(env, body)
+    })
+}
+
+/// Reads the selected provider's saved library.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeLibrary<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::library()));
+        java_string(env, body)
+    })
+}
+
+/// Reads the guest catalog's browse categories.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeGenres<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::genres()));
+        java_string(env, body)
+    })
+}
+
+/// Reads one browse category and its shelves.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeGenre<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let id = read_java_string(env, &id)?;
+            core::block_on(core::genre(&id))
+        });
         java_string(env, body)
     })
 }
@@ -249,17 +391,65 @@ fn read_java_string(env: &mut Env<'_>, value: &JString<'_>) -> Result<String> {
 
 /// Encodes the successful JSON envelope.
 fn success<T: Serialize>(value: T) -> String {
-    serde_json::to_string(&SuccessEnvelope { ok: true, value })
-        .unwrap_or_else(|error| failure(&anyhow::Error::new(error)))
+    serde_json::to_string(&SuccessEnvelope {
+        ok: true,
+        version: PROTOCOL_VERSION,
+        value,
+    })
+    .unwrap_or_else(|error| failure(&anyhow::Error::new(error)))
 }
 
 /// Encodes the failed JSON envelope.
 fn failure(error: &anyhow::Error) -> String {
+    let (code, retryable) = classify_error(error);
     serde_json::to_string(&ErrorEnvelope {
         ok: false,
+        version: PROTOCOL_VERSION,
         error: format!("{error:#}"),
+        code,
+        retryable,
     })
-    .unwrap_or_else(|_| r#"{"ok":false,"error":"cannot encode the native result"}"#.to_owned())
+    .unwrap_or_else(|_| {
+        r#"{"ok":false,"version":2,"error":"cannot encode the native result","code":"provider","retryable":false}"#
+            .to_owned()
+    })
+}
+
+/// Classifies a provider failure into a stable code the Android UI can act on.
+fn classify_error(error: &anyhow::Error) -> (&'static str, bool) {
+    let reason = format!("{error:#}");
+    if let Some(failure) = error
+        .chain()
+        .find_map(|cause| cause.downcast_ref::<music::SignInFailure>())
+    {
+        return match failure.0 {
+            music::SignInProblem::Credentials
+            | music::SignInProblem::Password
+            | music::SignInProblem::Refused => ("authentication", false),
+            music::SignInProblem::Premium | music::SignInProblem::Subscription => {
+                ("subscription_required", false)
+            }
+            music::SignInProblem::Network => ("network", true),
+            music::SignInProblem::Blocked => ("network_blocked", false),
+            music::SignInProblem::Region | music::SignInProblem::Cancelled => ("provider", false),
+        };
+    }
+    if error
+        .chain()
+        .any(|cause| cause.downcast_ref::<music::Unsubscribed>().is_some())
+    {
+        return ("subscription_required", false);
+    }
+    if music::trouble::blocked(&reason) {
+        return ("network_blocked", false);
+    }
+    if music::trouble::busy(&reason) {
+        return ("rate_limited", true);
+    }
+    if music::trouble::offline(&reason) || music::trouble::timed_out(&reason) {
+        return ("network", true);
+    }
+    ("provider", false)
 }
 
 /// Gives a Rust string to Java, or null when the JNI runtime cannot allocate one.
@@ -284,6 +474,7 @@ where
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::sync::Arc;
 
     use music::{ArtistRef, ItemId, Track, TrackId};
@@ -297,6 +488,7 @@ mod tests {
         let value: serde_json::Value = serde_json::from_str(&body).unwrap();
 
         assert_eq!(value["ok"], true);
+        assert_eq!(value["version"], PROTOCOL_VERSION);
         assert_eq!(value["value"]["ready"], true);
         assert!(value.get("error").is_none());
     }
@@ -307,8 +499,137 @@ mod tests {
         let value: serde_json::Value = serde_json::from_str(&body).unwrap();
 
         assert_eq!(value["ok"], false);
+        assert_eq!(value["version"], PROTOCOL_VERSION);
         assert_eq!(value["error"], "cannot read the catalog");
+        assert_eq!(value["code"], "provider");
+        assert_eq!(value["retryable"], false);
         assert!(value.get("value").is_none());
+    }
+
+    #[test]
+    fn a_discarded_youtube_session_uses_the_standard_success_envelope() {
+        let body = success(());
+        let value: serde_json::Value = serde_json::from_str(&body).unwrap();
+
+        assert_eq!(value["ok"], true);
+        assert_eq!(value["version"], PROTOCOL_VERSION);
+        assert!(value["value"].is_null());
+    }
+
+    #[test]
+    fn a_network_failure_is_marked_retryable() {
+        let error = anyhow::anyhow!("error sending request").context("cannot reach the provider");
+        let value: serde_json::Value = serde_json::from_str(&failure(&error)).unwrap();
+
+        assert_eq!(value["code"], "network");
+        assert_eq!(value["retryable"], true);
+    }
+
+    #[test]
+    fn an_explicit_credential_rejection_is_authentication() {
+        let error = anyhow::Error::new(music::SignInFailure(music::SignInProblem::Credentials));
+        let value: serde_json::Value = serde_json::from_str(&failure(&error)).unwrap();
+
+        assert_eq!(value["code"], "authentication");
+        assert_eq!(value["retryable"], false);
+    }
+
+    #[test]
+    fn a_missing_selected_profile_is_not_an_authentication_failure() {
+        let error = anyhow::anyhow!("that YouTube account is no longer signed in");
+        let value: serde_json::Value = serde_json::from_str(&failure(&error)).unwrap();
+
+        assert_eq!(value["code"], "provider");
+        assert_eq!(value["retryable"], false);
+    }
+
+    #[test]
+    fn search_dto_keeps_every_result_category() {
+        let value = serde_json::to_value(crate::dto::SearchDto {
+            tracks: Vec::new(),
+            albums: Vec::new(),
+            artists: Vec::new(),
+            playlists: Vec::new(),
+        })
+        .unwrap();
+
+        assert_eq!(value["tracks"], serde_json::json!([]));
+        assert_eq!(value["albums"], serde_json::json!([]));
+        assert_eq!(value["artists"], serde_json::json!([]));
+        assert_eq!(value["playlists"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn library_dto_keeps_every_library_tab() {
+        let value = serde_json::to_value(crate::dto::LibraryDto {
+            tracks: Vec::new(),
+            albums: Vec::new(),
+            artists: Vec::new(),
+            playlists: Vec::new(),
+        })
+        .unwrap();
+
+        assert_eq!(value["tracks"], serde_json::json!([]));
+        assert_eq!(value["albums"], serde_json::json!([]));
+        assert_eq!(value["artists"], serde_json::json!([]));
+        assert_eq!(value["playlists"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn initialize_matches_the_shared_session_fixture() {
+        let cache = tempfile::tempdir().unwrap();
+        let guest = Arc::new(youtube::GuestClient::new(cache.path()).unwrap());
+        let catalog = crate::runtime::guest_catalog(&guest);
+        let capabilities = catalog.capabilities();
+        let body = success(crate::dto::InitializeDto {
+            ready: true,
+            session: Some(crate::dto::SessionDto {
+                scope: crate::dto::ProviderScopeDto {
+                    provider: "youtube".to_owned(),
+                    account: "youtube-guest".to_owned(),
+                    profile: catalog.profile.id.clone(),
+                },
+                profile: crate::dto::ProfileDto {
+                    id: catalog.profile.id.clone(),
+                    display_name: catalog.profile.display_name.clone(),
+                    avatar: catalog.profile.avatar.clone(),
+                },
+                authenticated: catalog.authenticated,
+                shape: "saved".to_owned(),
+                capabilities,
+            }),
+        });
+        let expected: serde_json::Value =
+            serde_json::from_str(include_str!("../protocol/v2/session.json")).unwrap();
+
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&body).unwrap(),
+            expected
+        );
+    }
+
+    #[test]
+    fn stream_source_matches_the_shared_source_fixture() {
+        let value = serde_json::to_value(crate::dto::StreamSourceDto::Http {
+            scope: crate::dto::ProviderScopeDto {
+                provider: "youtube".to_owned(),
+                account: "youtube-guest".to_owned(),
+                profile: "guest".to_owned(),
+            },
+            source_id: "source-7".to_owned(),
+            track_id: "track-9".to_owned(),
+            url: "https://example.test/audio".to_owned(),
+            headers: BTreeMap::from([("Authorization".to_owned(), "Bearer secret".to_owned())]),
+            duration_ms: Some(1234),
+            mime_type: Some("audio/mp4".to_owned()),
+            codec: "opus".to_owned(),
+            bitrate: 96_000,
+        })
+        .unwrap();
+        let expected: serde_json::Value =
+            serde_json::from_str(include_str!("../protocol/v2/source.json")).unwrap();
+
+        assert_eq!(value, expected["value"]);
     }
 
     #[test]

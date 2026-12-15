@@ -1,0 +1,610 @@
+# Android desktop-parity programme
+
+This document is the delivery plan for bringing the Android app to parity with
+Sonora's desktop application. It defines parity as **the same listener-facing
+capabilities**, not a copy of the desktop window chrome.
+
+## Definition of parity
+
+A desktop feature reaches parity on Android when:
+
+- a listener can reach the same outcome from an Android-native interface;
+- provider-specific controls appear only when the selected provider supports the
+  underlying operation;
+- state survives process death where the desktop version persists it;
+- background, media-key, notification, Bluetooth, headset, and audio-focus
+  behaviour is safe on Android;
+- the behaviour has an automated test or an explicit manual acceptance check;
+- the Android release notes say what users can now do.
+
+Desktop window mechanics are replaced by their Android equivalents:
+
+| Desktop mechanism | Android equivalent |
+| --- | --- |
+| Window, sidebar, and title bar | Material 3 activity, navigation, drawer, and bottom navigation |
+| MPRIS/Souvlaki remote control | Android `MediaSession` |
+| System tray and dock controls | Media notification, lock screen, media keys, Bluetooth and headset controls |
+| Discord desktop IPC rich presence | Android share sheet and Android 14 media-session metadata where the platform permits it |
+| Desktop self-updater | GitHub release in-app notice, then Play Store, F-Droid, or an APK install |
+| Open at login | Optional `BOOT_COMPLETED` playback action, where useful |
+| Desktop file-manager association | Android `ACTION_VIEW`, `ACTION_SEND`, and app shortcuts |
+| Desktop audio device picker | Android output route picker supplied by the system |
+| Desktop equalizer backend | Android `android.media.audiofx` equalizer or an equivalent supported audio effect |
+| Desktop Widevine CDM host | Android `MediaDrm` and the device's Widevine implementation |
+| Desktop window transparency and decorations | Material You dynamic colour and Android edge-to-edge surfaces |
+| Desktop keyboard shortcut editor | Optional hardware-keyboard shortcuts, without a touch-keybinding editor |
+
+Features that have no honest Android equivalent are not silently replaced with
+placeholders. They are recorded in the matrix and either have a platform-native
+alternative or are explicitly excluded from parity.
+
+## Current baseline
+
+The published `android-v0.1.0-prototype` already provides:
+
+- YouTube Music guest home, quick picks, and search;
+- album, artist, and playlist detail pages;
+- native Media3 playback, queueing, background playback, foreground service,
+  media notification, media-key controls, and lock-screen controls;
+- proof-of-origin handoff through an Android WebView helper;
+- API 26 support with `arm64-v8a` and `x86_64` native libraries;
+- a stable JSON JNI envelope and repository-local reproducible build scripts.
+
+Everything below expands that foundation without removing the working guest
+path.
+
+The current `feature/desktop-parity` branch additionally provides:
+
+- a full now-playing destination, seek and transport controls, shuffle, repeat,
+  and a sleep timer;
+- a service-owned semantic queue with stable occurrence identities, play-next,
+  play-last, reorder, remove, and clear operations;
+- provider/account/profile-scoped queues that reject stale-session mutations and
+  clear when the selected YouTube profile changes;
+- idempotent queue commands, so a retry after an uncertain controller connection
+  cannot add the same song twice;
+- app-private queue snapshots ordered by service generation and queue revision;
+- encrypted YouTube browser-session storage, sign-in, restore, profile switching,
+  and sign-out, with manual cookie-header import as the fallback;
+- commit-safe native session preparation and activation, a durable sign-out
+  tombstone, and a current-session query that reconciles uncertain responses;
+- per-slot YouTube profile ownership with opaque stable profile ids, so the
+  account switcher order can never decide which Google account is opened;
+- exact live-profile validation that refuses a profile other than the one the
+  listener selected;
+- credential retirement only after an explicit provider rejection, with
+  transport failures, rate limits, and HTTP 403 kept as retryable failures;
+- a durable sign-out that survives a failed native sign-out or an unreadable
+  session query, so a requested sign-out is never silently undone;
+- bounded, exactly-once, account-flow-scoped browser cleanup and credential
+  retention through transient restore failures;
+- reported incomplete credential and browser cleanup in the native status, so
+  the listener can see that Android will retry the cleanup;
+- signed-in YouTube library tabs for songs, albums, artists, and playlists;
+- stable, typed provider capability descriptors and a separate record of the
+  operations implemented by Android;
+- API 26 instrumentation coverage for encrypted credential write, read, clear,
+  encryption-at-rest, durable sign-out, and failed-cleanup recovery;
+- a completed API 26 guest acceptance pass covering playback, queue mutation,
+  notification publication, media keys, background playback, and Activity
+  recreation.
+
+## Target architecture
+
+```text
+Android UI and platform services
+  ├─ Compose screens and navigation
+  ├─ Media3 session, notification, and playback service
+  ├─ DataStore/Room persistence
+  ├─ WebView/Custom Tabs sign-in helpers
+  └─ MediaStore, intents, shortcuts, and audio effects
+             │
+             ▼
+Rust Android bridge (`sonora-android`)
+  ├─ Android composition root and provider registry
+  ├─ provider-neutral bridge protocol and source adapter
+  ├─ shared `provider-session` manager and `music::MusicApi`
+  ├─ optional `music::features` capabilities
+  ├─ portable rules from `logic`, `lyrics`, `scrobble`, and `artwork`
+  └─ stable versioned JSON DTOs
+             │
+             ▼
+Provider crates: YouTube, Spotify, Apple, Tidal, Deezer, SoundCloud,
+Subsonic, Jellyfin, Plex, and local files
+```
+
+The desktop `state`, `views`, and `ui` crates remain the desktop shell. Their
+GPUI-bound entities are not copied into Android. Rules shared by both apps move
+into GPUI-free crates; Android-specific session and persistence code stays in
+the Android bridge or Android application layer.
+
+Only executable composition roots name concrete provider crates. The desktop
+root is `crates/sonora/src/main.rs`; the Android root is
+`crates/sonora-android/src/runtime.rs`. Provider and account lifecycle belongs
+in the shared, GPUI-free `provider-session` crate. Android uses that crate
+today; desktop still owns its legacy `state::Session` lifecycle and needs a
+root-owned adapter before desktop and Android share one activation path. The
+Android protocol, session adapter, and queue core stay provider-neutral.
+
+Media3 is the Android platform exception to the desktop playback-engine rule.
+It owns the live timeline, foreground service, audio focus, notification, and
+system media controls. The Android native composition root resolves provider
+sources behind a stable contract. A provider that needs native decoding or key
+management supplies an Android source adapter instead of adding another
+playback engine in Kotlin.
+
+## Architecture audit conclusions
+
+The desktop provider, playback, and signed-in YouTube paths were reviewed before
+the account phases began. The following conclusions shape the implementation.
+
+### Provider and session boundary
+
+- `music::MusicApi` and the provider models are the portable catalog boundary.
+  `music::Features` is the optional-capability boundary. Android exposes stable
+  capability identifiers from the explicit registrations; it never infers a
+  capability from a provider name. The descriptor reports what the provider can
+  do, not what this Android build implements: an Android control is enabled only
+  when both the provider capability and the Android operation behind that
+  control are present.
+- Desktop `state::ProviderSession` is not copied because it requires the desktop
+  playback factory. A shared `provider-session` crate owns a smaller catalog
+  session containing the API, profile, library shape, authentication state, and
+  feature set. Desktop and Android attach their runtime-only playback service
+  separately, so the shared manager never depends on `engine`, `sound`, Media3,
+  or Android APIs. The API and source resolver are replaced together so an
+  account switch cannot leave them pointing at different providers.
+- Provider registry entries and concrete provider construction live only in
+  executable composition roots. The shared registry, active-session manager,
+  Android protocol, queue core, and Kotlin client remain provider-neutral.
+- Library reads follow the provider's `Shape`. A saved library reads favorites,
+  an editable catalog reads its own library, and a fixed catalog reads the
+  provider catalog rather than silently showing favorites.
+- Android does not reuse the desktop playback engine, `sound`, Soloist, the
+  desktop Widevine host, or desktop browser windows. Media3 owns playback;
+  Android `MediaDrm` owns device DRM; Android WebView and intents own browser
+  handoff.
+
+### Provider rollout order
+
+The rollout starts with the paths that need the least custom byte handling and
+proves account, library, playback, and sign-out for each provider before moving
+on:
+
+1. YouTube Music, reusing the guest client and proof-of-origin helper;
+2. Subsonic, Jellyfin, and Plex, whose servers expose direct HTTP streams;
+3. local files through MediaStore or the Storage Access Framework;
+4. Tidal and clear SoundCloud streams;
+5. Deezer and Spotify, which need provider-specific decrypting sources;
+6. Apple Music and protected SoundCloud, which need Android `MediaDrm` and
+   license handling.
+
+A provider is not reported as complete when only its catalogue opens. Its
+account, library, playback, capability gating, and sign-out paths all have to
+work on Android.
+
+### Signed-in YouTube boundary
+
+The desktop `YouTubeProvider` is not enabled directly on Android because it
+also owns desktop Cast, Lounge, filesystem credentials, and desktop playback.
+Instead, the portable YouTube client, cookie validation, account discovery, and
+feature registration are shared with an Android-safe authenticated session.
+
+The intended sign-in flow is:
+
+1. a dedicated Android WebView loads YouTube Music;
+2. the app reads the proof cookie from Android's cookie manager and passes the
+   cookie header directly over JNI, never through an intent extra, URL,
+   clipboard, saved state, analytics, or logs;
+3. Rust validates the cookie, discovers the available Google profiles, and
+   returns the existing account-choice identifiers when more than one exists;
+4. Kotlin presents the account picker when Rust asks for one;
+5. Rust creates and verifies the authenticated provider, Kotlin persists the
+   encrypted credential before committing the selected session, and the native
+   commit is idempotent so an uncertain response can be reconciled safely;
+6. a failed storage or activation transition retires the encrypted profile
+   durably and returns the runtime to guest mode instead of restoring an old
+   profile that the listener did not choose;
+7. the WebView cookie store is cleared before the credential is handed to Rust
+   and again after success, cancellation, sign-out, or failure. Cleanup is
+   bounded, completes exactly once, and is restricted to account-flow origins.
+
+Manual import of the complete `music.youtube.com` cookie request header is the
+fallback when no WebView provider is installed or Google rejects the embedded
+browser. A Custom Tab can open YouTube Music, but Android does not expose the
+browser's cookie jar to the app, so it is not a credential handoff.
+
+Credential state is encrypted as a whole with an Android Keystore AES-256-GCM
+key and stored below `Context.getNoBackupFilesDir()`. One atomic credential
+record contains the browser cookie header and selected YouTube profile.
+Signing out first writes a durable tombstone, then removes the credential,
+key, and WebView state. Process death cannot turn that pending sign-out back
+into a sign-in, and incomplete cleanup is retried on the next launch. A failed
+sign-in or profile activation retires the encrypted profile and returns to
+guest mode rather than reviving the previous profile. Startup restore removes
+the encrypted record only when the provider explicitly rejects the credential;
+transient network and provider failures retain it for the next attempt. A
+missing or invalidated Keystore key is treated as permanent corruption, while
+an unreadable encrypted record is retained until Android can classify it.
+
+## Platform contracts
+
+Four provider-neutral contracts connect the Android platform layer to Rust:
+
+1. **Resolved playback source** — an opaque source handle identifies a tagged
+   source such as HTTP, HLS, DASH, native-range, local, radio, or protected
+   media. The source carries the provider, account, and profile scope that owns
+   its track id plus the Android-local session epoch that resolved it. Signed
+   URLs, authorization headers, audio keys, and license
+   material stay in the live session and are never persisted.
+2. **Queue mutation and snapshot** — every queue entry has a stable occurrence
+   identity in addition to its track identity. One semantic writer owns the
+   order; Media3 executes that order as the live Android timeline. The service
+   owns an explicit provider/account/profile scope and a monotonic session
+   epoch, rejects mutations from an older session, and clears the queue when the
+   session changes. An owner-changing reset is fail-closed: it drops the old
+   sources and timeline instead of restoring the previous account. Every
+   mutation carries an operation id so an uncertain
+   transport retry is idempotent; completed ids are bound to that queue owner
+   and cannot cross a session boundary. Snapshots carry a service generation and
+   revision, remain private to the app's own Media3 controller, and never
+   expose profile scope through public session extras.
+3. **Playback and listen event** — started, resumed, paused, seeked, ended,
+   stopped, and failed events carry occurrence and provider/account scope.
+   Portable history, reporting, and scrobbling rules consume these events.
+4. **Provider session and capability descriptor** — Rust derives the available
+   provider and optional-feature set from the explicit `music::Features`
+   registration. Kotlin validates that descriptor and draws a control only when
+   the matching Android operation is implemented; it never infers support from
+   a provider name.
+
+Provider-owned content is scoped by an explicit provider id, account slot, and
+selected profile. The provider-native track or item id stays unchanged inside
+that scope, so two accounts or profiles can use the same provider id without
+ambiguity and no code has to split a joined string. Adding account scope and the session descriptor changes
+the JSON contract and moves it to version 2. Rust and Kotlin consume the same
+versioned fixtures and reject an unsupported envelope version.
+
+The published guest prototype used a simple URL-and-header source and an
+in-memory Media3 queue. The current branch replaces that source state with tagged
+opaque handles, gives every queue occurrence its own identity, and routes every
+queue change through one semantic writer. Queue ownership, snapshot ordering,
+idempotent retries, source-handle rollback, and session changes are covered by
+JVM tests. Phase 1 completes the API 26 runtime acceptance pass before another
+provider is added.
+
+## Feature matrix
+
+Status values:
+
+- **done** — present in the current prototype;
+- **active** — part of the branch currently being implemented;
+- **planned** — committed to a later phase;
+- **adapted** — the desktop behaviour is represented by an Android-native
+  equivalent rather than a literal port.
+
+### Navigation and application shell
+
+| Feature | Android implementation | Status |
+| --- | --- | --- |
+| Home, search, library, and settings destinations | Material 3 navigation shell | done |
+| Album, artist, and playlist detail | Navigation Compose routes | done |
+| Full now-playing screen | Dedicated navigation destination | done |
+| Back and forward history | Navigation history plus an in-app history route | planned |
+| Fullscreen player and immersive mode | Android fullscreen destination and system bars | planned |
+| Desktop sidebar customization | Phone navigation, tablet navigation rail, and optional drawer | adapted |
+| Quick-search/power bar | Global search sheet and app shortcut | adapted |
+| Settings search | Search field in the settings tree | planned |
+| Release notes and about pages | Settings and GitHub release link | planned |
+
+### Discovery and catalog
+
+| Feature | Android implementation | Status |
+| --- | --- | --- |
+| Guest home feed and shelves | Rust DTO and Compose home screen | done |
+| Quick picks | Rust DTO and Compose home screen | done |
+| Song search | Rust DTO and Compose search screen | done |
+| Artist, album, and playlist search | Typed Rust DTOs and result sections | done |
+| Search suggestions and best match | Provider-neutral suggestion contract | planned |
+| Search history and forgetting history | Room/DataStore history | planned |
+| Browse by genre | Genre route and provider-neutral genre DTOs | done |
+| New releases and followed-artist releases | Provider feature capability | planned |
+| Editors' Picks and provider shelf pages | Provider feature capability | planned |
+| Internet radio stations | Sonora-owned station records and provider capability | planned |
+| Track and collection radio | Provider radio capability | planned |
+| ISRC cross-service lookup | Provider feature capability | planned |
+| AI-generated music marks | Provider feature capability and queue filter | planned |
+| SponsorBlock segment skipping | Provider feature capability and Media3 seek policy | planned |
+
+### Accounts, providers, and library
+
+| Feature | Android implementation | Status |
+| --- | --- | --- |
+| Provider catalogue and account cards | Settings account screen | planned |
+| Guest, signed-in, and switched YouTube profiles | Rust session manager plus encrypted Android session state | done |
+| Browser and manual-cookie YouTube sign-in | Private WebView handoff plus manual cookie-header import | done |
+| Other provider sign-in methods | Provider-specific Android flows | planned |
+| YouTube sign-out and stored-session recovery | Rust provider restore/sign-out plus Android storage | done |
+| Saved songs | Library songs tab | done |
+| Saved albums, artists, and playlists | Library tabs | done |
+| Merged streaming and local library | Provider adapter plus local provider | planned |
+| Recently played and cross-device history | Provider history plus Android-local history | planned |
+| Playlist create, rename, delete, cover, visibility, and reorder | Capability-gated playlist editor | planned |
+| Playlist folders and nested outline | Capability-gated folder tree | planned |
+| Smart playlists | Capability-gated rule editor | planned |
+| Add to playlist, including duplicate handling | Capability-gated playlist picker | planned |
+| Pins | Provider feature capability plus Sonora-local pins | planned |
+| Local music folders | MediaStore or Storage Access Framework picker | adapted |
+| Local tag editing and file deletion | MediaStore metadata editor and scoped-delete flow | adapted |
+| Provider play counts | Provider feature capability | planned |
+
+### Detail pages
+
+| Feature | Android implementation | Status |
+| --- | --- | --- |
+| Album hero, metadata, tracks, and related content | Compose detail page | planned |
+| Artist overview, tracks, releases, biography, and related artists | Compose detail page | planned |
+| Playlist overview, tracks, and editing actions | Compose detail page | planned |
+| Song page, description, credits, waveform, comments, and statistics | Compose song destination | planned |
+| User profile and public playlists | Compose profile destination | planned |
+| Genre and shelf pages | Compose browse destination | planned |
+| Cover viewer with zoom and pan | Compose dialog/screen | adapted |
+| About-artist and favourite dialogs | Compose dialogs | planned |
+
+### Playback and queue
+
+| Feature | Android implementation | Status |
+| --- | --- | --- |
+| Play, pause, previous, next, seek, and volume | Media3 controller and service | done |
+| Background playback and media controls | Media3 foreground service | done |
+| Compact now-playing bar | Compose bottom bar | done |
+| Full now-playing screen | Compose navigation destination | done |
+| Queue and remove/clear actions | Compose queue sheet | done |
+| Queue reordering | Service-owned semantic queue and Media3 projection | done |
+| Play next and play last | Service-owned semantic queue and track menus | done |
+| Shuffle and repeat | Media3 player state | done |
+| Sleep timer | Playback-service timer | done |
+| Queue persistence across restarts | Room/DataStore queue snapshot with source re-resolution | planned |
+| Similar tracks and radio continuation | Provider radio capability | planned |
+| Start radio from song, album, artist, or playlist | Provider radio capability | planned |
+| Stream quality, format, and bitrate | Provider quality capability and Media3 selection | planned |
+| Loudness normalization and gapless | Android audio pipeline or provider-supported playback path | planned |
+| Keep-played cache | App-private storage with a configurable limit | planned |
+| Downloads and offline mode | MediaStore/app-private downloads with DRM exclusions | planned |
+| Equalizer | Android audio effect when supported | adapted |
+| Output device, sample rate, and buffer controls | System route picker and Media3 capabilities | adapted |
+| Visualizer | FFT/audio-session visualizer | adapted |
+| Ambient background and motion | Compose artwork-derived gradient | adapted |
+
+### Lyrics, artwork, and social
+
+| Feature | Android implementation | Status |
+| --- | --- | --- |
+| Lyrics lookup and source attribution | Portable `lyrics` and `lyric-sources` crates | planned |
+| Karaoke, romanization, and writing systems | Compose lyrics sheet and fullscreen destination | planned |
+| Lyrics settings and source priority | Android settings store | planned |
+| Public cover lookup and upload | Portable `artwork` crate and Android file picker | planned |
+| Comments and timed comments | Provider feature capability and Compose panel | planned |
+| Comment likes, writing, replies, and reposts | Capability-gated actions | planned |
+| Last.fm, Libre.fm, ListenBrainz, Maloja, and teal.fm scrobbling | Portable `scrobble` crate plus account settings | planned |
+| Spotify Jam | Provider capability and Android join/share flow | planned |
+| Sonora Sessions | Portable protocol client/server plus Android session UI | planned |
+| Listening members and queue attribution | Session UI | planned |
+
+### Settings, customization, and accessibility
+
+| Feature | Android implementation | Status |
+| --- | --- | --- |
+| Provider/account settings | Settings account page | planned |
+| Appearance, theme family, and dynamic colour | Material 3 theme and DataStore | planned |
+| Icon pack, typeface, font size, and row density | Android resources and DataStore | adapted |
+| Reduce motion and animation speed | Android animator scale plus app preference | adapted |
+| Player-bar and now-playing layout options | Compose layout variants | adapted |
+| Lyrics, playback, storage, and scrobbling settings | Android settings tree | planned |
+| Audio and equalizer settings | Android audio capability screen | adapted |
+| Community themes | App-private theme import/export | adapted |
+| Usage consent | Android settings and privacy screen | adapted |
+| About, version, source, licenses, and contributors | Settings and repository links | planned |
+| Hardware-keyboard shortcuts | Optional keyboard event handling | adapted |
+| Screen-reader semantics | Compose semantics and instrumentation tests | planned |
+| Localization | Android resources generated from Fluent sources | planned |
+
+### Platform integrations
+
+| Feature | Android implementation | Status |
+| --- | --- | --- |
+| Lock-screen, media-key, Bluetooth, and headset controls | Media3 `MediaSession` | done |
+| Audio focus and noisy-route handling | Media3 service | done |
+| Playback notification | Media3 notification provider | done |
+| Proof-of-origin browser helper | Android WebView activity | done |
+| Google Cast | Official Cast SDK and provider remote capability | planned |
+| Jellyfin remote control | Jellyfin SDK/provider capability | planned |
+| Spotify Connect | Provider device worker or documented handoff, depending on feasibility | planned |
+| Deep links and shared links | Android App Links and `ACTION_SEND` | planned |
+| Keep the screen awake | `FLAG_KEEP_SCREEN_ON` while the full player is visible | planned |
+| Android app shortcuts | Static and dynamic shortcuts for search, playback, and library | adapted |
+| Update notice | GitHub release/API check with an install handoff | adapted |
+| Play Store/F-Droid release | Signed Android App Bundle and store metadata | planned |
+
+## Implementation phases
+
+Each phase lands on `feature/desktop-parity` behind focused commits. A phase is
+not complete until its checks pass and the APK has been exercised on API 26.
+
+### Phase 0 — published guest prototype
+
+**Status: done.** Establishes the hybrid architecture, native bridge, guest
+catalog, Media3 playback, proof-of-origin handoff, local toolchain, tests, and
+public prerelease.
+
+### Phase 1 — playback surface parity
+
+**Status: done.** The branch provides the full now-playing destination, seek and
+transport state, shuffle and repeat, queue reordering, play-next/play-last
+actions, and sleep timer. It also replaces URL-keyed source state with opaque
+source handles and gives every queue occurrence a stable identity. The service
+owns session-scoped queue state, rolls failed Media3 projections back, and
+deduplicates uncertain retries. The API 26 acceptance pass verified guest
+startup, stream playback, queue reorder/remove/clear, foreground notification
+publication, media-key play and pause, background playback, and Activity
+recreation.
+
+### Phase 2 — provider and session foundation
+
+**Status: active; the shared foundation is implemented.** The branch now has a
+GPUI-free `provider-session` crate with explicit provider/account identity, a
+registry, catalog sessions, and a lifecycle manager. The Android composition
+root registers YouTube guest and authenticated accounts while concrete provider
+construction stays outside the shared crate. The versioned envelope, structured
+error categories, library and genre DTOs, explicit `music::Features`
+registrations, stable capability descriptors, shared Rust/Kotlin fixtures, and
+provider-neutral source resolution are in place.
+
+The remaining work is to attach the desktop root to the same lifecycle manager,
+persist the selected provider and account outside the runtime session, and
+extend the generic catalog, history, and playlist contracts beyond YouTube.
+
+This phase remains the dependency gate for every additional account-backed
+feature.
+
+### Phase 3 — YouTube account and library
+
+**Status: active; sign-in, encrypted storage, restore, profile switching,
+sign-out, and the four library tabs are implemented.** The completed work
+includes:
+
+- an Android-safe YouTube provider that does not pull desktop Cast, Soloist,
+  `engine`, or `sound` dependencies;
+- shared portable cookie validation, account discovery, stream resolution, and
+  feature registration without enabling desktop-only wrappers;
+- a private WebView handoff that passes only the cookie header directly to
+  Rust, plus manual cookie-header import as the fallback;
+- atomic Keystore-backed credential storage below the no-backup directory;
+- commit-safe session activation, startup restore, profile selection, profile
+  switching, durable sign-out, and failed-transition retirement;
+- library tabs for saved songs, albums, artists, and playlists;
+- API 26 instrumentation tests for encrypted storage, durable sign-out, and
+  failed-cleanup recovery.
+
+The final account audit hardened the whole transaction before the prerelease.
+Account discovery now binds each browser-session slot to the profile that slot
+actually owns and names it with an opaque hash rather than a raw identity or a
+slot index. The live profile must match the selected slot before a session is
+prepared, and only an explicit credential rejection may retire the encrypted
+session: a timeout, a busy network, or an HTTP 403 keeps it for the next
+attempt. A missing selected profile stays a provider failure and is never
+mistaken for a rejected credential. Sign-out writes its tombstone before the
+native mutation and keeps it when the native sign-out or the session query
+fails, so a requested sign-out cannot be undone by the next launch. A failed
+profile switch still retires the encrypted profile and returns to guest mode
+rather than reviving the previous profile. The Kotlin side reports incomplete
+credential or browser cleanup instead of claiming a clean sign-out, and a
+cancelled sign-in no longer persists a credential the listener never finished
+choosing.
+
+The API 26 acceptance pass was repeated against the rebuilt release libraries:
+guest startup, search, playback, foreground notification publication, media-key
+pause and resume, background playback, Activity recreation, and queue insertion
+and removal all behaved as expected.
+
+The remaining work is playlist editing, saved-track actions, provider-side
+credential refresh, and a user-visible history separate from provider history.
+
+### Phase 4 — self-hosted and local providers
+
+- add Subsonic, Jellyfin, Plex, and local providers behind the same session
+  contract;
+- map MediaStore/SAF local files into Sonora tracks;
+- merge local and streaming library sections;
+- support server selection, multi-library selection, and offline server mode.
+
+### Phase 5 — commercial provider accounts
+
+- add Spotify, Apple Music, Tidal, Deezer, and SoundCloud one provider at a
+  time;
+- split each provider's desktop-only transport or playback dependencies behind
+  feature flags;
+- implement each provider's Android-safe authentication flow;
+- register the provider's optional capabilities explicitly.
+
+A provider is complete only when its account, library, detail, playback, and
+sign-out paths work on Android, not merely when its catalogue opens.
+
+### Phase 6 — discovery and detail parity
+
+- add typed search results, suggestions, history, genres, releases, picks,
+  shelves, radio stations, and radio playback;
+- complete album, artist, playlist, song, user, genre, and shelf destinations;
+- add capability-gated covers, biography, credits, waveform, statistics,
+  comments, and related content.
+
+### Phase 7 — library editing parity
+
+- add playlist creation, renaming, deletion, cover, visibility, and reorder;
+- add playlist folders, smart playlists, pins, and add-to-playlist flows;
+- add local metadata editing and scoped file deletion.
+
+### Phase 8 — persistent playback and media features
+
+- persist queue snapshots and restore them by re-resolving sources;
+- add similar tracks, radio continuation, quality selection, SponsorBlock, and
+  AI-mark filters;
+- add downloads, offline mode, keep-played cache, and cache controls;
+- add the Android equalizer and system route integration where supported.
+
+### Phase 9 — lyrics, scrobbling, and social
+
+- port lyrics lookup, parsing, ranking, and romanization without GPUI;
+- add the full lyrics sheet and karaoke rendering;
+- add scrobbling accounts and resilient backlog handling;
+- add comments, timed comments, likes, writing, and reposts where supported;
+- add Spotify Jam and Sonora Sessions after their account foundations exist.
+
+### Phase 10 — remote playback
+
+- add Google Cast through the official Android SDK;
+- add Jellyfin remote control;
+- evaluate Spotify Connect as a provider device worker rather than porting the
+  desktop UI;
+- keep remote playback coherent with the Android notification and queue state.
+
+### Phase 11 — customization, settings, and localization
+
+- build the settings tree from desktop `AppSettings` behavior while keeping
+  Android-only preferences separate;
+- implement theme, typography, motion, lyrics-source, playback, and storage
+  preferences;
+- generate Android string resources from Fluent sources;
+- add TalkBack semantics, large-screen layouts, reduced motion, and hardware
+  keyboard support.
+
+### Phase 12 — release hardening
+
+- Linux CI now runs formatting, Rust checks and tests, Gradle JVM tests, lint,
+  both Android ABI builds, API 26 instrumentation, APK inspection, and artifact
+  upload;
+- the `android-v*` tag path publishes a debug-signed prerelease with the APK
+  and its SHA-256 sidecar; `android-v0.2.0` is the first parity prerelease;
+- add an unsigned release build, signing instructions, and a reproducible
+  Android App Bundle;
+- add crash reporting that is off by default and privacy-conscious;
+- complete manual API 26 and current-API passes for phone, tablet, foldable,
+  Bluetooth, headset, notification, background, and process-death scenarios;
+- publish signed prereleases and a Play Store/F-Droid release track.
+
+## Definition of done for the programme
+
+Desktop parity is complete when:
+
+1. every row in the feature matrix is done, adapted, or explicitly excluded
+   with a recorded reason;
+2. every provider supported by the desktop app can be connected, browsed, and
+   played on Android, with unsupported operations hidden;
+3. signed-in account state, library state, settings, and queue survive process
+   death;
+4. playback remains correct in the background and under audio focus changes;
+5. release artifacts are reproducible from CI and install on API 26 and newer;
+6. accessibility, localization, and automated checks cover every new UI
+   primitive and user-facing flow;
+7. the public release notes identify remaining provider or platform limitations
+   without claiming desktop-only behavior that Android does not provide.

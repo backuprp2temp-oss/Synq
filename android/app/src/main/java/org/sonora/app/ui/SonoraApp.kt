@@ -41,8 +41,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.NavType
+import org.sonora.app.NavigationRequest
 import org.sonora.app.SonoraApplication
 import org.sonora.app.playback.PlaybackViewModel
+import org.sonora.app.playback.QueueMoveDirection
+import org.sonora.app.ui.account.YouTubeSignInActivity
 import org.sonora.app.ui.components.NowPlayingBar
 import org.sonora.app.ui.components.QueueSheet
 import org.sonora.app.ui.detail.DetailScreen
@@ -50,16 +53,19 @@ import org.sonora.app.ui.detail.DetailViewModel
 import org.sonora.app.ui.home.HomeScreen
 import org.sonora.app.ui.home.HomeViewModel
 import org.sonora.app.ui.library.LibraryScreen
+import org.sonora.app.ui.library.LibraryViewModel
 import org.sonora.app.ui.navigation.AppDestination
 import org.sonora.app.ui.navigation.DetailKind
 import org.sonora.app.ui.navigation.SonoraRoutes
+import org.sonora.app.ui.nowplaying.NowPlayingScreen
 import org.sonora.app.ui.search.SearchScreen
 import org.sonora.app.ui.search.SearchViewModel
 import org.sonora.app.ui.settings.SettingsScreen
+import org.sonora.app.ui.settings.SettingsViewModel
 
 /** The responsive Material 3 shell and its navigation graph. */
 @Composable
-fun SonoraApp() {
+fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val context = LocalContext.current
     val application = context.applicationContext as SonoraApplication
     val coreClient = application.coreClient
@@ -69,6 +75,7 @@ fun SonoraApp() {
     val playbackViewModel: PlaybackViewModel = viewModel()
     val playbackState by playbackViewModel.state.collectAsStateWithLifecycle()
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    val showBottomBar = backStackEntry?.destination?.route != SonoraRoutes.NOW_PLAYING
 
     val notificationPermission = rememberNotificationPermission()
 
@@ -78,38 +85,54 @@ fun SonoraApp() {
         }
     }
 
+    LaunchedEffect(navigationRequest) {
+        if (navigationRequest?.openNowPlaying == true) {
+            navController.navigate(SonoraRoutes.NOW_PLAYING) {
+                launchSingleTop = true
+            }
+        }
+        if (navigationRequest?.openQueue == true) queueOpen = true
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            Column {
-                NowPlayingBar(
-                    track = playbackState.currentTrack,
-                    playing = playbackState.playing,
-                    onPlayPause = playbackViewModel::togglePlayPause,
-                    onOpenQueue = { queueOpen = true },
-                )
-                NavigationBar {
-                    AppDestination.entries.forEach { destination ->
-                        NavigationBarItem(
-                            selected = backStackEntry?.destination?.route == destination.route,
-                            onClick = {
-                                navController.navigate(destination.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
+            if (showBottomBar) {
+                Column {
+                    NowPlayingBar(
+                        track = playbackState.currentTrack,
+                        playing = playbackState.playing,
+                        onPlayPause = playbackViewModel::togglePlayPause,
+                        onOpenQueue = { queueOpen = true },
+                        onOpenNowPlaying = {
+                            navController.navigate(SonoraRoutes.NOW_PLAYING) {
+                                launchSingleTop = true
+                            }
+                        },
+                    )
+                    NavigationBar {
+                        AppDestination.entries.forEach { destination ->
+                            NavigationBarItem(
+                                selected = backStackEntry?.destination?.route == destination.route,
+                                onClick = {
+                                    navController.navigate(destination.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = destination.icon,
-                                    contentDescription = null,
-                                )
-                            },
-                            label = { Text(stringResource(destination.label)) },
-                        )
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = destination.icon,
+                                        contentDescription = null,
+                                    )
+                                },
+                                label = { Text(stringResource(destination.label)) },
+                            )
+                        }
                     }
                 }
             }
@@ -128,6 +151,8 @@ fun SonoraApp() {
                     onRetry = homeViewModel::refresh,
                     onPlayTrack = playbackViewModel::play,
                     onQueueTrack = playbackViewModel::queue,
+                    onPlayNextTrack = playbackViewModel::playNext,
+                    onPlayLastTrack = playbackViewModel::playLast,
                     onOpenAlbum = { id ->
                         navController.navigate(SonoraRoutes.detail(DetailKind.Album, id))
                     },
@@ -148,6 +173,8 @@ fun SonoraApp() {
                     onClear = searchViewModel::clear,
                     onPlayTrack = playbackViewModel::play,
                     onQueueTrack = playbackViewModel::queue,
+                    onPlayNextTrack = playbackViewModel::playNext,
+                    onPlayLastTrack = playbackViewModel::playLast,
                     onOpenAlbum = { id ->
                         navController.navigate(SonoraRoutes.detail(DetailKind.Album, id))
                     },
@@ -160,7 +187,26 @@ fun SonoraApp() {
                 )
             }
             composable(SonoraRoutes.LIBRARY) {
+                val session by coreClient.session.collectAsStateWithLifecycle()
+                val libraryViewModel: LibraryViewModel = viewModel()
+                val libraryState by libraryViewModel.state.collectAsStateWithLifecycle()
                 LibraryScreen(
+                    session = session,
+                    state = libraryState,
+                    onRetry = libraryViewModel::refresh,
+                    onPlayTrack = playbackViewModel::play,
+                    onQueueTrack = playbackViewModel::queue,
+                    onPlayNextTrack = playbackViewModel::playNext,
+                    onPlayLastTrack = playbackViewModel::playLast,
+                    onOpenAlbum = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Album, id))
+                    },
+                    onOpenArtist = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Artist, id))
+                    },
+                    onOpenPlaylist = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, id))
+                    },
                     onBrowseHome = {
                         navController.navigate(SonoraRoutes.HOME) {
                             popUpTo(navController.graph.findStartDestination().id) {
@@ -181,11 +227,44 @@ fun SonoraApp() {
             }
             composable(SonoraRoutes.SETTINGS) {
                 val coreStatus by coreClient.status.collectAsStateWithLifecycle()
+                val session by coreClient.session.collectAsStateWithLifecycle()
+                val settingsViewModel: SettingsViewModel = viewModel()
+                val accountState by settingsViewModel.state.collectAsStateWithLifecycle()
+                val pendingCookie by settingsViewModel.pendingCookie.collectAsStateWithLifecycle()
+                val signInLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.StartActivityForResult(),
+                ) { }
                 SettingsScreen(
-                    nativeState = coreStatus.state,
+                    nativeStatus = coreStatus,
+                    session = session,
+                    accountState = accountState,
+                    pendingCookie = pendingCookie,
                     notificationsRequired = notificationPermission.required,
                     notificationsAllowed = notificationPermission.allowed,
                     onRequestNotifications = { notificationPermission.request() },
+                    onSignInWithBrowser = {
+                        signInLauncher.launch(Intent(context, YouTubeSignInActivity::class.java))
+                    },
+                    onPendingCookieChange = settingsViewModel::updatePendingCookie,
+                    onFindProfiles = settingsViewModel::findProfiles,
+                    onSelectProfile = settingsViewModel::selectProfile,
+                    onDismissProfiles = settingsViewModel::dismissProfiles,
+                    onLoadStoredAccounts = settingsViewModel::loadStoredAccounts,
+                    onSignOut = settingsViewModel::signOut,
+                )
+            }
+            composable(SonoraRoutes.NOW_PLAYING) {
+                NowPlayingScreen(
+                    state = playbackState,
+                    onBack = navController::navigateUp,
+                    onPlayPause = playbackViewModel::togglePlayPause,
+                    onPrevious = playbackViewModel::previous,
+                    onNext = playbackViewModel::next,
+                    onSeek = playbackViewModel::seekTo,
+                    onShuffleChange = playbackViewModel::setShuffleEnabled,
+                    onCycleRepeat = playbackViewModel::cycleRepeatMode,
+                    onOpenQueue = { queueOpen = true },
+                    onSetSleepTimer = playbackViewModel::setSleepTimer,
                 )
             }
             composable(
@@ -203,6 +282,8 @@ fun SonoraApp() {
                     onRetry = detailViewModel::refresh,
                     onPlayTrack = playbackViewModel::play,
                     onQueueTrack = playbackViewModel::queue,
+                    onPlayNextTrack = playbackViewModel::playNext,
+                    onPlayLastTrack = playbackViewModel::playLast,
                     onOpenAlbum = { id ->
                         navController.navigate(SonoraRoutes.detail(DetailKind.Album, id))
                     },
@@ -217,6 +298,12 @@ fun SonoraApp() {
             onPlay = { index ->
                 playbackViewModel.playQueueIndex(index)
                 queueOpen = false
+            },
+            onMoveUp = { index ->
+                playbackViewModel.moveQueueItem(index, QueueMoveDirection.UP)
+            },
+            onMoveDown = { index ->
+                playbackViewModel.moveQueueItem(index, QueueMoveDirection.DOWN)
             },
             onRemove = playbackViewModel::removeQueueIndex,
             onClear = playbackViewModel::clearQueue,

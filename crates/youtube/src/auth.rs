@@ -1,4 +1,5 @@
 use anyhow::{Result, bail};
+use music::{SignInFailure, SignInProblem};
 
 /// The cookies that tell a signed-in header from a guest one.
 pub(crate) const PROOF: &[&str] = &["SAPISID", "__Secure-3PAPISID"];
@@ -16,7 +17,7 @@ pub fn header(input: &str) -> Result<String> {
         .filter_map(|pair| pair.split_once('='))
         .any(|(name, _)| PROOF.contains(&name));
     if !signed_in {
-        bail!("the cookies carry no SAPISID or __Secure-3PAPISID");
+        bail!(SignInFailure(SignInProblem::Credentials));
     }
     Ok(pairs.join("; "))
 }

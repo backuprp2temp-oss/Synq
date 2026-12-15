@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +37,8 @@ import org.sonora.app.playback.PlaybackQueueEntry
 fun QueueSheet(
     queue: List<PlaybackQueueEntry>,
     onPlay: (Int) -> Unit,
+    onMoveUp: (Int) -> Unit,
+    onMoveDown: (Int) -> Unit,
     onRemove: (Int) -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit,
@@ -72,14 +76,22 @@ fun QueueSheet(
                 )
             }
         } else {
+            val currentIndex = queue.indexOfFirst { entry -> entry.isCurrent }
             LazyColumn {
                 itemsIndexed(
                     items = queue,
-                    key = { index, entry -> "${entry.mediaId}:$index" },
+                    key = { _, entry -> entry.occurrenceId },
                 ) { index, entry ->
                     QueueRow(
                         entry = entry,
+                        canMoveUp = currentIndex >= 0 && index > currentIndex + 1,
+                        canMoveDown = currentIndex >= 0 &&
+                            index > currentIndex &&
+                            index < queue.lastIndex,
+                        canRemove = currentIndex >= 0 && index > currentIndex,
                         onPlay = { onPlay(index) },
+                        onMoveUp = { onMoveUp(index) },
+                        onMoveDown = { onMoveDown(index) },
                         onRemove = { onRemove(index) },
                     )
                     HorizontalDivider()
@@ -92,7 +104,12 @@ fun QueueSheet(
 @Composable
 private fun QueueRow(
     entry: PlaybackQueueEntry,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    canRemove: Boolean,
     onPlay: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
     onRemove: () -> Unit,
 ) {
     Row(
@@ -101,7 +118,7 @@ private fun QueueRow(
             .clickable(onClick = onPlay)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Artwork(
             url = entry.track.cover,
@@ -128,7 +145,34 @@ private fun QueueRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = onRemove) {
+        IconButton(
+            onClick = onMoveUp,
+            enabled = canMoveUp,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ArrowUpward,
+                contentDescription = stringResource(
+                    R.string.queue_move_up,
+                    entry.track.name,
+                ),
+            )
+        }
+        IconButton(
+            onClick = onMoveDown,
+            enabled = canMoveDown,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ArrowDownward,
+                contentDescription = stringResource(
+                    R.string.queue_move_down,
+                    entry.track.name,
+                ),
+            )
+        }
+        IconButton(
+            onClick = onRemove,
+            enabled = canRemove,
+        ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = stringResource(

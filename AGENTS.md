@@ -15,6 +15,8 @@ crates/
   logic/      what the app decides about listening: play order, station rules, lyrics lookup (no GPUI)
   music/      provider traits and models, kept tracks and the helpers every provider shares
               (no GPUI)
+  provider-session/
+              provider and account identity, registry, and shared session lifecycle (no GPUI)
   sound/      the real-time sound path: decoders, progressive download, equalizer, analysers,
               paced output queue, output devices (no models, no GPUI)
   engine/     the one playback engine every provider plays through, Spotify included
@@ -45,6 +47,7 @@ Dependency direction is strict. Do not create a back edge:
 ```
 sonora → views → state → logic → lyrics → music → sound
          sonora → providers → engine → music, sound
+         sonora-android → provider-session → music
          sonora → lyric-sources → lyrics
          providers, state, views → lyrics
          state → artwork → music
@@ -59,9 +62,16 @@ sonora → views → state → logic → lyrics → music → sound
 ```
 
 - `state` and `views` see only the traits and models of `music`, never a provider crate, so a
-  change to a provider rebuilds that provider and `sonora` alone. Only `sonora/src/main.rs` names
-  a concrete provider. Soloist, scrobbling, lyrics and cover lookup are not providers, so `state`
-  and `views` reach them as the `soloist`, `scrobble`, `lyrics` and `artwork` crates.
+  change to a provider rebuilds that provider and `sonora` alone. Only executable composition
+  roots name a concrete provider: `sonora/src/main.rs` for the desktop app and
+  `sonora-android/src/runtime.rs` for Android. The shared `provider-session` crate owns provider
+  and account lifecycle without GPUI, Android APIs, or playback. Android uses it today; desktop
+  still owns its legacy `state::Session` lifecycle until a root-owned adapter is added. The
+  Android bridge core, protocol, session adapter, and queue core stay provider-neutral. Soloist,
+  scrobbling, lyrics
+  and cover lookup are not
+  providers, so `state` and `views` reach them as the `soloist`, `scrobble`, `lyrics` and
+  `artwork` crates.
 - A provider never depends on another provider. What two of them share goes into `music`, into
   `lyrics` when it reads or ranks lyrics, or into `sound` when it touches the sound path.
 - `music` never depends on `gpui`. `ui` never knows about `music`, `state` or playback. Widgets
@@ -69,11 +79,15 @@ sonora → views → state → logic → lyrics → music → sound
 - `logic` never depends on `gpui` or a UI crate either. The Android app
   links it next to `music`, so a rule both apps follow goes there and `state` wraps it in an
   entity that redraws, saves and posts toasts.
-- `engine` is the one playback engine and `sound::stream` the one progressive download. A
-  provider implements `engine::Fetch` and `stream::Body` rather than writing its own. The engine
-  applies loudness normalisation, so a provider only reports a track's level through
+- On desktop, `engine` is the one playback engine and `sound::stream` the one progressive
+  download. A provider implements `engine::Fetch` and `stream::Body` rather than writing its own.
+  The engine applies loudness normalisation, so a provider only reports a track's level through
   `Fetch::loudness`. Soloist is the one exception, because Spotify's own player decodes and
-  normalises in its own process.
+  normalises in its own process. Android is the platform exception: Media3 owns its timeline,
+  foreground service, audio focus, and system media controls, while the Android native
+  composition root resolves provider sources behind a stable playback-source contract. A
+  provider that needs native decoding or key management supplies an Android source adapter
+  rather than writing a second playback engine in Kotlin.
 - `sound` and `engine` are built at `opt-level = 3` in debug builds, every other crate at the
   default. Generic code compiles in the crate that names its types, so a provider hands the
   engine a `sound::decode::Decoded` over a `decode::Media`, never a decoder type of its own, and

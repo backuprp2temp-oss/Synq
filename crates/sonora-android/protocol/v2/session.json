@@ -1,0 +1,66 @@
+{
+  "ok": true,
+  "version": 2,
+  "value": {
+    "ready": true,
+    "session": {
+      "scope": {
+        "provider": "youtube",
+        "account": "youtube-guest",
+        "profile": "guest"
+      },
+      "profile": {
+        "id": "guest",
+        "display_name": "YouTube Music guest",
+        "avatar": null
+      },
+      "authenticated": false,
+      "shape": "saved",
+      "capabilities_version": 1,
+      "capabilities": [
+        {
+          "key": "artist_bios",
+          "value": {"type": "unit"}
+        },
+        {
+          "key": "collection_radio",
+          "value": {
+            "type": "collection_radio",
+            "seeds": ["playlist", "album", "artist"]
+          }
+        },
+        {
+          "key": "comments",
+          "value": {"type": "unit"}
+        },
+        {
+          "key": "public_service",
+          "value": {
+            "type": "public_service",
+            "domain": "music.youtube.com",
+            "ids": "youtube"
+          }
+        },
+        {
+          "key": "radio",
+          "value": {"type": "unit"}
+        },
+        {
+          "key": "skip_segments",
+          "value": {"type": "unit"}
+        },
+        {
+          "key": "song_arrival",
+          "value": {
+            "type": "song_arrival",
+            "order": "newest_first"
+          }
+        },
+        {
+          "key": "song_pages",
+          "value": {"type": "unit"}
+        }
+      ]
+    }
+  }
+}

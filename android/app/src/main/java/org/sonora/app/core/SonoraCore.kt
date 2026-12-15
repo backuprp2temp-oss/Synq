@@ -18,17 +18,53 @@ object SonoraCore {
     @JvmStatic
     fun nativeAvailable(): Boolean = libraryLoadFailure == null
 
-    /** Initializes the Rust core with the app's private files directory and Android context. */
+    /** Initializes the Rust core with the app's private directories and Android context. */
     @JvmStatic
-    external fun nativeInitialize(cacheDir: String, context: Context): String
+    external fun nativeInitialize(cacheDir: String, dataDir: String, context: Context): String
 
-    /** Searches the guest YouTube Music catalog. */
+    /** Finds the YouTube profiles available in one browser cookie session. */
+    @JvmStatic
+    external fun nativeDiscoverYouTubeAccounts(cookieHeader: String): String
+
+    /** Validates one selected YouTube profile without changing the active provider session. */
+    @JvmStatic
+    external fun nativePrepareYouTubeSession(cookieHeader: String, accountId: String): String
+
+    /** Makes the prepared YouTube profile active after Android persists its credential. */
+    @JvmStatic
+    external fun nativeCommitYouTubeSession(accountId: String): String
+
+    /** Drops a prepared YouTube session without changing the active provider session. */
+    @JvmStatic
+    external fun nativeDiscardPreparedYouTubeSession(): String
+
+    /** Returns the active provider session for Android's reconciliation path. */
+    @JvmStatic
+    external fun nativeCurrentSession(): String
+
+    /** Signs out of YouTube and returns to the guest session. */
+    @JvmStatic
+    external fun nativeSignOutYouTube(): String
+
+    /** Searches the selected provider's catalog. */
     @JvmStatic
     external fun nativeSearch(query: String): String
 
-    /** Loads the guest home feed. */
+    /** Loads the selected provider's home feed. */
     @JvmStatic
     external fun nativeHome(): String
+
+    /** Loads the selected provider's saved library. */
+    @JvmStatic
+    external fun nativeLibrary(): String
+
+    /** Loads the selected provider's browse categories. */
+    @JvmStatic
+    external fun nativeGenres(): String
+
+    /** Loads one browse category and its shelves. */
+    @JvmStatic
+    external fun nativeGenre(id: String): String
 
     /** Loads a playlist and its tracks. */
     @JvmStatic

@@ -1,5 +1,6 @@
 package org.sonora.app.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +32,7 @@ fun NowPlayingBar(
     playing: Boolean,
     onPlayPause: () -> Unit,
     onOpenQueue: () -> Unit,
+    onOpenNowPlaying: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (track == null) return
@@ -42,6 +44,10 @@ fun NowPlayingBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clickable(
+                    onClickLabel = stringResource(R.string.now_playing_open),
+                    onClick = onOpenNowPlaying,
+                )
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -2,33 +2,70 @@ package org.sonora.app.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionCommands
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.sonora.app.MainActivity
 import org.sonora.app.R
+import org.sonora.app.SonoraApplication
 
 /** Hosts the foreground Media3 player and its lock-screen media session. */
 @UnstableApi
 class SonoraPlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
+    private var sourceRegistry: NativeSourceRegistry? = null
+    private var queueWriter: PlaybackQueueWriter? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val sleepTimer = SleepTimerController { SystemClock.elapsedRealtime() }
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val completedOperations = PlaybackOperationLedger()
+    private val coreClient
+        get() = (application as SonoraApplication).coreClient
 
     override fun onCreate() {
         super.onCreate()
 
+        val registry = NativeSourceRegistry()
+        sourceRegistry = registry
         val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
         val resolvingFactory = ResolvingDataSource.Factory(httpFactory) { dataSpec ->
-            val headers = NativeSourceRegistry.headersFor(dataSpec.uri.toString())
-            if (headers.isEmpty()) dataSpec else dataSpec.withAdditionalHeaders(headers)
+            val source = registry.sourceFor(dataSpec.uri)
+            if (source == null) {
+                dataSpec
+            } else {
+                val resolved = dataSpec.withUri(Uri.parse(source.url))
+                val headers = registry.headersFor(source)
+                if (headers.isEmpty()) resolved else resolved.withAdditionalHeaders(headers)
+            }
         }
 
         val exoPlayer = ExoPlayer.Builder(this)
@@ -42,17 +79,41 @@ class SonoraPlaybackService : MediaSessionService() {
                 .build(),
             true,
         )
+        queueWriter = PlaybackQueueWriter(
+            timeline = Media3PlaybackTimeline(exoPlayer, registry),
+            store = PlaybackQueueStore(),
+            sourceRegistry = registry,
+        )
+        exoPlayer.addListener(playerListener)
         player = exoPlayer
 
         val openApp = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java),
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_OPEN_NOW_PLAYING, true)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         mediaSession = MediaSession.Builder(this, exoPlayer)
             .setSessionActivity(openApp)
+            .setCallback(sessionCallback)
             .build()
+        updateMediaButtonPreferences()
+        publishSessionState()
+        serviceScope.launch {
+            coreClient.session.collect { session ->
+                val owner = session?.let { active ->
+                    PlaybackQueueOwner(active.scope, active.sessionEpoch)
+                } ?: return@collect
+                coreClient.withCurrentSession { session ->
+                    val currentOwner = session?.let { active ->
+                        PlaybackQueueOwner(active.scope, active.sessionEpoch)
+                    }
+                    if (currentOwner == owner) resetQueueFor(owner, failOnError = false)
+                }
+            }
+        }
 
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this)
@@ -65,10 +126,402 @@ class SonoraPlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onDestroy() {
+        handler.removeCallbacks(timerTicker)
+        serviceScope.cancel()
         mediaSession?.release()
         mediaSession = null
+        player?.removeListener(playerListener)
         player?.release()
         player = null
+        queueWriter = null
+        sourceRegistry = null
         super.onDestroy()
+    }
+
+    private val sessionCallback = object : MediaSession.Callback {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val commands = SessionCommands.Builder()
+                .addSessionCommands(
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.commands,
+                )
+                .apply {
+                    PlaybackSessionCommands.public().forEach { add(it) }
+                    if (controller.packageName == packageName) {
+                        PlaybackSessionCommands.queue().forEach { add(it) }
+                    }
+                }
+                .build()
+            val playerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
+                .buildUpon()
+                .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+                .remove(Player.COMMAND_SET_MEDIA_ITEM)
+                .build()
+            return MediaSession.ConnectionResult.accept(commands, playerCommands)
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            command: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            val queueCommand = PlaybackSessionCommands.queue().any {
+                it.customAction == command.customAction
+            }
+            if (queueCommand && controller.packageName != packageName) {
+                return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+            }
+            return when (command.customAction) {
+                PlaybackSessionCommands.ACTION_SET_SLEEP_TIMER -> {
+                    setSleepTimer(args)
+                }
+                PlaybackSessionCommands.ACTION_TOGGLE_SHUFFLE -> {
+                    player?.shuffleModeEnabled = !(player?.shuffleModeEnabled ?: false)
+                    updateMediaButtonPreferences()
+                    Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+                PlaybackSessionCommands.ACTION_CYCLE_REPEAT -> {
+                    val nextMode = PlaybackRepeatMode
+                        .fromMedia3RepeatMode(player?.repeatMode ?: Player.REPEAT_MODE_OFF)
+                        .next()
+                    player?.repeatMode = nextMode.toMedia3RepeatMode()
+                    updateMediaButtonPreferences()
+                    Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+                PlaybackSessionCommands.ACTION_OPEN_QUEUE -> {
+                    openApp(MainActivity.EXTRA_OPEN_QUEUE)
+                    Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+                PlaybackSessionCommands.ACTION_QUEUE_REPLACE -> replaceQueue(args)
+                PlaybackSessionCommands.ACTION_QUEUE_INSERT -> insertQueue(args)
+                PlaybackSessionCommands.ACTION_QUEUE_REMOVE -> removeQueue(args)
+                PlaybackSessionCommands.ACTION_QUEUE_MOVE -> moveQueue(args)
+                PlaybackSessionCommands.ACTION_QUEUE_CLEAR -> clearQueue(args)
+                PlaybackSessionCommands.ACTION_QUEUE_SNAPSHOT -> snapshotQueue()
+                PlaybackSessionCommands.ACTION_QUEUE_PLAY -> playQueue(args)
+                else -> Futures.immediateFuture(
+                    SessionResult(SessionError.ERROR_NOT_SUPPORTED),
+                )
+            }
+        }
+    }
+
+    private val playerListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            queueWriter?.onCurrentItemChanged(mediaItem?.mediaId)
+            publishSessionState()
+            if (PlaybackTrackBoundary.isTrackEnd(reason) && sleepTimer.trackEnded()) {
+                pauseForSleepTimer()
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED && sleepTimer.trackEnded()) {
+                pauseForSleepTimer()
+            }
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            updateMediaButtonPreferences()
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            updateMediaButtonPreferences()
+        }
+    }
+
+    private val timerTicker = object : Runnable {
+        override fun run() {
+            if (sleepTimer.tick()) player?.pause()
+            publishSessionState()
+            if (sleepTimer.state().mode == SleepTimerMode.COUNTDOWN) {
+                handler.postDelayed(this, 1_000L)
+            }
+        }
+    }
+
+    private fun replaceQueue(args: Bundle): ListenableFuture<SessionResult> {
+        val track = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_TRACK)
+            ?.let(PlaybackQueueCodec::decodeTrack)
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        val source = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_SOURCE)
+            ?.let(PlaybackQueueCodec::decodeSource)
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        return mutateQueue(args) { writer, owner ->
+            writer.replace(owner, track, source)
+            startPlayback()
+        }
+    }
+
+    private fun insertQueue(args: Bundle): ListenableFuture<SessionResult> {
+        val track = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_TRACK)
+            ?.let(PlaybackQueueCodec::decodeTrack)
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        val source = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_SOURCE)
+            ?.let(PlaybackQueueCodec::decodeSource)
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        val placement = QueuePlacement.entries.getOrNull(
+            args.getInt(PlaybackSessionCommands.EXTRA_QUEUE_PLACEMENT, -1),
+        ) ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        return mutateQueue(args) { writer, owner ->
+            val insertion = writer.insert(owner, track, source, placement)
+            if (insertion.shouldStartPlayback) {
+                startPlayback()
+            }
+        }
+    }
+
+    private fun removeQueue(args: Bundle): ListenableFuture<SessionResult> {
+        val occurrenceId = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID)
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        return mutateQueue(args) { writer, owner ->
+            writer.remove(owner, occurrenceId)
+        }
+    }
+
+    private fun moveQueue(args: Bundle): ListenableFuture<SessionResult> {
+        val occurrenceId = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID)
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        val direction = QueueMoveDirection.entries.getOrNull(
+            args.getInt(PlaybackSessionCommands.EXTRA_QUEUE_DIRECTION, -1),
+        ) ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        return mutateQueue(args) { writer, owner ->
+            writer.move(owner, occurrenceId, direction)
+        }
+    }
+
+    private fun clearQueue(args: Bundle): ListenableFuture<SessionResult> =
+        mutateQueue(args) { writer, owner ->
+            writer.clear(owner)
+        }
+
+    private fun playQueue(args: Bundle): ListenableFuture<SessionResult> {
+        val occurrenceId = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID)
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        return mutateQueue(args) { writer, owner ->
+            if (!writer.play(owner, occurrenceId)) {
+                throw IllegalArgumentException("The queue occurrence does not exist")
+            }
+            startPlayback()
+        }
+    }
+
+    private fun snapshotQueue(): ListenableFuture<SessionResult> {
+        return try {
+            val snapshot = coreClient.withCurrentSession { session ->
+                val owner = session?.let { active ->
+                    PlaybackQueueOwner(active.scope, active.sessionEpoch)
+                } ?: throw IllegalStateException("The provider session is not ready")
+                val writer = queueWriter
+                    ?: throw IllegalStateException("The playback queue is not ready")
+                resetQueueFor(owner)
+                writer.snapshot()
+            }
+            Futures.immediateFuture(queueSuccess(snapshot))
+        } catch (error: Exception) {
+            Futures.immediateFuture(queueError(queueErrorCode(error)))
+        }
+    }
+
+    /** Applies one owner-bound, idempotent semantic queue mutation. */
+    private fun mutateQueue(
+        args: Bundle,
+        mutation: (PlaybackQueueWriter, PlaybackQueueOwner) -> Unit,
+    ): ListenableFuture<SessionResult> {
+        val operationId = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_OPERATION_ID)
+            ?.takeIf { value -> value.isNotBlank() }
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        val owner = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_OWNER)
+            ?.let(PlaybackQueueCodec::decodeOwner)
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        return try {
+            val result = coreClient.withCurrentSession { session ->
+                val currentOwner = session?.let { active ->
+                    PlaybackQueueOwner(active.scope, active.sessionEpoch)
+                } ?: throw IllegalStateException("The provider session is not ready")
+                if (currentOwner != owner) {
+                    throw IllegalStateException("The provider session changed before the command ran")
+                }
+                completedOperations.completed(owner, operationId)?.let { snapshot ->
+                    return@withCurrentSession queueSuccess(snapshot)
+                }
+                val writer = queueWriter
+                    ?: throw IllegalStateException("The playback queue is not ready")
+                resetQueueFor(owner)
+                mutation(writer, owner)
+                val snapshot = writer.snapshot()
+                completedOperations.remember(owner, operationId, snapshot)
+                queueSuccess(snapshot)
+            }
+            Futures.immediateFuture(result)
+        } catch (error: Exception) {
+            Futures.immediateFuture(queueError(queueErrorCode(error)))
+        }
+    }
+
+    private fun startPlayback() {
+        val mediaPlayer = player ?: return
+        mediaPlayer.prepare()
+        mediaPlayer.play()
+    }
+
+    /** Clears the service queue whenever the provider session is replaced. */
+    private fun resetQueueFor(
+        owner: PlaybackQueueOwner,
+        failOnError: Boolean = true,
+    ) {
+        val writer = queueWriter ?: return
+        if (writer.snapshot().owner == owner) return
+        completedOperations.clear()
+        try {
+            writer.reset(owner)
+        } catch (error: Exception) {
+            hardClearPlayback()
+            Log.w("playback", "Cannot reset the queue for a new provider session", error)
+            if (failOnError) throw error
+        }
+    }
+
+    /** Removes every old source and timeline item after a failed owner transfer. */
+    private fun hardClearPlayback() {
+        runCatching { sourceRegistry?.clear() }
+        runCatching { player?.clearMediaItems() }
+        runCatching { player?.stop() }
+    }
+
+    private fun queueSuccess(snapshot: PlaybackQueueSnapshot): SessionResult {
+        publishSessionState()
+        return queueResult(SessionResult.RESULT_SUCCESS, snapshot)
+    }
+
+    private fun queueError(code: Int): SessionResult =
+        queueResult(code, queueWriter?.snapshot() ?: PlaybackQueueSnapshot())
+
+    private fun queueResult(code: Int, snapshot: PlaybackQueueSnapshot): SessionResult {
+        return SessionResult(
+            code,
+            Bundle().apply {
+                putString(
+                    PlaybackSessionCommands.EXTRA_QUEUE_SNAPSHOT,
+                    PlaybackQueueCodec.encodeSnapshot(snapshot),
+                )
+            },
+        )
+    }
+
+    private fun queueErrorCode(error: Exception): Int = when (error) {
+        is IllegalArgumentException -> SessionError.ERROR_BAD_VALUE
+        is PlaybackQueueProjectionException -> SessionError.ERROR_INVALID_STATE
+        else -> SessionError.ERROR_INVALID_STATE
+    }
+
+    private fun setSleepTimer(args: Bundle): ListenableFuture<SessionResult> {
+        val mode = SleepTimerMode.entries.getOrNull(
+            args.getInt(PlaybackSessionCommands.EXTRA_SLEEP_TIMER_MODE, -1),
+        ) ?: return Futures.immediateFuture(
+            SessionResult(SessionError.ERROR_BAD_VALUE),
+        )
+        val minutes = args
+            .getInt(PlaybackSessionCommands.EXTRA_SLEEP_TIMER_MINUTES, 0)
+            .takeIf { it > 0 }
+        return try {
+            sleepTimer.set(mode, minutes)
+            handler.removeCallbacks(timerTicker)
+            if (mode == SleepTimerMode.COUNTDOWN) {
+                handler.post(timerTicker)
+            }
+            publishSessionState()
+            Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        } catch (_: IllegalArgumentException) {
+            Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
+        }
+    }
+
+    private fun pauseForSleepTimer() {
+        player?.pause()
+        publishSessionState()
+    }
+
+    private fun publishSessionState() {
+        val session = mediaSession ?: return
+        val timer = sleepTimer.state()
+        session.setSessionExtras(
+            Bundle().apply {
+                putInt(PlaybackSessionCommands.EXTRA_SLEEP_TIMER_MODE, timer.mode.ordinal)
+                putInt(
+                    PlaybackSessionCommands.EXTRA_SLEEP_TIMER_MINUTES,
+                    timer.durationMinutes ?: 0,
+                )
+                putLong(
+                    PlaybackSessionCommands.EXTRA_SLEEP_TIMER_REMAINING,
+                    timer.remainingMillis,
+                )
+            },
+        )
+    }
+
+    private fun updateMediaButtonPreferences() {
+        val session = mediaSession ?: return
+        val shuffleEnabled = player?.shuffleModeEnabled == true
+        val repeatMode = player?.repeatMode ?: Player.REPEAT_MODE_OFF
+        val shuffleButton = CommandButton.Builder(
+            if (shuffleEnabled) {
+                CommandButton.ICON_SHUFFLE_ON
+            } else {
+                CommandButton.ICON_SHUFFLE_OFF
+            },
+        )
+            .setSessionCommand(PlaybackSessionCommands.TOGGLE_SHUFFLE)
+            .setSlots(CommandButton.SLOT_BACK_SECONDARY)
+            .setDisplayName(
+                getString(
+                    if (shuffleEnabled) {
+                        R.string.notification_shuffle_on
+                    } else {
+                        R.string.notification_shuffle_off
+                    },
+                ),
+            )
+            .build()
+        val repeatButton = CommandButton.Builder(
+            when (repeatMode) {
+                Player.REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL
+                Player.REPEAT_MODE_ONE -> CommandButton.ICON_REPEAT_ONE
+                else -> CommandButton.ICON_REPEAT_OFF
+            },
+        )
+            .setSessionCommand(PlaybackSessionCommands.CYCLE_REPEAT)
+            .setSlots(CommandButton.SLOT_FORWARD_SECONDARY)
+            .setDisplayName(
+                getString(
+                    when (repeatMode) {
+                        Player.REPEAT_MODE_ALL -> R.string.notification_repeat_all
+                        Player.REPEAT_MODE_ONE -> R.string.notification_repeat_one
+                        else -> R.string.notification_repeat_off
+                    },
+                ),
+            )
+            .build()
+        val queueButton = CommandButton.Builder(CommandButton.ICON_PLAYLIST_ADD)
+            .setSessionCommand(PlaybackSessionCommands.OPEN_QUEUE)
+            .setSlots(CommandButton.SLOT_OVERFLOW)
+            .setDisplayName(getString(R.string.notification_open_queue))
+            .build()
+        session.setMediaButtonPreferences(listOf(shuffleButton, repeatButton, queueButton))
+    }
+
+    private fun openApp(extra: String) {
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .putExtra(extra, true)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                ),
+        )
     }
 }

@@ -4,20 +4,21 @@
 mod client;
 mod comments;
 mod credits;
+mod features;
 mod genres;
 mod guest;
 mod radio;
 mod search;
 mod sponsorblock;
+mod stream;
 mod subscriptions;
 mod wire;
 
-#[cfg(feature = "desktop")]
 mod accounts;
 #[cfg(feature = "desktop")]
 mod ai;
-#[cfg(feature = "desktop")]
 mod auth;
+mod auth_client;
 #[cfg(feature = "desktop")]
 mod cast;
 #[cfg(feature = "desktop")]
@@ -41,12 +42,20 @@ use std::time::Duration;
 #[cfg(feature = "desktop")]
 use async_trait::async_trait;
 
+pub use accounts::{
+    Account as YouTubeAccount, account_by_id, discover as discover_accounts,
+    is_credential_rejection,
+};
+pub use auth::header as normalize_cookie_header;
+pub use auth_client::AuthenticatedClient;
 pub use client::YouTubeClient;
-pub use guest::{GuestClient, StreamSource};
+pub use features::{authenticated_features, catalog_features};
+pub use guest::GuestClient;
 #[cfg(feature = "desktop")]
 pub use lyrics::YouTubeLyrics;
 #[cfg(feature = "desktop")]
 pub use provider::YouTubeProvider;
+pub use stream::StreamSource;
 
 /// Every collection YouTube Music starts a radio from itself.
 const RADIO_SEEDS: &[music::RadioSeed] = &[

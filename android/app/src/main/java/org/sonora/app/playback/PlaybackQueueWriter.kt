@@ -1,0 +1,689 @@
+package org.sonora.app.playback
+
+import androidx.media3.common.Player
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
+import org.sonora.app.core.model.StreamSource
+import org.sonora.app.core.model.Track
+
+/** The live registry of resolved provider sources used by the Media3 service. */
+internal interface PlaybackSourceRegistry {
+    /** Records one resolved source under its opaque handle. */
+    fun register(source: StreamSource)
+
+    /** Removes one source once its timeline entry is gone. */
+    fun forget(sourceId: String)
+
+    /** Removes every source from the live registry. */
+    fun clear()
+}
+
+/** One semantic queue item, before it is mirrored into the Media3 timeline. */
+internal data class PlaybackQueueItem(
+    val occurrenceId: String,
+    val track: Track,
+    val source: StreamSource,
+)
+
+/** A restorable semantic queue state used to roll back a failed projection. */
+internal data class PlaybackQueueState(
+    val items: List<PlaybackQueueItem>,
+    val currentOccurrenceId: String?,
+    val owner: PlaybackQueueOwner?,
+    val revision: Long,
+)
+
+/** The Media3 playback state captured before a semantic queue mutation. */
+internal data class PlaybackTimelineState(
+    val currentOccurrenceId: String?,
+    val positionMillis: Long,
+    val playWhenReady: Boolean,
+)
+
+/** The timeline operations owned by the Android queue writer. */
+internal interface PlaybackTimeline {
+    /** The number of items in the live Media3 timeline. */
+    val itemCount: Int
+
+    /** The current timeline index, or -1 when the timeline is empty. */
+    val currentIndex: Int
+
+    /** The occurrence id at a timeline index. */
+    fun itemId(index: Int): String?
+
+    /** The current occurrence id, or null when the timeline is empty. */
+    fun currentItemId(): String?
+
+    /** Replaces the entire timeline with one item. */
+    fun replace(item: PlaybackQueueItem)
+
+    /** Inserts one item at a timeline index. */
+    fun insert(index: Int, item: PlaybackQueueItem)
+
+    /** Removes one item at a timeline index. */
+    fun remove(index: Int)
+
+    /** Moves one item to another timeline index. */
+    fun move(fromIndex: Int, toIndex: Int)
+
+    /** Seeks to one item and starts it from the given position. */
+    fun seekTo(index: Int, positionMillis: Long)
+
+    /** Captures the current item, position, and play intent for rollback. */
+    fun captureState(): PlaybackTimelineState
+
+    /** Rebuilds the entire timeline from a known semantic and playback state. */
+    fun replaceAll(
+        items: List<PlaybackQueueItem>,
+        currentOccurrenceId: String?,
+        positionMillis: Long,
+        playWhenReady: Boolean,
+    )
+
+    /** Removes every timeline item and the old playback intent. */
+    fun clear()
+}
+
+/** Mirrors semantic queue commands into a Media3 player timeline. */
+internal class Media3PlaybackTimeline(
+    private val player: Player,
+    private val sourceRegistry: NativeSourceRegistry,
+) : PlaybackTimeline {
+    override val itemCount: Int
+        get() = player.mediaItemCount
+
+    override val currentIndex: Int
+        get() = player.currentMediaItemIndex
+
+    override fun itemId(index: Int): String? = player.getMediaItemAt(index).mediaId
+
+    override fun currentItemId(): String? = player.currentMediaItem?.mediaId
+
+    override fun replace(item: PlaybackQueueItem) {
+        player.setMediaItem(PlaybackMediaFactory.mediaItem(item, sourceRegistry))
+    }
+
+    override fun insert(index: Int, item: PlaybackQueueItem) {
+        player.addMediaItem(index, PlaybackMediaFactory.mediaItem(item, sourceRegistry))
+    }
+
+    override fun remove(index: Int) {
+        player.removeMediaItem(index)
+    }
+
+    override fun move(fromIndex: Int, toIndex: Int) {
+        player.moveMediaItem(fromIndex, toIndex)
+    }
+
+    override fun seekTo(index: Int, positionMillis: Long) {
+        player.seekTo(index, positionMillis)
+    }
+
+    override fun captureState(): PlaybackTimelineState = PlaybackTimelineState(
+        currentOccurrenceId = currentItemId(),
+        positionMillis = player.currentPosition.coerceAtLeast(0L),
+        playWhenReady = player.playWhenReady,
+    )
+
+    override fun replaceAll(
+        items: List<PlaybackQueueItem>,
+        currentOccurrenceId: String?,
+        positionMillis: Long,
+        playWhenReady: Boolean,
+    ) {
+        val mediaItems = items.map { item ->
+            PlaybackMediaFactory.mediaItem(item, sourceRegistry)
+        }
+        val currentIndex = currentOccurrenceId?.let { occurrenceId ->
+            items.indexOfFirst { item -> item.occurrenceId == occurrenceId }
+        } ?: -1
+        if (currentIndex >= 0) {
+            player.setMediaItems(mediaItems, currentIndex, positionMillis.coerceAtLeast(0L))
+        } else {
+            player.setMediaItems(mediaItems)
+        }
+        player.playWhenReady = playWhenReady
+    }
+
+    override fun clear() {
+        player.playWhenReady = false
+        player.clearMediaItems()
+        player.stop()
+    }
+}
+
+/** Holds the semantic queue order and the live source handles beside it. */
+internal class PlaybackQueueStore(
+    private val occurrenceIds: () -> String = { UUID.randomUUID().toString() },
+) {
+    private val items = mutableListOf<PlaybackQueueItem>()
+    private var currentOccurrenceId: String? = null
+    private var owner: PlaybackQueueOwner? = null
+    private var revision = 0L
+
+    /** Creates one uniquely identified queue occurrence owned by [expectedOwner]. */
+    fun newItem(
+        expectedOwner: PlaybackQueueOwner,
+        track: Track,
+        source: StreamSource,
+    ): PlaybackQueueItem {
+        require(source.scope == expectedOwner.scope) {
+            "The resolved source does not belong to the queue owner"
+        }
+        require(source.trackId == track.id) {
+            "The resolved source belongs to another track"
+        }
+        require(source.sessionEpoch == expectedOwner.epoch) {
+            "The resolved source belongs to an older provider session"
+        }
+        require(owner == null || owner == expectedOwner) {
+            "The playback queue belongs to another provider session"
+        }
+        return PlaybackQueueItem(
+            occurrenceId = occurrenceIds(),
+            track = track,
+            source = source,
+        )
+    }
+
+    /** Returns the semantic queue in its current order. */
+    fun items(): List<PlaybackQueueItem> = items.toList()
+
+    /** Returns the current occurrence id. */
+    fun currentOccurrenceId(): String? = currentOccurrenceId
+
+    /** Returns the current item's index, or -1 when there is no current item. */
+    fun currentIndex(): Int = items.indexOfFirst { item ->
+        item.occurrenceId == currentOccurrenceId
+    }
+
+    /** Returns whether an occurrence is still queued. */
+    fun contains(occurrenceId: String): Boolean = items.any { item ->
+        item.occurrenceId == occurrenceId
+    }
+
+    /** Returns the index of an occurrence, or -1 when it is not queued. */
+    fun indexOf(occurrenceId: String): Int = items.indexOfFirst { item ->
+        item.occurrenceId == occurrenceId
+    }
+
+    /** Returns the track currently selected in the semantic queue. */
+    fun currentTrack(): Track? = items.firstOrNull { item ->
+        item.occurrenceId == currentOccurrenceId
+    }?.track
+
+    /** Captures the complete state needed for a deterministic rollback. */
+    fun state(): PlaybackQueueState = PlaybackQueueState(
+        items = items.toList(),
+        currentOccurrenceId = currentOccurrenceId,
+        owner = owner,
+        revision = revision,
+    )
+
+    /** Requires a mutation to belong to the queue's current provider session. */
+    fun requireOwner(expectedOwner: PlaybackQueueOwner) {
+        require(owner == expectedOwner) {
+            "The playback queue belongs to another provider session"
+        }
+    }
+
+    /** Replaces the semantic queue and its live source set. */
+    fun replace(expectedOwner: PlaybackQueueOwner, item: PlaybackQueueItem) {
+        require(owner == null || owner == expectedOwner) {
+            "The playback queue belongs to another provider session"
+        }
+        install(
+            items = listOf(item),
+            currentOccurrenceId = item.occurrenceId,
+            owner = expectedOwner,
+            revision = revision + 1L,
+        )
+    }
+
+    /** Inserts one occurrence into the semantic queue. */
+    fun insert(expectedOwner: PlaybackQueueOwner, index: Int, item: PlaybackQueueItem) {
+        require(owner == null || owner == expectedOwner) {
+            "The playback queue belongs to another provider session"
+        }
+        require(index in 0..items.size) { "Cannot insert a queue item at index $index" }
+        val next = items.toMutableList()
+        next.add(index, item)
+        install(
+            items = next,
+            currentOccurrenceId = currentOccurrenceId ?: item.occurrenceId,
+            owner = expectedOwner,
+            revision = revision + 1L,
+        )
+    }
+
+    /** Removes one occurrence and restores the registry to the remaining sources. */
+    fun remove(index: Int) {
+        require(index in items.indices) { "Cannot remove queue item $index" }
+        val next = items.toMutableList()
+        val removed = next.removeAt(index)
+        val nextCurrent = if (removed.occurrenceId == currentOccurrenceId) {
+            next.getOrNull(index)?.occurrenceId ?: next.lastOrNull()?.occurrenceId
+        } else {
+            currentOccurrenceId
+        }
+        install(
+            items = next,
+            currentOccurrenceId = nextCurrent,
+            owner = owner,
+            revision = revision + 1L,
+        )
+    }
+
+    /** Moves one occurrence without changing its source. */
+    fun move(fromIndex: Int, toIndex: Int) {
+        require(fromIndex in items.indices) { "Cannot move queue item $fromIndex" }
+        require(toIndex in items.indices) { "Cannot move queue item to $toIndex" }
+        val next = items.toMutableList()
+        val item = next.removeAt(fromIndex)
+        next.add(toIndex, item)
+        install(
+            items = next,
+            currentOccurrenceId = currentOccurrenceId,
+            owner = owner,
+            revision = revision + 1L,
+        )
+    }
+
+    /** Removes the whole queue and transfers ownership to [nextOwner]. */
+    fun reset(nextOwner: PlaybackQueueOwner) {
+        val currentOwner = owner
+        require(
+            currentOwner == null ||
+                nextOwner == currentOwner ||
+                nextOwner.epoch > currentOwner.epoch,
+        ) {
+            "The playback queue already belongs to a newer provider session"
+        }
+        install(
+            items = emptyList(),
+            currentOccurrenceId = null,
+            owner = nextOwner,
+            revision = revision + 1L,
+        )
+    }
+
+    /** Removes the upcoming rows while preserving everything through the current row. */
+    fun clearUpcoming() {
+        val keepThrough = currentIndex()
+        val next = if (keepThrough >= 0) items.take(keepThrough + 1) else emptyList()
+        install(
+            items = next,
+            currentOccurrenceId = currentOccurrenceId,
+            owner = owner,
+            revision = revision + 1L,
+        )
+    }
+
+    /** Records the occurrence selected by the Media3 timeline. */
+    fun setCurrent(occurrenceId: String?) {
+        require(occurrenceId == null || contains(occurrenceId)) {
+            "Cannot select an occurrence outside the semantic queue"
+        }
+        if (occurrenceId == currentOccurrenceId) return
+        currentOccurrenceId = occurrenceId
+        revision += 1L
+    }
+
+    /** Restores a captured state and exactly the source handles it needs. */
+    fun restore(state: PlaybackQueueState) {
+        install(
+            items = state.items,
+            currentOccurrenceId = state.currentOccurrenceId,
+            owner = state.owner,
+            revision = state.revision,
+        )
+    }
+
+    /** Returns the semantic queue in its current order. */
+    fun snapshot(): PlaybackQueueSnapshot = PlaybackQueueSnapshot(
+        revision = revision,
+        currentOccurrenceId = currentOccurrenceId,
+        owner = owner,
+        entries = items.map { item ->
+            PlaybackQueueEntry(
+                occurrenceId = item.occurrenceId,
+                track = item.track,
+                isCurrent = item.occurrenceId == currentOccurrenceId,
+            )
+        },
+    )
+
+    private fun install(
+        items: List<PlaybackQueueItem>,
+        currentOccurrenceId: String?,
+        owner: PlaybackQueueOwner?,
+        revision: Long,
+    ) {
+        this.items.clear()
+        this.items += items
+        this.currentOccurrenceId = currentOccurrenceId
+        this.owner = owner
+        this.revision = revision
+    }
+}
+
+/** The result of one semantic queue insertion. */
+internal data class PlaybackQueueInsertion(
+    val item: PlaybackQueueItem,
+    val index: Int,
+    val wasEmpty: Boolean,
+) {
+    /** Whether this insertion must start playback because no current item existed. */
+    val shouldStartPlayback: Boolean
+        get() = wasEmpty
+}
+
+/** Reports that Media3 could not mirror a semantic queue mutation. */
+internal class PlaybackQueueProjectionException(
+    message: String,
+    cause: Throwable,
+) : IllegalStateException(message, cause)
+
+/**
+ * Owns every semantic queue mutation.
+ *
+ * The semantic store is changed first and the Media3 timeline is projected second. A failed
+ * projection restores the captured semantic state and deterministically rebuilds the timeline,
+ * so the live source registry never keeps a handle without its matching queue occurrence. An
+ * owner-changing reset is the exception: it clears the old owner and never restores it.
+ */
+internal class PlaybackQueueWriter(
+    private val timeline: PlaybackTimeline,
+    private val store: PlaybackQueueStore,
+    private val sourceRegistry: PlaybackSourceRegistry,
+    private val generation: Long = nextGeneration(),
+) {
+    /** Replaces the queue with one track owned by [expectedOwner]. */
+    fun replace(
+        expectedOwner: PlaybackQueueOwner,
+        track: Track,
+        source: StreamSource,
+    ): PlaybackQueueItem {
+        val item = store.newItem(expectedOwner, track, source)
+        mutate(
+            semantic = {
+                store.replace(expectedOwner, item)
+                item
+            },
+            projection = { projected -> timeline.replace(projected) },
+        )
+        return item
+    }
+
+    /** Inserts one track according to its requested queue placement. */
+    fun insert(
+        expectedOwner: PlaybackQueueOwner,
+        track: Track,
+        source: StreamSource,
+        placement: QueuePlacement,
+    ): PlaybackQueueInsertion {
+        val wasEmpty = store.items().isEmpty()
+        val currentIndex = store.currentIndex()
+        val index = when {
+            wasEmpty -> 0
+            placement == QueuePlacement.NEXT -> (currentIndex + 1).coerceAtMost(store.items().size)
+            else -> store.items().size
+        }
+        val item = store.newItem(expectedOwner, track, source)
+        mutate(
+            semantic = {
+                store.insert(expectedOwner, index, item)
+                item
+            },
+            projection = { projected ->
+                if (wasEmpty) {
+                    timeline.replace(projected)
+                } else {
+                    timeline.insert(index, projected)
+                }
+            },
+        )
+        return PlaybackQueueInsertion(
+            item = item,
+            index = index,
+            wasEmpty = wasEmpty,
+        )
+    }
+
+    /** Removes one upcoming occurrence and its live source. */
+    fun remove(expectedOwner: PlaybackQueueOwner, index: Int): Boolean {
+        val occurrenceId = store.items().getOrNull(index)?.occurrenceId ?: return false
+        return remove(expectedOwner, occurrenceId)
+    }
+
+    /** Removes one upcoming occurrence addressed by its stable id. */
+    fun remove(expectedOwner: PlaybackQueueOwner, occurrenceId: String): Boolean {
+        store.requireOwner(expectedOwner)
+        val index = store.indexOf(occurrenceId)
+        if (!QueueOrder.canRemove(index, store.currentIndex())) return false
+        mutate(
+            semantic = { store.remove(index) },
+            projection = { timeline.remove(index) },
+        )
+        return true
+    }
+
+    /** Moves one upcoming occurrence and keeps its source attached. */
+    fun move(
+        expectedOwner: PlaybackQueueOwner,
+        index: Int,
+        direction: QueueMoveDirection,
+    ): Boolean {
+        val occurrenceId = store.items().getOrNull(index)?.occurrenceId ?: return false
+        return move(expectedOwner, occurrenceId, direction)
+    }
+
+    /** Moves one upcoming occurrence addressed by its stable id. */
+    fun move(
+        expectedOwner: PlaybackQueueOwner,
+        occurrenceId: String,
+        direction: QueueMoveDirection,
+    ): Boolean {
+        store.requireOwner(expectedOwner)
+        val index = store.indexOf(occurrenceId)
+        val destination = QueueOrder.destination(
+            index = index,
+            direction = direction,
+            itemCount = store.items().size,
+            currentIndex = store.currentIndex(),
+        ) ?: return false
+        mutate(
+            semantic = { store.move(index, destination) },
+            projection = { timeline.move(index, destination) },
+        )
+        return true
+    }
+
+    /** Removes the whole queue after the provider session changes. */
+    fun reset(nextOwner: PlaybackQueueOwner) {
+        store.reset(nextOwner)
+        var sourceFailure: Exception? = null
+        var timelineFailure: Exception? = null
+        for (attempt in 0 until 2) {
+            try {
+                sourceRegistry.clear()
+                sourceFailure = null
+            } catch (error: Exception) {
+                sourceFailure = error
+            }
+            try {
+                timeline.clear()
+                timelineFailure = null
+            } catch (error: Exception) {
+                timelineFailure = error
+            }
+            if (sourceFailure == null && timelineFailure == null) return
+        }
+        val cause = timelineFailure ?: sourceFailure
+            ?: IllegalStateException("The playback queue could not be cleared")
+        val failure = PlaybackQueueProjectionException(
+            "Cannot clear the playback queue for a new provider session",
+            cause,
+        )
+        if (sourceFailure != null && sourceFailure !== cause) failure.addSuppressed(sourceFailure)
+        throw failure
+    }
+
+    /** Removes the upcoming rows while preserving the current item. */
+    fun clear(expectedOwner: PlaybackQueueOwner) {
+        store.requireOwner(expectedOwner)
+        val currentIndex = store.currentIndex()
+        if (currentIndex < 0) return
+        val lastIndex = store.items().lastIndex
+        if (lastIndex <= currentIndex) return
+        mutate(
+            semantic = { store.clearUpcoming() },
+            projection = {
+                for (index in lastIndex downTo currentIndex + 1) {
+                    timeline.remove(index)
+                }
+            },
+        )
+    }
+
+    /** Selects one occurrence and starts it from its beginning. */
+    fun play(expectedOwner: PlaybackQueueOwner, occurrenceId: String): Boolean {
+        store.requireOwner(expectedOwner)
+        val index = store.indexOf(occurrenceId)
+        if (index < 0) return false
+        mutate(
+            semantic = { store.setCurrent(occurrenceId) },
+            projection = { timeline.seekTo(index, 0L) },
+        )
+        return true
+    }
+
+    /** Records the occurrence selected by the Media3 timeline. */
+    fun onCurrentItemChanged(occurrenceId: String?) {
+        if (occurrenceId == null) {
+            if (store.items().isNotEmpty()) return
+            store.setCurrent(null)
+            return
+        }
+        if (!store.contains(occurrenceId)) return
+        store.setCurrent(occurrenceId)
+    }
+
+    /** Rebuilds Media3 from the semantic queue when the two orders diverge. */
+    fun reconcile() {
+        val expected = store.items()
+        val matches = timeline.itemCount == expected.size && expected.indices.all { index ->
+            timeline.itemId(index) == expected[index].occurrenceId
+        }
+        if (!matches) {
+            val playbackState = timeline.captureState()
+            val currentOccurrenceId = playbackState.currentOccurrenceId
+                ?.takeIf { occurrenceId -> expected.any { it.occurrenceId == occurrenceId } }
+                ?: store.currentOccurrenceId()
+            val positionMillis = if (
+                playbackState.currentOccurrenceId == currentOccurrenceId
+            ) {
+                playbackState.positionMillis
+            } else {
+                0L
+            }
+            registerSources(expected)
+            timeline.replaceAll(
+                items = expected,
+                currentOccurrenceId = currentOccurrenceId,
+                positionMillis = positionMillis,
+                playWhenReady = playbackState.playWhenReady,
+            )
+        }
+    }
+
+    /** Returns the service-owned queue snapshot. */
+    fun snapshot(): PlaybackQueueSnapshot = store.snapshot().copy(generation = generation)
+
+    /** Returns the track currently selected by the semantic queue. */
+    fun currentTrack(): Track? = store.currentTrack()
+
+    private fun <T> mutate(
+        semantic: () -> T,
+        projection: (T) -> Unit,
+    ): T {
+        reconcile()
+        val before = store.state()
+        val timelineBefore = timeline.captureState()
+        val result = try {
+            semantic()
+        } catch (error: Exception) {
+            rollback(before, timelineBefore, error)
+        }
+        try {
+            registerSources(store.items())
+            projection(result)
+        } catch (projectionError: Exception) {
+            rollback(before, timelineBefore, projectionError)
+        }
+        forgetRemovedSources(before.items, store.items())
+        return result
+    }
+
+    private fun rollback(
+        before: PlaybackQueueState,
+        timelineBefore: PlaybackTimelineState,
+        projectionError: Exception,
+    ): Nothing {
+        var rollbackError: Exception? = null
+        val failedItems = store.items()
+        for (attempt in 0 until 2) {
+            try {
+                store.restore(before)
+                registerSources(before.items)
+                val positionMillis = if (
+                    timelineBefore.currentOccurrenceId == before.currentOccurrenceId
+                ) {
+                    timelineBefore.positionMillis
+                } else {
+                    0L
+                }
+                timeline.replaceAll(
+                    items = before.items,
+                    currentOccurrenceId = before.currentOccurrenceId,
+                    positionMillis = positionMillis,
+                    playWhenReady = timelineBefore.playWhenReady,
+                )
+                break
+            } catch (error: Exception) {
+                rollbackError = error
+            }
+        }
+        forgetRemovedSources(failedItems, before.items)
+        val failure = PlaybackQueueProjectionException(
+            "Cannot project the semantic queue into Media3",
+            projectionError,
+        )
+        rollbackError?.let(failure::addSuppressed)
+        throw failure
+    }
+
+    /** Makes every source needed by the semantic queue resolvable before projection. */
+    private fun registerSources(items: List<PlaybackQueueItem>) {
+        items.forEach { item -> sourceRegistry.register(item.source) }
+    }
+
+    /** Removes only source handles that the new semantic queue no longer owns. */
+    private fun forgetRemovedSources(
+        previous: List<PlaybackQueueItem>,
+        next: List<PlaybackQueueItem>,
+    ) {
+        val nextSourceIds = next.mapTo(mutableSetOf()) { item -> item.source.sourceId }
+        previous
+            .mapTo(mutableSetOf()) { item -> item.source.sourceId }
+            .filterNot(nextSourceIds::contains)
+            .forEach(sourceRegistry::forget)
+    }
+
+    companion object {
+        private val generationSequence = AtomicLong()
+
+        /** Returns a process-monotonic queue generation. */
+        fun nextGeneration(): Long = generationSequence.incrementAndGet()
+    }
+}

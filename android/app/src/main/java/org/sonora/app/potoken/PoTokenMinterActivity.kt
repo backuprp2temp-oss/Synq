@@ -71,7 +71,7 @@ class PoTokenMinterActivity : Activity() {
                 }
                 addJavascriptInterface(TokenBridge(), "SonoraPoTokenBridge")
             }
-        } catch (_: RuntimeException) {
+        } catch (_: Exception) {
             // Some AOSP images and locked-down devices ship without a WebView provider. The
             // native client may still have a usable cold-start source, so report the failed mint
             // and let playback try it instead of taking down the whole application.

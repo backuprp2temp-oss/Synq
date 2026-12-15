@@ -51,6 +51,8 @@ fun SearchScreen(
     onClear: () -> Unit,
     onPlayTrack: (Track) -> Unit,
     onQueueTrack: (Track) -> Unit,
+    onPlayNextTrack: (Track) -> Unit,
+    onPlayLastTrack: (Track) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
@@ -101,6 +103,8 @@ fun SearchScreen(
                     state = state,
                     onPlayTrack = onPlayTrack,
                     onQueueTrack = onQueueTrack,
+                    onPlayNextTrack = onPlayNextTrack,
+                    onPlayLastTrack = onPlayLastTrack,
                     onOpenAlbum = onOpenAlbum,
                     onOpenArtist = onOpenArtist,
                     onOpenPlaylist = onOpenPlaylist,
@@ -115,6 +119,8 @@ private fun SearchResultsContent(
     state: SearchUiState,
     onPlayTrack: (Track) -> Unit,
     onQueueTrack: (Track) -> Unit,
+    onPlayNextTrack: (Track) -> Unit,
+    onPlayLastTrack: (Track) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
@@ -136,6 +142,8 @@ private fun SearchResultsContent(
                     track = track,
                     onPlay = { onPlayTrack(track) },
                     onQueue = { onQueueTrack(track) },
+                    onPlayNext = { onPlayNextTrack(track) },
+                    onPlayLast = { onPlayLastTrack(track) },
                 )
             }
         }

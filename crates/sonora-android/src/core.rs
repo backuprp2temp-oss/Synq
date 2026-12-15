@@ -1,64 +1,182 @@
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::OnceLock;
+use std::time::Duration;
 
 use anyhow::{Context as _, Result};
-use music::MusicApi;
 use tokio::runtime::Runtime;
-use youtube::GuestClient;
 
 use crate::dto::{
-    AlbumDto, ArtistDto, HomeDto, InitializeDto, PlaylistDto, SearchDto, StreamSourceDto,
+    AlbumDto, ArtistDto, GenreDetailDto, GenreDto, HomeDto, InitializeDto, LibraryDto, PlaylistDto,
+    SearchDto, SessionDto, StreamSourceDto, YouTubeAccountsDto, YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
-static CLIENT: OnceLock<RwLock<Option<Arc<GuestClient>>>> = OnceLock::new();
 
-/// Initializes the guest client with the Android app's cache directory.
-pub(crate) fn initialize(cache_root: &str) -> Result<InitializeDto> {
-    let guest =
-        GuestClient::new(cache_root).context("cannot initialize the YouTube guest client")?;
-    let slot = CLIENT.get_or_init(|| RwLock::new(None));
-    let mut client = slot
-        .write()
-        .map_err(|_| anyhow::anyhow!("the YouTube client lock is poisoned"))?;
-    *client = Some(Arc::new(guest));
-    Ok(InitializeDto { ready: true })
+/// How long Android waits for the first useful home page before showing a network failure.
+const HOME_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Initializes the native provider runtime with the Android app's private directories.
+pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<InitializeDto> {
+    crate::runtime::initialize(cache_root, data_root)?;
+    Ok(InitializeDto {
+        ready: true,
+        session: Some(crate::runtime::session()?),
+    })
 }
 
-/// Searches YouTube Music for songs matching `query`.
+/// Finds the YouTube profiles available in one browser cookie session.
+pub(crate) async fn discover_youtube_accounts(cookie_header: &str) -> Result<YouTubeAccountsDto> {
+    crate::runtime::discover_youtube_accounts(cookie_header).await
+}
+
+/// Validates one selected YouTube profile without changing the active provider session.
+pub(crate) async fn prepare_youtube_session(
+    cookie_header: &str,
+    account_id: &str,
+) -> Result<YouTubeSignInDto> {
+    crate::runtime::prepare_youtube_session(cookie_header, account_id).await
+}
+
+/// Makes the prepared YouTube profile active after Android persists its credential.
+pub(crate) async fn commit_prepared_youtube_session(account_id: &str) -> Result<SessionDto> {
+    crate::runtime::commit_prepared_youtube_session(account_id).await
+}
+
+/// Drops a prepared YouTube session without changing the active provider session.
+pub(crate) async fn discard_prepared_youtube_session() -> Result<()> {
+    crate::runtime::discard_prepared_youtube_session().await
+}
+
+/// Returns the active provider session for Android's reconciliation path.
+pub(crate) async fn current_session() -> Result<SessionDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    crate::runtime::session()
+}
+
+/// Signs out of YouTube and returns to the guest session.
+pub(crate) async fn sign_out_youtube() -> Result<SessionDto> {
+    crate::runtime::sign_out_youtube().await
+}
+
+/// Searches the selected provider for every kind of result matching `query`.
 pub(crate) async fn search(query: &str) -> Result<SearchDto> {
-    let client = client()?;
-    let api = client.api();
-    let tracks = api
-        .search(query)
-        .await
-        .context("cannot search YouTube Music")?;
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    let found = api.search_all(query).await;
     Ok(SearchDto {
-        tracks: tracks
+        tracks: found
+            .tracks
+            .context("cannot search the provider for songs")?
             .iter()
             .map(crate::dto::TrackDto::from_track)
+            .collect(),
+        albums: found
+            .albums
+            .context("cannot search the provider for albums")?
+            .iter()
+            .map(crate::dto::AlbumSummaryDto::from_album)
+            .collect(),
+        artists: found
+            .artists
+            .context("cannot search the provider for artists")?
+            .iter()
+            .map(crate::dto::ArtistSummaryDto::from_saved)
+            .collect(),
+        playlists: found
+            .playlists
+            .context("cannot search the provider for playlists")?
+            .iter()
+            .map(crate::dto::PlaylistSummaryDto::from_playlist)
             .collect(),
     })
 }
 
-/// Reads the guest session's home page.
+/// Reads the selected provider's home page.
 pub(crate) async fn home() -> Result<HomeDto> {
-    let client = client()?;
-    let api = client.api();
-    let home = api
-        .home()
-        .await
-        .context("cannot read the YouTube home page")?;
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    let home = tokio::time::timeout(HOME_TIMEOUT, async {
+        let mut feed = api.home_paged().await?;
+        feed.recv()
+            .await
+            .transpose()?
+            .context("the provider ended its home feed before sending a page")
+    })
+    .await
+    .context("the provider's home page took too long")?
+    .context("cannot read the provider's home page")?;
     Ok(HomeDto::from_home(&home))
 }
 
-/// Reads a playlist and its tracks.
+/// Reads the selected provider's saved library.
+pub(crate) async fn library() -> Result<LibraryDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    let (tracks, albums, artists, playlists) = tokio::join!(
+        api.saved_tracks(),
+        api.saved_albums(),
+        api.saved_artists(),
+        api.playlists(),
+    );
+    Ok(LibraryDto {
+        tracks: tracks
+            .context("cannot read the provider's saved songs")?
+            .iter()
+            .map(crate::dto::TrackDto::from_track)
+            .collect(),
+        albums: albums
+            .context("cannot read the provider's saved albums")?
+            .iter()
+            .map(crate::dto::AlbumSummaryDto::from_album)
+            .collect(),
+        artists: artists
+            .context("cannot read the provider's saved artists")?
+            .iter()
+            .map(crate::dto::ArtistSummaryDto::from_saved)
+            .collect(),
+        playlists: playlists
+            .context("cannot read the provider's playlists")?
+            .iter()
+            .map(crate::dto::PlaylistSummaryDto::from_playlist)
+            .collect(),
+    })
+}
+
+/// Reads the selected provider's browse categories.
+pub(crate) async fn genres() -> Result<Vec<GenreDto>> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    let genres = api
+        .genres()
+        .await
+        .context("cannot read the provider's browse categories")?;
+    Ok(genres
+        .iter()
+        .map(crate::dto::GenreDto::from_genre)
+        .collect())
+}
+
+/// Reads one browse category and its shelves.
+pub(crate) async fn genre(id: &str) -> Result<GenreDetailDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    let detail = api
+        .genre(id)
+        .await
+        .context("cannot read the provider's browse category")?;
+    Ok(crate::dto::GenreDetailDto::from_genre(
+        id.to_owned(),
+        &detail,
+    ))
+}
+
+/// Reads a playlist and its tracks from the selected provider.
 pub(crate) async fn playlist(id: &str) -> Result<PlaylistDto> {
-    let client = client()?;
-    let api = client.api();
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
     let detail = api
         .playlist(id)
         .await
-        .context("cannot read the YouTube playlist")?;
+        .context("cannot read the provider's playlist")?;
     Ok(PlaylistDto {
         playlist: crate::dto::PlaylistSummaryDto::from_playlist(&detail.playlist),
         tracks: detail
@@ -69,14 +187,14 @@ pub(crate) async fn playlist(id: &str) -> Result<PlaylistDto> {
     })
 }
 
-/// Reads an album and its tracks.
+/// Reads an album and its tracks from the selected provider.
 pub(crate) async fn album(id: &str) -> Result<AlbumDto> {
-    let client = client()?;
-    let api = client.api();
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
     let detail = api
         .album(id)
         .await
-        .context("cannot read the YouTube album")?;
+        .context("cannot read the provider's album")?;
     Ok(AlbumDto {
         album: crate::dto::AlbumSummaryDto::from_album(&detail.album),
         tracks: detail
@@ -87,25 +205,25 @@ pub(crate) async fn album(id: &str) -> Result<AlbumDto> {
     })
 }
 
-/// Reads an artist page.
+/// Reads an artist page from the selected provider.
 pub(crate) async fn artist(id: &str) -> Result<ArtistDto> {
-    let client = client()?;
-    let api = client.api();
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
     let artist = api
         .artist(id)
         .await
-        .context("cannot read the YouTube artist page")?;
+        .context("cannot read the provider's artist page")?;
     Ok(ArtistDto::from_artist(id.to_owned(), &artist))
 }
 
-/// Resolves a track to a playable HTTP audio stream.
+/// Resolves a track to a playable source for the selected provider.
 pub(crate) async fn stream_source(track_id: &str) -> Result<StreamSourceDto> {
-    let client = client()?;
-    let source = client
-        .stream_source(track_id)
+    let _session = crate::runtime::provider_read_guard().await?;
+    let (scope, resolver) = crate::runtime::source()?;
+    resolver
+        .resolve(track_id, scope)
         .await
-        .context("cannot resolve the YouTube stream source")?;
-    Ok(StreamSourceDto::from(&source))
+        .context("cannot resolve the selected provider's stream source")
 }
 
 /// Takes the proof-of-origin binding the YouTube client is waiting on.
@@ -138,15 +256,4 @@ fn runtime() -> Result<&'static Runtime> {
 /// Runs `operation` on the native Tokio runtime.
 pub(crate) fn block_on<T>(operation: impl Future<Output = Result<T>>) -> Result<T> {
     runtime()?.block_on(operation)
-}
-
-/// The initialized guest client.
-fn client() -> Result<Arc<GuestClient>> {
-    let slot = CLIENT.get_or_init(|| RwLock::new(None));
-    let client = slot
-        .read()
-        .map_err(|_| anyhow::anyhow!("the YouTube client lock is poisoned"))?;
-    client
-        .clone()
-        .context("the YouTube client has not been initialized")
 }

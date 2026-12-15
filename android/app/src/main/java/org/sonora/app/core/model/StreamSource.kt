@@ -1,5 +1,6 @@
 package org.sonora.app.core.model
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
@@ -7,7 +8,6 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
@@ -18,19 +18,51 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** A resolved network stream and the HTTP headers required to fetch it. */
+/** The network media shape carried by a resolved playback source. */
+enum class StreamSourceKind(val wireName: String) {
+    HTTP("http"),
+    HLS("hls"),
+    DASH("dash"),
+    ;
+
+    companion object {
+        /** Returns the source kind named by the native bridge. */
+        fun fromWireName(value: String): StreamSourceKind = entries.firstOrNull { kind ->
+            kind.wireName.equals(value, ignoreCase = true)
+        } ?: throw SerializationException("Unsupported playback source kind: $value")
+    }
+}
+
+/** A resolved network source and the HTTP headers required to fetch it. */
 @Serializable(with = StreamSourceSerializer::class)
 data class StreamSource(
+    /** The provider and profile that own this source's track id. */
+    val scope: ProviderScope,
+    /** The Android-local provider session that resolved this source. */
+    val sessionEpoch: Long = 0L,
+    /** The opaque identifier used only by the live source registry. */
+    val sourceId: String,
+    /** The provider track this source plays. */
+    val trackId: String,
+    /** The media shape the Android player should open. */
+    val kind: StreamSourceKind,
+    /** The current provider URL, which may expire and must never be persisted. */
     val url: String,
+    /** Request headers that stay in memory for this source only. */
     val headers: Map<String, String> = emptyMap(),
+    /** The source MIME type when the provider reports one. */
     val mimeType: String? = null,
+    /** The user agent required by the source host when it is separate. */
     val userAgent: String? = null,
+    /** The source duration when the provider reports one. */
     val durationMs: Long? = null,
+    /** The source codec when the provider reports one. */
     val codec: String = "",
+    /** The source bitrate when the provider reports one. */
     val bitrate: Int = 0,
 )
 
-/** Reads flat and nested stream-source shapes from the native bridge. */
+/** Reads the tagged playback-source shape from the native bridge. */
 @OptIn(ExperimentalSerializationApi::class)
 internal object StreamSourceSerializer : KSerializer<StreamSource> {
     override val descriptor: SerialDescriptor = buildClassSerialDescriptor("StreamSource")
@@ -39,32 +71,45 @@ internal object StreamSourceSerializer : KSerializer<StreamSource> {
         val jsonDecoder = decoder as? JsonDecoder
             ?: error("StreamSource can only be decoded from JSON")
         val element = jsonDecoder.decodeJsonElement()
-        val primitive = element as? JsonPrimitive
-        if (primitive != null) {
-            return StreamSource(url = primitive.contentOrNull.orEmpty())
-        }
-
-        var value = element as? JsonObject ?: throw SerializationException("A stream source must be an object")
+        var value = element as? JsonObject
+            ?: throw SerializationException("A stream source must be an object")
         val nested = value["source"] as? JsonObject
         if (nested != null) value = nested
 
-        val url = sequenceOf("url", "uri", "stream_url", "streamUrl")
-            .firstNotNullOfOrNull { key -> (value[key] as? JsonPrimitive)?.contentOrNull }
+        val scopeValue = value["scope"] as? JsonObject
+            ?: throw SerializationException("A stream source has no provider scope")
+        val scope = ProviderScope(
+            provider = string(scopeValue, "provider")
+                ?: throw SerializationException("A stream source scope has no provider"),
+            account = string(scopeValue, "account")
+                ?: throw SerializationException("A stream source scope has no account"),
+            profile = string(scopeValue, "profile")
+                ?: throw SerializationException("A stream source scope has no profile"),
+        )
+        val sessionEpoch = long(value, "session_epoch", "sessionEpoch") ?: 0L
+        val sourceId = string(value, "source_id", "sourceId")
+            ?: throw SerializationException("A stream source has no source id")
+        val trackId = string(value, "track_id", "trackId")
+            ?: throw SerializationException("A stream source has no track id")
+        val kind = string(value, "kind")
+            ?.let(StreamSourceKind::fromWireName)
+            ?: throw SerializationException("A stream source has no kind")
+        val url = string(value, "url", "uri", "stream_url", "streamUrl")
             ?.takeIf { it.isNotBlank() }
             ?: throw SerializationException("A stream source has no URL")
         val headers = headersFrom(value["headers"])
-        val mimeType = sequenceOf("mime_type", "mimeType", "content_type", "contentType")
-            .firstNotNullOfOrNull { key -> (value[key] as? JsonPrimitive)?.contentOrNull }
-        val userAgent = sequenceOf("user_agent", "userAgent")
-            .firstNotNullOfOrNull { key -> (value[key] as? JsonPrimitive)?.contentOrNull }
-        val durationMs = sequenceOf("duration_ms", "durationMs")
-            .firstNotNullOfOrNull { key -> (value[key] as? JsonPrimitive)?.longOrNull }
-        val codec = sequenceOf("codec")
-            .firstNotNullOfOrNull { key -> (value[key] as? JsonPrimitive)?.contentOrNull }.orEmpty()
-        val bitrate = sequenceOf("bitrate")
-            .firstNotNullOfOrNull { key -> (value[key] as? JsonPrimitive)?.intOrNull } ?: 0
+        val mimeType = string(value, "mime_type", "mimeType", "content_type", "contentType")
+        val userAgent = string(value, "user_agent", "userAgent")
+        val durationMs = long(value, "duration_ms", "durationMs")
+        val codec = string(value, "codec").orEmpty()
+        val bitrate = int(value, "bitrate") ?: 0
 
         return StreamSource(
+            scope = scope,
+            sessionEpoch = sessionEpoch,
+            sourceId = sourceId,
+            trackId = trackId,
+            kind = kind,
             url = url,
             headers = headers,
             mimeType = mimeType,
@@ -77,6 +122,18 @@ internal object StreamSourceSerializer : KSerializer<StreamSource> {
 
     override fun serialize(encoder: Encoder, value: StreamSource) {
         throw UnsupportedOperationException("StreamSource is read from the native bridge")
+    }
+
+    private fun string(value: JsonObject, vararg keys: String): String? = keys.firstNotNullOfOrNull { key ->
+        (value[key] as? JsonPrimitive)?.contentOrNull
+    }
+
+    private fun long(value: JsonObject, vararg keys: String): Long? = keys.firstNotNullOfOrNull { key ->
+        (value[key] as? JsonPrimitive)?.longOrNull
+    }
+
+    private fun int(value: JsonObject, vararg keys: String): Int? = keys.firstNotNullOfOrNull { key ->
+        (value[key] as? JsonPrimitive)?.intOrNull
     }
 
     private fun headersFrom(element: JsonElement?): Map<String, String> = when (element) {

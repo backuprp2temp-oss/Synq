@@ -2,10 +2,18 @@ package org.sonora.app.core
 
 import kotlinx.serialization.json.decodeFromJsonElement
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.sonora.app.core.model.CapabilityValue
 import org.sonora.app.core.model.HomeFeed
+import org.sonora.app.core.model.InitializeSnapshot
+import org.sonora.app.core.model.Library
+import org.sonora.app.core.model.LibraryShape
+import org.sonora.app.core.model.SearchResults
+import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamSource
+import org.sonora.app.core.model.StreamSourceKind
 import org.sonora.app.core.model.Track
 
 /** Pins the JSON shapes exchanged with the Rust JNI bridge. */
@@ -16,6 +24,7 @@ class NativeContractTest {
             """
             {
               "ok": true,
+              "version": 2,
               "value": {
                 "id": "track-7",
                 "title": "A Song",
@@ -47,6 +56,7 @@ class NativeContractTest {
             """
             {
               "ok": true,
+              "version": 2,
               "value": {
                 "listen_again": [],
                 "quick_picks": [],
@@ -84,6 +94,7 @@ class NativeContractTest {
             """
             {
               "ok": true,
+              "version": 2,
               "value": {
                 "listen_again": [],
                 "quick_picks": [],
@@ -127,30 +138,230 @@ class NativeContractTest {
     }
 
     @Test
-    fun streamSourceKeepsPlaybackMetadata() {
+    fun searchKeepsEveryResultCategory() {
         val raw =
             """
             {
               "ok": true,
+              "version": 2,
               "value": {
-                "url": "https://example.test/audio",
-                "headers": {"User-Agent": "Sonora"},
-                "duration_ms": 4321,
-                "mime_type": "audio/mp4",
-                "codec": "mp4a.40.2",
-                "bitrate": 128000
+                "tracks": [{"id": "track-7", "title": "A Song"}],
+                "albums": [{"id": "album-9", "title": "An Album"}],
+                "artists": [{"id": "artist-3", "title": "An Artist"}],
+                "playlists": [{"id": "playlist-5", "title": "A Playlist"}]
               }
             }
             """.trimIndent()
 
         val value = CoreJson.envelopeValue(raw)
+        val results = CoreJson.json.decodeFromJsonElement(SearchResults.serializer(), value)
+
+        assertEquals("A Song", results.tracks.single().name)
+        assertEquals("An Album", results.albums.single().name)
+        assertEquals("An Artist", results.artists.single().name)
+        assertEquals("A Playlist", results.playlists.single().name)
+    }
+
+    @Test
+    fun libraryKeepsEveryLibraryTab() {
+        val raw =
+            """
+            {
+              "ok": true,
+              "version": 2,
+              "value": {
+                "tracks": [{"id": "track-7", "title": "A Song"}],
+                "albums": [{"id": "album-9", "title": "An Album"}],
+                "artists": [{"id": "artist-3", "title": "An Artist"}],
+                "playlists": [{"id": "playlist-5", "title": "A Playlist"}]
+              }
+            }
+            """.trimIndent()
+
+        val value = CoreJson.envelopeValue(raw)
+        val library = CoreJson.json.decodeFromJsonElement(Library.serializer(), value)
+
+        assertEquals(1, library.tracks.size)
+        assertEquals(1, library.albums.size)
+        assertEquals(1, library.artists.size)
+        assertEquals(1, library.playlists.size)
+    }
+
+    @Test
+    fun initializeMatchesTheSharedRustFixture() {
+        val raw = requireNotNull(javaClass.getResourceAsStream("/session.json"))
+            .bufferedReader()
+            .use { it.readText() }
+
+        val value = CoreJson.envelopeValue(raw)
+        val initialized = CoreJson.json.decodeFromJsonElement(
+            InitializeSnapshot.serializer(),
+            value,
+        )
+        val session = requireNotNull(initialized.session)
+
+        assertTrue(initialized.ready)
+        assertEquals("youtube", session.scope.provider)
+        assertEquals("youtube-guest", session.scope.account)
+        assertEquals("guest", session.scope.profile)
+        assertEquals(LibraryShape.SAVED, session.shape)
+        assertEquals(1, session.capabilitiesVersion)
+        assertEquals(
+            listOf(
+                "artist_bios",
+                "collection_radio",
+                "comments",
+                "public_service",
+                "radio",
+                "skip_segments",
+                "song_arrival",
+                "song_pages",
+            ),
+            session.providerCapabilities.map { it.key },
+        )
+    }
+
+    @Test
+    fun initializeKeepsTheProviderAccountScopeAndCapabilities() {
+        val raw =
+            """
+            {
+              "ok": true,
+              "version": 2,
+              "value": {
+                "ready": true,
+                "session": {
+                  "scope": {
+                    "provider": "youtube",
+                    "account": "youtube-guest",
+                    "profile": "guest"
+                  },
+                  "profile": {
+                    "id": "guest",
+                    "display_name": "YouTube Music guest",
+                    "avatar": null
+                  },
+                  "authenticated": false,
+                  "shape": "saved",
+                  "capabilities_version": 1,
+                  "capabilities": [
+                    {"key": "radio", "value": {"type": "unit"}}
+                  ]
+                }
+              }
+            }
+            """.trimIndent()
+
+        val value = CoreJson.envelopeValue(raw)
+        val initialized = CoreJson.json.decodeFromJsonElement(
+            InitializeSnapshot.serializer(),
+            value,
+        )
+        val session = requireNotNull(initialized.session)
+
+        assertTrue(initialized.ready)
+        assertEquals("youtube", session.scope.provider)
+        assertEquals("youtube-guest", session.scope.account)
+        assertEquals("guest", session.scope.profile)
+        assertEquals("YouTube Music guest", session.profile.displayName)
+        assertEquals(LibraryShape.SAVED, session.shape)
+        assertEquals("radio", session.providerCapabilities.single().key)
+    }
+
+    @Test
+    fun sessionRejectsAnUnsupportedCapabilityVersion() {
+        assertThrows(IllegalArgumentException::class.java) {
+            decodeSession(capabilitiesVersion = 2)
+        }
+    }
+
+    @Test
+    fun sessionRejectsDuplicateCapabilityKeys() {
+        assertThrows(IllegalArgumentException::class.java) {
+            decodeSession(
+                capabilities = """
+                    [
+                      {"key": "radio", "value": {"type": "unit"}},
+                      {"key": "radio", "value": {"type": "unit"}}
+                    ]
+                """.trimIndent(),
+            )
+        }
+    }
+
+    @Test
+    fun sessionRejectsAValueThatDoesNotMatchItsCapabilityKey() {
+        assertThrows(IllegalArgumentException::class.java) {
+            decodeSession(
+                capabilities = """
+                    [{"key": "song_arrival", "value": {"type": "unit"}}]
+                """.trimIndent(),
+            )
+        }
+    }
+
+    @Test
+    fun sessionPreservesAnUnknownProviderCapability() {
+        val session = decodeSession(
+            capabilities = """
+                [{"key": "future_capability", "value": {"type": "future_value", "count": 3}}]
+            """.trimIndent(),
+        )
+
+        assertEquals("future_capability", session.providerCapabilities.single().key)
+        val value = session.providerCapabilities.single().typedValue
+        assertTrue(value is CapabilityValue.Unknown)
+        assertEquals("future_value", (value as CapabilityValue.Unknown).type)
+    }
+
+    @Test
+    fun streamSourceMatchesTheSharedRustFixture() {
+        val raw = requireNotNull(javaClass.getResourceAsStream("/source.json"))
+            .bufferedReader()
+            .use { it.readText() }
+
+        val value = CoreJson.envelopeValue(raw)
         val source = CoreJson.json.decodeFromJsonElement(StreamSource.serializer(), value)
 
+        assertEquals("source-7", source.sourceId)
+        assertEquals("youtube", source.scope.provider)
+        assertEquals("youtube-guest", source.scope.account)
+        assertEquals("guest", source.scope.profile)
+        assertEquals("track-9", source.trackId)
+        assertEquals(StreamSourceKind.HTTP, source.kind)
         assertEquals("https://example.test/audio", source.url)
-        assertEquals("Sonora", source.headers["User-Agent"])
-        assertEquals(4321L, source.durationMs)
+        assertEquals("Bearer secret", source.headers["Authorization"])
+        assertEquals(1234L, source.durationMs)
         assertEquals("audio/mp4", source.mimeType)
-        assertEquals("mp4a.40.2", source.codec)
-        assertEquals(128000, source.bitrate)
+        assertEquals("opus", source.codec)
+        assertEquals(96000, source.bitrate)
+    }
+
+    private fun decodeSession(
+        capabilitiesVersion: Int = 1,
+        capabilities: String = "[]",
+    ): SessionSnapshot {
+        val raw =
+            """
+            {
+              "scope": {
+                "provider": "youtube",
+                "account": "youtube-guest",
+                "profile": "guest"
+              },
+              "profile": {
+                "id": "guest",
+                "display_name": "YouTube Music guest",
+                "avatar": null
+              },
+              "authenticated": false,
+              "shape": "saved",
+              "capabilities_version": $capabilitiesVersion,
+              "capabilities": $capabilities
+            }
+            """.trimIndent()
+        val value = CoreJson.json.parseToJsonElement(raw)
+
+        return CoreJson.json.decodeFromJsonElement(SessionSnapshot.serializer(), value)
     }
 }

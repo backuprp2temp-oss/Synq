@@ -45,6 +45,8 @@ fun DetailScreen(
     onRetry: () -> Unit,
     onPlayTrack: (Track) -> Unit,
     onQueueTrack: (Track) -> Unit,
+    onPlayNextTrack: (Track) -> Unit,
+    onPlayLastTrack: (Track) -> Unit,
     onOpenAlbum: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -58,6 +60,8 @@ fun DetailScreen(
                 state = state,
                 onPlayTrack = onPlayTrack,
                 onQueueTrack = onQueueTrack,
+                onPlayNextTrack = onPlayNextTrack,
+                onPlayLastTrack = onPlayLastTrack,
                 onOpenAlbum = onOpenAlbum,
             )
         }
@@ -98,6 +102,8 @@ private fun DetailContent(
     state: DetailUiState,
     onPlayTrack: (Track) -> Unit,
     onQueueTrack: (Track) -> Unit,
+    onPlayNextTrack: (Track) -> Unit,
+    onPlayLastTrack: (Track) -> Unit,
     onOpenAlbum: (String) -> Unit,
 ) {
     when (state.kind) {
@@ -115,6 +121,8 @@ private fun DetailContent(
                     tracks = album.tracks,
                     onPlayTrack = onPlayTrack,
                     onQueueTrack = onQueueTrack,
+                    onPlayNextTrack = onPlayNextTrack,
+                    onPlayLastTrack = onPlayLastTrack,
                 )
             }
         }
@@ -158,6 +166,8 @@ private fun DetailContent(
                     tracks = artist.topTracks,
                     onPlayTrack = onPlayTrack,
                     onQueueTrack = onQueueTrack,
+                    onPlayNextTrack = onPlayNextTrack,
+                    onPlayLastTrack = onPlayLastTrack,
                 )
             }
         }
@@ -175,6 +185,8 @@ private fun DetailContent(
                     tracks = playlist.tracks,
                     onPlayTrack = onPlayTrack,
                     onQueueTrack = onQueueTrack,
+                    onPlayNextTrack = onPlayNextTrack,
+                    onPlayLastTrack = onPlayLastTrack,
                 )
             }
         }
@@ -239,6 +251,8 @@ private fun TrackList(
     tracks: List<Track>,
     onPlayTrack: (Track) -> Unit,
     onQueueTrack: (Track) -> Unit,
+    onPlayNextTrack: (Track) -> Unit,
+    onPlayLastTrack: (Track) -> Unit,
 ) {
     Column {
         Text(
@@ -254,6 +268,8 @@ private fun TrackList(
                     track = track,
                     onPlay = { onPlayTrack(track) },
                     onQueue = { onQueueTrack(track) },
+                    onPlayNext = { onPlayNextTrack(track) },
+                    onPlayLast = { onPlayLastTrack(track) },
                 )
             }
         }

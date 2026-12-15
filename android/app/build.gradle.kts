@@ -1,8 +1,56 @@
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ValueSource
+import org.gradle.api.provider.ValueSourceParameters
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+/** Reads the Android verifier version selected by Cargo.lock. */
+abstract class RustlsPlatformVerifierVersion :
+    ValueSource<String, RustlsPlatformVerifierVersion.Params> {
+    interface Params : ValueSourceParameters {
+        val lockFile: RegularFileProperty
+    }
+
+    override fun obtain(): String {
+        val lines = parameters.lockFile.get().asFile.readLines()
+        val nameIndex = lines.indexOfFirst {
+            it.trim() == "name = \"rustls-platform-verifier-android\""
+        }
+        require(nameIndex >= 0) {
+            "rustls-platform-verifier-android is missing from Cargo.lock"
+        }
+        val version = lines.drop(nameIndex + 1)
+            .first { it.trimStart().startsWith("version = ") }
+            .substringAfter('"')
+            .substringBefore('"')
+        require(version.isNotEmpty()) {
+            "rustls-platform-verifier-android has no version in Cargo.lock"
+        }
+        return version
+    }
+}
+
+val rustlsPlatformVerifierVersion = providers.of(
+    RustlsPlatformVerifierVersion::class.java,
+) {
+    parameters.lockFile.set(rootProject.layout.projectDirectory.file("../Cargo.lock"))
+}
+
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (
+            requested.group == "org.rustls" &&
+            requested.name == "rustls-platform-verifier"
+        ) {
+            useVersion(rustlsPlatformVerifierVersion.get())
+            because("the native component must match rustls-platform-verifier-android")
+        }
+    }
 }
 
 android {
@@ -13,8 +61,8 @@ android {
         applicationId = "org.sonora.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -58,6 +106,7 @@ android {
 
     sourceSets {
         getByName("main").jniLibs.srcDir("src/main/jniLibs")
+        getByName("test").resources.srcDir("../../crates/sonora-android/protocol/v2")
     }
 }
 
@@ -84,6 +133,7 @@ dependencies {
     implementation(libs.google.material)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.rustls.platform.verifier)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

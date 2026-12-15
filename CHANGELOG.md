@@ -11,6 +11,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Settings → Appearance has a Background image. Pick a picture or an animated GIF and it shows behind the whole app, and Opacity sets how much of it shows.
 - Add an Android guest app for YouTube Music with background and lock-screen playback.
+- Android gets a full-screen player with seeking, shuffle, and repeat.
+- Android queue items can be reordered or played next or last.
+- Android can pause playback after the current song or a timer.
+- Android search now returns artists, albums, and playlists.
+- Android can sign in to YouTube Music and browse saved library tabs.
+- Android restores the selected YouTube profile after restarting.
+- Android can switch between the YouTube profiles in one signed-in browser session.
 - Show or hide the sidebar with Cmd+B, or Ctrl+B on Linux and Windows.
 - Jump to Home, Recents, your library pages and Radio with keyboard shortcuts.
 - Album and playlist pages show their blurred cover behind the header.
@@ -66,6 +73,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Android sign-out stays signed out after the app restarts.
+- Android guest mode starts on devices without a WebView provider.
+- Android clears only the browser state used by its account flow.
+- Android queue retries no longer add the same song twice.
+- Android keeps saved YouTube sign-in through temporary network failures.
+- Android keeps your YouTube session when YouTube is busy or refuses a request, and only removes it when YouTube rejects the sign-in.
+- Android finishes signing you out even when YouTube cannot be reached.
+- Android opens the YouTube profile you picked, even when the account switcher lists profiles in another order.
+- Android clears browser cookies after YouTube sign-in and sign-out.
+- Android clears the old queue when switching YouTube profiles.
 - A first launch opens the sign-in page again instead of starting YouTube Music as a guest.
 - Apple Music shows every album in your library and favorites, including ones Apple lists with only a name.
 - On Linux, Sonora names its audio stream, so volume mixers list it as Sonora and remember its volume, and Discord screen share can find it.

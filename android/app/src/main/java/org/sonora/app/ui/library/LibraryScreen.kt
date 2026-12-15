@@ -1,10 +1,15 @@
 package org.sonora.app.ui.library
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Search
@@ -12,16 +17,81 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
+import org.sonora.app.core.model.Album
+import org.sonora.app.core.model.Artist
+import org.sonora.app.core.model.Playlist
+import org.sonora.app.core.model.SessionSnapshot
+import org.sonora.app.core.model.Track
+import org.sonora.app.ui.components.Artwork
+import org.sonora.app.ui.components.EmptyState
+import org.sonora.app.ui.components.ErrorState
+import org.sonora.app.ui.components.LoadingState
+import org.sonora.app.ui.components.TrackRow
 
-/** Explains the exact capabilities available while YouTube Music is in guest mode. */
+/** The saved library for a signed-in account, with a guest explanation otherwise. */
 @Composable
 fun LibraryScreen(
+    session: SessionSnapshot?,
+    state: LibraryUiState,
+    onRetry: () -> Unit,
+    onPlayTrack: (Track) -> Unit,
+    onQueueTrack: (Track) -> Unit,
+    onPlayNextTrack: (Track) -> Unit,
+    onPlayLastTrack: (Track) -> Unit,
+    onOpenAlbum: (String) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onOpenPlaylist: (String) -> Unit,
+    onBrowseHome: () -> Unit,
+    onBrowseSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (session?.authenticated != true) {
+        GuestLibrary(
+            onBrowseHome = onBrowseHome,
+            onBrowseSearch = onBrowseSearch,
+            modifier = modifier,
+        )
+        return
+    }
+
+    when {
+        state.loading && state.library == null -> LoadingState(modifier)
+        state.error != null && state.library == null -> ErrorState(
+            message = state.error,
+            onRetry = onRetry,
+            modifier = modifier,
+        )
+        else -> SignedInLibrary(
+            session = session,
+            state = state,
+            onPlayTrack = onPlayTrack,
+            onQueueTrack = onQueueTrack,
+            onPlayNextTrack = onPlayNextTrack,
+            onPlayLastTrack = onPlayLastTrack,
+            onOpenAlbum = onOpenAlbum,
+            onOpenArtist = onOpenArtist,
+            onOpenPlaylist = onOpenPlaylist,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun GuestLibrary(
     onBrowseHome: () -> Unit,
     onBrowseSearch: () -> Unit,
     modifier: Modifier = Modifier,
@@ -71,6 +141,199 @@ fun LibraryScreen(
                 text = stringResource(R.string.library_browse_search),
                 modifier = Modifier.padding(start = 8.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun SignedInLibrary(
+    session: SessionSnapshot,
+    state: LibraryUiState,
+    onPlayTrack: (Track) -> Unit,
+    onQueueTrack: (Track) -> Unit,
+    onPlayNextTrack: (Track) -> Unit,
+    onPlayLastTrack: (Track) -> Unit,
+    onOpenAlbum: (String) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onOpenPlaylist: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val library = state.library
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val tabs = listOf(
+        R.string.library_tab_tracks,
+        R.string.library_tab_albums,
+        R.string.library_tab_artists,
+        R.string.library_tab_playlists,
+    )
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.library_title),
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Text(
+                text = session.profile.displayName,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        TabRow(selectedTabIndex = selectedTab) {
+            tabs.forEachIndexed { index, label ->
+                Tab(
+                    selected = selectedTab == index,
+                    onClick = { selectedTab = index },
+                    text = { Text(stringResource(label)) },
+                )
+            }
+        }
+        when (selectedTab) {
+            0 -> TrackLibrary(
+                tracks = library?.tracks.orEmpty(),
+                onPlayTrack = onPlayTrack,
+                onQueueTrack = onQueueTrack,
+                onPlayNextTrack = onPlayNextTrack,
+                onPlayLastTrack = onPlayLastTrack,
+            )
+            1 -> AlbumLibrary(
+                albums = library?.albums.orEmpty(),
+                onOpen = onOpenAlbum,
+            )
+            2 -> ArtistLibrary(
+                artists = library?.artists.orEmpty(),
+                onOpen = onOpenArtist,
+            )
+            else -> PlaylistLibrary(
+                playlists = library?.playlists.orEmpty(),
+                onOpen = onOpenPlaylist,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrackLibrary(
+    tracks: List<Track>,
+    onPlayTrack: (Track) -> Unit,
+    onQueueTrack: (Track) -> Unit,
+    onPlayNextTrack: (Track) -> Unit,
+    onPlayLastTrack: (Track) -> Unit,
+) {
+    if (tracks.isEmpty()) {
+        EmptyState(message = stringResource(R.string.library_empty_tab))
+        return
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(tracks, key = { track -> track.id ?: "${track.name}:${track.artistNames}" }) { track ->
+            TrackRow(
+                track = track,
+                onPlay = { onPlayTrack(track) },
+                onQueue = { onQueueTrack(track) },
+                onPlayNext = { onPlayNextTrack(track) },
+                onPlayLast = { onPlayLastTrack(track) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AlbumLibrary(albums: List<Album>, onOpen: (String) -> Unit) {
+    if (albums.isEmpty()) {
+        EmptyState(message = stringResource(R.string.library_empty_tab))
+        return
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(albums, key = { album -> album.id ?: album.name }) { album ->
+            CatalogRow(
+                name = album.name,
+                detail = album.artistNames,
+                cover = album.cover,
+                contentDescription = stringResource(R.string.common_artwork, album.name),
+                onClick = { album.id?.let(onOpen) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArtistLibrary(artists: List<Artist>, onOpen: (String) -> Unit) {
+    if (artists.isEmpty()) {
+        EmptyState(message = stringResource(R.string.library_empty_tab))
+        return
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(artists, key = { artist -> artist.id ?: artist.name }) { artist ->
+            CatalogRow(
+                name = artist.name,
+                detail = "",
+                cover = artist.artworkUrl,
+                contentDescription = stringResource(R.string.common_artist_artwork, artist.name),
+                onClick = { artist.id?.let(onOpen) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlaylistLibrary(playlists: List<Playlist>, onOpen: (String) -> Unit) {
+    if (playlists.isEmpty()) {
+        EmptyState(message = stringResource(R.string.library_empty_tab))
+        return
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(playlists, key = { playlist -> playlist.id ?: playlist.name }) { playlist ->
+            CatalogRow(
+                name = playlist.name,
+                detail = playlist.owner,
+                cover = playlist.artworkUrl,
+                contentDescription = stringResource(R.string.common_artwork, playlist.name),
+                onClick = { playlist.id?.let(onOpen) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CatalogRow(
+    name: String,
+    detail: String,
+    cover: String?,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Artwork(
+            url = cover,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(48.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (detail.isNotBlank()) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

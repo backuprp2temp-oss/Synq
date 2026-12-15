@@ -25,10 +25,36 @@
     <string name="library_guest_body">Guest browse and search work. Your saved songs, playlists, subscriptions, listening history, and account sync are not connected yet.</string>
     <string name="library_browse_home">Browse home</string>
     <string name="library_browse_search">Search the catalog</string>
+    <string name="library_tab_tracks">Songs</string>
+    <string name="library_tab_albums">Albums</string>
+    <string name="library_tab_artists">Artists</string>
+    <string name="library_tab_playlists">Playlists</string>
+    <string name="library_empty_tab">Nothing is saved in this section yet.</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_source">Music source</string>
-    <string name="settings_source_value">YouTube Music (guest)</string>
+    <string name="settings_source_value">YouTube Music</string>
+    <string name="settings_account">YouTube Music account</string>
+    <string name="settings_account_status">Signed in as</string>
+    <string name="settings_account_guest">Guest</string>
+    <string name="settings_account_sign_in">Sign in in browser</string>
+    <string name="settings_account_paste_cookie">Paste cookie header</string>
+    <string name="settings_account_paste_cookie_body">Paste the Cookie request header from a signed-in music.youtube.com request. Sonora validates it with YouTube before storing it.</string>
+    <string name="settings_account_cookie_label">Cookie header</string>
+    <string name="settings_account_find_profiles">Find profiles</string>
+    <string name="settings_account_choose_profile">Choose a YouTube profile</string>
+    <string name="settings_account_switch">Switch profile</string>
+    <string name="settings_account_sign_out">Sign out</string>
+    <string name="settings_account_one_found">Found one YouTube profile</string>
+    <string name="settings_account_profiles_found">Found several YouTube profiles</string>
+    <string name="settings_account_signed_in">Signed in to YouTube Music</string>
+    <string name="settings_account_switched">Switched YouTube profile</string>
+    <string name="settings_account_signed_out">Signed out of YouTube Music</string>
+    <string name="settings_account_error_network">YouTube could not be reached. Check the connection and try again.</string>
+    <string name="settings_account_error_rejected">YouTube did not accept this browser session.</string>
+    <string name="settings_account_error_storage">The YouTube session could not be stored securely on this device.</string>
+    <string name="settings_account_error_unknown">The YouTube account could not be changed.</string>
+    <string name="settings_account_rejected">YouTube did not accept these browser cookies</string>
     <string name="settings_native_status">Native bridge</string>
     <string name="settings_notifications">Playback notifications</string>
     <string name="settings_notifications_allowed">Allowed</string>
@@ -36,7 +62,7 @@
     <string name="settings_notifications_unavailable">Not required on this Android version</string>
     <string name="settings_enable_notifications">Allow notifications</string>
     <string name="settings_limitations">MVP limitations</string>
-    <string name="settings_limitations_body">The shell supports guest browse, search, detail pages, queueing, and background playback. Account library access, sign-in, downloads, lyrics, and offline playback are not connected.</string>
+    <string name="settings_limitations_body">The shell supports guest and signed-in browse, search, saved libraries, detail pages, queueing, and background playback. Downloads, lyrics, and offline playback are not connected yet.</string>
     <string name="settings_po_token_body">Some YouTube streams need a proof-of-origin token. Sonora uses a one-pixel WebView helper to ask YouTube for it; Google may change that flow at any time.</string>
     <string name="settings_native_ready">Ready</string>
     <string name="settings_native_loading">Loading…</string>
@@ -55,27 +81,55 @@
     <string name="common_loading">Loading…</string>
     <string name="common_retry">Try again</string>
     <string name="common_back">Back</string>
+    <string name="common_cancel">Cancel</string>
     <string name="common_error_title">Something went wrong</string>
     <string name="common_error_body">%1$s</string>
     <string name="common_play">Play</string>
     <string name="common_queue">Queue</string>
+    <string name="common_play_next">Play next</string>
+    <string name="common_play_last">Play last</string>
     <string name="common_play_track">Play %1$s</string>
     <string name="common_queue_track">Queue %1$s</string>
+    <string name="common_play_next_track">Play %1$s next</string>
+    <string name="common_play_last_track">Play %1$s last</string>
+    <string name="common_track_options">More options for %1$s</string>
     <string name="common_artwork">Artwork for %1$s</string>
     <string name="common_artist_artwork">Artwork for %1$s</string>
     <string name="common_no_artwork">No artwork</string>
     <string name="common_unknown_artist">Unknown artist</string>
+    <string name="common_unknown_album">Unknown album</string>
 
     <string name="now_playing">Now playing</string>
     <string name="now_playing_open">Open now playing</string>
     <string name="now_playing_play">Play</string>
     <string name="now_playing_pause">Pause</string>
+    <string name="now_playing_previous">Previous track</string>
+    <string name="now_playing_next">Next track</string>
     <string name="now_playing_queue">Open queue</string>
     <string name="now_playing_nothing">Nothing is playing</string>
+    <string name="now_playing_album">Album: %1$s</string>
+    <string name="now_playing_shuffle_on">Disable shuffle</string>
+    <string name="now_playing_shuffle_off">Enable shuffle</string>
+    <string name="now_playing_repeat_off">Repeat off</string>
+    <string name="now_playing_repeat_all">Repeat all</string>
+    <string name="now_playing_repeat_one">Repeat one</string>
+    <string name="now_playing_seek">Playback position: %1$s of %2$s</string>
+
+    <string name="sleep_timer_title">Sleep timer</string>
+    <string name="sleep_timer_off">Sleep timer off</string>
+    <string name="sleep_timer_end_track">End of track</string>
+    <string name="sleep_timer_end_track_active">Sleep timer at end of track</string>
+    <string name="sleep_timer_set_minutes">Set minutes</string>
+    <string name="sleep_timer_minutes">Minutes</string>
+    <string name="sleep_timer_set">Set</string>
+    <string name="sleep_timer_remaining">Sleep timer: %1$d min left</string>
+    <string name="sleep_timer_invalid_minutes">Choose a positive number of minutes</string>
 
     <string name="queue_title">Queue</string>
     <string name="queue_empty">The queue is empty.</string>
     <string name="queue_remove">Remove %1$s from queue</string>
+    <string name="queue_move_up">Move %1$s up</string>
+    <string name="queue_move_down">Move %1$s down</string>
     <string name="queue_clear">Clear queue</string>
 
     <string name="notification_permission_title">Playback notifications</string>
@@ -86,6 +140,21 @@
     <string name="playback_missing_id">The track has no id</string>
     <string name="detail_missing_id">The detail route is missing an id</string>
     <string name="playback_queue_added">Queued %1$s</string>
+    <string name="playback_play_next_added">Playing %1$s next</string>
+    <string name="playback_play_last_added">Playing %1$s last</string>
+
+    <string name="notification_shuffle_on">Shuffle on</string>
+    <string name="notification_shuffle_off">Shuffle off</string>
+    <string name="notification_repeat_off">Repeat off</string>
+    <string name="notification_repeat_all">Repeat all</string>
+    <string name="notification_repeat_one">Repeat one</string>
+    <string name="notification_open_queue">Open queue</string>
 
     <string name="potoken_page_title">YouTube proof-of-origin helper</string>
+
+    <string name="account_sign_in_title">Sign in to YouTube Music</string>
+    <string name="account_sign_in_body">Sign in with Google in this private browser. Sonora passes the cookies directly to its native provider and stores them encrypted.</string>
+    <string name="account_sign_in_continue">Continue with this browser</string>
+    <string name="account_sign_in_fallback">If Google blocks this browser, close it and use Paste cookie header in Settings.</string>
+    <string name="account_browser_unavailable">This device has no browser engine. Use Paste cookie header in Settings instead.</string>
 </resources>

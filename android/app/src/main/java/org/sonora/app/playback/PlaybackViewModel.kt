@@ -2,6 +2,7 @@ package org.sonora.app.playback
 
 import android.app.Application
 import android.content.ComponentName
+import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -10,9 +11,16 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import java.util.UUID
 import java.util.concurrent.ExecutionException
-import kotlinx.coroutines.CompletableDeferred
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,28 +28,37 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.sonora.app.R
 import org.sonora.app.SonoraApplication
 import org.sonora.app.core.SonoraCoreClient
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.Track
 
+private const val CONTROLLER_CONNECT_TIMEOUT_MILLIS = 5_000L
+
 /** Coordinates native source resolution, the Media3 controller, and the visible queue. */
 @OptIn(UnstableApi::class)
 class PlaybackViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as SonoraApplication
     private val coreClient: SonoraCoreClient = app.coreClient
-    private val knownTracks = mutableMapOf<String, Track>()
-    private val controllerReady = CompletableDeferred<MediaController>()
     private val mutableState = MutableStateFlow(PlaybackUiState())
     private val mutableEvents = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val connectedController = MutableStateFlow<MediaController?>(null)
     private var controller: MediaController? = null
+    private val queueSnapshots = PlaybackQueueSnapshotTracker()
+    private var connectionAttempt = 0
+    private var reconnectJob: Job? = null
 
     /** Media3 keeps the future so the controller is not collected while it connects. */
-    private var controllerFuture: Any? = null
+    private var controllerFuture: ListenableFuture<MediaController>? = null
 
     /** The current player and queue state. */
     val state: StateFlow<PlaybackUiState> = mutableState.asStateFlow()
@@ -49,25 +66,10 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     /** One-shot messages for the UI snackbar. */
     val events: SharedFlow<String> = mutableEvents.asSharedFlow()
 
-    init {
-        connectController()
-        viewModelScope.launch {
-            while (isActive) {
-                delay(500)
-                refreshState()
-            }
-        }
-    }
-
     /** Replaces the queue with this track and starts it. */
     fun play(track: Track) {
         if (track.id.isNullOrBlank()) {
-            emitError(
-                getApplication<Application>().getString(
-                    R.string.playback_error,
-                    getApplication<Application>().getString(R.string.playback_missing_id),
-                ),
-            )
+            emitMissingId()
             return
         }
         if (mutableState.value.resolving) return
@@ -76,20 +78,14 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             mutableState.update { it.copy(resolving = true, error = null) }
             try {
                 val source = resolveSource(track)
-                val mediaController = controllerReady.await()
-                val mediaId = PlaybackMediaFactory.mediaId(track)
-                knownTracks[mediaId] = track
-                NativeSourceRegistry.register(source)
-                mediaController.setMediaItem(PlaybackMediaFactory.mediaItem(track, source))
-                mediaController.prepare()
-                mediaController.play()
-            } catch (error: Exception) {
-                emitError(
-                    getApplication<Application>().getString(
-                        R.string.playback_error,
-                        error.message ?: error::class.java.simpleName,
-                    ),
+                requireCurrentScope(source)
+                val result = sendQueueCommand(
+                    PlaybackSessionCommands.QUEUE_REPLACE,
+                    queueItemArgs(track, source),
                 )
+                requireQueueSuccess(result)
+            } catch (error: Exception) {
+                emitPlaybackError(error)
             } finally {
                 mutableState.update { it.copy(resolving = false) }
                 refreshState()
@@ -99,13 +95,130 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     /** Appends a track to the queue without replacing what is playing. */
     fun queue(track: Track) {
-        if (track.id.isNullOrBlank()) {
+        addToQueue(track, QueuePlacement.APPEND)
+    }
+
+    /** Inserts a track immediately after the current queue item. */
+    fun playNext(track: Track) {
+        addToQueue(track, QueuePlacement.NEXT)
+    }
+
+    /** Appends a track to the end of the queue. */
+    fun playLast(track: Track) {
+        addToQueue(track, QueuePlacement.LAST)
+    }
+
+    /** Toggles play and pause on the active media session. */
+    fun togglePlayPause() {
+        val mediaController = controller ?: return
+        if (mediaController.playWhenReady) mediaController.pause() else mediaController.play()
+    }
+
+    /** Seeks to the previous item through Media3. */
+    fun previous() {
+        controller?.seekToPrevious()
+    }
+
+    /** Seeks to the next item through Media3. */
+    fun next() {
+        controller?.seekToNext()
+    }
+
+    /** Seeks to a position in the current media item. */
+    fun seekTo(positionMillis: Long) {
+        val mediaController = controller ?: return
+        val duration = mediaController.duration.takeIf { it > 0L }
+        val target = if (duration == null) {
+            positionMillis.coerceAtLeast(0L)
+        } else {
+            positionMillis.coerceIn(0L, duration)
+        }
+        mediaController.seekTo(target)
+    }
+
+    /** Enables or disables Media3 shuffle mode. */
+    fun setShuffleEnabled(enabled: Boolean) {
+        controller?.setShuffleModeEnabled(enabled)
+    }
+
+    /** Advances Media3 through the off, all, one repeat cycle. */
+    fun cycleRepeatMode() {
+        val mediaController = controller ?: return
+        val nextMode = PlaybackRepeatMode
+            .fromMedia3RepeatMode(mediaController.repeatMode)
+            .next()
+        mediaController.setRepeatMode(nextMode.toMedia3RepeatMode())
+    }
+
+    /** Sets or clears the service-owned sleep timer. */
+    fun setSleepTimer(mode: SleepTimerMode, minutes: Int? = null) {
+        if (mode == SleepTimerMode.COUNTDOWN && (minutes == null || minutes <= 0)) {
             emitError(
                 getApplication<Application>().getString(
                     R.string.playback_error,
-                    getApplication<Application>().getString(R.string.playback_missing_id),
+                    getApplication<Application>().getString(R.string.sleep_timer_invalid_minutes),
                 ),
             )
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                val mediaController = awaitController()
+                val args = Bundle().apply {
+                    putInt(
+                        PlaybackSessionCommands.EXTRA_SLEEP_TIMER_MODE,
+                        mode.ordinal,
+                    )
+                    putInt(
+                        PlaybackSessionCommands.EXTRA_SLEEP_TIMER_MINUTES,
+                        minutes ?: 0,
+                    )
+                }
+                mediaController.sendCustomCommand(
+                    PlaybackSessionCommands.SET_SLEEP_TIMER,
+                    args,
+                )
+            } catch (error: Exception) {
+                emitPlaybackError(error)
+            }
+        }
+    }
+
+    /** Plays the item at a queue position. */
+    fun playQueueIndex(index: Int) {
+        val occurrenceId = mutableState.value.queue.getOrNull(index)?.occurrenceId ?: return
+        val args = ownerBundle() ?: return
+        args.putString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID, occurrenceId)
+        runQueueCommand(PlaybackSessionCommands.QUEUE_PLAY, args)
+    }
+
+    /** Removes one upcoming item from the queue. */
+    fun removeQueueIndex(index: Int) {
+        val occurrenceId = mutableState.value.queue.getOrNull(index)?.occurrenceId ?: return
+        val args = ownerBundle() ?: return
+        args.putString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID, occurrenceId)
+        runQueueCommand(PlaybackSessionCommands.QUEUE_REMOVE, args)
+    }
+
+    /** Moves one upcoming item up or down in the visible queue. */
+    fun moveQueueItem(index: Int, direction: QueueMoveDirection) {
+        val occurrenceId = mutableState.value.queue.getOrNull(index)?.occurrenceId ?: return
+        val args = ownerBundle() ?: return
+        args.putString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID, occurrenceId)
+        args.putInt(PlaybackSessionCommands.EXTRA_QUEUE_DIRECTION, direction.ordinal)
+        runQueueCommand(PlaybackSessionCommands.QUEUE_MOVE, args)
+    }
+
+    /** Clears every upcoming item while preserving the current item. */
+    fun clearQueue() {
+        val args = ownerBundle() ?: return
+        runQueueCommand(PlaybackSessionCommands.QUEUE_CLEAR, args)
+    }
+
+    private fun addToQueue(track: Track, placement: QueuePlacement) {
+        if (track.id.isNullOrBlank()) {
+            emitMissingId()
             return
         }
         if (mutableState.value.resolving) return
@@ -114,27 +227,24 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             mutableState.update { it.copy(resolving = true, error = null) }
             try {
                 val source = resolveSource(track)
-                val mediaController = controllerReady.await()
-                val mediaId = PlaybackMediaFactory.mediaId(track)
-                knownTracks[mediaId] = track
-                NativeSourceRegistry.register(source)
-                val item = PlaybackMediaFactory.mediaItem(track, source)
-                if (mediaController.mediaItemCount == 0) {
-                    mediaController.setMediaItem(item)
-                    mediaController.prepare()
-                } else {
-                    mediaController.addMediaItem(item)
-                }
-                mutableEvents.emit(
-                    getApplication<Application>().getString(R.string.playback_queue_added, track.name),
+                requireCurrentScope(source)
+                val result = sendQueueCommand(
+                    PlaybackSessionCommands.QUEUE_INSERT,
+                    queueItemArgs(track, source, placement),
                 )
-            } catch (error: Exception) {
-                emitError(
+                requireQueueSuccess(result)
+                mutableEvents.emit(
                     getApplication<Application>().getString(
-                        R.string.playback_error,
-                        error.message ?: error::class.java.simpleName,
+                        when (placement) {
+                            QueuePlacement.APPEND -> R.string.playback_queue_added
+                            QueuePlacement.NEXT -> R.string.playback_play_next_added
+                            QueuePlacement.LAST -> R.string.playback_play_last_added
+                        },
+                        track.name,
                     ),
                 )
+            } catch (error: Exception) {
+                emitPlaybackError(error)
             } finally {
                 mutableState.update { it.copy(resolving = false) }
                 refreshState()
@@ -142,63 +252,155 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Toggles play and pause on the active media session. */
-    fun togglePlayPause() {
-        val mediaController = controller ?: return
-        if (mediaController.isPlaying) mediaController.pause() else mediaController.play()
+    private fun queueItemArgs(
+        track: Track,
+        source: StreamSource,
+        placement: QueuePlacement? = null,
+    ): Bundle = Bundle().apply {
+        putString(
+            PlaybackSessionCommands.EXTRA_QUEUE_TRACK,
+            PlaybackQueueCodec.encodeTrack(track),
+        )
+        putString(
+            PlaybackSessionCommands.EXTRA_QUEUE_SOURCE,
+            PlaybackQueueCodec.encodeSource(source),
+        )
+        putString(
+            PlaybackSessionCommands.EXTRA_QUEUE_OWNER,
+            PlaybackQueueCodec.encodeOwner(requireCurrentOwner()),
+        )
+        placement?.let {
+            putInt(PlaybackSessionCommands.EXTRA_QUEUE_PLACEMENT, it.ordinal)
+        }
     }
 
-    /** Plays the item at a queue position. */
-    fun playQueueIndex(index: Int) {
-        val mediaController = controller ?: return
-        if (index !in 0 until mediaController.mediaItemCount) return
-        mediaController.seekTo(index, 0)
-        mediaController.prepare()
-        mediaController.play()
+    private fun runQueueCommand(
+        command: androidx.media3.session.SessionCommand,
+        args: Bundle,
+    ) {
+        viewModelScope.launch {
+            mutableState.update { it.copy(error = null) }
+            try {
+                val result = sendQueueCommand(command, args)
+                requireQueueSuccess(result)
+            } catch (error: Exception) {
+                emitPlaybackError(error)
+            } finally {
+                refreshState()
+            }
+        }
     }
 
-    /** Removes one item from the queue. */
-    fun removeQueueIndex(index: Int) {
-        val mediaController = controller ?: return
-        if (index !in 0 until mediaController.mediaItemCount) return
-        val mediaId = mediaController.getMediaItemAt(index).mediaId
-        mediaController.removeMediaItem(index)
-        knownTracks.remove(mediaId)
-        refreshState()
+    private suspend fun sendQueueCommand(
+        command: androidx.media3.session.SessionCommand,
+        args: Bundle,
+    ): SessionResult {
+        if (
+            command.customAction != PlaybackSessionCommands.ACTION_QUEUE_SNAPSHOT &&
+            !args.containsKey(PlaybackSessionCommands.EXTRA_QUEUE_OPERATION_ID)
+        ) {
+            args.putString(
+                PlaybackSessionCommands.EXTRA_QUEUE_OPERATION_ID,
+                UUID.randomUUID().toString(),
+            )
+        }
+        var failure: Exception? = null
+        repeat(3) {
+            var mediaController: MediaController? = null
+            try {
+                mediaController = awaitController()
+                val future = mediaController.sendCustomCommand(command, args)
+                return withContext(Dispatchers.IO) {
+                    future.get(10L, TimeUnit.SECONDS)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                val cause = (error as? ExecutionException)?.cause
+                failure = if (cause is Exception) cause else error
+                mediaController?.let(::invalidateController)
+                delay(250L)
+            }
+        }
+        throw failure ?: IllegalStateException("The playback controller is unavailable")
     }
 
-    /** Clears every queued item. */
-    fun clearQueue() {
-        controller?.clearMediaItems()
-        knownTracks.clear()
-        refreshState()
+    private fun requireQueueSuccess(result: SessionResult) {
+        if (result.resultCode != SessionResult.RESULT_SUCCESS) {
+            throw IllegalStateException(
+                "The playback queue command failed with code ${result.resultCode}",
+            )
+        }
+        result.extras
+            ?.getString(PlaybackSessionCommands.EXTRA_QUEUE_SNAPSHOT)
+            ?.let(PlaybackQueueCodec::decodeSnapshot)
+            ?.let { snapshot -> acceptQueueSnapshot(snapshot) }
+    }
+
+    private suspend fun awaitController(): MediaController = try {
+        withTimeout(CONTROLLER_CONNECT_TIMEOUT_MILLIS) {
+            connectedController.filterNotNull().first()
+        }
+    } catch (timeout: TimeoutCancellationException) {
+        throw IllegalStateException("The playback controller is unavailable", timeout)
+    }
+
+    private fun invalidateController(mediaController: MediaController) {
+        if (controller !== mediaController) return
+        controller = null
+        connectedController.value = null
+        mediaController.removeListener(playerListener)
+        runCatching { mediaController.release() }
+        mutableState.update { it.withDisconnectedController() }
+        scheduleReconnect()
     }
 
     private fun connectController() {
+        val attempt = ++connectionAttempt
         val token = SessionToken(
             getApplication<Application>(),
             ComponentName(getApplication(), SonoraPlaybackService::class.java),
         )
-        val future = MediaController.Builder(getApplication(), token).buildAsync()
+        val future = MediaController.Builder(getApplication(), token)
+            .setListener(controllerListener)
+            .buildAsync()
         controllerFuture = future
         future.addListener(
             {
                 try {
                     val mediaController = future.get()
-                    controller = mediaController
-                    mediaController.addListener(playerListener)
-                    controllerReady.complete(mediaController)
-                    refreshState()
+                    if (attempt != connectionAttempt || controller != null) {
+                        mediaController.release()
+                    } else {
+                        controller = mediaController
+                        connectedController.value = mediaController
+                        mediaController.addListener(playerListener)
+                        mutableState.update { it.copy(connected = true, error = null) }
+                        refreshState()
+                        viewModelScope.launch { syncQueueSnapshot() }
+                    }
                 } catch (error: Exception) {
-                    val cause = (error as? ExecutionException)?.cause ?: error
-                    controllerReady.completeExceptionally(cause)
-                    mutableState.update {
-                        it.copy(connected = false, error = cause.message)
+                    if (attempt == connectionAttempt) {
+                        val cause = (error as? ExecutionException)?.cause ?: error
+                        mutableState.update {
+                            it.withDisconnectedController().copy(error = cause.message)
+                        }
+                        scheduleReconnect()
                     }
                 }
             },
             ContextCompat.getMainExecutor(getApplication()),
         )
+    }
+
+    private fun scheduleReconnect() {
+        if (reconnectJob?.isActive == true) return
+        reconnectJob = viewModelScope.launch {
+            delay(750L)
+            if (controller == null) {
+                connectController()
+            }
+        }
     }
 
     private val playerListener = object : Player.Listener {
@@ -217,6 +419,52 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private val controllerListener = object : MediaController.Listener {
+        override fun onExtrasChanged(controller: MediaController, extras: Bundle) {
+            refreshState()
+        }
+
+        override fun onDisconnected(controller: MediaController) {
+            if (this@PlaybackViewModel.controller !== controller) return
+            this@PlaybackViewModel.controller = null
+            connectedController.value = null
+            controller.removeListener(playerListener)
+            runCatching { controller.release() }
+            mutableState.update { it.withDisconnectedController() }
+            scheduleReconnect()
+        }
+    }
+
+    init {
+        connectController()
+        viewModelScope.launch {
+            coreClient.session
+                .distinctUntilChangedBy { session -> session?.sessionEpoch }
+                .collect { session ->
+                    queueSnapshots.clear()
+                    mutableState.update {
+                        it.copy(
+                            currentTrack = null,
+                            queue = emptyList(),
+                            positionMillis = 0L,
+                            durationMillis = 0L,
+                            playing = false,
+                            hasPrevious = false,
+                            hasNext = false,
+                        )
+                    }
+                    if (session != null) syncQueueSnapshot()
+                }
+        }
+        viewModelScope.launch {
+            while (isActive) {
+                delay(500L)
+                syncQueueSnapshot()
+                refreshState()
+            }
+        }
+    }
+
     private suspend fun resolveSource(track: Track): StreamSource {
         val id = requireNotNull(track.id) {
             getApplication<Application>().getString(R.string.playback_missing_id)
@@ -229,30 +477,119 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun requireCurrentScope(source: StreamSource) {
+        val session = coreClient.withCurrentSession { it }
+            ?: throw IllegalStateException("The provider session is not ready")
+        require(source.scope == session.scope && source.sessionEpoch == session.sessionEpoch) {
+            "The provider session changed before the track could be queued"
+        }
+    }
+
+    /** Returns the provider session that currently owns the playback queue. */
+    private fun currentOwner(): PlaybackQueueOwner? =
+        coreClient.withCurrentSession { session ->
+            session?.let { active -> PlaybackQueueOwner(active.scope, active.sessionEpoch) }
+        }
+
+    /** Returns the provider session that currently owns the playback queue. */
+    private fun requireCurrentOwner(): PlaybackQueueOwner =
+        currentOwner() ?: throw IllegalStateException("The provider session is not ready")
+
+    /** Builds queue-command arguments owned by the current provider session. */
+    private fun ownerBundle(): Bundle? {
+        val owner = currentOwner() ?: return null
+        return Bundle().apply {
+            putString(
+                PlaybackSessionCommands.EXTRA_QUEUE_OWNER,
+                PlaybackQueueCodec.encodeOwner(owner),
+            )
+        }
+    }
+
+    /** Accepts a service snapshot only when it belongs to the current provider session. */
+    private fun acceptQueueSnapshot(snapshot: PlaybackQueueSnapshot): Boolean =
+        queueSnapshots.accept(snapshot, currentOwner())
+
+    /** Reads the service-owned queue without exposing it through public Media3 extras. */
+    private suspend fun syncQueueSnapshot() {
+        try {
+            val result = sendQueueCommand(
+                PlaybackSessionCommands.QUEUE_SNAPSHOT,
+                Bundle.EMPTY,
+            )
+            requireQueueSuccess(result)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A disconnected controller is restored by the controller listener.
+        }
+    }
+
     private fun refreshState() {
         val mediaController = controller
         if (mediaController == null) {
-            mutableState.update { it.copy(connected = false) }
+            mutableState.update { it.withDisconnectedController() }
             return
         }
 
-        val queue = buildList {
-            for (index in 0 until mediaController.mediaItemCount) {
-                val mediaId = mediaController.getMediaItemAt(index).mediaId
-                knownTracks[mediaId]?.let { add(PlaybackQueueEntry(mediaId, it)) }
-            }
+        val snapshot = queueSnapshots.current
+        val current = snapshot.entries.firstOrNull { entry ->
+            entry.occurrenceId == snapshot.currentOccurrenceId
         }
-        val current = mediaController.currentMediaItem
-            ?.mediaId
-            ?.let(knownTracks::get)
+        val duration = mediaController.duration
+            .takeIf { it > 0L }
+            ?: current?.track?.durationMillis
+            ?: 0L
         mutableState.update {
             it.copy(
                 connected = true,
-                playing = mediaController.isPlaying,
-                currentTrack = current,
-                queue = queue,
+                playing = mediaController.playWhenReady &&
+                    mediaController.playbackState != Player.STATE_IDLE &&
+                    mediaController.playbackState != Player.STATE_ENDED,
+                currentTrack = current?.track,
+                queue = snapshot.entries,
+                positionMillis = mediaController.currentPosition.coerceAtLeast(0L),
+                durationMillis = duration,
+                shuffleEnabled = mediaController.shuffleModeEnabled,
+                repeatMode = PlaybackRepeatMode.fromMedia3RepeatMode(mediaController.repeatMode),
+                sleepTimer = readSleepTimer(mediaController.sessionExtras),
+                hasPrevious = mediaController.hasPreviousMediaItem(),
+                hasNext = mediaController.hasNextMediaItem(),
             )
         }
+    }
+
+    private fun readSleepTimer(extras: Bundle?): SleepTimerState {
+        if (extras == null) return SleepTimerState()
+        val mode = SleepTimerMode.entries.getOrNull(
+            extras.getInt(PlaybackSessionCommands.EXTRA_SLEEP_TIMER_MODE, -1),
+        ) ?: SleepTimerMode.OFF
+        val minutes = extras
+            .getInt(PlaybackSessionCommands.EXTRA_SLEEP_TIMER_MINUTES, 0)
+            .takeIf { it > 0 }
+        return SleepTimerState(
+            mode = mode,
+            durationMinutes = minutes,
+            remainingMillis = extras.getLong(PlaybackSessionCommands.EXTRA_SLEEP_TIMER_REMAINING, 0L),
+        )
+    }
+
+    private fun emitMissingId() {
+        emitError(
+            getApplication<Application>().getString(
+                R.string.playback_error,
+                getApplication<Application>().getString(R.string.playback_missing_id),
+            ),
+        )
+    }
+
+    private fun emitPlaybackError(error: Exception) {
+        emitError(
+            getApplication<Application>().getString(
+                R.string.playback_error,
+                error.message ?: error::class.java.simpleName,
+            ),
+        )
     }
 
     private fun emitError(message: String) {
@@ -261,9 +598,12 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     }
 
     override fun onCleared() {
+        connectionAttempt += 1
+        reconnectJob?.cancel()
         controller?.removeListener(playerListener)
         controller?.release()
         controller = null
+        connectedController.value = null
         controllerFuture = null
         super.onCleared()
     }

@@ -7,7 +7,7 @@
 //! also the list of what a provider can offer.
 
 use std::any::{Any, TypeId};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,29 +15,311 @@ use std::time::Duration;
 use anyhow::Result;
 use async_trait::async_trait;
 use jiff::civil::Date;
+use serde::{Serialize, Serializer};
 
 use crate::{
-    Arrival, ArtistCatalogue, Comment, Filed, GenreDetail, ImportedPlaylist, Isrc, ItemId,
-    MediaKind, MusicApi, Offer, OutlineEntry, Pages, PinOutcome, PinTarget, PinTargetKind,
+    Arrival, ArtistCatalogue, Comment, Encoding, Filed, GenreDetail, ImportedPlaylist, Isrc,
+    ItemId, MediaKind, MusicApi, Offer, OutlineEntry, Pages, PinOutcome, PinTarget, PinTargetKind,
     RadioSeed, RadioStation, RuleVocabulary, SkipSegment, SmartPlaylist, SmartPlaylistUpdate,
     SmartRules, StationDraft, Track, TrackId, TrackTags,
 };
 
+mod sealed {
+    /// Keeps the capability vocabulary closed to this crate.
+    pub trait Sealed {}
+}
+
+/// The version of the stable capability descriptor exposed to non-Rust applications.
+pub const CAPABILITY_VERSION: u32 = 1;
+
+/// The stable identity of one provider capability.
+///
+/// New variants are added only when a provider really offers the capability.
+/// Existing names never change, because applications may persist them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CapabilityKey {
+    AccountPages,
+    ArtistBios,
+    AiMarks,
+    BannerShape,
+    CollectionRadio,
+    CommentLikes,
+    CommentWriting,
+    Comments,
+    Downloads,
+    DownloadGap,
+    EditableLibrary,
+    EditorsPicks,
+    FileDeletion,
+    FixedCovers,
+    FolderEdits,
+    IsrcLookup,
+    Keeps,
+    NewReleases,
+    Pins,
+    PlainDownloads,
+    PlaylistArrival,
+    PlaylistCovers,
+    PlaylistFiles,
+    PlaylistFolders,
+    PlaylistOrder,
+    PlaylistVisibility,
+    Playcounts,
+    PublicService,
+    Qualities,
+    Radio,
+    RadioStations,
+    Reposts,
+    ServerShares,
+    ShelfPages,
+    SkipSegments,
+    SmartPlaylists,
+    SongArrival,
+    SongPages,
+    TagEditing,
+    TrackOpensDetails,
+    Transcodes,
+    Waveforms,
+}
+
+impl CapabilityKey {
+    /// Returns the stable identifier applications use for this capability.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::AccountPages => "account_pages",
+            Self::ArtistBios => "artist_bios",
+            Self::AiMarks => "ai_marks",
+            Self::BannerShape => "banner_shape",
+            Self::CollectionRadio => "collection_radio",
+            Self::CommentLikes => "comment_likes",
+            Self::CommentWriting => "comment_writing",
+            Self::Comments => "comments",
+            Self::Downloads => "downloads",
+            Self::DownloadGap => "download_gap",
+            Self::EditableLibrary => "editable_library",
+            Self::EditorsPicks => "editors_picks",
+            Self::FileDeletion => "file_deletion",
+            Self::FixedCovers => "fixed_covers",
+            Self::FolderEdits => "folder_edits",
+            Self::IsrcLookup => "isrc_lookup",
+            Self::Keeps => "keeps",
+            Self::NewReleases => "new_releases",
+            Self::Pins => "pins",
+            Self::PlainDownloads => "plain_downloads",
+            Self::PlaylistArrival => "playlist_arrival",
+            Self::PlaylistCovers => "playlist_covers",
+            Self::PlaylistFiles => "playlist_files",
+            Self::PlaylistFolders => "playlist_folders",
+            Self::PlaylistOrder => "playlist_order",
+            Self::PlaylistVisibility => "playlist_visibility",
+            Self::Playcounts => "playcounts",
+            Self::PublicService => "public_service",
+            Self::Qualities => "qualities",
+            Self::Radio => "radio",
+            Self::RadioStations => "radio_stations",
+            Self::Reposts => "reposts",
+            Self::ServerShares => "server_shares",
+            Self::ShelfPages => "shelf_pages",
+            Self::SkipSegments => "skip_segments",
+            Self::SmartPlaylists => "smart_playlists",
+            Self::SongArrival => "song_arrival",
+            Self::SongPages => "song_pages",
+            Self::TagEditing => "tag_editing",
+            Self::TrackOpensDetails => "track_opens_details",
+            Self::Transcodes => "transcodes",
+            Self::Waveforms => "waveforms",
+        }
+    }
+}
+
+impl Serialize for CapabilityKey {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl PartialOrd for CapabilityKey {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for CapabilityKey {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.as_str().cmp(other.as_str())
+    }
+}
+
+/// The optional typed information carried by one capability.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CapabilityValue {
+    /// The capability's presence is the whole answer.
+    Unit,
+    /// The collection kinds that can seed a provider-built station.
+    CollectionRadio { seeds: Vec<RadioSeed> },
+    /// The stream levels a provider serves, best first.
+    Qualities { offers: Vec<Offer> },
+    /// The initial interval between starting downloads, in milliseconds.
+    DownloadGap { milliseconds: u64 },
+    /// The end of a list holding the songs added last.
+    SongArrival { order: Arrival },
+    /// The end of a playlist holding the songs added last.
+    PlaylistArrival { order: Arrival },
+    /// The public service identity used when reporting a listen.
+    PublicService { domain: String, ids: ServiceIds },
+    /// The kind of account page a provider offers.
+    AccountPages { kind: AccountPages },
+    /// The shape shared by a provider's artist banners.
+    BannerShape { width: u32, height: u32 },
+}
+
+impl Serialize for CapabilityValue {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let value = match self {
+            Self::Unit => serde_json::json!({"type": "unit"}),
+            Self::CollectionRadio { seeds } => {
+                serde_json::json!({"type": "collection_radio", "seeds": seeds})
+            }
+            Self::Qualities { offers } => serde_json::json!({
+                "type": "qualities",
+                "offers": offers
+                    .iter()
+                    .map(|offer| serde_json::json!({
+                        "quality": offer.quality.id(),
+                        "encoding": capability_encoding(offer.encoding),
+                        "up_to": offer.up_to,
+                    }))
+                    .collect::<Vec<_>>(),
+            }),
+            Self::DownloadGap { milliseconds } => {
+                serde_json::json!({"type": "download_gap", "milliseconds": milliseconds})
+            }
+            Self::SongArrival { order } => serde_json::json!({
+                "type": "song_arrival",
+                "order": capability_arrival(*order),
+            }),
+            Self::PlaylistArrival { order } => serde_json::json!({
+                "type": "playlist_arrival",
+                "order": capability_arrival(*order),
+            }),
+            Self::PublicService { domain, ids } => serde_json::json!({
+                "type": "public_service",
+                "domain": domain,
+                "ids": capability_service_ids(*ids),
+            }),
+            Self::AccountPages { kind } => serde_json::json!({
+                "type": "account_pages",
+                "kind": match kind {
+                    AccountPages::Profiles => "profiles",
+                    AccountPages::Artists => "artists",
+                },
+            }),
+            Self::BannerShape { width, height } => serde_json::json!({
+                "type": "banner_shape",
+                "width": width,
+                "height": height,
+            }),
+        };
+        value.serialize(serializer)
+    }
+}
+
+/// Serializes one stream encoding into the stable capability value shape.
+fn capability_encoding(encoding: Encoding) -> serde_json::Value {
+    match encoding {
+        Encoding::Flac { depth, rate } => {
+            serde_json::json!({"type": "flac", "depth": depth, "rate": rate})
+        }
+        Encoding::Alac { depth } => serde_json::json!({"type": "alac", "depth": depth}),
+        Encoding::Pcm { depth } => serde_json::json!({"type": "pcm", "depth": depth}),
+        Encoding::Aac { kbps } => serde_json::json!({"type": "aac", "kbps": kbps}),
+        Encoding::Vorbis { kbps } => serde_json::json!({"type": "vorbis", "kbps": kbps}),
+        Encoding::Mp3 { kbps } => serde_json::json!({"type": "mp3", "kbps": kbps}),
+        Encoding::Opus { kbps } => serde_json::json!({"type": "opus", "kbps": kbps}),
+        Encoding::Other => serde_json::json!({"type": "other"}),
+    }
+}
+
+/// Serializes one list-arrival order into the stable capability value shape.
+fn capability_arrival(order: Arrival) -> &'static str {
+    match order {
+        Arrival::OldestFirst => "oldest_first",
+        Arrival::NewestFirst => "newest_first",
+    }
+}
+
+/// Serializes one public-service id kind into the stable capability value shape.
+fn capability_service_ids(ids: ServiceIds) -> &'static str {
+    match ids {
+        ServiceIds::Page => "page",
+        ServiceIds::Spotify => "spotify",
+        ServiceIds::YouTube => "youtube",
+    }
+}
+
+/// One stable capability offered by a provider session.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Capability {
+    pub key: CapabilityKey,
+    pub value: CapabilityValue,
+}
+
+/// The versioned capability set of one open provider account.
+///
+/// This is the stable wire schema shared by every non-Rust client. The version
+/// names the descriptor shape, while each capability carries its own stable key
+/// and typed value.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct CapabilityDescriptor {
+    /// The version of the descriptor and its capability value shapes.
+    #[serde(rename = "capabilities_version")]
+    pub version: u32,
+    /// The provider capabilities in stable key order.
+    pub capabilities: Vec<Capability>,
+}
+
 /// A type that can sit in [`Features`]. Only the feature traits and facts of this module
 /// implement it, so handing a provider's client over without naming the trait it is offered
 /// through does not compile.
-pub trait Feature: Send + Sync + 'static {}
+pub trait Feature: Send + Sync + 'static + sealed::Sealed {
+    /// The stable identity applications use for this capability.
+    const KEY: CapabilityKey;
+
+    /// The capability's optional typed information.
+    fn value(&self) -> CapabilityValue {
+        CapabilityValue::Unit
+    }
+}
 
 /// The features of one signed-in provider, keyed by type. The set is fixed when the provider
 /// signs in, and an empty one means nothing beyond listing and playing.
 #[derive(Clone, Default)]
-pub struct Features(HashMap<TypeId, Arc<dyn Any + Send + Sync>>);
+pub struct Features {
+    values: HashMap<TypeId, Arc<dyn Any + Send + Sync>>,
+    capabilities: BTreeMap<CapabilityKey, Capability>,
+}
 
 impl Features {
     /// Offers `feature` under `T`, which a trait object has to name, as in
     /// `.with::<dyn SmartPlaylists>(client.clone())`.
     pub fn with<T: Feature + ?Sized>(mut self, feature: Arc<T>) -> Self {
-        self.0.insert(TypeId::of::<T>(), Arc::new(feature));
+        assert!(
+            !self.capabilities.contains_key(&T::KEY),
+            "the capability {} was registered twice",
+            T::KEY.as_str(),
+        );
+        let capability = Capability {
+            key: T::KEY,
+            value: feature.value(),
+        };
+        self.values.insert(TypeId::of::<T>(), Arc::new(feature));
+        self.capabilities.insert(capability.key, capability);
         self
     }
 
@@ -56,14 +338,23 @@ impl Features {
 
     /// The feature offered under `T`, or `None` when the provider does not have it.
     pub fn get<T: Feature + ?Sized>(&self) -> Option<Arc<T>> {
-        self.0
+        self.values
             .get(&TypeId::of::<T>())?
             .downcast_ref::<Arc<T>>()
             .cloned()
     }
 
+    /// Whether the provider offers the feature under `T`.
     pub fn has<T: Feature + ?Sized>(&self) -> bool {
-        self.0.contains_key(&TypeId::of::<T>())
+        self.values.contains_key(&TypeId::of::<T>())
+    }
+
+    /// Returns the stable capability descriptor in stable key order.
+    pub fn descriptor(&self) -> CapabilityDescriptor {
+        CapabilityDescriptor {
+            version: CAPABILITY_VERSION,
+            capabilities: self.capabilities.values().cloned().collect(),
+        }
     }
 }
 
@@ -409,11 +700,11 @@ pub struct Playcounts;
 /// The server converts tracks on request, as [`crate::Transcode`] asks.
 pub struct Transcodes;
 
-/// Played tracks can be kept in the [`crate::vault`], so playing one again downloads nothing.
+/// Played tracks can be kept in the desktop vault, so playing one again downloads nothing.
 pub struct Keeps;
 
 /// Tracks can be downloaded. Whether a download then plays with no network is up to the
-/// player, through [`crate::Player::plays_offline`].
+/// desktop player.
 pub struct Downloads;
 
 /// Downloads are kept as plain audio files another player opens, in a folder the listener can
@@ -497,45 +788,208 @@ pub struct ArtistBios;
 /// put on, as with uploads to SoundCloud.
 pub struct TrackOpensDetails;
 
-impl Feature for dyn Radio {}
-impl Feature for dyn CollectionRadio {}
-impl Feature for dyn NewReleases {}
-impl Feature for dyn EditorsPicks {}
-impl Feature for dyn ShelfPages {}
-impl Feature for dyn Pins {}
-impl Feature for dyn PlaylistCovers {}
-impl Feature for dyn PlaylistOrder {}
-impl Feature for dyn PlaylistVisibility {}
-impl Feature for dyn PlaylistFolders {}
-impl Feature for dyn FolderEdits {}
-impl Feature for dyn SmartPlaylists {}
-impl Feature for dyn RadioStations {}
-impl Feature for dyn ServerShares {}
-impl Feature for dyn EditableLibrary {}
-impl Feature for dyn TagEditing {}
-impl Feature for dyn FileDeletion {}
-impl Feature for dyn PlaylistFiles {}
-impl Feature for dyn SkipSegments {}
-impl Feature for dyn AiMarks {}
-impl Feature for dyn IsrcLookup {}
-impl Feature for dyn Comments {}
-impl Feature for dyn CommentLikes {}
-impl Feature for dyn CommentWriting {}
-impl Feature for dyn Reposts {}
-impl Feature for dyn Waveforms {}
-impl Feature for dyn SongPages {}
-impl Feature for Playcounts {}
-impl Feature for Transcodes {}
-impl Feature for Keeps {}
-impl Feature for Downloads {}
-impl Feature for PlainDownloads {}
-impl Feature for Qualities {}
-impl Feature for DownloadGap {}
-impl Feature for SongArrival {}
-impl Feature for PlaylistArrival {}
-impl Feature for PublicService {}
-impl Feature for FixedCovers {}
-impl Feature for AccountPages {}
-impl Feature for BannerShape {}
-impl Feature for TrackOpensDetails {}
-impl Feature for ArtistBios {}
+macro_rules! feature {
+    ($ty:ty, $key:ident) => {
+        impl sealed::Sealed for $ty {}
+
+        impl Feature for $ty {
+            const KEY: CapabilityKey = CapabilityKey::$key;
+        }
+    };
+}
+
+feature!(dyn Radio, Radio);
+feature!(dyn NewReleases, NewReleases);
+feature!(dyn EditorsPicks, EditorsPicks);
+feature!(dyn ShelfPages, ShelfPages);
+feature!(dyn Pins, Pins);
+feature!(dyn PlaylistCovers, PlaylistCovers);
+feature!(dyn PlaylistOrder, PlaylistOrder);
+feature!(dyn PlaylistVisibility, PlaylistVisibility);
+feature!(dyn PlaylistFolders, PlaylistFolders);
+feature!(dyn FolderEdits, FolderEdits);
+feature!(dyn SmartPlaylists, SmartPlaylists);
+feature!(dyn RadioStations, RadioStations);
+feature!(dyn ServerShares, ServerShares);
+feature!(dyn EditableLibrary, EditableLibrary);
+feature!(dyn TagEditing, TagEditing);
+feature!(dyn FileDeletion, FileDeletion);
+feature!(dyn PlaylistFiles, PlaylistFiles);
+feature!(dyn SkipSegments, SkipSegments);
+feature!(dyn AiMarks, AiMarks);
+feature!(dyn IsrcLookup, IsrcLookup);
+feature!(dyn Comments, Comments);
+feature!(dyn CommentLikes, CommentLikes);
+feature!(dyn CommentWriting, CommentWriting);
+feature!(dyn Reposts, Reposts);
+feature!(dyn Waveforms, Waveforms);
+feature!(dyn SongPages, SongPages);
+feature!(Playcounts, Playcounts);
+feature!(Transcodes, Transcodes);
+feature!(Keeps, Keeps);
+feature!(Downloads, Downloads);
+feature!(PlainDownloads, PlainDownloads);
+feature!(FixedCovers, FixedCovers);
+feature!(TrackOpensDetails, TrackOpensDetails);
+feature!(ArtistBios, ArtistBios);
+
+impl sealed::Sealed for dyn CollectionRadio {}
+
+impl Feature for dyn CollectionRadio {
+    const KEY: CapabilityKey = CapabilityKey::CollectionRadio;
+
+    fn value(&self) -> CapabilityValue {
+        CapabilityValue::CollectionRadio {
+            seeds: self.seeds().to_vec(),
+        }
+    }
+}
+
+impl sealed::Sealed for Qualities {}
+
+impl Feature for Qualities {
+    const KEY: CapabilityKey = CapabilityKey::Qualities;
+
+    fn value(&self) -> CapabilityValue {
+        CapabilityValue::Qualities {
+            offers: self.0.to_vec(),
+        }
+    }
+}
+
+impl sealed::Sealed for DownloadGap {}
+
+impl Feature for DownloadGap {
+    const KEY: CapabilityKey = CapabilityKey::DownloadGap;
+
+    fn value(&self) -> CapabilityValue {
+        CapabilityValue::DownloadGap {
+            milliseconds: self.0.as_millis().min(u64::MAX as u128) as u64,
+        }
+    }
+}
+
+impl sealed::Sealed for SongArrival {}
+
+impl Feature for SongArrival {
+    const KEY: CapabilityKey = CapabilityKey::SongArrival;
+
+    fn value(&self) -> CapabilityValue {
+        CapabilityValue::SongArrival { order: self.0 }
+    }
+}
+
+impl sealed::Sealed for PlaylistArrival {}
+
+impl Feature for PlaylistArrival {
+    const KEY: CapabilityKey = CapabilityKey::PlaylistArrival;
+
+    fn value(&self) -> CapabilityValue {
+        CapabilityValue::PlaylistArrival { order: self.0 }
+    }
+}
+
+impl sealed::Sealed for PublicService {}
+
+impl Feature for PublicService {
+    const KEY: CapabilityKey = CapabilityKey::PublicService;
+
+    fn value(&self) -> CapabilityValue {
+        CapabilityValue::PublicService {
+            domain: self.domain.to_owned(),
+            ids: self.ids,
+        }
+    }
+}
+
+impl sealed::Sealed for AccountPages {}
+
+impl Feature for AccountPages {
+    const KEY: CapabilityKey = CapabilityKey::AccountPages;
+
+    fn value(&self) -> CapabilityValue {
+        CapabilityValue::AccountPages { kind: *self }
+    }
+}
+
+impl sealed::Sealed for BannerShape {}
+
+impl Feature for BannerShape {
+    const KEY: CapabilityKey = CapabilityKey::BannerShape;
+
+    fn value(&self) -> CapabilityValue {
+        CapabilityValue::BannerShape {
+            width: self.0,
+            height: self.1,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct CollidingCapability;
+
+    impl sealed::Sealed for CollidingCapability {}
+
+    impl Feature for CollidingCapability {
+        const KEY: CapabilityKey = CapabilityKey::ArtistBios;
+    }
+
+    #[test]
+    fn a_duplicate_capability_key_is_rejected() {
+        let result = std::panic::catch_unwind(|| {
+            Features::default()
+                .fact(ArtistBios)
+                .fact(CollidingCapability)
+        });
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn capability_descriptor_uses_the_shared_wire_schema() {
+        let features = Features::default()
+            .fact(ArtistBios)
+            .fact(SongArrival(Arrival::NewestFirst));
+        let value = serde_json::to_value(features.descriptor()).unwrap();
+
+        assert_eq!(value["capabilities_version"], 1);
+        assert_eq!(value["capabilities"][0]["key"], "artist_bios");
+        assert_eq!(value["capabilities"][0]["value"]["type"], "unit");
+        assert_eq!(value["capabilities"][1]["key"], "song_arrival");
+        assert_eq!(value["capabilities"][1]["value"]["type"], "song_arrival");
+        assert_eq!(value["capabilities"][1]["value"]["order"], "newest_first");
+    }
+
+    #[test]
+    fn capability_keys_sort_by_their_stable_names() {
+        assert!(CapabilityKey::AiMarks < CapabilityKey::ArtistBios);
+    }
+
+    #[test]
+    fn capabilities_use_their_explicit_stable_keys() {
+        let features = Features::default()
+            .fact(ArtistBios)
+            .fact(TrackOpensDetails)
+            .fact(SongArrival(Arrival::NewestFirst));
+
+        let descriptor = features.descriptor();
+
+        assert_eq!(descriptor.version, 1);
+        assert_eq!(descriptor.capabilities.len(), 3);
+        assert_eq!(descriptor.capabilities[0].key.as_str(), "artist_bios");
+        assert_eq!(descriptor.capabilities[1].key.as_str(), "song_arrival");
+        assert_eq!(
+            descriptor.capabilities[2].key.as_str(),
+            "track_opens_details"
+        );
+        assert_eq!(
+            descriptor.capabilities[1].value,
+            CapabilityValue::SongArrival {
+                order: Arrival::NewestFirst
+            }
+        );
+    }
+}

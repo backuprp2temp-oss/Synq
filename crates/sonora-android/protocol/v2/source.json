@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "version": 2,
+  "value": {
+    "kind": "http",
+    "scope": {
+      "provider": "youtube",
+      "account": "youtube-guest",
+      "profile": "guest"
+    },
+    "source_id": "source-7",
+    "track_id": "track-9",
+    "url": "https://example.test/audio",
+    "headers": {
+      "Authorization": "Bearer secret"
+    },
+    "duration_ms": 1234,
+    "mime_type": "audio/mp4",
+    "codec": "opus",
+    "bitrate": 96000
+  }
+}

@@ -1,0 +1,208 @@
+package org.sonora.app.ui.settings
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.sonora.app.SonoraApplication
+import org.sonora.app.core.SonoraCoreException
+import org.sonora.app.core.model.YouTubeAccount
+
+/** Where the profiles currently shown in Settings came from. */
+enum class AccountProfileSource {
+    /** A manually imported browser cookie session. */
+    MANUAL_IMPORT,
+
+    /** The one encrypted browser session already stored by the app. */
+    STORED_SESSION,
+}
+
+/** The stable account failures the Settings screen can explain. */
+enum class AccountError {
+    /** The provider could not be reached, or was temporarily busy. */
+    NETWORK,
+
+    /** The provider rejected the browser session or profile. */
+    REJECTED,
+
+    /** Android could not store or remove the encrypted session. */
+    STORAGE,
+
+    /** The account operation failed for an unknown reason. */
+    UNKNOWN,
+}
+
+/** The successful account actions the Settings screen can report. */
+enum class AccountNotice {
+    /** One profile was found in an imported browser session. */
+    OneProfileFound,
+
+    /** Several profiles were found in an imported browser session. */
+    ProfilesFound,
+
+    /** A profile was signed in. */
+    SignedIn,
+
+    /** The active profile was changed. */
+    Switched,
+
+    /** The provider returned to guest mode. */
+    SignedOut,
+}
+
+/** The state of account sign-in and profile switching in Settings. */
+data class AccountUiState(
+    /** Whether an account operation is running. */
+    val busy: Boolean = false,
+    /** The profiles found in the browser session being imported. */
+    val accounts: List<YouTubeAccount> = emptyList(),
+    /** Where [accounts] came from. */
+    val profileSource: AccountProfileSource? = null,
+    /** The last account failure, when one happened. */
+    val error: AccountError? = null,
+    /** The last successful account action. */
+    val notice: AccountNotice? = null,
+)
+
+/** Coordinates the native YouTube session with Android's encrypted credential store. */
+class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+    private val coreClient = (application as SonoraApplication).coreClient
+    private val mutableState = MutableStateFlow(AccountUiState())
+    private val mutablePendingCookie = MutableStateFlow("")
+
+    /** The current account operation state. */
+    val state: StateFlow<AccountUiState> = mutableState.asStateFlow()
+
+    /** The pending manual cookie header. It stays in memory and is never saved in Android state. */
+    val pendingCookie: StateFlow<String> = mutablePendingCookie.asStateFlow()
+
+    /** Keeps the manually imported browser header while the Settings screen is open. */
+    fun updatePendingCookie(cookieHeader: String) {
+        mutablePendingCookie.value = cookieHeader
+        mutableState.update { it.copy(error = null) }
+    }
+
+    /** Finds the profiles in the pending manual browser cookie session. */
+    fun findProfiles() {
+        val cookieHeader = mutablePendingCookie.value
+        if (cookieHeader.isBlank()) {
+            mutableState.value = AccountUiState(error = AccountError.REJECTED)
+            return
+        }
+        viewModelScope.launch {
+            mutableState.value = AccountUiState(busy = true)
+            try {
+                val accounts = coreClient.discoverYouTubeAccounts(cookieHeader).accounts
+                mutableState.value = AccountUiState(
+                    accounts = accounts,
+                    profileSource = AccountProfileSource.MANUAL_IMPORT,
+                    notice = if (accounts.size == 1) {
+                        AccountNotice.OneProfileFound
+                    } else {
+                        AccountNotice.ProfilesFound
+                    },
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutablePendingCookie.value = ""
+                mutableState.value = AccountUiState(error = error.accountError())
+            }
+        }
+    }
+
+    /** Finds the profiles in the stored browser session. */
+    fun loadStoredAccounts() {
+        viewModelScope.launch {
+            mutableState.value = AccountUiState(busy = true)
+            try {
+                val accounts = coreClient.storedYouTubeAccounts()
+                mutableState.value = AccountUiState(
+                    accounts = accounts,
+                    profileSource = AccountProfileSource.STORED_SESSION,
+                    notice = if (accounts.size == 1) {
+                        AccountNotice.OneProfileFound
+                    } else {
+                        AccountNotice.ProfilesFound
+                    },
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableState.value = AccountUiState(error = error.accountError())
+            }
+        }
+    }
+
+    /** Signs in with a manual profile or switches to a stored one. */
+    fun selectProfile(accountId: String) {
+        val source = mutableState.value.profileSource ?: return
+        val cookieHeader = mutablePendingCookie.value
+        viewModelScope.launch {
+            mutableState.value = AccountUiState(busy = true)
+            try {
+                when (source) {
+                    AccountProfileSource.MANUAL_IMPORT -> {
+                        coreClient.signInYouTube(cookieHeader, accountId)
+                        mutablePendingCookie.value = ""
+                        mutableState.value = AccountUiState(notice = AccountNotice.SignedIn)
+                    }
+                    AccountProfileSource.STORED_SESSION -> {
+                        coreClient.switchYouTubeAccount(accountId)
+                        mutableState.value = AccountUiState(notice = AccountNotice.Switched)
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutablePendingCookie.value = ""
+                mutableState.value = AccountUiState(error = error.accountError())
+            }
+        }
+    }
+
+    /** Clears the pending profile picker and its manual cookie header. */
+    fun dismissProfiles() {
+        mutablePendingCookie.value = ""
+        mutableState.update { it.copy(accounts = emptyList(), profileSource = null) }
+    }
+
+    /** Signs out and removes the encrypted browser session. */
+    fun signOut() {
+        viewModelScope.launch {
+            mutableState.value = AccountUiState(busy = true)
+            try {
+                coreClient.signOutYouTube()
+                mutablePendingCookie.value = ""
+                mutableState.value = AccountUiState(notice = AccountNotice.SignedOut)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableState.value = AccountUiState(error = error.accountError())
+            }
+        }
+    }
+
+    /** Clears a notice or failure after the screen has shown it. */
+    fun clearMessage() {
+        mutableState.update { it.copy(error = null, notice = null) }
+    }
+
+    /** Maps a native or local account failure to a stable screen category. */
+    private fun Exception.accountError(): AccountError = when (this) {
+        is SonoraCoreException -> when {
+            retryable || code == "network" || code == "network_blocked" || code == "rate_limited" -> {
+                AccountError.NETWORK
+            }
+            code == "authentication" || code == "provider" -> AccountError.REJECTED
+            code == "storage" -> AccountError.STORAGE
+            else -> AccountError.UNKNOWN
+        }
+        else -> AccountError.UNKNOWN
+    }
+}
