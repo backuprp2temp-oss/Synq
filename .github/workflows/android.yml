@@ -119,7 +119,7 @@ jobs:
           set -euo pipefail
           apk=android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
-          sha256sum "$apk" | tee "$apk.sha256"
+          ( cd "$(dirname "$apk")" && sha256sum "$(basename "$apk")" | tee "$(basename "$apk").sha256" )
 
       - uses: actions/upload-artifact@v7
         with:
@@ -154,8 +154,8 @@ jobs:
           test -s "$apk"
           test -s "$checksum"
           cp "$apk" "release/sonora-android-${version}-debug.apk"
-          sha256sum "release/sonora-android-${version}-debug.apk" \
-            > "release/sonora-android-${version}-debug.apk.sha256"
+          ( cd release && sha256sum "sonora-android-${version}-debug.apk" \
+            > "sonora-android-${version}-debug.apk.sha256" )
           cat > release/notes.md <<EOF
           This is an Android prerelease of Sonora.
 
