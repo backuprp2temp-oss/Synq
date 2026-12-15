@@ -5,9 +5,9 @@ use anyhow::{Context as _, Result};
 use tokio::runtime::Runtime;
 
 use crate::dto::{
-    AlbumDto, ArtistDto, GenreDetailDto, GenreDto, HomeDto, InitializeDto, LibraryDto, PlaylistDto,
-    PlaylistOrderRequest, SearchDto, SessionDto, StreamSourceDto, TrackDto, YouTubeAccountsDto,
-    YouTubeSignInDto,
+    AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, GenreDetailDto, GenreDto, HomeDto,
+    InitializeDto, LibraryDto, PlaylistDto, PlaylistOrderRequest, SearchDto, SessionDto,
+    StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto, YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -203,6 +203,40 @@ pub(crate) async fn album(id: &str) -> Result<AlbumDto> {
             .iter()
             .map(crate::dto::TrackDto::from_track)
             .collect(),
+        label: detail.album.label_name().map(str::to_owned),
+        copyrights: detail
+            .album
+            .copyright_lines()
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+        release_date: detail.album.release_date.map(|date| date.to_string()),
+        release_at: detail.release_at,
+    })
+}
+
+/// Reads the releases a page lists as related, and the artists similar to the one on it.
+pub(crate) async fn album_catalogue(
+    id: &str,
+    artist_id: Option<&str>,
+) -> Result<AlbumCatalogueDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    let catalogue = api
+        .album_catalogue(id, artist_id)
+        .await
+        .context("cannot read the provider's related releases")?;
+    Ok(AlbumCatalogueDto {
+        also_like: catalogue
+            .also_like
+            .iter()
+            .map(crate::dto::AlbumSummaryDto::from_album)
+            .collect(),
+        similar: catalogue
+            .similar
+            .iter()
+            .map(crate::dto::ArtistSummaryDto::from_saved)
+            .collect(),
     })
 }
 
@@ -214,7 +248,81 @@ pub(crate) async fn artist(id: &str) -> Result<ArtistDto> {
         .artist(id)
         .await
         .context("cannot read the provider's artist page")?;
+    crate::runtime::remember_artist_top_tracks(id, artist.top_tracks.clone());
     Ok(ArtistDto::from_artist(id.to_owned(), &artist))
+}
+
+/// Reads the rest of an artist page: releases, songs, appearances and playlists.
+pub(crate) async fn artist_catalogue(id: &str) -> Result<ArtistCatalogueDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    let known = crate::runtime::artist_top_tracks(id);
+    let catalogue = api
+        .artist_catalogue(id, &known)
+        .await
+        .context("cannot read the provider's artist catalogue")?;
+    Ok(ArtistCatalogueDto {
+        albums: catalogue
+            .albums
+            .iter()
+            .map(crate::dto::AlbumSummaryDto::from_album)
+            .collect(),
+        top_tracks: catalogue
+            .top_tracks
+            .iter()
+            .map(crate::dto::TrackDto::from_track)
+            .collect(),
+        appears_on: catalogue
+            .appears_on
+            .iter()
+            .map(crate::dto::AlbumSummaryDto::from_album)
+            .collect(),
+        playlists: catalogue
+            .playlists
+            .iter()
+            .map(crate::dto::PlaylistSummaryDto::from_playlist)
+            .collect(),
+    })
+}
+
+/// Reads one song's page from the selected provider.
+pub(crate) async fn track(id: &str) -> Result<TrackDetailDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    let active = crate::runtime::active_session()?;
+    let track = match active
+        .catalog
+        .features
+        .get::<dyn music::features::SongPages>()
+    {
+        Some(pages) => pages
+            .song_track(id)
+            .await
+            .context("cannot read the provider's song page")?,
+        None => api
+            .track(id)
+            .await
+            .context("cannot read the provider's song")?,
+    };
+    let (notes, credits) = tokio::join!(api.track_notes(id), api.credits(id));
+    let notes = notes.context("cannot read the provider's song notes")?;
+    let mut credits = credits.context("cannot read the provider's song credits")?;
+    credits.sort_by_key(music::Credit::section);
+    let album = match track.album_id.as_ref() {
+        Some(album_id) => api.song_album(album_id.as_str()).await.ok().flatten(),
+        None => None,
+    };
+    Ok(TrackDetailDto {
+        track: crate::dto::TrackDto::from_track(&track),
+        album: album.as_ref().map(crate::dto::AlbumSummaryDto::from_album),
+        description: notes.description,
+        label: notes.label,
+        engagement: crate::dto::EngagementDto::from_engagement(&notes.engagement),
+        credits: credits
+            .iter()
+            .map(crate::dto::CreditDto::from_credit)
+            .collect(),
+    })
 }
 
 /// Saves or unsaves one song in the selected provider's library.

@@ -230,6 +230,12 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         }
                     },
                     onAddTrackToPlaylist = libraryActionsViewModel::requestAddToPlaylist,
+                    onShowSongDetails = { track ->
+                        val id = track.id
+                        if (id != null) {
+                            navController.navigate(SonoraRoutes.detail(DetailKind.Song, id))
+                        }
+                    },
                 )
             }
             composable(SonoraRoutes.SEARCH) {
@@ -261,6 +267,12 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         }
                     },
                     onAddTrackToPlaylist = libraryActionsViewModel::requestAddToPlaylist,
+                    onShowSongDetails = { track ->
+                        val id = track.id
+                        if (id != null) {
+                            navController.navigate(SonoraRoutes.detail(DetailKind.Song, id))
+                        }
+                    },
                 )
             }
             composable(SonoraRoutes.LIBRARY) {
@@ -330,6 +342,12 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         val id = playlist.id
                         if (id != null) {
                             libraryActionsViewModel.setPlaylistSaved(id, false, playlist.name)
+                        }
+                    },
+                    onShowSongDetails = { track ->
+                        val id = track.id
+                        if (id != null) {
+                            navController.navigate(SonoraRoutes.detail(DetailKind.Song, id))
                         }
                     },
                 )
@@ -412,6 +430,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onOpenAlbum = { id ->
                         navController.navigate(SonoraRoutes.detail(DetailKind.Album, id))
                     },
+                    onOpenArtist = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Artist, id))
+                    },
                     savedAlbum = savedAlbum,
                     savedArtist = savedArtist,
                     savedPlaylist = savedPlaylist,
@@ -492,6 +513,12 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     },
                     onAddTrackToPlaylist = { track ->
                         libraryActionsViewModel.requestAddToPlaylist(track)
+                    },
+                    onShowSongDetails = { track ->
+                        val id = track.id
+                        if (id != null) {
+                            navController.navigate(SonoraRoutes.detail(DetailKind.Song, id))
+                        }
                     },
                 )
             }

@@ -84,6 +84,13 @@ data class Playlist(
 data class AlbumDetail(
     val album: Album = Album(),
     val tracks: List<Track> = emptyList(),
+    /** The record label that put the release out, when the provider names one. */
+    val label: String? = null,
+    /** The copyright lines the provider printed on the release. */
+    val copyrights: List<String> = emptyList(),
+    /** The date the release came out, with the precision the provider gave it. */
+    @JsonNames("release_date")
+    val releaseDate: String? = null,
     @JsonNames("release_at")
     val releaseAt: Long? = null,
 )
@@ -100,6 +107,11 @@ data class ArtistDetail(
     val coverLarge: String? = null,
     val banner: String? = null,
     val biography: String? = null,
+    /** How many listeners the provider counts playing the artist each month. */
+    @JsonNames("monthly_listeners")
+    val monthlyListeners: Long? = null,
+    /** How many accounts follow the artist, when the provider counts followers apart. */
+    val followers: Long? = null,
     @JsonNames("top_tracks")
     val topTracks: List<Track> = emptyList(),
     val albums: List<Album> = emptyList(),

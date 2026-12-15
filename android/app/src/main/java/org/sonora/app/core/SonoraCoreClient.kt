@@ -21,7 +21,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantReadWriteLock
+import org.sonora.app.core.model.AlbumCatalogue
 import org.sonora.app.core.model.AlbumDetail
+import org.sonora.app.core.model.ArtistCatalogue
 import org.sonora.app.core.model.ArtistDetail
 import org.sonora.app.core.model.GenreDetail
 import org.sonora.app.core.model.HomeFeed
@@ -35,6 +37,7 @@ import org.sonora.app.core.model.SearchResults
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.Track
+import org.sonora.app.core.model.TrackDetail
 import org.sonora.app.core.model.YouTubeAccount
 import org.sonora.app.core.model.YouTubeAccounts
 import org.sonora.app.core.model.YouTubeSignIn
@@ -690,6 +693,13 @@ class SonoraCoreClient(
         if (detail.album.id == null) detail.copy(album = detail.album.copy(id = id)) else detail
     }
 
+    /** Loads the releases a page lists as related, and the artists similar to the one on it. */
+    suspend fun albumCatalogue(id: String, artistId: String? = null): AlbumCatalogue = call(
+        nativeCall = { SonoraCore.nativeAlbumCatalogue(id, artistId.orEmpty()) },
+        serializer = AlbumCatalogue.serializer(),
+        fallback = null,
+    )
+
     /** Loads an artist page. */
     suspend fun artist(id: String): ArtistDetail = call(
         nativeCall = { SonoraCore.nativeArtist(id) },
@@ -697,6 +707,26 @@ class SonoraCoreClient(
         fallback = null,
     ).let { detail ->
         if (detail.id == null) detail.copy(id = id) else detail
+    }
+
+    /** Loads the rest of an artist page: releases, songs, appearances and playlists. */
+    suspend fun artistCatalogue(id: String): ArtistCatalogue = call(
+        nativeCall = { SonoraCore.nativeArtistCatalogue(id) },
+        serializer = ArtistCatalogue.serializer(),
+        fallback = null,
+    )
+
+    /** Loads one song with its description, counts and credits. */
+    suspend fun track(id: String): TrackDetail = call(
+        nativeCall = { SonoraCore.nativeTrack(id) },
+        serializer = TrackDetail.serializer(),
+        fallback = null,
+    ).let { detail ->
+        if (detail.track.id == null) {
+            detail.copy(track = detail.track.copy(id = id))
+        } else {
+            detail
+        }
     }
 
     /** Saves or unsaves one song in the provider's library. */

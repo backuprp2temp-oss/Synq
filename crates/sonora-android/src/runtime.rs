@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
@@ -28,6 +29,8 @@ pub(crate) struct ProviderRuntime {
     signed_in: Arc<YouTubeSignedInAccount>,
     transition: Arc<AsyncRwLock<()>>,
     prepared: Mutex<Option<PreparedYouTubeSession>>,
+    /// The songs each artist page already showed, so the catalogue read can rank around them.
+    artist_pages: Mutex<HashMap<String, Vec<music::Track>>>,
 }
 
 /// One validated signed-in session waiting for Android's durable credential commit.
@@ -88,6 +91,7 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         signed_in,
         transition: Arc::new(AsyncRwLock::new(())),
         prepared: Mutex::new(None),
+        artist_pages: Mutex::new(HashMap::new()),
     }));
     Ok(())
 }
@@ -164,7 +168,43 @@ fn session_dto(key: &AccountKey, catalog: &provider_session::CatalogSession) -> 
     }
 }
 
-/// Finds the YouTube profiles available in one browser cookie session.
+/// Remembers the songs an artist page already showed.
+///
+/// A provider ranks an artist's catalogue around the songs the page already lists, so the
+/// catalogue read needs those songs. The page is read again whenever the listener opens it,
+/// so the memory holds one page per artist and is dropped when the session changes.
+pub(crate) fn remember_artist_top_tracks(id: &str, tracks: Vec<music::Track>) {
+    let active = match runtime() {
+        Ok(active) => active,
+        Err(_) => return,
+    };
+    if let Ok(mut pages) = active.artist_pages.lock() {
+        pages.insert(id.to_owned(), tracks);
+    }
+}
+
+/// The songs an artist page already showed in this session.
+pub(crate) fn artist_top_tracks(id: &str) -> Vec<music::Track> {
+    let active = match runtime() {
+        Ok(active) => active,
+        Err(_) => return Vec::new(),
+    };
+    active
+        .artist_pages
+        .lock()
+        .ok()
+        .and_then(|pages| pages.get(id).cloned())
+        .unwrap_or_default()
+}
+
+/// Drops the artist pages read under the session that is ending.
+fn forget_artist_pages(active: &ProviderRuntime) {
+    if let Ok(mut pages) = active.artist_pages.lock() {
+        pages.clear();
+    }
+}
+
+/// The YouTube profiles available in one browser cookie session.
 pub(crate) async fn discover_youtube_accounts(cookie_header: &str) -> Result<YouTubeAccountsDto> {
     let accounts = runtime()?
         .signed_in
@@ -234,6 +274,7 @@ pub(crate) async fn commit_prepared_youtube_session(account_id: &str) -> Result<
             .manager
             .activate(active.signed_in.key.clone(), prepared.opened)
             .context("cannot activate the signed-in YouTube account")?;
+        forget_artist_pages(&active);
         return Ok(prepared.session);
     }
 
@@ -279,6 +320,7 @@ pub(crate) async fn sign_out_youtube() -> Result<SessionDto> {
         .manager
         .activate(active.guest.key.clone(), guest)
         .context("cannot activate the YouTube guest account")?;
+    forget_artist_pages(&active);
     Ok(session)
 }
 

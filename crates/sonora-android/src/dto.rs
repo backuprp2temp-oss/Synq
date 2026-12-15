@@ -145,6 +145,14 @@ pub(crate) struct GenreDetailDto {
 pub(crate) struct AlbumDto {
     pub album: AlbumSummaryDto,
     pub tracks: Vec<TrackDto>,
+    /// The record label that put the release out, when the provider names one.
+    pub label: Option<String>,
+    /// The copyright lines the provider printed on the release.
+    pub copyrights: Vec<String>,
+    /// The date the release came out, with the precision the provider gave it.
+    pub release_date: Option<String>,
+    /// The countdown target, in Unix seconds, while the release has not come out yet.
+    pub release_at: Option<i64>,
 }
 
 /// An artist page.
@@ -155,8 +163,65 @@ pub(crate) struct ArtistDto {
     pub cover_large: Option<String>,
     pub banner: Option<String>,
     pub biography: Option<String>,
+    /// How many listeners the provider counts playing the artist each month.
+    pub monthly_listeners: Option<u64>,
+    /// How many accounts follow the artist, when the provider counts followers apart.
+    pub followers: Option<u64>,
     pub top_tracks: Vec<TrackDto>,
     pub albums: Vec<AlbumSummaryDto>,
+}
+
+/// A song page: the song, its release, what listeners took to it and who is credited.
+#[derive(Debug, Serialize)]
+pub(crate) struct TrackDetailDto {
+    pub track: TrackDto,
+    /// The release the song sits on, when the provider names one the app can open.
+    pub album: Option<AlbumSummaryDto>,
+    /// What the uploader wrote about the song.
+    pub description: Option<String>,
+    /// The record label the song names for itself, apart from the release's own.
+    pub label: Option<String>,
+    pub engagement: EngagementDto,
+    pub credits: Vec<CreditDto>,
+}
+
+/// How listeners took to a song.
+#[derive(Debug, Serialize)]
+pub(crate) struct EngagementDto {
+    pub likes: Option<u64>,
+    pub reposts: Option<u64>,
+    pub comments: Option<u64>,
+    /// Whether the uploader turned the comments off, so nobody can leave one.
+    pub closed: bool,
+}
+
+/// Someone credited on a song.
+#[derive(Debug, Serialize)]
+pub(crate) struct CreditDto {
+    pub id: Option<String>,
+    pub name: String,
+    /// What they did, in the provider's own words.
+    pub role: String,
+    /// The group the song page lists the credit under.
+    pub section: String,
+}
+
+/// The releases a page lists as related, and the artists similar to the one on it.
+#[derive(Debug, Serialize)]
+pub(crate) struct AlbumCatalogueDto {
+    pub also_like: Vec<AlbumSummaryDto>,
+    pub similar: Vec<ArtistSummaryDto>,
+}
+
+/// The rest of an artist page: releases, songs, appearances and playlists.
+#[derive(Debug, Serialize)]
+pub(crate) struct ArtistCatalogueDto {
+    pub albums: Vec<AlbumSummaryDto>,
+    pub top_tracks: Vec<TrackDto>,
+    /// The releases the artist guests on, from the provider's appears-on listing.
+    pub appears_on: Vec<AlbumSummaryDto>,
+    /// The playlists the artist put together, apart from their releases.
+    pub playlists: Vec<PlaylistSummaryDto>,
 }
 
 /// A playable source for the Android media player.
@@ -450,12 +515,38 @@ impl ArtistDto {
             cover_large: artist.cover_large.clone(),
             banner: artist.banner.clone(),
             biography: artist.biography.clone(),
+            monthly_listeners: artist.monthly_listeners,
+            followers: artist.followers,
             top_tracks: artist.top_tracks.iter().map(TrackDto::from_track).collect(),
             albums: artist
                 .albums
                 .iter()
                 .map(AlbumSummaryDto::from_album)
                 .collect(),
+        }
+    }
+}
+
+impl CreditDto {
+    /// Converts one credit while keeping the group the song page lists it under.
+    pub(crate) fn from_credit(credit: &music::Credit) -> Self {
+        Self {
+            id: credit.id.as_ref().map(item_id),
+            name: credit.name.clone(),
+            role: music::Credit::role_name(&credit.role),
+            section: credit_section(credit.section()).to_owned(),
+        }
+    }
+}
+
+impl EngagementDto {
+    /// Converts the counts a provider keeps of a song.
+    pub(crate) fn from_engagement(engagement: &music::Engagement) -> Self {
+        Self {
+            likes: engagement.likes,
+            reposts: engagement.reposts,
+            comments: engagement.comments,
+            closed: engagement.closed,
         }
     }
 }
@@ -476,5 +567,15 @@ fn release_type(release_type: ReleaseType) -> &'static str {
         ReleaseType::Ep => "ep",
         ReleaseType::Audiobook => "audiobook",
         ReleaseType::Podcast => "podcast",
+    }
+}
+
+/// The group the song page lists a credit under.
+fn credit_section(section: music::CreditSection) -> &'static str {
+    match section {
+        music::CreditSection::Performance => "performance",
+        music::CreditSection::Writing => "writing",
+        music::CreditSection::Production => "production",
+        music::CreditSection::Source => "source",
     }
 }

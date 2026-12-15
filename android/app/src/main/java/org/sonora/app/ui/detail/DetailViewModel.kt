@@ -11,13 +11,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.sonora.app.R
 import org.sonora.app.SonoraApplication
+import org.sonora.app.core.model.AlbumCatalogue
 import org.sonora.app.core.model.AlbumDetail
+import org.sonora.app.core.model.ArtistCatalogue
 import org.sonora.app.core.model.ArtistDetail
 import org.sonora.app.core.model.PlaylistDetail
 import org.sonora.app.core.model.Track
+import org.sonora.app.core.model.TrackDetail
 import org.sonora.app.ui.navigation.DetailKind
 
-/** The state of one native album, artist, or playlist page. */
+/** The state of one native album, artist, playlist, or song page. */
 data class DetailUiState(
     val kind: DetailKind? = null,
     val id: String? = null,
@@ -25,6 +28,11 @@ data class DetailUiState(
     val album: AlbumDetail? = null,
     val artist: ArtistDetail? = null,
     val playlist: PlaylistDetail? = null,
+    val song: TrackDetail? = null,
+    /** The releases a release page lists as related, loaded after the page itself. */
+    val albumCatalogue: AlbumCatalogue? = null,
+    /** The rest of an artist page, loaded after the page itself. */
+    val artistCatalogue: ArtistCatalogue? = null,
     val error: String? = null,
 ) {
     val tracks: List<Track>
@@ -75,6 +83,7 @@ class DetailViewModel(
                             loading = false,
                             album = album,
                         )
+                        loadAlbumCatalogue(album)
                     }
                     DetailKind.Artist -> {
                         val artist = coreClient.artist(id)
@@ -84,6 +93,7 @@ class DetailViewModel(
                             loading = false,
                             artist = artist,
                         )
+                        loadArtistCatalogue()
                     }
                     DetailKind.Playlist -> {
                         val playlist = coreClient.playlist(id)
@@ -92,6 +102,15 @@ class DetailViewModel(
                             id = id,
                             loading = false,
                             playlist = playlist,
+                        )
+                    }
+                    DetailKind.Song -> {
+                        val song = coreClient.track(id)
+                        mutableState.value = DetailUiState(
+                            kind = pageKind,
+                            id = id,
+                            loading = false,
+                            song = song,
                         )
                     }
                 }
@@ -103,6 +122,33 @@ class DetailViewModel(
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Loads the releases a release page lists as related.
+     *
+     * The rail is a second read that may fail on its own, so a page whose songs are already
+     * on screen keeps them rather than turning into an error.
+     */
+    private suspend fun loadAlbumCatalogue(album: AlbumDetail) {
+        val artistId = album.album.artistRefs.firstNotNullOfOrNull { it.id }
+        val catalogue = runCatching { coreClient.albumCatalogue(id, artistId) }.getOrNull()
+        if (catalogue != null) {
+            mutableState.update { it.copy(albumCatalogue = catalogue) }
+        }
+    }
+
+    /**
+     * Loads the rest of an artist page.
+     *
+     * The discography is a second read that may fail on its own, so a page whose overview is
+     * already on screen keeps it rather than turning into an error.
+     */
+    private suspend fun loadArtistCatalogue() {
+        val catalogue = runCatching { coreClient.artistCatalogue(id) }.getOrNull()
+        if (catalogue != null) {
+            mutableState.update { it.copy(artistCatalogue = catalogue) }
         }
     }
 }

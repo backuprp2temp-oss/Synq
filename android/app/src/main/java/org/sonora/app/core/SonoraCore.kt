@@ -74,9 +74,21 @@ object SonoraCore {
     @JvmStatic
     external fun nativeAlbum(id: String): String
 
+    /** Loads the releases a page lists as related, and the artists similar to the one on it. */
+    @JvmStatic
+    external fun nativeAlbumCatalogue(id: String, artistId: String): String
+
     /** Loads an artist, their top tracks, and selected releases. */
     @JvmStatic
     external fun nativeArtist(id: String): String
+
+    /** Loads the rest of an artist page: releases, songs, appearances and playlists. */
+    @JvmStatic
+    external fun nativeArtistCatalogue(id: String): String
+
+    /** Loads one song with its description, counts and credits. */
+    @JvmStatic
+    external fun nativeTrack(id: String): String
 
     /** Saves or unsaves one song in the selected provider's library. */
     @JvmStatic

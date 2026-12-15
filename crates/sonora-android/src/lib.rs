@@ -249,6 +249,25 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeAlbum<'local>(
     })
 }
 
+/// Reads the releases a page lists as related, and the artists similar to the one on it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeAlbumCatalogue<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    id: JString<'local>,
+    artist_id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let id = read_java_string(env, &id)?;
+            let artist_id = read_java_string(env, &artist_id)?;
+            let artist_id = (!artist_id.is_empty()).then_some(artist_id);
+            core::block_on(core::album_catalogue(&id, artist_id.as_deref()))
+        });
+        java_string(env, body)
+    })
+}
+
 /// Reads an artist page.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeArtist<'local>(
@@ -260,6 +279,38 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeArtist<'local>(
         let body = json_operation(|| {
             let id = read_java_string(env, &id)?;
             core::block_on(core::artist(&id))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Reads the rest of an artist page: releases, songs, appearances and playlists.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeArtistCatalogue<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let id = read_java_string(env, &id)?;
+            core::block_on(core::artist_catalogue(&id))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Reads one song's page.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeTrack<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let id = read_java_string(env, &id)?;
+            core::block_on(core::track(&id))
         });
         java_string(env, body)
     })
@@ -816,6 +867,92 @@ mod tests {
 
         assert!(request.seen.is_empty());
         assert!(request.wanted.is_empty());
+    }
+
+    /// A song with an id, for the tests that read one.
+    fn track() -> Track {
+        Track {
+            id: Some(TrackId::Provider("track-1".to_owned())),
+            name: "A Song".to_owned(),
+            playable: true,
+            artists: Arc::from("An Artist"),
+            album: Arc::from("An Album"),
+            ..Track::default()
+        }
+    }
+
+    #[test]
+    fn a_song_page_keeps_its_counts_and_credits() {
+        let value = serde_json::to_value(crate::dto::TrackDetailDto {
+            track: TrackDto::from_track(&track()),
+            album: None,
+            description: Some("A quiet song.".to_owned()),
+            label: Some("A Label".to_owned()),
+            engagement: crate::dto::EngagementDto {
+                likes: Some(12),
+                reposts: None,
+                comments: Some(3),
+                closed: true,
+            },
+            credits: vec![crate::dto::CreditDto {
+                id: None,
+                name: "A Writer".to_owned(),
+                role: "Composer".to_owned(),
+                section: "writing".to_owned(),
+            }],
+        })
+        .unwrap();
+
+        assert_eq!(value["track"]["id"], "track-1");
+        assert_eq!(value["description"], "A quiet song.");
+        assert_eq!(value["label"], "A Label");
+        assert_eq!(value["engagement"]["likes"], 12);
+        assert_eq!(value["engagement"]["comments"], 3);
+        assert_eq!(value["engagement"]["closed"], true);
+        assert_eq!(value["credits"][0]["name"], "A Writer");
+        assert_eq!(value["credits"][0]["section"], "writing");
+    }
+
+    #[test]
+    fn a_credit_without_a_section_takes_the_group_its_role_names() {
+        let credit = music::Credit {
+            name: "A Writer".to_owned(),
+            role: "lyricist".to_owned(),
+            ..music::Credit::default()
+        };
+
+        let value = serde_json::to_value(crate::dto::CreditDto::from_credit(&credit)).unwrap();
+
+        assert_eq!(value["role"], "Lyricist");
+        assert_eq!(value["section"], "writing");
+    }
+
+    #[test]
+    fn a_related_rail_keeps_both_of_its_lists() {
+        let value = serde_json::to_value(crate::dto::AlbumCatalogueDto {
+            also_like: Vec::new(),
+            similar: Vec::new(),
+        })
+        .unwrap();
+
+        assert_eq!(value["also_like"], serde_json::json!([]));
+        assert_eq!(value["similar"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn an_artist_catalogue_keeps_every_list() {
+        let value = serde_json::to_value(crate::dto::ArtistCatalogueDto {
+            albums: Vec::new(),
+            top_tracks: Vec::new(),
+            appears_on: Vec::new(),
+            playlists: Vec::new(),
+        })
+        .unwrap();
+
+        assert_eq!(value["albums"], serde_json::json!([]));
+        assert_eq!(value["top_tracks"], serde_json::json!([]));
+        assert_eq!(value["appears_on"], serde_json::json!([]));
+        assert_eq!(value["playlists"], serde_json::json!([]));
     }
 
     #[test]

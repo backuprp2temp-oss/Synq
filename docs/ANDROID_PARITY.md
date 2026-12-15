@@ -89,6 +89,12 @@ The current `feature/desktop-parity` branch additionally provides:
 - one shared library-actions view model behind the library screen, the detail
   pages, and the song menus, with every edit reported through one snackbar
   channel;
+- a song page of its own, with the song's description, counts, and credits, and
+  with the artists and the release it names opening their own pages;
+- detail pages that carry what the desktop pages carry: a release page with its
+  date, label, song count, copyright lines, and related releases; an artist page
+  with its listener and follower counts and its whole discography; and a
+  playlist page with its song count and who may see or join it;
 - stable, typed provider capability descriptors and a separate record of the
   operations implemented by Android;
 - API 26 instrumentation coverage for encrypted credential write, read, clear,
@@ -303,7 +309,7 @@ Status values:
 | Feature | Android implementation | Status |
 | --- | --- | --- |
 | Home, search, library, and settings destinations | Material 3 navigation shell | done |
-| Album, artist, and playlist detail | Navigation Compose routes | done |
+| Album, artist, playlist, and song detail | Navigation Compose routes | done |
 | Full now-playing screen | Dedicated navigation destination | done |
 | Back and forward history | Navigation history plus an in-app history route | planned |
 | Fullscreen player and immersive mode | Android fullscreen destination and system bars | planned |
@@ -360,10 +366,10 @@ Status values:
 
 | Feature | Android implementation | Status |
 | --- | --- | --- |
-| Album hero, metadata, tracks, and related content | Compose detail page | planned |
-| Artist overview, tracks, releases, biography, and related artists | Compose detail page | planned |
-| Playlist overview, tracks, and editing actions | Compose detail page | planned |
-| Song page, description, credits, waveform, comments, and statistics | Compose song destination | planned |
+| Album hero, metadata, tracks, and related content | Compose detail page | done |
+| Artist overview, tracks, releases, biography, and related artists | Compose detail page | done |
+| Playlist overview, tracks, and editing actions | Compose detail page | done |
+| Song page, description, credits, waveform, comments, and statistics | Compose song destination | adapted |
 | User profile and public playlists | Compose profile destination | planned |
 | Genre and shelf pages | Compose browse destination | planned |
 | Cover viewer with zoom and pan | Compose dialog/screen | adapted |
@@ -559,6 +565,33 @@ bridge rather than only reading it:
   reaches the listener instead of silently disappearing.
 
 The bridge protocol stays at version 2: every new endpoint is additive.
+
+### Phase 3.2 — detail pages and the song page
+
+**Status: landed.** The detail pages now carry what the desktop pages carry:
+
+- the Rust bridge reads a song's own page — the song, its release, what the
+  uploader wrote about it, its label, how listeners took to it, and who is
+  credited — through the existing `music::MusicApi` contract, so a provider
+  keeps its own voice for every credit;
+- the bridge also reads the rails a page fills in once its own content is on
+  screen: the releases a release page lists as related, and the rest of an
+  artist page — the whole discography, the songs that only the discography can
+  rank, the releases the artist guests on, and the playlists they put together;
+- the artist page keeps the songs it already showed, so a provider that ranks an
+  artist's catalogue around those songs still sees them; the memory is dropped
+  when the provider session changes;
+- the release page gained its release date, label, song count, and copyright
+  lines; the artist page gained its listener and follower counts and its full
+  discography; the playlist page gained its song count and whether other
+  listeners may see or join it;
+- the song page is its own destination: it names the artists and the release the
+  song sits on, both of which open their own pages, and it lists the credits by
+  what the credited people did;
+- every song row gained a "song details" action that opens that page.
+
+The waveform, the comments, and the fan lists of a song page remain for a later
+slice; the provider's own counts are shown when it keeps them.
 
 ### Phase 4 — self-hosted and local providers
 

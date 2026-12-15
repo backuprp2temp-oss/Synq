@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkRemove
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LowPriority
@@ -52,6 +53,7 @@ fun TrackRow(
     onRemoveFromPlaylist: (() -> Unit)? = null,
     onMoveUp: (() -> Unit)? = null,
     onMoveDown: (() -> Unit)? = null,
+    onShowDetails: (() -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Row(
@@ -251,6 +253,23 @@ fun TrackRow(
                         onClick = {
                             menuExpanded = false
                             onMoveDown()
+                        },
+                    )
+                }
+                if (onShowDetails != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_song_details)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Info,
+                                contentDescription = stringResource(
+                                    R.string.common_song_details,
+                                ),
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onShowDetails()
                         },
                     )
                 }

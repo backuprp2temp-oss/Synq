@@ -68,6 +68,7 @@ fun LibraryScreen(
     onRenamePlaylist: (Playlist) -> Unit = {},
     onDeletePlaylist: (Playlist) -> Unit = {},
     onUnsavedPlaylist: (Playlist) -> Unit = {},
+    onShowSongDetails: (Track) -> Unit = {},
 ) {
     if (session?.authenticated != true) {
         GuestLibrary(
@@ -102,6 +103,7 @@ fun LibraryScreen(
             onRenamePlaylist = onRenamePlaylist,
             onDeletePlaylist = onDeletePlaylist,
             onUnsavedPlaylist = onUnsavedPlaylist,
+            onShowSongDetails = onShowSongDetails,
             modifier = modifier,
         )
     }
@@ -180,6 +182,7 @@ private fun SignedInLibrary(
     onRenamePlaylist: (Playlist) -> Unit,
     onDeletePlaylist: (Playlist) -> Unit,
     onUnsavedPlaylist: (Playlist) -> Unit,
+    onShowSongDetails: (Track) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val library = state.library
@@ -234,6 +237,7 @@ private fun SignedInLibrary(
                 onPlayNextTrack = onPlayNextTrack,
                 onPlayLastTrack = onPlayLastTrack,
                 onUnsavedTrack = onUnsavedTrack,
+                onShowSongDetails = onShowSongDetails,
             )
             1 -> AlbumLibrary(
                 albums = library?.albums.orEmpty(),
@@ -264,6 +268,7 @@ private fun TrackLibrary(
     onPlayNextTrack: (Track) -> Unit,
     onPlayLastTrack: (Track) -> Unit,
     onUnsavedTrack: (Track) -> Unit,
+    onShowSongDetails: (Track) -> Unit,
 ) {
     if (tracks.isEmpty()) {
         EmptyState(message = stringResource(R.string.library_empty_tab))
@@ -279,6 +284,7 @@ private fun TrackLibrary(
                 onPlayLast = { onPlayLastTrack(track) },
                 saved = true,
                 onToggleSaved = { onUnsavedTrack(track) },
+                onShowDetails = { onShowSongDetails(track) },
             )
         }
     }

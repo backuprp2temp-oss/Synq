@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,10 +12,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -25,12 +31,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import org.sonora.app.R
 import org.sonora.app.core.model.Album
+import org.sonora.app.core.model.AlbumDetail
 import org.sonora.app.core.model.Artist
+import org.sonora.app.core.model.ArtistDetail
+import org.sonora.app.core.model.ArtistRef
+import org.sonora.app.core.model.Credit
+import org.sonora.app.core.model.CreditSection
 import org.sonora.app.core.model.Playlist
 import org.sonora.app.core.model.Track
 import org.sonora.app.ui.components.Artwork
@@ -41,7 +54,7 @@ import org.sonora.app.ui.components.MoreActionsMenu
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.navigation.DetailKind
 
-/** One native detail page for an album, artist, or playlist. */
+/** One native detail page for an album, artist, playlist, or song. */
 @Composable
 fun DetailScreen(
     state: DetailUiState,
@@ -52,6 +65,7 @@ fun DetailScreen(
     onPlayNextTrack: (Track) -> Unit,
     onPlayLastTrack: (Track) -> Unit,
     onOpenAlbum: (String) -> Unit,
+    onOpenArtist: (String) -> Unit,
     modifier: Modifier = Modifier,
     savedAlbum: Boolean = false,
     savedArtist: Boolean = false,
@@ -67,6 +81,7 @@ fun DetailScreen(
     onSavePlaylist: ((Playlist) -> Unit)? = null,
     onRemoveTrackFromPlaylist: ((String, Track) -> Unit)? = null,
     onAddTrackToPlaylist: ((Track) -> Unit)? = null,
+    onShowSongDetails: ((Track) -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         DetailTopBar(
@@ -203,6 +218,34 @@ fun DetailScreen(
                             }
                         }
                     }
+                    DetailKind.Song -> state.song?.track?.let { track ->
+                        if (onToggleTrackSaved != null) {
+                            MoreActionsMenu(
+                                contentDescription = stringResource(
+                                    R.string.common_row_options,
+                                    track.name,
+                                ),
+                            ) { dismiss ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                if (track.id in savedTrackIds) {
+                                                    R.string.common_remove_saved
+                                                } else {
+                                                    R.string.common_save
+                                                },
+                                            ),
+                                        )
+                                    },
+                                    onClick = {
+                                        dismiss()
+                                        onToggleTrackSaved(track)
+                                    },
+                                )
+                            }
+                        }
+                    }
                     null -> Unit
                 }
             },
@@ -218,11 +261,13 @@ fun DetailScreen(
                 onPlayNextTrack = onPlayNextTrack,
                 onPlayLastTrack = onPlayLastTrack,
                 onOpenAlbum = onOpenAlbum,
+                onOpenArtist = onOpenArtist,
                 onAddTrackToPlaylist = onAddTrackToPlaylist,
                 onRemoveTrackFromPlaylist = onRemoveTrackFromPlaylist,
                 savedTrackIds = savedTrackIds,
                 onToggleTrackSaved = onToggleTrackSaved,
                 onMoveTrack = onMoveTrack,
+                onShowSongDetails = onShowSongDetails,
             )
         }
     }
@@ -251,6 +296,7 @@ private fun DetailTopBar(
                 DetailKind.Album -> stringResource(R.string.detail_album)
                 DetailKind.Artist -> stringResource(R.string.detail_artist)
                 DetailKind.Playlist -> stringResource(R.string.detail_playlist)
+                DetailKind.Song -> stringResource(R.string.detail_song)
                 null -> stringResource(R.string.app_name)
             },
             style = MaterialTheme.typography.titleLarge,
@@ -268,106 +314,227 @@ private fun DetailContent(
     onPlayNextTrack: (Track) -> Unit,
     onPlayLastTrack: (Track) -> Unit,
     onOpenAlbum: (String) -> Unit,
+    onOpenArtist: (String) -> Unit,
     onAddTrackToPlaylist: ((Track) -> Unit)?,
     onRemoveTrackFromPlaylist: ((String, Track) -> Unit)?,
     savedTrackIds: Set<String>,
     onToggleTrackSaved: ((Track) -> Unit)?,
     onMoveTrack: ((Int, Int) -> Unit)?,
+    onShowSongDetails: ((Track) -> Unit)?,
 ) {
     when (state.kind) {
         DetailKind.Album -> state.album?.let { album ->
             DetailBody {
-                DetailHeader(
-                    title = album.album.name.ifBlank {
-                        stringResource(R.string.detail_unknown_title)
-                    },
-                    subtitle = album.album.artistNames,
-                    artwork = album.album.coverLarge ?: album.album.cover,
-                )
-                TrackList(
-                    title = stringResource(R.string.detail_tracks),
-                    tracks = album.tracks,
-                    onPlayTrack = onPlayTrack,
-                    onQueueTrack = onQueueTrack,
-                    onPlayNextTrack = onPlayNextTrack,
-                    onPlayLastTrack = onPlayLastTrack,
-                    onAddTrackToPlaylist = onAddTrackToPlaylist,
-                    savedTrackIds = savedTrackIds,
-                    onToggleTrackSaved = onToggleTrackSaved,
-                )
+                item {
+                    DetailHeader(
+                        title = album.album.name.ifBlank {
+                            stringResource(R.string.detail_unknown_title)
+                        },
+                        subtitle = album.album.artistNames,
+                        artwork = album.album.coverLarge ?: album.album.cover,
+                    )
+                }
+                item { AlbumFacts(album) }
+                item {
+                    TrackList(
+                        title = stringResource(R.string.detail_tracks),
+                        tracks = album.tracks,
+                        onPlayTrack = onPlayTrack,
+                        onQueueTrack = onQueueTrack,
+                        onPlayNextTrack = onPlayNextTrack,
+                        onPlayLastTrack = onPlayLastTrack,
+                        onAddTrackToPlaylist = onAddTrackToPlaylist,
+                        savedTrackIds = savedTrackIds,
+                        onToggleTrackSaved = onToggleTrackSaved,
+                        onShowSongDetails = onShowSongDetails,
+                    )
+                }
+                item { Copyrights(album.copyrights) }
+                state.albumCatalogue?.let { catalogue ->
+                    item {
+                        AlbumRail(
+                            title = stringResource(R.string.detail_more_from_artist),
+                            albums = catalogue.alsoLike,
+                            onOpenAlbum = onOpenAlbum,
+                        )
+                    }
+                    item {
+                        ArtistRail(
+                            title = stringResource(R.string.detail_similar_artists),
+                            artists = catalogue.similar,
+                            onOpenArtist = onOpenArtist,
+                        )
+                    }
+                }
             }
         }
         DetailKind.Artist -> state.artist?.let { artist ->
+            val releases = state.artistCatalogue?.albums?.ifEmpty { artist.albums }
+                ?: artist.albums
+            val topTracks = state.artistCatalogue?.topTracks?.ifEmpty { artist.topTracks }
+                ?: artist.topTracks
             DetailBody {
-                DetailHeader(
-                    title = artist.name.ifBlank {
-                        stringResource(R.string.detail_unknown_title)
-                    },
-                    subtitle = null,
-                    artwork = artist.coverLarge ?: artist.banner,
-                )
-                if (!artist.biography.isNullOrBlank()) {
-                    Text(
-                        text = artist.biography,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                item {
+                    DetailHeader(
+                        title = artist.name.ifBlank {
+                            stringResource(R.string.detail_unknown_title)
+                        },
+                        subtitle = null,
+                        artwork = artist.coverLarge ?: artist.banner,
                     )
                 }
-                if (artist.albums.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.detail_albums),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    LazyRow(
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(
-                            items = artist.albums,
-                            key = { album -> album.id ?: album.name },
-                        ) { album ->
-                            AlbumCard(album = album, onClick = { album.id?.let(onOpenAlbum) })
-                        }
+                item { ArtistFacts(artist) }
+                if (!artist.biography.isNullOrBlank()) {
+                    item {
+                        Text(
+                            text = artist.biography,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
-                TrackList(
-                    title = stringResource(R.string.detail_top_tracks),
-                    tracks = artist.topTracks,
-                    onPlayTrack = onPlayTrack,
-                    onQueueTrack = onQueueTrack,
-                    onPlayNextTrack = onPlayNextTrack,
-                    onPlayLastTrack = onPlayLastTrack,
-                    onAddTrackToPlaylist = onAddTrackToPlaylist,
-                    savedTrackIds = savedTrackIds,
-                    onToggleTrackSaved = onToggleTrackSaved,
-                )
+                item {
+                    AlbumRail(
+                        title = stringResource(R.string.detail_albums),
+                        albums = releases,
+                        onOpenAlbum = onOpenAlbum,
+                    )
+                }
+                item {
+                    TrackList(
+                        title = stringResource(R.string.detail_top_tracks),
+                        tracks = topTracks,
+                        onPlayTrack = onPlayTrack,
+                        onQueueTrack = onQueueTrack,
+                        onPlayNextTrack = onPlayNextTrack,
+                        onPlayLastTrack = onPlayLastTrack,
+                        onAddTrackToPlaylist = onAddTrackToPlaylist,
+                        savedTrackIds = savedTrackIds,
+                        onToggleTrackSaved = onToggleTrackSaved,
+                        onShowSongDetails = onShowSongDetails,
+                    )
+                }
+                state.artistCatalogue?.let { catalogue ->
+                    item {
+                        AlbumRail(
+                            title = stringResource(R.string.detail_appears_on),
+                            albums = catalogue.appearsOn,
+                            onOpenAlbum = onOpenAlbum,
+                        )
+                    }
+                    item {
+                        PlaylistRail(
+                            title = stringResource(R.string.detail_playlists),
+                            playlists = catalogue.playlists,
+                        )
+                    }
+                }
             }
         }
         DetailKind.Playlist -> state.playlist?.let { playlist ->
             DetailBody {
-                DetailHeader(
-                    title = playlist.playlist.name.ifBlank {
-                        stringResource(R.string.detail_unknown_title)
-                    },
-                    subtitle = playlist.playlist.owner,
-                    artwork = playlist.playlist.artworkUrl,
-                )
-                TrackList(
-                    title = stringResource(R.string.detail_tracks),
-                    tracks = playlist.tracks,
-                    onPlayTrack = onPlayTrack,
-                    onQueueTrack = onQueueTrack,
-                    onPlayNextTrack = onPlayNextTrack,
-                    onPlayLastTrack = onPlayLastTrack,
-                    onAddTrackToPlaylist = onAddTrackToPlaylist,
-                    onRemoveTrackFromPlaylist = onRemoveTrackFromPlaylist,
-                    playlistId = playlist.playlist.id,
-                    savedTrackIds = savedTrackIds,
-                    onToggleTrackSaved = onToggleTrackSaved,
-                    onMoveTrack = onMoveTrack,
-                )
+                item {
+                    DetailHeader(
+                        title = playlist.playlist.name.ifBlank {
+                            stringResource(R.string.detail_unknown_title)
+                        },
+                        subtitle = playlist.playlist.owner,
+                        artwork = playlist.playlist.artworkUrl,
+                    )
+                }
+                item { PlaylistFacts(playlist.playlist) }
+                item {
+                    TrackList(
+                        title = stringResource(R.string.detail_tracks),
+                        tracks = playlist.tracks,
+                        onPlayTrack = onPlayTrack,
+                        onQueueTrack = onQueueTrack,
+                        onPlayNextTrack = onPlayNextTrack,
+                        onPlayLastTrack = onPlayLastTrack,
+                        onAddTrackToPlaylist = onAddTrackToPlaylist,
+                        onRemoveTrackFromPlaylist = onRemoveTrackFromPlaylist,
+                        playlistId = playlist.playlist.id,
+                        savedTrackIds = savedTrackIds,
+                        onToggleTrackSaved = onToggleTrackSaved,
+                        onMoveTrack = onMoveTrack,
+                        onShowSongDetails = onShowSongDetails,
+                    )
+                }
+            }
+        }
+        DetailKind.Song -> state.song?.let { song ->
+            DetailBody {
+                item {
+                    SongHeader(
+                        name = song.track.name.ifBlank {
+                            stringResource(R.string.detail_unknown_title)
+                        },
+                        artwork = song.track.cover,
+                        artists = song.track.artistRefs,
+                        artistNames = song.track.artistNames,
+                        albumName = song.track.album,
+                        albumId = song.track.albumId,
+                        onOpenArtist = onOpenArtist,
+                        onOpenAlbum = onOpenAlbum,
+                    )
+                }
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Button(onClick = { onPlayTrack(song.track) }) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                            )
+                            Text(
+                                text = stringResource(R.string.common_play),
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+                        Button(onClick = { onQueueTrack(song.track) }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                contentDescription = null,
+                            )
+                            Text(
+                                text = stringResource(R.string.common_queue),
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+                    }
+                }
+                item { SongFacts(song.engagement.likes, song.engagement.reposts, song.engagement.comments, song.engagement.closed) }
+                if (!song.description.isNullOrBlank()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.detail_description),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        Text(
+                            text = song.description,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (!song.label.isNullOrBlank()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.detail_label, song.label),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                item { Credits(song.credits) }
             }
         }
         null -> EmptyState(message = stringResource(R.string.detail_empty))
@@ -375,13 +542,12 @@ private fun DetailContent(
 }
 
 @Composable
-private fun DetailBody(content: @Composable () -> Unit) {
+private fun DetailBody(content: LazyListScope.() -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
-    ) {
-        item { content() }
-    }
+        contentPadding = PaddingValues(bottom = 24.dp),
+        content = content,
+    )
 }
 
 @Composable
@@ -425,6 +591,260 @@ private fun DetailHeader(
     }
 }
 
+/** The facts a release page states about itself: when it came out, who put it out, how long it is. */
+@Composable
+private fun AlbumFacts(album: AlbumDetail) {
+    val facts = buildList {
+        val released = album.releaseDate?.takeIf { it.isNotBlank() }
+        released?.let { add(stringResource(R.string.detail_release_date, it)) }
+        album.album.year.takeIf { it > 0 && released == null }?.let { add(it.toString()) }
+        album.label?.takeIf { it.isNotBlank() }?.let {
+            add(stringResource(R.string.detail_label, it))
+        }
+        if (album.tracks.isNotEmpty()) {
+            add(
+                pluralStringResource(
+                    R.plurals.detail_track_count,
+                    album.tracks.size,
+                    album.tracks.size,
+                ),
+            )
+        }
+    }
+    if (facts.isEmpty()) return
+    Text(
+        text = facts.joinToString(" · "),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** The facts an artist page states about itself: how many listen, and how many follow. */
+@Composable
+private fun ArtistFacts(artist: org.sonora.app.core.model.ArtistDetail) {
+    val facts = buildList {
+        artist.monthlyListeners?.let {
+            add(stringResource(R.string.detail_listeners, formatCount(it)))
+        }
+        artist.followers?.let {
+            add(stringResource(R.string.detail_followers, formatCount(it)))
+        }
+    }
+    if (facts.isEmpty()) return
+    Text(
+        text = facts.joinToString(" · "),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** The facts a playlist page states about itself: how long it is and who may see it. */
+@Composable
+private fun PlaylistFacts(playlist: Playlist) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (playlist.trackCount > 0) {
+            Text(
+                text = pluralStringResource(
+                    R.plurals.detail_track_count,
+                    playlist.trackCount,
+                    playlist.trackCount,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (playlist.isPublic) {
+            AssistChip(
+                onClick = {},
+                label = { Text(stringResource(R.string.common_playlist_public)) },
+            )
+        }
+        if (playlist.collaborative) {
+            AssistChip(
+                onClick = {},
+                label = { Text(stringResource(R.string.common_playlist_collaborative)) },
+            )
+        }
+    }
+}
+
+/** The copyright lines a release carries. */
+@Composable
+private fun Copyrights(copyrights: List<String>) {
+    if (copyrights.isEmpty()) return
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        copyrights.forEach { line ->
+            Text(
+                text = stringResource(R.string.detail_copyright, line),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The counts a song page states about itself. */
+@Composable
+private fun SongFacts(
+    likes: Long?,
+    reposts: Long?,
+    comments: Long?,
+    closed: Boolean,
+) {
+    val facts = buildList {
+        likes?.let { add(stringResource(R.string.detail_likes, formatCount(it))) }
+        reposts?.let { add(stringResource(R.string.detail_reposts, formatCount(it))) }
+        comments?.let { add(stringResource(R.string.detail_comments, formatCount(it))) }
+    }
+    if (facts.isEmpty() && !closed) return
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        if (facts.isNotEmpty()) {
+            Text(
+                text = facts.joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (closed) {
+            Text(
+                text = stringResource(R.string.detail_comments_closed),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The people a song credits, grouped by what they did. */
+@Composable
+private fun Credits(credits: List<Credit>) {
+    Text(
+        text = stringResource(R.string.detail_credits),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.titleLarge,
+    )
+    if (credits.isEmpty()) {
+        EmptyState(message = stringResource(R.string.detail_no_credits))
+        return
+    }
+    val sections = listOf(
+        CreditSection.PERFORMANCE,
+        CreditSection.WRITING,
+        CreditSection.PRODUCTION,
+        CreditSection.SOURCE,
+    )
+    sections.forEach { section ->
+        val inSection = credits.filter { it.section == section }
+        if (inSection.isEmpty()) return@forEach
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            inSection.forEach { credit ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = credit.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = credit.role,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The header of a song page: what it is, who made it, and where it sits. */
+@Composable
+private fun SongHeader(
+    name: String,
+    artwork: String?,
+    artists: List<org.sonora.app.core.model.ArtistRef>,
+    artistNames: String,
+    albumName: String,
+    albumId: String?,
+    onOpenArtist: (String) -> Unit,
+    onOpenAlbum: (String) -> Unit,
+) {
+    Column(modifier = Modifier.padding(16.dp)) {
+        Artwork(
+            url = artwork,
+            contentDescription = stringResource(R.string.common_artwork, name),
+            modifier = Modifier
+                .size(200.dp)
+                .aspectRatio(1f),
+        )
+        Text(
+            text = name,
+            modifier = Modifier.padding(top = 16.dp),
+            style = MaterialTheme.typography.headlineSmall,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (artists.isNotEmpty()) {
+            artists.forEach { artist ->
+                val id = artist.id
+                if (id != null) {
+                    Text(
+                        text = artist.name,
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .clickable { onOpenArtist(id) },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Text(
+                        text = artist.name,
+                        modifier = Modifier.padding(top = 4.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        } else if (artistNames.isNotBlank()) {
+            Text(
+                text = artistNames,
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (albumName.isNotBlank()) {
+            val id = albumId
+            Text(
+                text = albumName,
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .then(if (id != null) Modifier.clickable { onOpenAlbum(id) } else Modifier),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (id != null) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @Composable
 private fun TrackList(
     title: String,
@@ -439,6 +859,7 @@ private fun TrackList(
     savedTrackIds: Set<String> = emptySet(),
     onToggleTrackSaved: ((Track) -> Unit)? = null,
     onMoveTrack: ((Int, Int) -> Unit)? = null,
+    onShowSongDetails: ((Track) -> Unit)? = null,
 ) {
     Column {
         Text(
@@ -482,7 +903,92 @@ private fun TrackList(
                     } else {
                         null
                     },
+                    onShowDetails = if (onShowSongDetails != null) {
+                        { onShowSongDetails(track) }
+                    } else {
+                        null
+                    },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumRail(
+    title: String,
+    albums: List<Album>,
+    onOpenAlbum: (String) -> Unit,
+) {
+    if (albums.isEmpty()) return
+    Column {
+        Text(
+            text = title,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.titleLarge,
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(
+                items = albums,
+                key = { album -> album.id ?: album.name },
+            ) { album ->
+                AlbumCard(album = album, onClick = { album.id?.let(onOpenAlbum) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtistRail(
+    title: String,
+    artists: List<Artist>,
+    onOpenArtist: (String) -> Unit,
+) {
+    if (artists.isEmpty()) return
+    Column {
+        Text(
+            text = title,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.titleLarge,
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(
+                items = artists,
+                key = { artist -> artist.id ?: artist.name },
+            ) { artist ->
+                ArtistCard(artist = artist, onClick = { artist.id?.let(onOpenArtist) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistRail(
+    title: String,
+    playlists: List<Playlist>,
+) {
+    if (playlists.isEmpty()) return
+    Column {
+        Text(
+            text = title,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.titleLarge,
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(
+                items = playlists,
+                key = { playlist -> playlist.id ?: playlist.name },
+            ) { playlist ->
+                PlaylistCard(playlist = playlist)
             }
         }
     }
@@ -530,4 +1036,89 @@ private fun AlbumCard(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+@Composable
+private fun ArtistCard(
+    artist: Artist,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .size(width = 140.dp, height = 176.dp)
+            .clickable(onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Artwork(
+                    url = artist.artworkUrl,
+                    contentDescription = stringResource(R.string.common_artist_artwork, artist.name),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        Text(
+            text = artist.name,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun PlaylistCard(
+    playlist: Playlist,
+) {
+    Column(
+        modifier = Modifier.size(width = 160.dp, height = 196.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Artwork(
+                    url = playlist.artworkUrl,
+                    contentDescription = stringResource(R.string.common_artist_artwork, playlist.name),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        Text(
+            text = playlist.name,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = playlist.owner,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** A count as the listener reads it: thousands and millions lose their last digits. */
+internal fun formatCount(count: Long): String = when {
+    count >= 1_000_000 -> String.format(Locale.US, "%.1fM", count / 1_000_000.0)
+    count >= 1_000 -> String.format(Locale.US, "%.1fK", count / 1_000.0)
+    else -> count.toString()
 }

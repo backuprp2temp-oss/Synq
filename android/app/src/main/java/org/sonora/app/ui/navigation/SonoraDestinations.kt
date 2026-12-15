@@ -27,6 +27,7 @@ enum class DetailKind {
     Album,
     Artist,
     Playlist,
+    Song,
 }
 
 /** Route builders keep route arguments encoded in one place. */

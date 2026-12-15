@@ -96,12 +96,33 @@
     <string name="detail_album">Album</string>
     <string name="detail_artist">Artist</string>
     <string name="detail_playlist">Playlist</string>
+    <string name="detail_song">Song</string>
     <string name="detail_tracks">Tracks</string>
     <string name="detail_top_tracks">Top tracks</string>
     <string name="detail_albums">Albums</string>
     <string name="detail_unknown_title">Unknown title</string>
     <string name="detail_empty">This page has no tracks to show.</string>
     <string name="detail_by_artist">By %1$s</string>
+    <string name="detail_release_date">Released %1$s</string>
+    <plurals name="detail_track_count">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <string name="detail_label">Label: %1$s</string>
+    <string name="detail_description">Description</string>
+    <string name="detail_credits">Credits</string>
+    <string name="detail_no_credits">No credits are listed for this song.</string>
+    <string name="detail_likes">%1$s likes</string>
+    <string name="detail_reposts">%1$s reposts</string>
+    <string name="detail_comments">%1$s comments</string>
+    <string name="detail_comments_closed">Comments are turned off</string>
+    <string name="detail_listeners">%1$s monthly listeners</string>
+    <string name="detail_followers">%1$s followers</string>
+    <string name="detail_more_from_artist">More from this artist</string>
+    <string name="detail_similar_artists">Similar artists</string>
+    <string name="detail_appears_on">Appears on</string>
+    <string name="detail_playlists">Playlists</string>
+    <string name="detail_copyright">© %1$s</string>
 
     <string name="common_loading">Loading…</string>
     <string name="common_retry">Try again</string>
@@ -132,6 +153,9 @@
     <string name="common_move_up_track">Move %1$s up</string>
     <string name="common_move_down_track">Move %1$s down</string>
     <string name="common_row_options">More options for %1$s</string>
+    <string name="common_song_details">Song details</string>
+    <string name="common_playlist_public">Public</string>
+    <string name="common_playlist_collaborative">Collaborative</string>
 
     <string name="now_playing">Now playing</string>
     <string name="now_playing_open">Open now playing</string>
