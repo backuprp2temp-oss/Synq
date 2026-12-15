@@ -78,9 +78,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Android clears only the browser state used by its account flow.
 - Android queue retries no longer add the same song twice.
 - Android keeps saved YouTube sign-in through temporary network failures.
-- Android keeps your YouTube session when YouTube is busy or refuses a request, and only removes it when YouTube rejects the sign-in.
+- Android only removes your YouTube session when YouTube rejects the sign-in.
 - Android finishes signing you out even when YouTube cannot be reached.
-- Android opens the YouTube profile you picked, even when the account switcher lists profiles in another order.
+- Android opens the YouTube profile you picked, not another one from the switcher.
 - Android clears browser cookies after YouTube sign-in and sign-out.
 - Android clears the old queue when switching YouTube profiles.
 - A first launch opens the sign-in page again instead of starting YouTube Music as a guest.
