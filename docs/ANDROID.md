@@ -207,6 +207,22 @@ installed on an API 26 or newer device with:
 .\.android-toolchain\android-sdk\platform-tools\adb.exe install -r android\app\build\outputs\apk\debug\app-debug.apk
 ```
 
+## Release prereleases
+
+The `.github/workflows/android.yml` workflow builds both ABIs, runs the API 26
+instrumentation suite, and publishes a prerelease when an `android-v*` tag is
+pushed:
+
+```powershell
+git tag -a android-v0.2.0 -m "android-v0.2.0" <commit>
+git push fork android-v0.2.0
+```
+
+The release job publishes `sonora-android-<version>-debug.apk` together with a
+`.sha256` sidecar that names the APK, so `sha256sum -c` works in the folder
+that holds both files. The APK is debug-signed and is a testing artifact, not a
+store release.
+
 ## Host checks
 
 Run the local checks with:
