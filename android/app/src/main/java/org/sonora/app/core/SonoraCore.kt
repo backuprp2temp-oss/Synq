@@ -150,6 +150,26 @@ object SonoraCore {
     @JvmStatic
     external fun nativeRecentlyPlayed(): String
 
+    /** Reads the listening history: the plays made here and the provider's own plays. */
+    @JvmStatic
+    external fun nativeHistory(): String
+
+    /** Records a play made on this device. */
+    @JvmStatic
+    external fun nativeRecordPlay(track: String): String
+
+    /** Removes one play from the listening history. */
+    @JvmStatic
+    external fun nativeRemovePlay(trackId: String, playedAt: Long): String
+
+    /** Puts a removed play back into the listening history. */
+    @JvmStatic
+    external fun nativeRestorePlay(token: String): String
+
+    /** Deletes every play of the account. */
+    @JvmStatic
+    external fun nativeClearHistory(): String
+
     /** Resolves the playable stream URL and native HTTP headers for a track. */
     @JvmStatic
     external fun nativeStreamSource(trackId: String): String

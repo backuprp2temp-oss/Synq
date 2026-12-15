@@ -96,6 +96,9 @@ The current `feature/desktop-parity` branch additionally provides:
 - radio stations from a song, release, artist, or playlist, kept going by the
   playback service with the shared lookahead, unheard, and dry-stretch rules the
   desktop uses;
+- a listening history of its own, with the plays made on this device kept in a
+  local log below the app's private directory, the provider's own plays folded
+  into the same list, and a removed play that can be put back;
 - detail pages that carry what the desktop pages carry: a release page with its
   date, label, song count, copyright lines, and related releases; an artist page
   with its listener and follower counts and its whole discography; and a
@@ -355,7 +358,7 @@ Status values:
 | Saved albums, artists, and playlists | Library tabs | done |
 | Save and unsave songs, albums, artists, and playlists | Track, library, and detail menus | done |
 | Merged streaming and local library | Provider adapter plus local provider | planned |
-| Recently played and cross-device history | Provider history plus Android-local history | planned |
+| Recently played and cross-device history | Provider history plus Android-local history | done |
 | Playlist create, rename, delete, and visibility | Capability-gated playlist editor | done |
 | Playlist cover editing | Capability-gated cover picker | planned |
 | Playlist folders and nested outline | Capability-gated folder tree | planned |
@@ -539,8 +542,9 @@ downloaded from the prerelease, checked against its published SHA-256, and
 played back on the API 26 emulator to confirm the release artifact itself
 works.
 
-The remaining work is playlist cover editing, provider-side credential refresh,
-and a user-visible history separate from provider history.
+The remaining work is playlist cover editing and provider-side credential
+refresh. The user-visible history separate from provider history landed with
+Phase 3.5.
 
 ### Phase 3.1 — library editing
 
@@ -646,8 +650,27 @@ that keeps playing:
   beside its play and queue buttons; the actions appear only for a provider
   that can start a station.
 
-### Phase 4 — self-hosted and local providers
+### Phase 3.5 — listening history
 
+**Status: landed.** The songs the listener played are kept, and can be taken
+back out of the history:
+
+- the rules that hold the play log are the shared ones in `logic::history`, so
+  the desktop app and the Android app hold their log the same way, treat a play
+  the provider reports twice as one play, and forget a removed play for good;
+- the log lives below the app's private directory, so a play made on this device
+  is remembered after the app is closed, and it belongs to the provider account
+  and profile that made it;
+- the playback service records a song when it starts playing, and records it
+  once, so pausing and resuming it does not fill the history with copies;
+- the provider's own plays are folded into the same list, and the ones the
+  provider dates are kept in the log, so they outlive the provider's history;
+- a history screen of its own lists the plays newest first with the time each
+  one was made, and a play can be played again, queued, or removed from it;
+- a removed play can be put back from the snackbar the removal raises, and the
+  whole history can be cleared after the listener confirms it.
+
+### Phase 4 — self-hosted and local providers
 - add Subsonic, Jellyfin, Plex, and local providers behind the same session
   contract;
 - map MediaStore/SAF local files into Sonora tracks;

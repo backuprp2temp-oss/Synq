@@ -22,7 +22,7 @@
 
     <string name="library_title">Library</string>
     <string name="library_guest_title">YouTube Music guest mode</string>
-    <string name="library_guest_body">Guest browse and search work. Your saved songs, playlists, subscriptions, listening history, and account sync are not connected yet.</string>
+    <string name="library_guest_body">Guest browse and search work. Your saved songs, playlists, subscriptions, and account sync are not connected yet, but the songs you play are kept in the listening history on this device.</string>
     <string name="library_browse_home">Browse home</string>
     <string name="library_browse_search">Search the catalog</string>
     <string name="library_tab_tracks">Songs</string>
@@ -155,6 +155,7 @@
     <string name="common_row_options">More options for %1$s</string>
     <string name="common_song_details">Song details</string>
     <string name="common_start_radio">Start radio</string>
+    <string name="common_undo">Undo</string>
     <string name="common_playlist_public">Public</string>
     <string name="common_playlist_collaborative">Collaborative</string>
 
@@ -198,6 +199,17 @@
     <string name="queue_move_up">Move %1$s up</string>
     <string name="queue_move_down">Move %1$s down</string>
     <string name="queue_clear">Clear queue</string>
+
+    <string name="history_title">History</string>
+    <string name="history_empty">Nothing has been played yet.</string>
+    <string name="history_remove">Remove from history</string>
+    <string name="history_clear">Clear history</string>
+    <string name="history_clear_title">Clear the listening history?</string>
+    <string name="history_clear_body">Every play on this device is removed, and the provider cannot bring them back.</string>
+    <string name="history_removed">Removed %1$s from the history</string>
+    <string name="history_cleared">The listening history was cleared</string>
+    <string name="history_failed">%1$s</string>
+    <string name="history_failed_unknown">The listening history could not be changed</string>
 
     <string name="notification_permission_title">Playback notifications</string>
     <string name="notification_permission_body">Allow notifications so Sonora can show playback controls on the lock screen.</string>

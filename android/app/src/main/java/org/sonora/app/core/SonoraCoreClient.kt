@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import java.util.concurrent.atomic.AtomicLong
@@ -26,6 +27,7 @@ import org.sonora.app.core.model.AlbumDetail
 import org.sonora.app.core.model.ArtistCatalogue
 import org.sonora.app.core.model.ArtistDetail
 import org.sonora.app.core.model.GenreDetail
+import org.sonora.app.core.model.History
 import org.sonora.app.core.model.HomeFeed
 import org.sonora.app.core.model.HomeSection
 import org.sonora.app.core.model.InitializeSnapshot
@@ -34,6 +36,7 @@ import org.sonora.app.core.model.LyricsSheet
 import org.sonora.app.core.model.MusicGenre
 import org.sonora.app.core.model.PlaylistDetail
 import org.sonora.app.core.model.PlaylistOrderRequest
+import org.sonora.app.core.model.PlayedTrackRequest
 import org.sonora.app.core.model.RadioRequest
 import org.sonora.app.core.model.RadioStation
 import org.sonora.app.core.model.SearchResults
@@ -837,6 +840,43 @@ class SonoraCoreClient(
         serializer = ListSerializer(Track.serializer()),
         fallback = null,
     )
+
+    /** Reads the listening history: the plays made here and the provider's own plays. */
+    suspend fun history(): History = call(
+        nativeCall = { SonoraCore.nativeHistory() },
+        serializer = History.serializer(),
+        fallback = null,
+    )
+
+    /** Records a play made on this device, so it outlives the app. */
+    suspend fun recordPlay(track: PlayedTrackRequest) = mutate {
+        SonoraCore.nativeRecordPlay(
+            CoreJson.requestJson.encodeToString(PlayedTrackRequest.serializer(), track),
+        )
+    }
+
+    /**
+     * Removes one play from the listening history.
+     *
+     * Answers the name the undo goes by, or nothing when the log held no such play.
+     */
+    suspend fun removePlay(trackId: String, playedAt: Long): String? = call(
+        nativeCall = { SonoraCore.nativeRemovePlay(trackId, playedAt) },
+        serializer = String.serializer().nullable,
+        fallback = null,
+    )
+
+    /** Puts a removed play back into the listening history. */
+    suspend fun restorePlay(token: String): Boolean = call(
+        nativeCall = { SonoraCore.nativeRestorePlay(token) },
+        serializer = Boolean.serializer(),
+        fallback = null,
+    )
+
+    /** Deletes every play of the account. */
+    suspend fun clearHistory() = mutate {
+        SonoraCore.nativeClearHistory()
+    }
 
     /** Resolves the network source and request headers for one track. */
     suspend fun streamSource(trackId: String): StreamSource {

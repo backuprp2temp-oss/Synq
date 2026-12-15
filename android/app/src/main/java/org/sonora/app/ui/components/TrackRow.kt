@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkRemove
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -56,6 +57,9 @@ fun TrackRow(
     onMoveDown: (() -> Unit)? = null,
     onShowDetails: (() -> Unit)? = null,
     onStartRadio: (() -> Unit)? = null,
+    detail: String? = null,
+    onRemove: (() -> Unit)? = null,
+    removeLabel: String = "",
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Row(
@@ -90,6 +94,15 @@ fun TrackRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (!detail.isNullOrBlank()) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Box {
             IconButton(onClick = { menuExpanded = true }) {
@@ -290,6 +303,21 @@ fun TrackRow(
                         onClick = {
                             menuExpanded = false
                             onStartRadio()
+                        },
+                    )
+                }
+                if (onRemove != null) {
+                    DropdownMenuItem(
+                        text = { Text(removeLabel) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Delete,
+                                contentDescription = removeLabel,
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onRemove()
                         },
                     )
                 }

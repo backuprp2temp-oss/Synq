@@ -12,12 +12,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -62,6 +64,7 @@ fun LibraryScreen(
     onBrowseSearch: () -> Unit,
     modifier: Modifier = Modifier,
     onCreatePlaylist: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
     onUnsavedTrack: (Track) -> Unit = {},
     onUnsavedAlbum: (Album) -> Unit = {},
     onUnsavedArtist: (Artist) -> Unit = {},
@@ -75,6 +78,7 @@ fun LibraryScreen(
         GuestLibrary(
             onBrowseHome = onBrowseHome,
             onBrowseSearch = onBrowseSearch,
+            onOpenHistory = onOpenHistory,
             modifier = modifier,
         )
         return
@@ -98,6 +102,7 @@ fun LibraryScreen(
             onOpenArtist = onOpenArtist,
             onOpenPlaylist = onOpenPlaylist,
             onCreatePlaylist = onCreatePlaylist,
+            onOpenHistory = onOpenHistory,
             onUnsavedTrack = onUnsavedTrack,
             onUnsavedAlbum = onUnsavedAlbum,
             onUnsavedArtist = onUnsavedArtist,
@@ -115,6 +120,7 @@ fun LibraryScreen(
 private fun GuestLibrary(
     onBrowseHome: () -> Unit,
     onBrowseSearch: () -> Unit,
+    onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -123,10 +129,22 @@ private fun GuestLibrary(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            text = stringResource(R.string.library_title),
-            style = MaterialTheme.typography.headlineMedium,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.library_title),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onOpenHistory) {
+                Icon(
+                    imageVector = Icons.Rounded.History,
+                    contentDescription = stringResource(R.string.history_title),
+                )
+            }
+        }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -178,6 +196,7 @@ private fun SignedInLibrary(
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
     onCreatePlaylist: () -> Unit,
+    onOpenHistory: () -> Unit,
     onUnsavedTrack: (Track) -> Unit,
     onUnsavedAlbum: (Album) -> Unit,
     onUnsavedArtist: (Artist) -> Unit,
@@ -213,6 +232,12 @@ private fun SignedInLibrary(
                     text = session.profile.displayName,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            IconButton(onClick = onOpenHistory) {
+                Icon(
+                    imageVector = Icons.Rounded.History,
+                    contentDescription = stringResource(R.string.history_title),
                 )
             }
             FilledTonalButton(onClick = onCreatePlaylist) {

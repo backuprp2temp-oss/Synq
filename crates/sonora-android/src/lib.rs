@@ -5,6 +5,7 @@
 
 mod core;
 mod dto;
+mod history;
 mod lyrics;
 mod radio;
 mod runtime;
@@ -14,7 +15,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use anyhow::{Context as _, Result};
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JClass, JObject, JString};
-use jni::sys::{jboolean, jstring};
+use jni::sys::{jboolean, jlong, jstring};
 use jni::{Env, EnvUnowned};
 use serde::Serialize;
 
@@ -571,6 +572,81 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRecentlyPlayed<
 ) -> jstring {
     with_jni_env(env, |env| {
         let body = json_operation(|| core::block_on(core::recently_played()));
+        java_string(env, body)
+    })
+}
+
+/// Reads the listening history: the plays made here and the provider's own plays.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeHistory<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::history()));
+        java_string(env, body)
+    })
+}
+
+/// Records a play made on this device.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRecordPlay<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    track: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let track = read_java_string(env, &track)?;
+            let request: crate::dto::PlayedTrackRequest =
+                serde_json::from_str(&track).context("cannot read the played song")?;
+            core::block_on(core::record_play(&request))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Removes one play from the listening history.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRemovePlay<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    track_id: JString<'local>,
+    played_at: jlong,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let track_id = read_java_string(env, &track_id)?;
+            core::block_on(core::remove_play(&track_id, played_at))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Puts a removed play back into the listening history.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRestorePlay<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    token: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let token = read_java_string(env, &token)?;
+            core::block_on(core::restore_play(&token))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Deletes every play of the account.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeClearHistory<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::clear_history()));
         java_string(env, body)
     })
 }
@@ -1169,6 +1245,59 @@ mod tests {
         );
         assert_eq!(request.dry, 2);
         assert_eq!(request.heard, vec!["a".to_owned(), "b".to_owned()]);
+    }
+
+    #[test]
+    fn a_history_keeps_its_plays_and_the_time_they_were_made() {
+        let value = serde_json::to_value(crate::dto::HistoryDto {
+            plays: vec![crate::dto::HistoryPlayDto {
+                track: TrackDto::from_track(&track()),
+                played_at: Some(1_700_000_000),
+            }],
+        })
+        .unwrap();
+
+        assert_eq!(value["plays"][0]["track"]["id"], "track-1");
+        assert_eq!(value["plays"][0]["played_at"], 1_700_000_000);
+    }
+
+    #[test]
+    fn a_played_song_keeps_what_the_log_stores() {
+        let request: crate::dto::PlayedTrackRequest = serde_json::from_str(
+            r#"{"id":"track-1","name":"Yesterday","playable":true,"artists":["The Beatles"],
+                "artist_refs":[{"id":"artist-1","name":"The Beatles","channel":false}],
+                "album":"Help!","album_id":"album-1","cover":"https://example.test/cover.jpg",
+                "duration_ms":185000,"explicit":false}"#,
+        )
+        .unwrap();
+
+        let track = request.to_track();
+
+        assert_eq!(
+            track.id.as_ref().and_then(|id| id.provider()),
+            Some("track-1")
+        );
+        assert_eq!(track.name, "Yesterday");
+        assert_eq!(&*track.artists, "The Beatles");
+        assert_eq!(
+            track
+                .artist_refs
+                .first()
+                .and_then(|artist| artist.id.as_ref()),
+            Some(&ItemId::read("artist-1"))
+        );
+        assert_eq!(&*track.album, "Help!");
+        assert_eq!(track.album_id.as_ref(), Some(&ItemId::read("album-1")));
+        assert_eq!(track.duration, Duration::from_millis(185_000));
+        assert!(track.playable);
+    }
+
+    #[test]
+    fn a_song_without_an_id_is_never_recorded() {
+        let request: crate::dto::PlayedTrackRequest =
+            serde_json::from_str(r#"{"id":null,"name":"Yesterday"}"#).unwrap();
+
+        assert!(request.to_track().id.is_none());
     }
 
     #[test]

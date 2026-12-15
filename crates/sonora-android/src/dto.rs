@@ -178,6 +178,76 @@ pub(crate) struct LibraryDto {
     pub playlists: Vec<PlaylistSummaryDto>,
 }
 
+/// The listening history, newest play first.
+#[derive(Debug, Default, Serialize)]
+pub(crate) struct HistoryDto {
+    /// The plays the log and the provider hold.
+    pub plays: Vec<HistoryPlayDto>,
+}
+
+/// One play in the listening history.
+#[derive(Debug, Serialize)]
+pub(crate) struct HistoryPlayDto {
+    /// The song that was played.
+    pub track: TrackDto,
+    /// When it was played, in seconds since the epoch, when the play was made here.
+    pub played_at: Option<i64>,
+}
+
+/// The song Android played, as the native core records it.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct PlayedTrackRequest {
+    /// The provider's own id of the song.
+    #[serde(default)]
+    pub id: Option<String>,
+    /// The title of the song.
+    #[serde(default)]
+    pub name: String,
+    /// Whether the song can be played at all.
+    #[serde(default = "playable_by_default")]
+    pub playable: bool,
+    /// The credited artists, in display order.
+    #[serde(default)]
+    pub artists: Vec<String>,
+    /// The credited artists and the pages that identify them.
+    #[serde(default)]
+    pub artist_refs: Vec<PlayedArtistRefRequest>,
+    /// The release the song belongs to.
+    #[serde(default)]
+    pub album: String,
+    /// The page of the release the song belongs to.
+    #[serde(default)]
+    pub album_id: Option<String>,
+    /// The cover of the song.
+    #[serde(default)]
+    pub cover: Option<String>,
+    /// How long the song runs, in milliseconds.
+    #[serde(default)]
+    pub duration_ms: u64,
+    /// Whether the release marks the song as explicit.
+    #[serde(default)]
+    pub explicit: bool,
+}
+
+/// One credited artist of a song Android played.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct PlayedArtistRefRequest {
+    /// The page that identifies the artist.
+    #[serde(default)]
+    pub id: Option<String>,
+    /// The name of the artist.
+    #[serde(default)]
+    pub name: String,
+    /// Whether the credit names the account that uploaded the song.
+    #[serde(default)]
+    pub channel: bool,
+}
+
+/// Whether a song Android played can be played, when it says nothing.
+fn playable_by_default() -> bool {
+    true
+}
+
 /// One browse category.
 #[derive(Debug, Serialize)]
 pub(crate) struct GenreDto {

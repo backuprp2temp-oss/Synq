@@ -19,11 +19,9 @@ const CACHE_KIB: i64 = 8 * 1024;
 /// grows the log for its write, and this hands the space back afterwards.
 const LOG_LIMIT: i64 = 16 * 1024 * 1024;
 
-const SCHEMA: &str = "
-    CREATE TABLE IF NOT EXISTS app_state (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL
-    );
+/// The tables of the play log, which both apps keep: the plays themselves, the ones removed
+/// from them, and the moment the log was cleared.
+const PLAY_LOG_SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS plays (
         scope TEXT NOT NULL,
         provider TEXT NOT NULL,
@@ -52,6 +50,13 @@ const SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS play_horizons (
         scope TEXT PRIMARY KEY,
         cleared_at INTEGER NOT NULL
+    );";
+
+/// The tables of the desktop app's own state, which the Android app has no use for.
+const APP_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS app_state (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS flags (
         key TEXT PRIMARY KEY,
@@ -145,7 +150,20 @@ impl Database {
 
     pub fn at(path: PathBuf) -> Self {
         Self {
-            file: Arc::new(File::new(path, SCHEMA, None, "app state")),
+            file: Arc::new(File::new(
+                path,
+                &[APP_SCHEMA, PLAY_LOG_SCHEMA],
+                None,
+                "app state",
+            )),
+        }
+    }
+
+    /// A database that holds only the play log, which is all the Android app keeps of the
+    /// desktop app's state.
+    pub fn play_log_at(path: PathBuf) -> Self {
+        Self {
+            file: Arc::new(File::new(path, &[PLAY_LOG_SCHEMA], None, "play log")),
         }
     }
 
@@ -162,7 +180,7 @@ impl Database {
 /// The first connection creates the directory, attempts to enable WAL and applies the schema.
 pub(crate) struct File {
     path: PathBuf,
-    schema: &'static str,
+    schemas: &'static [&'static str],
     migrate: Option<fn(&Connection) -> Result<()>>,
     /// Names the database in the errors a caller sees.
     what: &'static str,
@@ -175,13 +193,13 @@ pub(crate) struct File {
 impl File {
     pub(crate) fn new(
         path: PathBuf,
-        schema: &'static str,
+        schemas: &'static [&'static str],
         migrate: Option<fn(&Connection) -> Result<()>>,
         what: &'static str,
     ) -> Self {
         Self {
             path,
-            schema,
+            schemas,
             migrate,
             what,
             prepared: Mutex::new(None),
@@ -219,9 +237,11 @@ impl File {
                 false
             }
         };
-        connection
-            .execute_batch(self.schema)
-            .with_context(|| format!("cannot prepare {}", self.what))?;
+        for schema in self.schemas {
+            connection
+                .execute_batch(schema)
+                .with_context(|| format!("cannot prepare {}", self.what))?;
+        }
         if let Some(migrate) = self.migrate {
             migrate(&connection).with_context(|| format!("cannot migrate {}", self.what))?;
         }

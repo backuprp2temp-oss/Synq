@@ -31,6 +31,8 @@ pub(crate) struct ProviderRuntime {
     prepared: Mutex<Option<PreparedYouTubeSession>>,
     /// The songs each artist page already showed, so the catalogue read can rank around them.
     artist_pages: Mutex<HashMap<String, Vec<music::Track>>>,
+    /// The play log of the app, below its private data directory.
+    play_log: Arc<crate::history::PlayLog>,
 }
 
 /// One validated signed-in session waiting for Android's durable credential commit.
@@ -92,6 +94,9 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         transition: Arc::new(AsyncRwLock::new(())),
         prepared: Mutex::new(None),
         artist_pages: Mutex::new(HashMap::new()),
+        play_log: Arc::new(crate::history::PlayLog::at(
+            PathBuf::from(data_root).join("history.sqlite"),
+        )),
     }));
     Ok(())
 }
@@ -116,6 +121,11 @@ pub(crate) async fn provider_read_guard() -> Result<OwnedRwLockReadGuard<()>> {
 /// The active provider's catalog and library API.
 pub(crate) fn api() -> Result<Arc<dyn MusicApi>> {
     Ok(active_session()?.catalog.api.clone())
+}
+
+/// The play log of the app, which holds the plays made on this device.
+pub(crate) fn play_log() -> Result<Arc<crate::history::PlayLog>> {
+    Ok(Arc::clone(&runtime()?.play_log))
 }
 
 /// The static slug of the active provider, as the lyrics sources know it.

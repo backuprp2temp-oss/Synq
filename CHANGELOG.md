@@ -23,6 +23,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Android song, album, and artist pages now show credits, descriptions, and related releases.
 - Android now shows the lyrics of the song on screen, with the line being sung lit.
 - Android can start a radio from a song, album, artist, or playlist.
+- Android keeps a listening history of the songs you played, and can remove one.
 - Android restores the selected YouTube profile after restarting.
 - Android can switch between the YouTube profiles in one signed-in browser session.
 - Show or hide the sidebar with Cmd+B, or Ctrl+B on Linux and Windows.

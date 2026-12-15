@@ -38,6 +38,7 @@ import org.sonora.app.SonoraApplication
 import org.sonora.app.core.model.RadioRequest
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.Track
+import org.sonora.app.core.model.asPlayedTrackRequest
 
 /** Hosts the foreground Media3 player and its lock-screen media session. */
 @UnstableApi
@@ -53,6 +54,8 @@ class SonoraPlaybackService : MediaSessionService() {
     private var station: PlaybackStation? = null
     private var stationLookahead = 0
     private var toppingUp = false
+    /** The song the listening history already holds, so it is not recorded twice. */
+    private var lastRecordedTrackId: String? = null
     private val coreClient
         get() = (application as SonoraApplication).coreClient
 
@@ -224,11 +227,25 @@ class SonoraPlaybackService : MediaSessionService() {
                 pauseForSleepTimer()
             }
             maybeTopUpStation()
+            recordCurrentPlay()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED && sleepTimer.trackEnded()) {
                 pauseForSleepTimer()
+            }
+            if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
+                // The song may be played again later, and then it counts as a new play.
+                lastRecordedTrackId = null
+            }
+            if (playbackState == Player.STATE_READY) {
+                recordCurrentPlay()
+            }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) {
+                recordCurrentPlay()
             }
         }
 
@@ -238,6 +255,28 @@ class SonoraPlaybackService : MediaSessionService() {
 
         override fun onRepeatModeChanged(repeatMode: Int) {
             updateMediaButtonPreferences()
+        }
+    }
+
+    /**
+     * Records the song that started playing in the listening history.
+     *
+     * The same song is recorded once, however often the listener pauses and resumes it, and a
+     * song that is only queued is not recorded at all.
+     */
+    private fun recordCurrentPlay() {
+        val mediaPlayer = player ?: return
+        if (!mediaPlayer.playWhenReady) return
+        val track = queueWriter?.currentTrack() ?: return
+        val trackId = track.id ?: return
+        if (trackId == lastRecordedTrackId) return
+        lastRecordedTrackId = trackId
+        serviceScope.launch {
+            try {
+                coreClient.recordPlay(track.asPlayedTrackRequest())
+            } catch (error: Exception) {
+                Log.w("playback", "Cannot record the play in the listening history", error)
+            }
         }
     }
 

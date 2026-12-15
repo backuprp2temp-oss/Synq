@@ -9,7 +9,9 @@ on:
       - "crates/sonora-android/**"
       - "crates/youtube/**"
       - "crates/music/**"
+      - "crates/logic/**"
       - "crates/provider-session/**"
+      - "crates/storage/**"
       - "crates/sound/**"
       - "crates/widevine/**"
       - "third_party/rquickjs-sys/**"
@@ -22,7 +24,9 @@ on:
       - "crates/sonora-android/**"
       - "crates/youtube/**"
       - "crates/music/**"
+      - "crates/logic/**"
       - "crates/provider-session/**"
+      - "crates/storage/**"
       - "crates/sound/**"
       - "crates/widevine/**"
       - "third_party/rquickjs-sys/**"
@@ -73,9 +77,11 @@ jobs:
         run: |
           cargo fmt --all --check
           cargo clippy --locked --package sonora-android --all-targets -- -D warnings
+          cargo clippy --locked --package logic --all-targets -- -D warnings
           cargo clippy --locked --package provider-session --all-targets -- -D warnings
           cargo clippy --locked --package youtube --no-default-features --features android --all-targets -- -D warnings
           cargo test --locked --package sonora-android
+          cargo test --locked --package logic
           cargo test --locked --package provider-session
           cargo test --locked --package youtube --no-default-features --features android
           bash android/gradlew --project-dir android testDebugUnitTest lintDebug --no-daemon --stacktrace

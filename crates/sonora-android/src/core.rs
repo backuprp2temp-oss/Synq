@@ -6,16 +6,19 @@ use music::RadioSeed;
 use tokio::runtime::Runtime;
 
 use crate::dto::{
-    AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, GenreDetailDto, GenreDto, HomeDto,
-    InitializeDto, LibraryDto, LyricsDto, LyricsHitDto, PlaylistDto, PlaylistOrderRequest,
-    RadioDto, RadioRequest, SearchDto, SessionDto, StreamSourceDto, TrackDetailDto, TrackDto,
-    YouTubeAccountsDto, YouTubeSignInDto,
+    AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, GenreDetailDto, GenreDto,
+    HistoryDto, HomeDto, InitializeDto, LibraryDto, LyricsDto, LyricsHitDto, PlayedTrackRequest,
+    PlaylistDto, PlaylistOrderRequest, RadioDto, RadioRequest, SearchDto, SessionDto,
+    StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto, YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
 
 /// How long Android waits for the first useful home page before showing a network failure.
 const HOME_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// How many plays the history shows at once.
+const HISTORY_LIMIT: usize = 500;
 
 /// Initializes the native provider runtime with the Android app's private directories.
 pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<InitializeDto> {
@@ -487,6 +490,62 @@ pub(crate) async fn recently_played() -> Result<Vec<TrackDto>> {
         .iter()
         .map(crate::dto::TrackDto::from_track)
         .collect())
+}
+
+/// Reads the listening history: the plays made here and the provider's own plays.
+pub(crate) async fn history() -> Result<HistoryDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    let recent = api.recently_played_page(None).await;
+    crate::runtime::play_log()?.history(recent, HISTORY_LIMIT)
+}
+
+/// Records a play made on this device, and tells the provider about it.
+///
+/// The provider is told in the background, so a slow network never holds up the record of the
+/// play or the thread that asked for it.
+pub(crate) async fn record_play(request: &PlayedTrackRequest) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let track = request.to_track();
+    crate::runtime::play_log()?.record(&track)?;
+    let Some(track_id) = track
+        .id
+        .as_ref()
+        .and_then(|id| id.provider().map(str::to_owned))
+    else {
+        return Ok(());
+    };
+    runtime()?.spawn(async move {
+        let api = match crate::runtime::api() {
+            Ok(api) => api,
+            Err(error) => {
+                log::warn!("history: cannot report the play to the provider: {error:#}");
+                return;
+            }
+        };
+        if let Err(error) = api.report_play(&track_id, None).await {
+            log::warn!("history: cannot report the play to the provider: {error:#}");
+        }
+    });
+    Ok(())
+}
+
+/// Removes one play from the history, and answers the name its undo goes by.
+pub(crate) async fn remove_play(track_id: &str, played_at: i64) -> Result<Option<String>> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    crate::runtime::play_log()?.remove(track_id, played_at)
+}
+
+/// Puts a removed play back into the history.
+pub(crate) async fn restore_play(token: &str) -> Result<bool> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    crate::runtime::play_log()?.restore(token)
+}
+
+/// Deletes every play of the account.
+pub(crate) async fn clear_history() -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    crate::runtime::play_log()?.clear()
 }
 
 /// Resolves a track to a playable source for the selected provider.

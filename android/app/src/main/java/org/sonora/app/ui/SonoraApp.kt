@@ -16,8 +16,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +59,10 @@ import org.sonora.app.ui.detail.DetailScreen
 import org.sonora.app.ui.detail.DetailViewModel
 import org.sonora.app.ui.home.HomeScreen
 import org.sonora.app.ui.home.HomeViewModel
+import org.sonora.app.ui.history.HistoryMessage
+import org.sonora.app.ui.history.HistoryScreen
+import org.sonora.app.ui.history.HistoryViewModel
+import org.sonora.app.ui.history.historyMessageResource
 import org.sonora.app.ui.library.LibraryActionsViewModel
 import org.sonora.app.ui.library.LibraryMessage
 import org.sonora.app.ui.library.LibraryScreen
@@ -87,6 +93,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val pickerTrack by libraryActionsViewModel.pickerTrack.collectAsStateWithLifecycle()
     val playlists by libraryActionsViewModel.playlists.collectAsStateWithLifecycle()
     val libraryState by libraryActionsViewModel.state.collectAsStateWithLifecycle()
+    val historyViewModel: HistoryViewModel = viewModel()
     val session by coreClient.session.collectAsStateWithLifecycle()
     val savedTrackIds = remember(libraryState.library) {
         libraryState.library?.tracks?.mapNotNull { it.id }?.toSet().orEmpty()
@@ -159,6 +166,32 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
             }
         }
         if (navigationRequest?.openQueue == true) queueOpen = true
+    }
+
+    LaunchedEffect(historyViewModel) {
+        historyViewModel.messages.collect { message ->
+            when (message) {
+                is HistoryMessage.Removed -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.getString(
+                            historyMessageResource(message),
+                            message.track,
+                        ),
+                        actionLabel = context.getString(R.string.common_undo),
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        historyViewModel.restore(message.token)
+                    }
+                }
+                HistoryMessage.Cleared -> snackbarHostState.showSnackbar(
+                    context.getString(historyMessageResource(message)),
+                )
+                is HistoryMessage.Failed -> snackbarHostState.showSnackbar(
+                    context.getString(historyMessageResource(message), message.detail),
+                )
+            }
+        }
     }
 
     Scaffold(
@@ -328,6 +361,11 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         }
                     },
                     onCreatePlaylist = { createPlaylistOpen = true },
+                    onOpenHistory = {
+                        navController.navigate(SonoraRoutes.HISTORY) {
+                            launchSingleTop = true
+                        }
+                    },
                     onUnsavedTrack = { track ->
                         val id = track.id
                         if (id != null) {
@@ -437,6 +475,23 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onRetry = {
                         playingTrackId?.let { lyricsViewModel.load(it) }
                     },
+                )
+            }
+            composable(SonoraRoutes.HISTORY) {
+                val historyState by historyViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) {
+                    historyViewModel.refresh()
+                }
+                HistoryScreen(
+                    state = historyState,
+                    onRetry = historyViewModel::refresh,
+                    onBack = navController::navigateUp,
+                    onPlayTrack = playbackViewModel::play,
+                    onQueueTrack = playbackViewModel::queue,
+                    onPlayNextTrack = playbackViewModel::playNext,
+                    onPlayLastTrack = playbackViewModel::playLast,
+                    onRemove = historyViewModel::remove,
+                    onClear = historyViewModel::clear,
                 )
             }
             composable(
