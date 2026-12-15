@@ -172,6 +172,14 @@
     <string name="now_playing_repeat_all">Repeat all</string>
     <string name="now_playing_repeat_one">Repeat one</string>
     <string name="now_playing_seek">Playback position: %1$s of %2$s</string>
+    <string name="now_playing_lyrics">Open lyrics</string>
+
+    <string name="lyrics_title">Lyrics</string>
+    <string name="lyrics_empty">No lyrics were found for this song.</string>
+    <string name="lyrics_nothing">Nothing is playing.</string>
+    <string name="lyrics_source">Lyrics from %1$s</string>
+    <string name="lyrics_writers">By %1$s</string>
+    <string name="lyrics_submitted_by">Submitted by %1$s</string>
 
     <string name="sleep_timer_title">Sleep timer</string>
     <string name="sleep_timer_off">Sleep timer off</string>

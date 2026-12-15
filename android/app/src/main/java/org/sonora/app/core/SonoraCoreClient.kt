@@ -30,6 +30,7 @@ import org.sonora.app.core.model.HomeFeed
 import org.sonora.app.core.model.HomeSection
 import org.sonora.app.core.model.InitializeSnapshot
 import org.sonora.app.core.model.Library
+import org.sonora.app.core.model.LyricsSheet
 import org.sonora.app.core.model.MusicGenre
 import org.sonora.app.core.model.PlaylistDetail
 import org.sonora.app.core.model.PlaylistOrderRequest
@@ -728,6 +729,13 @@ class SonoraCoreClient(
             detail
         }
     }
+
+    /** Loads the lyrics of one song from every source that answers. */
+    suspend fun lyrics(id: String): LyricsSheet = call(
+        nativeCall = { SonoraCore.nativeLyrics(id) },
+        serializer = LyricsSheet.serializer(),
+        fallback = null,
+    )
 
     /** Saves or unsaves one song in the provider's library. */
     suspend fun setTrackSaved(trackId: String, saved: Boolean) = mutate {

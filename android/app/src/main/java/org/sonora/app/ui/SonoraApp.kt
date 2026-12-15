@@ -61,6 +61,8 @@ import org.sonora.app.ui.library.LibraryActionsViewModel
 import org.sonora.app.ui.library.LibraryMessage
 import org.sonora.app.ui.library.LibraryScreen
 import org.sonora.app.ui.library.libraryMessageResource
+import org.sonora.app.ui.lyrics.LyricsScreen
+import org.sonora.app.ui.lyrics.LyricsViewModel
 import org.sonora.app.ui.navigation.AppDestination
 import org.sonora.app.ui.navigation.DetailKind
 import org.sonora.app.ui.navigation.SonoraRoutes
@@ -93,7 +95,8 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     var renamePlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     var renamePlaylistName by rememberSaveable { mutableStateOf("") }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
-    val showBottomBar = backStackEntry?.destination?.route != SonoraRoutes.NOW_PLAYING
+    val route = backStackEntry?.destination?.route
+    val showBottomBar = route != SonoraRoutes.NOW_PLAYING && route != SonoraRoutes.LYRICS
 
     val notificationPermission = rememberNotificationPermission()
 
@@ -391,7 +394,29 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onShuffleChange = playbackViewModel::setShuffleEnabled,
                     onCycleRepeat = playbackViewModel::cycleRepeatMode,
                     onOpenQueue = { queueOpen = true },
+                    onOpenLyrics = {
+                        navController.navigate(SonoraRoutes.LYRICS) {
+                            launchSingleTop = true
+                        }
+                    },
                     onSetSleepTimer = playbackViewModel::setSleepTimer,
+                )
+            }
+            composable(SonoraRoutes.LYRICS) {
+                val lyricsViewModel: LyricsViewModel = viewModel()
+                val lyricsState by lyricsViewModel.state.collectAsStateWithLifecycle()
+                val playingTrackId = playbackState.currentTrack?.id
+                LaunchedEffect(playingTrackId) {
+                    playingTrackId?.let { lyricsViewModel.load(it) }
+                }
+                LyricsScreen(
+                    state = lyricsState,
+                    positionMillis = playbackState.positionMillis,
+                    onBack = navController::navigateUp,
+                    onSelectSource = lyricsViewModel::select,
+                    onRetry = {
+                        playingTrackId?.let { lyricsViewModel.load(it) }
+                    },
                 )
             }
             composable(

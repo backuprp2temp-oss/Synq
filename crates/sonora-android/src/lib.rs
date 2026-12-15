@@ -5,6 +5,7 @@
 
 mod core;
 mod dto;
+mod lyrics;
 mod runtime;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -311,6 +312,22 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeTrack<'local>(
         let body = json_operation(|| {
             let id = read_java_string(env, &id)?;
             core::block_on(core::track(&id))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Reads the lyrics of one song from every source that answers.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeLyrics<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let id = read_java_string(env, &id)?;
+            core::block_on(core::lyrics(&id))
         });
         java_string(env, body)
     })
@@ -728,6 +745,7 @@ where
 mod tests {
     use std::collections::BTreeMap;
     use std::sync::Arc;
+    use std::time::Duration;
 
     use music::{ArtistRef, ItemId, Track, TrackId};
 
@@ -953,6 +971,65 @@ mod tests {
         assert_eq!(value["top_tracks"], serde_json::json!([]));
         assert_eq!(value["appears_on"], serde_json::json!([]));
         assert_eq!(value["playlists"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn a_lyrics_sheet_keeps_its_timing_and_its_credit() {
+        let hit = music::LyricsHit {
+            source: "Unison",
+            trust: 0,
+            lyrics: music::Lyrics::Synced {
+                lines: vec![music::LyricsLine {
+                    start: Duration::from_millis(1_500),
+                    end: Some(Duration::from_millis(3_000)),
+                    text: "A line".to_owned(),
+                    romanized: None,
+                    words: Some(vec![music::LyricsWord {
+                        start: Duration::from_millis(1_500),
+                        end: Duration::from_millis(2_000),
+                        text: "A".to_owned(),
+                    }]),
+                    ..music::LyricsLine::default()
+                }]
+                .into(),
+            },
+            instrumental: false,
+            title: "A Song".to_owned(),
+            artist: "An Artist".to_owned(),
+            album: None,
+            duration: None,
+            writers: vec!["A Writer".to_owned()],
+            attribution: None,
+        };
+
+        let value = serde_json::to_value(crate::dto::LyricsHitDto::from_hit(&hit)).unwrap();
+
+        assert_eq!(value["source"], "Unison");
+        assert_eq!(value["synced"], true);
+        assert_eq!(value["writers"][0], "A Writer");
+        assert_eq!(value["credit"]["name"], "Unison");
+        assert_eq!(value["credit"]["url"], "https://unison.betterlyrics.org");
+        assert_eq!(value["lines"][0]["start_ms"], 1_500);
+        assert_eq!(value["lines"][0]["end_ms"], 3_000);
+        assert_eq!(value["lines"][0]["words"][0]["text"], "A");
+    }
+
+    #[test]
+    fn a_plain_lyrics_sheet_keeps_its_words() {
+        let hit = music::LyricsHit {
+            source: "YouTube Music",
+            lyrics: music::Lyrics::Plain {
+                text: "First line\nSecond line".to_owned(),
+                romanized: None,
+            },
+            ..music::LyricsHit::default()
+        };
+
+        let value = serde_json::to_value(crate::dto::LyricsHitDto::from_hit(&hit)).unwrap();
+
+        assert_eq!(value["synced"], false);
+        assert_eq!(value["text"], "First line\nSecond line");
+        assert_eq!(value["lines"], serde_json::json!([]));
     }
 
     #[test]

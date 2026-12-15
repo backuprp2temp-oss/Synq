@@ -224,6 +224,165 @@ pub(crate) struct ArtistCatalogueDto {
     pub playlists: Vec<PlaylistSummaryDto>,
 }
 
+/// The sheets every lyrics source answered with, best first.
+#[derive(Debug, Serialize)]
+pub(crate) struct LyricsDto {
+    pub hits: Vec<LyricsHitDto>,
+}
+
+/// One sheet of lyrics, with the source it came from.
+#[derive(Debug, Serialize)]
+pub(crate) struct LyricsHitDto {
+    /// The name of the source that answered.
+    pub source: String,
+    /// The service the sheet has to be credited with, when its source asks for one.
+    pub credit: Option<LyricsCreditDto>,
+    /// The page and submitter a community source asks to be credited with for this one sheet.
+    pub attribution: Option<LyricsAttributionDto>,
+    /// The writers the source names for the song.
+    pub writers: Vec<String>,
+    /// The title the source matched the sheet under.
+    pub title: String,
+    /// The artist the source matched the sheet under.
+    pub artist: String,
+    /// Whether the source says the song has no words.
+    pub instrumental: bool,
+    /// Whether the sheet is timed line by line.
+    pub synced: bool,
+    /// The words of a sheet that is not timed.
+    pub text: String,
+    /// The timed lines of a sheet that is.
+    pub lines: Vec<LyricsLineDto>,
+}
+
+/// The service a source's sheets come through, which has to be named with a link back.
+#[derive(Debug, Serialize)]
+pub(crate) struct LyricsCreditDto {
+    pub name: String,
+    pub url: String,
+}
+
+/// The page and submitter a community source asks every app to credit.
+#[derive(Debug, Serialize)]
+pub(crate) struct LyricsAttributionDto {
+    pub page: String,
+    pub submitter: Option<LyricsSubmitterDto>,
+}
+
+/// The person who submitted a sheet, with their profile at the source.
+#[derive(Debug, Serialize)]
+pub(crate) struct LyricsSubmitterDto {
+    pub name: String,
+    pub page: String,
+}
+
+/// One timed line of a sheet.
+#[derive(Debug, Serialize)]
+pub(crate) struct LyricsLineDto {
+    /// When the line is sung, in milliseconds from the start of the song.
+    pub start_ms: u64,
+    /// When the line ends, when the source says so.
+    pub end_ms: Option<u64>,
+    pub text: String,
+    /// The same line written in another script, when the sheet was romanized.
+    pub romanized: Option<RomanizedTextDto>,
+    /// The words of the line, each with its own timing, when the sheet is worded.
+    pub words: Vec<LyricsWordDto>,
+}
+
+/// One word of a worded line, with the moment it is sung.
+#[derive(Debug, Serialize)]
+pub(crate) struct LyricsWordDto {
+    pub start_ms: u64,
+    pub end_ms: u64,
+    pub text: String,
+}
+
+/// A line written in another script, and which script it is.
+#[derive(Debug, Serialize)]
+pub(crate) struct RomanizedTextDto {
+    pub text: String,
+    pub writing_system: String,
+}
+
+impl LyricsHitDto {
+    /// Builds the Android view of one sheet.
+    pub(crate) fn from_hit(hit: &music::LyricsHit) -> Self {
+        let (text, lines) = match &hit.lyrics {
+            music::Lyrics::Plain { text, .. } => (text.clone(), Vec::new()),
+            music::Lyrics::Synced { lines } => (
+                String::new(),
+                lines.iter().map(LyricsLineDto::from_line).collect(),
+            ),
+        };
+        Self {
+            source: hit.source.to_owned(),
+            credit: lyrics::credit(hit.source).map(|credit| LyricsCreditDto {
+                name: credit.name.to_owned(),
+                url: credit.url.to_owned(),
+            }),
+            attribution: hit
+                .attribution
+                .as_ref()
+                .map(|attribution| LyricsAttributionDto {
+                    page: attribution.page.clone(),
+                    submitter: attribution
+                        .submitter
+                        .as_ref()
+                        .map(|submitter| LyricsSubmitterDto {
+                            name: submitter.name.clone(),
+                            page: submitter.page.clone(),
+                        }),
+                }),
+            writers: hit.writers.clone(),
+            title: hit.title.clone(),
+            artist: hit.artist.clone(),
+            instrumental: hit.instrumental,
+            synced: hit.lyrics.synced(),
+            text,
+            lines,
+        }
+    }
+}
+
+impl LyricsLineDto {
+    /// Builds the Android view of one timed line.
+    fn from_line(line: &music::LyricsLine) -> Self {
+        Self {
+            start_ms: line.start.as_millis() as u64,
+            end_ms: line.end.map(|end| end.as_millis() as u64),
+            text: line.text.clone(),
+            romanized: line.romanized.as_ref().map(|romanized| RomanizedTextDto {
+                text: romanized.text.clone(),
+                writing_system: writing_system_name(romanized.writing_system).to_owned(),
+            }),
+            words: line
+                .words
+                .iter()
+                .flatten()
+                .map(|word| LyricsWordDto {
+                    start_ms: word.start.as_millis() as u64,
+                    end_ms: word.end.as_millis() as u64,
+                    text: word.text.clone(),
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The name of a writing system, as the Android side shows it.
+fn writing_system_name(system: music::WritingSystem) -> &'static str {
+    match system {
+        music::WritingSystem::Japanese => "japanese",
+        music::WritingSystem::Chinese => "chinese",
+        music::WritingSystem::Korean => "korean",
+        music::WritingSystem::Cyrillic => "cyrillic",
+        music::WritingSystem::Greek => "greek",
+        music::WritingSystem::Arabic => "arabic",
+        music::WritingSystem::Other => "other",
+    }
+}
+
 /// A playable source for the Android media player.
 ///
 /// The tag lets the Android side select a source adapter without adding

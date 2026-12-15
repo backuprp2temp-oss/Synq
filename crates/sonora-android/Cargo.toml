@@ -12,6 +12,9 @@ crate-type = ["cdylib"]
 anyhow.workspace = true
 async-trait.workspace = true
 jni.workspace = true
+logic.workspace = true
+lyric-sources.workspace = true
+lyrics.workspace = true
 music = { workspace = true, default-features = false }
 provider-session.workspace = true
 serde.workspace = true

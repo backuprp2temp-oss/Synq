@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
@@ -74,6 +75,7 @@ fun NowPlayingScreen(
     onShuffleChange: (Boolean) -> Unit,
     onCycleRepeat: () -> Unit,
     onOpenQueue: () -> Unit,
+    onOpenLyrics: () -> Unit,
     onSetSleepTimer: (SleepTimerMode, Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -244,6 +246,12 @@ fun NowPlayingScreen(
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
                     contentDescription = stringResource(R.string.now_playing_queue),
+                )
+            }
+            IconButton(onClick = onOpenLyrics) {
+                Icon(
+                    imageVector = Icons.Rounded.Lyrics,
+                    contentDescription = stringResource(R.string.now_playing_lyrics),
                 )
             }
         }

@@ -91,6 +91,8 @@ The current `feature/desktop-parity` branch additionally provides:
   channel;
 - a song page of its own, with the song's description, counts, and credits, and
   with the artists and the release it names opening their own pages;
+- a lyrics sheet of its own, with the line being sung lit, the sheet following
+  the song, and every sheet credited with the source it came from;
 - detail pages that carry what the desktop pages carry: a release page with its
   date, label, song count, copyright lines, and related releases; an artist page
   with its listener and follower counts and its whole discography; and a
@@ -404,8 +406,8 @@ Status values:
 
 | Feature | Android implementation | Status |
 | --- | --- | --- |
-| Lyrics lookup and source attribution | Portable `lyrics` and `lyric-sources` crates | planned |
-| Karaoke, romanization, and writing systems | Compose lyrics sheet and fullscreen destination | planned |
+| Lyrics lookup and source attribution | Portable `lyrics` and `lyric-sources` crates | done |
+| Karaoke, romanization, and writing systems | Compose lyrics sheet and fullscreen destination | adapted |
 | Lyrics settings and source priority | Android settings store | planned |
 | Public cover lookup and upload | Portable `artwork` crate and Android file picker | planned |
 | Comments and timed comments | Provider feature capability and Compose panel | planned |
@@ -592,6 +594,27 @@ The bridge protocol stays at version 2: every new endpoint is additive.
 
 The waveform, the comments, and the fan lists of a song page remain for a later
 slice; the provider's own counts are shown when it keeps them.
+
+### Phase 3.3 — lyrics
+
+**Status: landed.** The song on screen can show its words:
+
+- the Android app asks the same lyrics sources the desktop app does — YouTube's
+  own watch panel, Unison, lrc.red, and LRCLIB — through the shared `logic`
+  rules, so the sheets are ranked the same way and the source the listener
+  prefers wins between two of a kind;
+- a source that fails or takes too long costs the lookup only its own answer,
+  so one slow service never holds the whole sheet back;
+- the lyrics screen follows the song: the line being sung is lit, the sheet
+  scrolls to it, and a sheet timed word by word lights each word as it is sung;
+- a sheet written in another script is shown under the original, in the scripts
+  the desktop app romanizes by default;
+- every sheet is credited with the source it came from, with a link back to the
+  source's own page and the name of the person who submitted the sheet, and the
+  listener can pick another source when more than one answered.
+
+The lyrics settings — choosing which sources to ask and which scripts to
+romanize — wait for the Android settings store.
 
 ### Phase 4 — self-hosted and local providers
 

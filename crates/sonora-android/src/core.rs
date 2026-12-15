@@ -6,8 +6,9 @@ use tokio::runtime::Runtime;
 
 use crate::dto::{
     AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, GenreDetailDto, GenreDto, HomeDto,
-    InitializeDto, LibraryDto, PlaylistDto, PlaylistOrderRequest, SearchDto, SessionDto,
-    StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto, YouTubeSignInDto,
+    InitializeDto, LibraryDto, LyricsDto, LyricsHitDto, PlaylistDto, PlaylistOrderRequest,
+    SearchDto, SessionDto, StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto,
+    YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -322,6 +323,21 @@ pub(crate) async fn track(id: &str) -> Result<TrackDetailDto> {
             .iter()
             .map(crate::dto::CreditDto::from_credit)
             .collect(),
+    })
+}
+
+/// Reads the lyrics of one song from every source that answers.
+pub(crate) async fn lyrics(id: &str) -> Result<LyricsDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    let provider = crate::runtime::provider_slug()?;
+    let track = api
+        .track(id)
+        .await
+        .context("cannot read the provider's song")?;
+    let hits = crate::lyrics::lookup(&track, provider, id).await;
+    Ok(LyricsDto {
+        hits: hits.iter().map(LyricsHitDto::from_hit).collect(),
     })
 }
 

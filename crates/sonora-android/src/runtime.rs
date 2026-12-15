@@ -118,6 +118,20 @@ pub(crate) fn api() -> Result<Arc<dyn MusicApi>> {
     Ok(active_session()?.catalog.api.clone())
 }
 
+/// The static slug of the active provider, as the lyrics sources know it.
+///
+/// The provider id is a stored string, while the lyrics sources match a provider by its
+/// slug, so the composition root maps one to the other.
+pub(crate) fn provider_slug() -> Result<&'static str> {
+    let active = active_session()?;
+    match active.account.provider.as_str() {
+        "youtube" => Ok("youtube"),
+        other => Err(anyhow::anyhow!(
+            "the provider {other} has no lyrics source yet"
+        )),
+    }
+}
+
 /// The active provider's playback source resolver and the scope that owns its ids.
 pub(crate) fn source() -> Result<(ProviderScopeDto, Arc<dyn SourceResolver>)> {
     let active = active_session()?;

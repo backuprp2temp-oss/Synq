@@ -6,7 +6,9 @@ license.workspace = true
 
 [features]
 default = ["desktop"]
-android = []
+# The Android port asks the same lyrics sources the desktop app does, including YouTube's own
+# watch panel, so the lyrics client is part of the Android build too.
+android = ["dep:lyrics"]
 desktop = [
     "dep:base64",
     "dep:bytes",

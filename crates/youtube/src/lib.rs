@@ -27,7 +27,7 @@ mod googlecast;
 mod links;
 #[cfg(feature = "desktop")]
 mod lounge;
-#[cfg(feature = "desktop")]
+#[cfg(any(feature = "desktop", feature = "android"))]
 mod lyrics;
 #[cfg(feature = "desktop")]
 mod playback;
@@ -51,7 +51,7 @@ pub use auth_client::AuthenticatedClient;
 pub use client::YouTubeClient;
 pub use features::{authenticated_features, catalog_features};
 pub use guest::GuestClient;
-#[cfg(feature = "desktop")]
+#[cfg(any(feature = "desktop", feature = "android"))]
 pub use lyrics::YouTubeLyrics;
 #[cfg(feature = "desktop")]
 pub use provider::YouTubeProvider;
