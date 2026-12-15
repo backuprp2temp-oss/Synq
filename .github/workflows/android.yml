@@ -150,6 +150,9 @@ jobs:
       - name: publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
+          # The release job never checks the repository out, so the GitHub CLI
+          # needs to be told which repository the release belongs to.
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
