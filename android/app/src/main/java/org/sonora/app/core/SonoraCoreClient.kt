@@ -45,6 +45,7 @@ import org.sonora.app.core.model.SearchHistory
 import org.sonora.app.core.model.SearchResults
 import org.sonora.app.core.model.SearchSuggestions
 import org.sonora.app.core.model.SessionSnapshot
+import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.Track
 import org.sonora.app.core.model.TrackDetail
@@ -912,14 +913,14 @@ class SonoraCoreClient(
     }
 
     /** Resolves the network source and request headers for one track. */
-    suspend fun streamSource(trackId: String): StreamSource {
+    suspend fun streamSource(trackId: String, quality: StreamQuality): StreamSource {
         initialize()
         val transition = sessionTransition.get()
         val owner = withCurrentSession { session ->
             session ?: throw SonoraCoreException("The provider session is not ready")
         }
         val source = call(
-            nativeCall = { SonoraCore.nativeStreamSource(trackId) },
+            nativeCall = { SonoraCore.nativeStreamSource(trackId, quality.id) },
             serializer = StreamSource.serializer(),
             fallback = null,
             expectedTransition = transition,

@@ -603,6 +603,18 @@ class PlaybackQueueWriterTest {
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
     }
 
+    @Test
+    fun `a queue entry says what the provider serves its song as`() {
+        val fixture = fixture()
+        val source = source("source-1").copy(codec = "opus", bitrate = 96_000)
+
+        fixture.writer.replace(fixture.owner, track("track-1"), source)
+
+        val entry = fixture.writer.snapshot().entries.single()
+        assertEquals("opus", entry.codec)
+        assertEquals(96_000, entry.bitrate)
+    }
+
     private fun fixture(): Fixture {
         val registry = FakeSourceRegistry()
         val timeline = FakeTimeline()

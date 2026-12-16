@@ -37,6 +37,7 @@ import org.sonora.app.MainActivity
 import org.sonora.app.R
 import org.sonora.app.SonoraApplication
 import org.sonora.app.core.model.RadioRequest
+import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.Track
 import org.sonora.app.core.model.asPlayedTrackRequest
@@ -67,6 +68,15 @@ class SonoraPlaybackService : MediaSessionService() {
     }
     private val coreClient
         get() = (application as SonoraApplication).coreClient
+
+    /**
+     * The stream level the listener chose.
+     *
+     * The best level is asked for when they have not chosen one, since a service plays its own
+     * best stream when nothing is asked of it.
+     */
+    private fun streamQuality(): StreamQuality =
+        (application as SonoraApplication).playbackSettings.streamQuality ?: StreamQuality.HI_RES
 
     override fun onCreate() {
         super.onCreate()
@@ -554,7 +564,8 @@ class SonoraPlaybackService : MediaSessionService() {
         try {
             return tracks.take(MAX_STATION_TRACKS).mapNotNull { track ->
                 val id = track.id ?: return@mapNotNull null
-                val source = runCatching { coreClient.streamSource(id) }.getOrNull()
+                val source = runCatching { coreClient.streamSource(id, streamQuality()) }
+                    .getOrNull()
                     ?: return@mapNotNull null
                 track to source
             }

@@ -61,6 +61,7 @@ import org.sonora.app.playback.PlaybackRepeatMode
 import org.sonora.app.playback.PlaybackUiState
 import org.sonora.app.playback.SleepTimerMode
 import org.sonora.app.playback.SleepTimerState
+import org.sonora.app.playback.StreamFormat
 import org.sonora.app.ui.components.Artwork
 
 /** The full-screen playback destination for the active track. */
@@ -149,6 +150,17 @@ fun NowPlayingScreen(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        val streamFormat = streamFormat(state)
+        if (streamFormat != null) {
+            Text(
+                text = streamFormat,
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
         PlaybackSlider(
@@ -430,6 +442,19 @@ private fun SleepTimerControl(
                 }
             },
         )
+    }
+}
+
+/** What the provider serves the current song as, or null when it says nothing. */
+@Composable
+private fun streamFormat(state: PlaybackUiState): String? {
+    val codec = StreamFormat.codecName(state.streamCodec)
+    if (codec.isEmpty()) return null
+    val bitrate = state.streamBitrate.takeIf { value -> value > 0 }
+    return if (bitrate == null) {
+        codec
+    } else {
+        stringResource(R.string.now_playing_stream_format, codec, bitrate / 1000)
     }
 }
 

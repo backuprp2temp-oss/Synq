@@ -105,6 +105,9 @@ The current `feature/desktop-parity` branch additionally provides:
   app uses;
 - a queue that comes back after the app is closed, with the songs it held and
   the place the listener left it, and with every source asked for again;
+- a stream level the listener chooses from the levels the provider serves, kept
+  below the app's private directory and reaching the next source the provider
+  resolves, with the served codec and bit rate shown while the song plays;
 - detail pages that carry what the desktop pages carry: a release page with its
   date, label, song count, copyright lines, and related releases; an artist page
   with its listener and follower counts and its whole discography; and a
@@ -405,7 +408,7 @@ Status values:
 | Queue persistence across restarts | Private queue snapshot with source re-resolution | done |
 | Similar tracks and radio continuation | Provider radio capability | done |
 | Start radio from song, album, artist, or playlist | Provider radio capability | done |
-| Stream quality, format, and bitrate | Provider quality capability and Media3 selection | planned |
+| Stream quality, format, and bitrate | Provider quality capability and Media3 selection | adapted |
 | Loudness normalization and gapless | Android audio pipeline or provider-supported playback path | planned |
 | Keep-played cache | App-private storage with a configurable limit | planned |
 | Downloads and offline mode | MediaStore/app-private downloads with DRM exclusions | planned |
@@ -721,6 +724,30 @@ wait for their own slices.
 The file is written beside the old one and moved into place, so a launch that
 reads it while it is being written still finds the queue of the last launch.
 
+### Phase 3.8 — stream quality
+
+**Status: landed.** The listener chooses the level a service streams at:
+
+- the levels come from the provider's own `qualities` capability, so the app
+  never names a provider's levels: YouTube Music offers high, normal, and low,
+  and another provider offers whatever it has;
+- the choice is kept below the app's private directory, in Android's private
+  preferences, so it leaves with the app and no other app can read it;
+- the choice is a level the listener asked for, not one the provider happens to
+  serve. A provider without that level plays the nearest one it has, the way
+  the desktop app's `Quality::within` rule does;
+- the choice reaches the provider when the next source is resolved, so the
+  stream that starts is the one at the chosen level. YouTube Music's normal
+  level asks for a stream under 160 kbps and its low level for one under
+  64 kbps, and the desktop app asks for exactly the same ceilings;
+- the now-playing screen says what the provider is actually serving, as the
+  codec and the bit rate, so the choice can be seen rather than guessed.
+
+The desktop app also chooses a stream format and a bit rate ceiling for its own
+transcoder. Media3 plays the provider's stream as it comes, so those two
+settings have no Android equivalent and the row is marked adapted rather than
+done.
+
 ### Phase 4 — self-hosted and local providers
 - add Subsonic, Jellyfin, Plex, and local providers behind the same session
   contract;
@@ -757,9 +784,10 @@ sign-out paths work on Android, not merely when its catalogue opens.
 
 ### Phase 8 — persistent playback and media features
 
-- persist queue snapshots and restore them by re-resolving sources;
+- persist queue snapshots and restore them by re-resolving sources; the queue
+  snapshot and the restore landed with Phase 3.7;
 - add similar tracks, radio continuation, quality selection, SponsorBlock, and
-  AI-mark filters;
+  AI-mark filters; the quality selection landed with Phase 3.8;
 - add downloads, offline mode, keep-played cache, and cache controls;
 - add the Android equalizer and system route integration where supported.
 

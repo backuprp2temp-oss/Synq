@@ -50,4 +50,18 @@ impl GuestClient {
     pub async fn stream_source(&self, track_id: &str) -> Result<StreamSource> {
         self.streams.source(track_id).await
     }
+
+    /// Resolves `track_id` to a playable HTTP audio source at no more than `quality`.
+    ///
+    /// The level is the one the listener chose, and the service plays the nearest level it
+    /// serves when it has none at that one.
+    pub async fn stream_source_within(
+        &self,
+        track_id: &str,
+        quality: music::Quality,
+    ) -> Result<StreamSource> {
+        self.streams
+            .source_within(track_id, crate::quality::ceiling(quality))
+            .await
+    }
 }

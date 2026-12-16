@@ -720,14 +720,21 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeStreamSource<'l
     env: EnvUnowned<'local>,
     _class: JClass<'local>,
     track_id: JString<'local>,
+    quality: JString<'local>,
 ) -> jstring {
     with_jni_env(env, |env| {
         let body = json_operation(|| {
             let track_id = read_java_string(env, &track_id)?;
-            core::block_on(core::stream_source(&track_id))
+            let quality = read_java_string(env, &quality)?;
+            core::block_on(core::stream_source(&track_id, quality_id(&quality)))
         });
         java_string(env, body)
     })
+}
+
+/// The stream level named by `id`, or the best one when the name is unknown.
+fn quality_id(id: &str) -> music::Quality {
+    music::Quality::from_id(id).unwrap_or_default()
 }
 
 /// Takes the proof-of-origin binding the YouTube client is waiting on.
@@ -949,6 +956,19 @@ mod tests {
 
     use super::*;
     use crate::dto::TrackDto;
+
+    #[test]
+    fn a_named_stream_level_is_read_as_itself() {
+        assert_eq!(music::Quality::High, quality_id("high"));
+        assert_eq!(music::Quality::Normal, quality_id("normal"));
+        assert_eq!(music::Quality::Low, quality_id("low"));
+    }
+
+    #[test]
+    fn an_unknown_stream_level_asks_for_the_best_one() {
+        assert_eq!(music::Quality::default(), quality_id(""));
+        assert_eq!(music::Quality::default(), quality_id("perfect"));
+    }
 
     #[test]
     fn successful_envelope_keeps_the_stable_shape() {

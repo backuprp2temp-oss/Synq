@@ -42,6 +42,29 @@
           }
         },
         {
+          "key": "qualities",
+          "value": {
+            "type": "qualities",
+            "offers": [
+              {
+                "quality": "high",
+                "encoding": {"type": "aac", "kbps": 256},
+                "up_to": true
+              },
+              {
+                "quality": "normal",
+                "encoding": {"type": "aac", "kbps": 128},
+                "up_to": false
+              },
+              {
+                "quality": "low",
+                "encoding": {"type": "aac", "kbps": 48},
+                "up_to": false
+              }
+            ]
+          }
+        },
+        {
           "key": "radio",
           "value": {"type": "unit"}
         },

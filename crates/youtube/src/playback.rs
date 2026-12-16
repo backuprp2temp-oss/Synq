@@ -15,7 +15,7 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use engine::{self, Fetch, Loudness};
 use music::vault::{Recording, Shelf};
-use music::{Ask, Encoding, Offer, PlaybackFactory, Quality, TrackId};
+use music::{Ask, Encoding, PlaybackFactory, TrackId};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde::{Deserialize, Serialize};
 use sound::decode::Decoded;
@@ -24,6 +24,7 @@ use sound::stream::{PREROLL, Plain, Source, Stream};
 use sound::trim::{self, Trim};
 use ytmusic::{AudioStream, Locator, YtMusic};
 
+use crate::quality::ceiling;
 use crate::segments::Segments;
 
 /// How long the stream metadata, and then the preroll, may each take before the attempt is
@@ -38,26 +39,6 @@ const REFERENCE_LUFS: f32 = -14.0;
 /// download. The download asks for a mebibyte at a time at full speed, so a quarter of one
 /// arrives about as soon as a new request would be answered.
 const NEARBY: u64 = 256 * 1024;
-/// The levels YouTube Music serves, best first. High is the best AAC stream there is, 256 kbps
-/// for a Premium account and 128 kbps otherwise, normal is the 128 kbps one and low the 48 kbps
-/// HE-AAC one.
-pub(crate) const QUALITIES: &[Offer] = &[
-    Offer {
-        quality: Quality::High,
-        encoding: Encoding::Aac { kbps: 256 },
-        up_to: true,
-    },
-    Offer {
-        quality: Quality::Normal,
-        encoding: Encoding::Aac { kbps: 128 },
-        up_to: false,
-    },
-    Offer {
-        quality: Quality::Low,
-        encoding: Encoding::Aac { kbps: 48 },
-        up_to: false,
-    },
-];
 
 /// A track arriving, with what the stream host said about its length and loudness and what its
 /// header says about where the music is.
@@ -367,16 +348,6 @@ fn request(locator: &Locator) -> (String, HeaderMap) {
 /// What tells two kept copies of one track apart: the bitrate ceiling it was fetched under.
 fn variant(ceiling: Option<u32>) -> String {
     ceiling.map_or_else(|| "best".to_owned(), |ceiling| ceiling.to_string())
-}
-
-/// The bitrate ceiling a level stands for, in bits per second. Each sits between two streams,
-/// since the bitrate YouTube reports runs a little above the nominal one.
-fn ceiling(quality: Quality) -> Option<u32> {
-    match quality.within(QUALITIES) {
-        Quality::HiRes | Quality::Lossless | Quality::High => None,
-        Quality::Normal => Some(160_000),
-        Quality::Low => Some(64_000),
-    }
 }
 
 /// The encoding of the stream the host serves, by its codec name and bit rate in kilobits a

@@ -33,6 +33,7 @@ mod lyrics;
 mod playback;
 #[cfg(feature = "desktop")]
 mod provider;
+mod quality;
 #[cfg(feature = "desktop")]
 mod segments;
 
@@ -55,6 +56,7 @@ pub use guest::GuestClient;
 pub use lyrics::YouTubeLyrics;
 #[cfg(feature = "desktop")]
 pub use provider::YouTubeProvider;
+pub use quality::QUALITIES;
 pub use stream::StreamSource;
 
 /// Every collection YouTube Music starts a radio from itself.

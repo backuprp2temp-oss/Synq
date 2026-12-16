@@ -13,6 +13,10 @@ data class PlaybackQueueEntry(
     val occurrenceId: String,
     val track: Track,
     val isCurrent: Boolean = false,
+    /** The codec the provider serves this song as, when it says. */
+    val codec: String = "",
+    /** The bit rate the provider serves this song at, in bits per second. */
+    val bitrate: Int = 0,
 )
 
 /** The provider session that owns one semantic playback queue. */
@@ -200,6 +204,10 @@ data class PlaybackUiState(
     val sleepTimer: SleepTimerState = SleepTimerState(),
     val hasPrevious: Boolean = false,
     val hasNext: Boolean = false,
+    /** The codec the provider serves the current song as, when it says. */
+    val streamCodec: String = "",
+    /** The bit rate the provider serves the current song at, in bits per second. */
+    val streamBitrate: Int = 0,
     val error: String? = null,
 )
 

@@ -2,9 +2,11 @@ package org.sonora.app.core
 
 import kotlinx.serialization.json.decodeFromJsonElement
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.sonora.app.core.model.CapabilityEncoding
 import org.sonora.app.core.model.CapabilityValue
 import org.sonora.app.core.model.HomeFeed
 import org.sonora.app.core.model.InitializeSnapshot
@@ -212,6 +214,7 @@ class NativeContractTest {
                 "collection_radio",
                 "comments",
                 "public_service",
+                "qualities",
                 "radio",
                 "skip_segments",
                 "song_arrival",
@@ -312,6 +315,43 @@ class NativeContractTest {
         val value = session.providerCapabilities.single().typedValue
         assertTrue(value is CapabilityValue.Unknown)
         assertEquals("future_value", (value as CapabilityValue.Unknown).type)
+    }
+
+    @Test
+    fun sessionPreservesTheStreamLevelsAProviderServes() {
+        val session = decodeSession(
+            capabilities = """
+                [
+                  {
+                    "key": "qualities",
+                    "value": {
+                      "type": "qualities",
+                      "offers": [
+                        {
+                          "quality": "high",
+                          "encoding": {"type": "aac", "kbps": 256},
+                          "up_to": true
+                        },
+                        {
+                          "quality": "normal",
+                          "encoding": {"type": "aac", "kbps": 128},
+                          "up_to": false
+                        }
+                      ]
+                    }
+                  }
+                ]
+            """.trimIndent(),
+        )
+
+        val value = session.providerCapabilities.single().typedValue
+        assertTrue(value is CapabilityValue.Qualities)
+        val offers = (value as CapabilityValue.Qualities).offers
+        assertEquals(listOf("high", "normal"), offers.map { offer -> offer.quality })
+        assertEquals(CapabilityEncoding.Aac(256), offers.first().encoding)
+        assertTrue(offers.first().upTo)
+        assertEquals(CapabilityEncoding.Aac(128), offers.last().encoding)
+        assertFalse(offers.last().upTo)
     }
 
     @Test

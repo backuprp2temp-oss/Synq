@@ -188,7 +188,7 @@ object SonoraCore {
 
     /** Resolves the playable stream URL and native HTTP headers for a track. */
     @JvmStatic
-    external fun nativeStreamSource(trackId: String): String
+    external fun nativeStreamSource(trackId: String, quality: String): String
 
     /** Takes the next proof-of-origin binding requested by native playback code. */
     @JvmStatic

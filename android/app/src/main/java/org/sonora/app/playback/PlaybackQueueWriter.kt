@@ -424,6 +424,8 @@ internal class PlaybackQueueStore(
                 occurrenceId = item.occurrenceId,
                 track = item.track,
                 isCurrent = item.occurrenceId == currentOccurrenceId,
+                codec = item.source.codec,
+                bitrate = item.source.bitrate,
             )
         },
     )

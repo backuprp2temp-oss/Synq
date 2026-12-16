@@ -439,6 +439,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 val settingsViewModel: SettingsViewModel = viewModel()
                 val accountState by settingsViewModel.state.collectAsStateWithLifecycle()
                 val pendingCookie by settingsViewModel.pendingCookie.collectAsStateWithLifecycle()
+                val streamQuality by settingsViewModel.streamQuality.collectAsStateWithLifecycle()
                 val signInLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.StartActivityForResult(),
                 ) { }
@@ -449,6 +450,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     pendingCookie = pendingCookie,
                     notificationsRequired = notificationPermission.required,
                     notificationsAllowed = notificationPermission.allowed,
+                    streamQuality = streamQuality,
                     onRequestNotifications = { notificationPermission.request() },
                     onSignInWithBrowser = {
                         signInLauncher.launch(Intent(context, YouTubeSignInActivity::class.java))
@@ -459,6 +461,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onDismissProfiles = settingsViewModel::dismissProfiles,
                     onLoadStoredAccounts = settingsViewModel::loadStoredAccounts,
                     onSignOut = settingsViewModel::signOut,
+                    onStreamQualityChange = settingsViewModel::setStreamQuality,
                 )
             }
             composable(SonoraRoutes.NOW_PLAYING) {

@@ -576,11 +576,16 @@ pub(crate) async fn clear_history() -> Result<()> {
 }
 
 /// Resolves a track to a playable source for the selected provider.
-pub(crate) async fn stream_source(track_id: &str) -> Result<StreamSourceDto> {
+///
+/// The source is the one the provider serves at `quality`, or the nearest level it has.
+pub(crate) async fn stream_source(
+    track_id: &str,
+    quality: music::Quality,
+) -> Result<StreamSourceDto> {
     let _session = crate::runtime::provider_read_guard().await?;
     let (scope, resolver) = crate::runtime::source()?;
     resolver
-        .resolve(track_id, scope)
+        .resolve(track_id, scope, quality)
         .await
         .context("cannot resolve the selected provider's stream source")
 }

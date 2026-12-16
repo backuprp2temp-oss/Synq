@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::{Context as _, Result};
 use async_trait::async_trait;
-use music::features::{AiMarks, Downloads, Keeps, Qualities};
+use music::features::{AiMarks, Downloads, Keeps};
 use music::{
     AccountChoices, AccountKind, Features, InputSource, MusicProvider, PlaybackFactory, PromptSink,
     ProviderSession, Shape, SignIn, SignInFailure, SignInProblem, SignInPrompt, UserProfile,
@@ -286,7 +286,6 @@ fn features(client: &Arc<YouTubeClient>) -> Features {
         .with::<dyn AiMarks>(Arc::new(ai::Marks::default()))
         .fact(Keeps)
         .fact(Downloads)
-        .fact(Qualities(playback::QUALITIES))
 }
 
 /// Rotates the session cookies every `ROTATION` of wall-clock time, counted from `since`, for as

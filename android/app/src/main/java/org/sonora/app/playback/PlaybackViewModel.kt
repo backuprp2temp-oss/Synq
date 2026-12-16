@@ -41,6 +41,7 @@ import org.sonora.app.R
 import org.sonora.app.SonoraApplication
 import org.sonora.app.core.SonoraCoreClient
 import org.sonora.app.core.model.SessionSnapshot
+import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.Track
 
@@ -522,6 +523,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                             playing = false,
                             hasPrevious = false,
                             hasNext = false,
+                            streamCodec = "",
+                            streamBitrate = 0,
                         )
                     }
                     if (session != null) {
@@ -556,7 +559,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         val items = saved.entries.mapNotNull { entry ->
             val id = entry.track.id ?: return@mapNotNull null
             val source = runCatching {
-                val resolved = coreClient.streamSource(id)
+                val resolved = coreClient.streamSource(id, streamQuality())
                 requireCurrentScope(resolved)
                 resolved
             }.getOrNull() ?: return@mapNotNull null
@@ -595,11 +598,20 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
         PoTokenHelper.start(getApplication())
         return try {
-            coreClient.streamSource(id)
+            coreClient.streamSource(id, streamQuality())
         } finally {
             PoTokenHelper.stop()
         }
     }
+
+    /**
+     * The stream level the listener chose.
+     *
+     * The best level is asked for when they have not chosen one, since a service plays its own
+     * best stream when nothing is asked of it.
+     */
+    private fun streamQuality(): StreamQuality =
+        app.playbackSettings.streamQuality ?: StreamQuality.HI_RES
 
     /** Resolves the playable source of every song in one stretch of a radio station. */
     private suspend fun resolveStationEntries(
@@ -610,7 +622,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             return tracks.take(MAX_STATION_TRACKS).mapNotNull { track ->
                 val id = track.id ?: return@mapNotNull null
                 val source = runCatching {
-                    val resolved = coreClient.streamSource(id)
+                    val resolved = coreClient.streamSource(id, streamQuality())
                     requireCurrentScope(resolved)
                     resolved
                 }.getOrNull() ?: return@mapNotNull null
@@ -692,6 +704,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                     mediaController.playbackState != Player.STATE_ENDED,
                 currentTrack = current?.track,
                 queue = snapshot.entries,
+                streamCodec = current?.codec.orEmpty(),
+                streamBitrate = current?.bitrate ?: 0,
                 positionMillis = mediaController.currentPosition.coerceAtLeast(0L),
                 durationMillis = duration,
                 shuffleEnabled = mediaController.shuffleModeEnabled,

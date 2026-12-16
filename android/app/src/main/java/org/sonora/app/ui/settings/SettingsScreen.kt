@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -16,6 +17,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,10 +31,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import org.sonora.app.R
 import org.sonora.app.core.CoreState
 import org.sonora.app.core.CoreStatus
+import org.sonora.app.core.model.CapabilityEncoding
+import org.sonora.app.core.model.CapabilityValue
+import org.sonora.app.core.model.QualityOffer
 import org.sonora.app.core.model.SessionSnapshot
+import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.YouTubeAccount
 
 /** Account, native status, notification permission, and the current Android boundaries. */
@@ -44,6 +51,7 @@ fun SettingsScreen(
     pendingCookie: String,
     notificationsRequired: Boolean,
     notificationsAllowed: Boolean,
+    streamQuality: StreamQuality?,
     onRequestNotifications: () -> Unit,
     onSignInWithBrowser: () -> Unit,
     onPendingCookieChange: (String) -> Unit,
@@ -52,6 +60,7 @@ fun SettingsScreen(
     onDismissProfiles: () -> Unit,
     onLoadStoredAccounts: () -> Unit,
     onSignOut: () -> Unit,
+    onStreamQualityChange: (StreamQuality) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showManualImport by remember { mutableStateOf(false) }
@@ -114,6 +123,13 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+        item {
+            PlaybackCard(
+                session = session,
+                quality = streamQuality,
+                onQualityChange = onStreamQualityChange,
+            )
         }
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -287,6 +303,121 @@ private fun AccountCard(
             }
         }
     }
+}
+
+/**
+ * The stream level the listener asks for.
+ *
+ * The levels come from the provider's own capability, so a provider that streams every song at
+ * one level shows that one level rather than a picker with nothing to choose between.
+ */
+@Composable
+private fun PlaybackCard(
+    session: SessionSnapshot?,
+    quality: StreamQuality?,
+    onQualityChange: (StreamQuality) -> Unit,
+) {
+    val offers = sessionQualities(session)
+    if (offers.isEmpty()) return
+
+    val levels = offers.mapNotNull { offer -> StreamQuality.fromId(offer.quality) }
+    if (levels.isEmpty()) return
+    val current = StreamQuality.within(quality ?: StreamQuality.HI_RES, levels)
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_playback),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = stringResource(R.string.settings_stream_quality),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            offers.forEach { offer ->
+                val level = StreamQuality.fromId(offer.quality) ?: return@forEach
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = level == current,
+                            onClick = { onQualityChange(level) },
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = level == current,
+                        onClick = null,
+                    )
+                    Column(modifier = Modifier.padding(start = 8.dp)) {
+                        Text(
+                            text = qualityLabel(level),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = encodingLabel(offer),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The stream levels the active provider serves, best first. */
+private fun sessionQualities(session: SessionSnapshot?): List<QualityOffer> {
+    val capability = session?.providerCapabilities?.firstOrNull { it.key == "qualities" }
+        ?: return emptyList()
+    val value = capability.typedValue as? CapabilityValue.Qualities ?: return emptyList()
+    return value.offers
+}
+
+/** The name of a stream level. */
+@Composable
+private fun qualityLabel(quality: StreamQuality): String = when (quality) {
+    StreamQuality.HI_RES -> stringResource(R.string.settings_stream_quality_hi_res)
+    StreamQuality.LOSSLESS -> stringResource(R.string.settings_stream_quality_lossless)
+    StreamQuality.HIGH -> stringResource(R.string.settings_stream_quality_high)
+    StreamQuality.NORMAL -> stringResource(R.string.settings_stream_quality_normal)
+    StreamQuality.LOW -> stringResource(R.string.settings_stream_quality_low)
+}
+
+/** What a level streams as, such as "AAC, up to 256 kbps". */
+@Composable
+private fun encodingLabel(offer: QualityOffer): String = when (val encoding = offer.encoding) {
+    is CapabilityEncoding.Flac -> {
+        val rate = if (encoding.rate % 1000 == 0) {
+            (encoding.rate / 1000).toString()
+        } else {
+            String.format(Locale.US, "%.1f", encoding.rate / 1000.0)
+        }
+        if (offer.upTo) {
+            stringResource(R.string.settings_stream_quality_flac_up_to, encoding.depth, rate)
+        } else {
+            stringResource(R.string.settings_stream_quality_flac, encoding.depth, rate)
+        }
+    }
+    is CapabilityEncoding.Aac -> lossyLabel("AAC", encoding.kbps, offer.upTo)
+    is CapabilityEncoding.Vorbis -> lossyLabel("Ogg Vorbis", encoding.kbps, offer.upTo)
+    is CapabilityEncoding.Mp3 -> lossyLabel("MP3", encoding.kbps, offer.upTo)
+    is CapabilityEncoding.Opus -> lossyLabel("Opus", encoding.kbps, offer.upTo)
+    is CapabilityEncoding.Alac -> stringResource(R.string.settings_stream_quality_alac)
+    is CapabilityEncoding.Pcm -> stringResource(R.string.settings_stream_quality_pcm)
+    CapabilityEncoding.Other -> stringResource(R.string.settings_stream_quality_other)
+}
+
+/** What a lossy level streams as, said with or without the ceiling it may reach. */
+@Composable
+private fun lossyLabel(codec: String, kbps: Int, upTo: Boolean): String = if (upTo) {
+    stringResource(R.string.settings_stream_quality_lossy_up_to, codec, kbps)
+} else {
+    stringResource(R.string.settings_stream_quality_lossy, codec, kbps)
 }
 
 @Composable

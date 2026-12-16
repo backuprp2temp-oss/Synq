@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.sonora.app.SonoraApplication
 import org.sonora.app.core.SonoraCoreException
+import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.YouTubeAccount
 
 /** Where the profiles currently shown in Settings came from. */
@@ -72,14 +73,30 @@ data class AccountUiState(
 /** Coordinates the native YouTube session with Android's encrypted credential store. */
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val coreClient = (application as SonoraApplication).coreClient
+    private val playbackSettings = (application as SonoraApplication).playbackSettings
     private val mutableState = MutableStateFlow(AccountUiState())
     private val mutablePendingCookie = MutableStateFlow("")
+    private val mutableStreamQuality = MutableStateFlow(playbackSettings.streamQuality)
 
     /** The current account operation state. */
     val state: StateFlow<AccountUiState> = mutableState.asStateFlow()
 
     /** The pending manual cookie header. It stays in memory and is never saved in Android state. */
     val pendingCookie: StateFlow<String> = mutablePendingCookie.asStateFlow()
+
+    /**
+     * The stream level the listener chose, or null when they have not chosen one.
+     *
+     * The choice is kept below the app's private directory, so it leaves with the app and no
+     * other app can read it.
+     */
+    val streamQuality: StateFlow<StreamQuality?> = mutableStreamQuality.asStateFlow()
+
+    /** Chooses the stream level the next source is resolved at. */
+    fun setStreamQuality(quality: StreamQuality) {
+        playbackSettings.streamQuality = quality
+        mutableStreamQuality.value = quality
+    }
 
     /** Keeps the manually imported browser header while the Settings screen is open. */
     fun updatePendingCookie(cookieHeader: String) {

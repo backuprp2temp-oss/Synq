@@ -68,7 +68,14 @@ struct PreparedYouTubeSession {
 #[async_trait]
 pub(crate) trait SourceResolver: Send + Sync {
     /// Resolves `track_id` to its current playable source in the given provider scope.
-    async fn resolve(&self, track_id: &str, scope: ProviderScopeDto) -> Result<StreamSourceDto>;
+    ///
+    /// The source is the one the provider serves at `quality`, or the nearest level it has.
+    async fn resolve(
+        &self,
+        track_id: &str,
+        scope: ProviderScopeDto,
+        quality: music::Quality,
+    ) -> Result<StreamSourceDto>;
 }
 
 /// Starts the default guest provider below the Android app's private directories.
@@ -456,10 +463,17 @@ struct YouTubeSource {
 
 #[async_trait]
 impl SourceResolver for YouTubeSource {
-    async fn resolve(&self, track_id: &str, scope: ProviderScopeDto) -> Result<StreamSourceDto> {
+    async fn resolve(
+        &self,
+        track_id: &str,
+        scope: ProviderScopeDto,
+        quality: music::Quality,
+    ) -> Result<StreamSourceDto> {
         let source = match &self.client {
-            YouTubeStreams::Guest(guest) => guest.stream_source(track_id).await,
-            YouTubeStreams::Signed(signed_in) => signed_in.stream_source(track_id).await,
+            YouTubeStreams::Guest(guest) => guest.stream_source_within(track_id, quality).await,
+            YouTubeStreams::Signed(signed_in) => {
+                signed_in.stream_source_within(track_id, quality).await
+            }
         }
         .context("cannot resolve the YouTube stream source")?;
         Ok(StreamSourceDto::Http {

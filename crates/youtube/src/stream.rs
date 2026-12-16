@@ -34,24 +34,36 @@ impl StreamClient {
     /// The headers include everything the stream host needs, notably its user agent. A URL
     /// returned here may expire and must be resolved again when playback asks for a fresh one.
     pub async fn source(&self, track_id: &str) -> Result<StreamSource> {
+        self.source_within(track_id, None).await
+    }
+
+    /// Resolves `track_id` to a playable HTTP audio source at no more than `ceiling` bits per
+    /// second. A track whose every stream is above the ceiling plays its lowest one.
+    ///
+    /// A ceiling of `None` takes the best stream there is.
+    pub async fn source_within(
+        &self,
+        track_id: &str,
+        ceiling: Option<u32>,
+    ) -> Result<StreamSource> {
         let _resolution = self.streams.lock().await;
         self.minter.clear();
-        let first = self.open_source(track_id).await;
+        let first = self.open_source(track_id, ceiling).await;
         let Some(binding) = self.minter.binding() else {
             return first;
         };
 
         if self.wait_for_token(&binding).await.is_some() {
-            return self.open_source(track_id).await;
+            return self.open_source(track_id, ceiling).await;
         }
         first
     }
 
     /// Opens one stream and converts its request into the Android media player's shape.
-    async fn open_source(&self, track_id: &str) -> Result<StreamSource> {
+    async fn open_source(&self, track_id: &str, ceiling: Option<u32>) -> Result<StreamSource> {
         let (format, audio) = self
             .ytmusic
-            .open_audio_within(track_id, None)
+            .open_audio_within(track_id, ceiling)
             .await
             .context("cannot resolve the YouTube audio stream")?;
         let (url, headers) = audio.locator().request();

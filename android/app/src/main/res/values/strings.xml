@@ -100,6 +100,21 @@
     <string name="settings_native_loading">Loading…</string>
     <string name="settings_native_failed">Unavailable: %1$s</string>
 
+    <string name="settings_playback">Playback</string>
+    <string name="settings_stream_quality">Stream quality</string>
+    <string name="settings_stream_quality_hi_res">Hi-res</string>
+    <string name="settings_stream_quality_lossless">Lossless</string>
+    <string name="settings_stream_quality_high">High</string>
+    <string name="settings_stream_quality_normal">Normal</string>
+    <string name="settings_stream_quality_low">Low</string>
+    <string name="settings_stream_quality_lossy">%1$s, %2$d kbps</string>
+    <string name="settings_stream_quality_lossy_up_to">%1$s, up to %2$d kbps</string>
+    <string name="settings_stream_quality_flac">FLAC, %1$d-bit %2$s kHz</string>
+    <string name="settings_stream_quality_flac_up_to">FLAC, up to %1$d-bit %2$s kHz</string>
+    <string name="settings_stream_quality_alac">Apple Lossless</string>
+    <string name="settings_stream_quality_pcm">Uncompressed</string>
+    <string name="settings_stream_quality_other">Other</string>
+
     <string name="detail_album">Album</string>
     <string name="detail_artist">Artist</string>
     <string name="detail_playlist">Playlist</string>
@@ -175,6 +190,7 @@
     <string name="now_playing_queue">Open queue</string>
     <string name="now_playing_nothing">Nothing is playing</string>
     <string name="now_playing_album">Album: %1$s</string>
+    <string name="now_playing_stream_format">%1$s · %2$d kbps</string>
     <string name="now_playing_shuffle_on">Disable shuffle</string>
     <string name="now_playing_shuffle_off">Enable shuffle</string>
     <string name="now_playing_repeat_off">Repeat off</string>
