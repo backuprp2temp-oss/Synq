@@ -25,6 +25,19 @@ data class ProviderDescriptor(
     /** Whether the provider signs in with a server, a username and a password. */
     val usesCredentials: Boolean
         get() = signInMethods.contains("credentials")
+
+    /** Whether the provider signs in through a page the listener opens in a browser. */
+    val usesBrowserSignIn: Boolean
+        get() = signInMethods.contains("default")
+
+    /**
+     * Whether the device keeps an account of this provider.
+     *
+     * A provider the listener signs in to keeps its credential on the device, whichever way it
+     * is opened: with an address and a password, or with a token a browser handed out.
+     */
+    val keepsDeviceAccount: Boolean
+        get() = usesCredentials || usesBrowserSignIn
 }
 
 /** One account slot of a provider. */

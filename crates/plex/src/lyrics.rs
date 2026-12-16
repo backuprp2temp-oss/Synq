@@ -45,7 +45,8 @@ impl PlexLyrics {
         {
             return Ok(Some(client.clone()));
         }
-        let client = PlexClient::new(stored, auth::client_id()?, slug)?;
+        let client = PlexClient::new(stored, auth::client_id()?, device_name())?;
+        client.remember_account(slug);
         *held = Some((slug, identity, client.clone()));
         Ok(Some(client))
     }
@@ -100,6 +101,11 @@ fn identity(stored: &Credentials) -> Identity {
         stored.user.id.clone(),
         stored.server.token.clone(),
     )
+}
+
+/// The name this installation goes by on the server's device list.
+fn device_name() -> String {
+    gethostname::gethostname().to_string_lossy().into_owned()
 }
 
 /// The lyrics a text holds: timed when it reads as LRC, plain otherwise.

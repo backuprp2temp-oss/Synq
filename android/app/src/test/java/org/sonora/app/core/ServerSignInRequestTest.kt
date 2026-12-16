@@ -11,9 +11,8 @@ import org.sonora.app.core.model.ServerSignInRequest
 /** Pins the request the native runtime reads a self-hosted account from. */
 class ServerSignInRequestTest {
     @Test
-    fun theRequestNamesTheProviderAndTheCredential() {
+    fun theRequestCarriesTheCredential() {
         val request = ServerSignInRequest(
-            provider = "jellyfin",
             server = "https://media.example.test",
             username = "listener",
             password = "secret",
@@ -27,7 +26,6 @@ class ServerSignInRequestTest {
         )
         val body = CoreJson.json.parseToJsonElement(json) as JsonObject
 
-        assertEquals("jellyfin", body["provider"].toString().trim('"'))
         assertEquals("https://media.example.test", body["server"].toString().trim('"'))
         assertEquals("listener", body["username"].toString().trim('"'))
         assertEquals("secret", body["password"].toString().trim('"'))
@@ -41,7 +39,6 @@ class ServerSignInRequestTest {
     @Test
     fun aRequestWithoutADeviceStillCarriesTheKeys() {
         val request = ServerSignInRequest(
-            provider = "subsonic",
             server = "https://music.example.test",
             username = "listener",
             password = "secret",

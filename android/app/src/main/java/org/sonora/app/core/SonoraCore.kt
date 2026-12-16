@@ -53,10 +53,27 @@ object SonoraCore {
     /**
      * Validates one self-hosted account without changing the active provider session.
      *
-     * The request names the provider and carries the credential the app keeps encrypted.
+     * The provider names the family and the payload carries the credential the app keeps
+     * encrypted, which is the provider's own.
      */
     @JvmStatic
-    external fun nativePrepareServerSession(request: String): String
+    external fun nativePrepareServerSession(provider: String, payload: String): String
+
+    /** Starts a Plex sign-in and answers with the pin and the address it is approved at. */
+    @JvmStatic
+    external fun nativeStartPlexSignIn(device: String): String
+
+    /** Answers where the Plex sign-in stands. */
+    @JvmStatic
+    external fun nativePlexSignInStatus(): String
+
+    /** Chooses the server the Plex account is read from. */
+    @JvmStatic
+    external fun nativeChoosePlexServer(id: String): String
+
+    /** Chooses the music library the Plex account shows. */
+    @JvmStatic
+    external fun nativeChoosePlexSection(key: String): String
 
     /** Makes the prepared self-hosted account active after Android persists its credential. */
     @JvmStatic

@@ -25,12 +25,16 @@ pub(crate) struct SubsonicOpener;
 #[async_trait]
 impl ServerOpener for SubsonicOpener {
     async fn open(&self, credential: &ServerCredential) -> Result<OpenedSession> {
-        let session = open(
-            &credential.server,
-            &credential.username,
-            &credential.password,
-        )
-        .await?;
+        let ServerCredential::Password {
+            server,
+            username,
+            password,
+            ..
+        } = credential
+        else {
+            anyhow::bail!("a subsonic account signs in with an address, a name and a password")
+        };
+        let session = open(server, username, password).await?;
         Ok(opened(session))
     }
 }

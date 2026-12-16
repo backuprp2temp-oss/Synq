@@ -40,6 +40,8 @@ import org.sonora.app.core.model.MusicGenre
 import org.sonora.app.core.model.PlaylistDetail
 import org.sonora.app.core.model.PlaylistOrderRequest
 import org.sonora.app.core.model.PlayedTrackRequest
+import org.sonora.app.core.model.PlexLink
+import org.sonora.app.core.model.PlexSignIn
 import org.sonora.app.core.model.Providers
 import org.sonora.app.core.model.RadioRequest
 import org.sonora.app.core.model.RadioStation
@@ -60,6 +62,9 @@ import org.sonora.app.core.model.YouTubeAccount
 import org.sonora.app.core.model.YouTubeAccounts
 import org.sonora.app.core.model.YouTubeSignIn
 import org.sonora.app.core.model.asSearchHitRequest
+
+/** The provider id of the Plex provider, which signs in through plex.tv. */
+private const val PLEX = "plex"
 
 /** The lifecycle of the native Rust core. */
 sealed interface CoreState {
@@ -485,13 +490,19 @@ class SonoraCoreClient(
             // that is opened and the credential that is kept name the same device.
             val deviceId = deviceId(provider)
             val device = deviceName()
+            val account = ServerStoredAccount(
+                provider = provider,
+                server = server,
+                username = username,
+                password = password,
+                deviceId = deviceId,
+                device = device,
+            )
             // The network validation stays cancellable: a dismissed sign-in must not persist a
             // credential the listener never finished choosing.
             val prepared = nativeValue(
                 nativeCall = {
-                    SonoraCore.nativePrepareServerSession(
-                        signInRequest(provider, server, username, password, deviceId, device),
-                    )
+                    SonoraCore.nativePrepareServerSession(provider, serverPayload(account))
                 },
                 serializer = SessionSnapshot.serializer(),
             )
@@ -501,16 +512,7 @@ class SonoraCoreClient(
             withContext(NonCancellable) {
                 try {
                     withContext(ioDispatcher) {
-                        store.write(
-                            ServerStoredAccount(
-                                provider = provider,
-                                server = server,
-                                username = username,
-                                password = password,
-                                deviceId = deviceId,
-                                device = device,
-                            ),
-                        )
+                        store.write(account)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -530,6 +532,94 @@ class SonoraCoreClient(
                     is SessionCommitOutcome.Committed -> outcome.session
                     is SessionCommitOutcome.Failed -> {
                         discardPreparedServerSession(provider)
+                        throw outcome.error
+                    }
+                }
+                markSessionTransition()
+                publishSession(session)
+            }
+        }
+    }
+
+    /**
+     * Starts a Plex sign-in and answers with the pin and the address it is approved at.
+     *
+     * The listener approves the pin in a browser, so the app opens the address and asks the
+     * native runtime again until the account is claimed.
+     */
+    suspend fun startPlexSignIn(device: String): PlexLink = call(
+        nativeCall = { SonoraCore.nativeStartPlexSignIn(device) },
+        serializer = PlexLink.serializer(),
+        fallback = null,
+    )
+
+    /** Answers where the Plex sign-in stands. */
+    suspend fun plexSignInStatus(): PlexSignIn = call(
+        nativeCall = { SonoraCore.nativePlexSignInStatus() },
+        serializer = PlexSignIn.serializer(),
+        fallback = null,
+    )
+
+    /** Chooses the server the Plex account is read from. */
+    suspend fun choosePlexServer(id: String): PlexSignIn = call(
+        nativeCall = { SonoraCore.nativeChoosePlexServer(id) },
+        serializer = PlexSignIn.serializer(),
+        fallback = null,
+    )
+
+    /** Chooses the music library the Plex account shows. */
+    suspend fun choosePlexSection(key: String): PlexSignIn = call(
+        nativeCall = { SonoraCore.nativeChoosePlexSection(key) },
+        serializer = PlexSignIn.serializer(),
+        fallback = null,
+    )
+
+    /**
+     * Keeps the Plex credential encrypted and makes the account the active session.
+     *
+     * The native runtime has already opened the account, so the credential only has to be kept
+     * before the session is made active.
+     */
+    suspend fun signInPlex(ready: PlexSignIn.Ready): SessionSnapshot {
+        initialize()
+        return sessionMutex.withLock {
+            val store = serverStore(PLEX)
+            val account = ServerStoredAccount(
+                provider = PLEX,
+                server = ready.server,
+                username = ready.account,
+                password = "",
+                deviceId = "",
+                device = "",
+                credential = ready.credential,
+            )
+            withContext(NonCancellable) {
+                try {
+                    withContext(ioDispatcher) {
+                        store.write(account)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    discardPreparedServerSession(PLEX)
+                    throw SonoraCoreException(
+                        message = "The signed-in Plex account could not be stored",
+                        cause = error,
+                        code = "storage",
+                    )
+                }
+                val outcome = nativeSessionCommitOutcome(
+                    nativeCall = { SonoraCore.nativeCommitServerSession(PLEX) },
+                    expected = SessionExpectation(
+                        provider = PLEX,
+                        account = PLEX,
+                        authenticated = true,
+                    ),
+                )
+                val session = when (outcome) {
+                    is SessionCommitOutcome.Committed -> outcome.session
+                    is SessionCommitOutcome.Failed -> {
+                        discardPreparedServerSession(PLEX)
                         throw outcome.error
                     }
                 }
@@ -561,16 +651,7 @@ class SonoraCoreClient(
                 )
             val prepared = nativeValue(
                 nativeCall = {
-                    SonoraCore.nativePrepareServerSession(
-                        signInRequest(
-                            provider,
-                            stored.server,
-                            stored.username,
-                            stored.password,
-                            stored.deviceId,
-                            stored.device,
-                        ),
-                    )
+                    SonoraCore.nativePrepareServerSession(provider, serverPayload(stored))
                 },
                 serializer = SessionSnapshot.serializer(),
             )
@@ -679,25 +760,28 @@ class SonoraCoreClient(
         serverCredentialStores.getOrPut(provider) { ServerCredentialStore(appContext, provider) }
     }
 
-    /** The sign-in request one self-hosted account is opened with. */
-    private fun signInRequest(
-        provider: String,
-        server: String,
-        username: String,
-        password: String,
-        deviceId: String = "",
-        device: String = "",
-    ): String = CoreJson.requestJson.encodeToString(
-        ServerSignInRequest.serializer(),
-        ServerSignInRequest(
-            provider = provider,
-            server = server,
-            username = username,
-            password = password,
-            deviceId = deviceId,
-            device = device,
-        ),
-    )
+    /**
+     * The credential one stored account is opened with, in the provider's own shape.
+     *
+     * A server that has a password is opened with its address, its name and its password, while
+     * a provider that handed out a token in a browser is opened with that token, which only the
+     * provider itself can read.
+     */
+    private fun serverPayload(account: ServerStoredAccount): String =
+        if (account.credential.isNotEmpty()) {
+            account.credential
+        } else {
+            CoreJson.requestJson.encodeToString(
+                ServerSignInRequest.serializer(),
+                ServerSignInRequest(
+                    server = account.server,
+                    username = account.username,
+                    password = account.password,
+                    deviceId = account.deviceId,
+                    device = account.device,
+                ),
+            )
+        }
 
     /**
      * The id this installation signs in to a server under.
@@ -719,7 +803,7 @@ class SonoraCoreClient(
     }
 
     /** The name this installation goes by on a server's device list. */
-    private fun deviceName(): String {
+    fun deviceName(): String {
         val manufacturer = Build.MANUFACTURER.orEmpty().trim()
         val model = Build.MODEL.orEmpty().trim()
         val name = listOf(manufacturer, model)
@@ -732,6 +816,7 @@ class SonoraCoreClient(
     private fun providerName(provider: String): String = when (provider) {
         "subsonic" -> "Subsonic"
         "jellyfin" -> "Jellyfin"
+        "plex" -> "Plex"
         else -> provider
     }
 
@@ -1790,7 +1875,7 @@ class SonoraCoreClient(
             return fallback
         }
         var restored = fallback
-        for (provider in providers.providers.filter { it.usesCredentials }) {
+        for (provider in providers.providers.filter { it.keepsDeviceAccount }) {
             if (restored.session != null) break
             restored = restoreStoredServer(provider.id, restored)
         }
@@ -1833,16 +1918,7 @@ class SonoraCoreClient(
                 val prepared = try {
                     nativeValue(
                         nativeCall = {
-                            SonoraCore.nativePrepareServerSession(
-                                signInRequest(
-                                    provider,
-                                    stored.server,
-                                    stored.username,
-                                    stored.password,
-                                    stored.deviceId,
-                                    stored.device,
-                                ),
-                            )
+                            SonoraCore.nativePrepareServerSession(provider, serverPayload(stored))
                         },
                         serializer = SessionSnapshot.serializer(),
                     )

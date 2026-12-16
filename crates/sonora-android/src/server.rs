@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use async_trait::async_trait;
 use music::SignIn;
 use provider_session::{
@@ -16,18 +16,30 @@ use provider_session::{
 };
 
 /// The credential one server account is opened with.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct ServerCredential {
-    /// The server's address, with the scheme the listener typed or the default one.
-    pub server: String,
-    /// The account's name on that server.
-    pub username: String,
-    /// The account's password.
-    pub password: String,
-    /// The id this installation signs in under, for a server that keeps one device per id.
-    pub device_id: String,
-    /// The name this installation goes by on the server's device list.
-    pub device: String,
+///
+/// A server either signs in with an address, a name and a password, or hands out a token after
+/// the listener approves a sign-in in a browser. The credential is the provider's own, so a
+/// provider that comes later needs no change to the bridge.
+#[derive(Clone, Debug)]
+pub(crate) enum ServerCredential {
+    /// An account that signs in with an address, a name and a password.
+    Password {
+        /// The server's address, with the scheme the listener typed or the default one.
+        server: String,
+        /// The account's name on that server.
+        username: String,
+        /// The account's password.
+        password: String,
+        /// The id this installation signs in under, for a server that keeps one device per id.
+        device_id: String,
+        /// The name this installation goes by on the server's device list.
+        device: String,
+    },
+    /// An account that a browser sign-in handed a token for, as the provider's own json.
+    Token {
+        /// The credential the provider wrote, read back the way that provider wrote it.
+        json: String,
+    },
 }
 
 impl ServerCredential {
@@ -41,13 +53,36 @@ impl ServerCredential {
         else {
             anyhow::bail!("a server account signs in with an address, a name and a password")
         };
-        Ok(Self {
+        Ok(Self::Password {
             server,
             username,
             password,
             device_id: String::new(),
             device: String::new(),
         })
+    }
+
+    /// Reads the credential of one provider from the json the app kept.
+    ///
+    /// The json is the provider's own, so the runtime reads it the way that provider writes it
+    /// and the app never has to know what is inside it.
+    pub(crate) fn read(provider: &str, payload: &str) -> Result<Self> {
+        match provider {
+            crate::plex::PROVIDER => Ok(Self::Token {
+                json: payload.to_owned(),
+            }),
+            _ => {
+                let request: crate::dto::PasswordCredential =
+                    serde_json::from_str(payload).context("cannot read the server credential")?;
+                Ok(Self::Password {
+                    server: request.server,
+                    username: request.username,
+                    password: request.password,
+                    device_id: request.device_id,
+                    device: request.device,
+                })
+            }
+        }
     }
 }
 
@@ -124,7 +159,12 @@ impl AccountBackend for ServerAccount {
         _prompt: music::PromptSink,
         _input: music::InputSource,
     ) -> Result<OpenedSession> {
-        let credential = ServerCredential::from_sign_in(method)?;
+        let credential = ServerCredential::from_sign_in(method).with_context(|| {
+            format!(
+                "the {} account does not sign in this way",
+                self.provider.as_str()
+            )
+        })?;
         self.open(&credential).await
     }
 
@@ -134,12 +174,16 @@ impl AccountBackend for ServerAccount {
 /// The registered family of one self-hosted server provider.
 pub(crate) struct ServerProviderBackend {
     account: Arc<ServerAccount>,
+    method: SignInMethod,
 }
 
 impl ServerProviderBackend {
     /// Builds the provider family around its one account slot.
-    pub(crate) fn new(account: Arc<ServerAccount>) -> Self {
-        Self { account }
+    ///
+    /// The method is how the listener opens an account: an address and a password for a server
+    /// that has them, and a browser for one that hands out a token.
+    pub(crate) fn new(account: Arc<ServerAccount>, method: SignInMethod) -> Self {
+        Self { account, method }
     }
 }
 
@@ -148,7 +192,7 @@ impl ProviderBackend for ServerProviderBackend {
         ProviderDescriptor {
             id: self.account.provider.clone(),
             name: self.account.name.clone(),
-            sign_in_methods: vec![SignInMethod::Credentials],
+            sign_in_methods: vec![self.method],
             keeps_several_accounts: true,
             protected: false,
             public_artwork: false,
@@ -188,12 +232,29 @@ mod tests {
             "Subsonic".to_owned(),
             Arc::new(Refuses),
         );
-        let backend = ServerProviderBackend::new(Arc::new(account));
+        let backend = ServerProviderBackend::new(Arc::new(account), SignInMethod::Credentials);
         let descriptor = backend.descriptor();
 
         assert_eq!(descriptor.id.as_str(), "subsonic");
         assert_eq!(descriptor.sign_in_methods, vec![SignInMethod::Credentials]);
         assert_eq!(backend.accounts().len(), 1);
+    }
+
+    /// A provider that signs in through a browser says so, so the app knows to open one.
+    #[test]
+    fn a_browser_provider_says_how_it_signs_in() {
+        let account = ServerAccount::new(
+            key("plex").unwrap(),
+            ProviderId::new("plex").unwrap(),
+            "Plex".to_owned(),
+            Arc::new(Refuses),
+        );
+        let backend = ServerProviderBackend::new(Arc::new(account), SignInMethod::Default);
+
+        assert_eq!(
+            backend.descriptor().sign_in_methods,
+            vec![SignInMethod::Default]
+        );
     }
 
     /// An opener that refuses every credential, for the shape of the family alone.

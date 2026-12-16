@@ -5,7 +5,6 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::{Context as _, Result};
 use async_trait::async_trait;
-use engine::Loudness;
 use music::features::{CollectionRadio, PlaylistOrder, Radio, SmartPlaylists};
 use music::{
     Album, AlbumCatalogue, AlbumDetail, Artist, ArtistCatalogue, ArtistProfile, ArtistRef, Genre,
@@ -16,8 +15,9 @@ use music::{
 };
 use reqwest::Method;
 use reqwest::header::{ACCEPT, HeaderMap, HeaderValue};
+use serde::{Deserialize, Serialize};
 
-use crate::auth::{self, Credentials};
+use crate::auth::Credentials;
 use crate::smart;
 use crate::tv;
 use crate::wire::{Container, Envelope, Item, Stream, Tag};
@@ -48,12 +48,9 @@ const HOME_ALBUMS: &str = "12";
 const SIMILAR_ARTISTS: &str = "10";
 /// How long an ordinary request waits for the server. A stream has no such limit.
 const TIMEOUT: Duration = Duration::from_secs(30);
-const CONNECT: Duration = Duration::from_secs(5);
-/// How long a response may go without a byte before the server counts as gone. It limits the
-/// silence, not the total, so a long download that keeps flowing is never cut short.
-const STALL: Duration = Duration::from_secs(30);
 /// What a stream of lyrics is in Plex's numbering.
 const AUDIO_STREAM: u32 = 2;
+#[cfg(feature = "desktop")]
 const LYRICS_STREAM: u32 = 4;
 
 /// What the server records about a track that playback wants before the decoder can tell.
@@ -68,6 +65,20 @@ pub struct Details {
     pub label: Option<String>,
 }
 
+/// How loud a track is, as Plex measured it.
+///
+/// The numbers are the server's own, so a client that does not normalize sound still knows what
+/// the server said about the track.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Loudness {
+    /// The integrated loudness in LUFS, when the server has analysed the track.
+    pub lufs: Option<f32>,
+    /// The peak as a fraction of full scale.
+    pub peak: Option<f32>,
+    /// The replay gain in dB, when the server only read the file's tags.
+    pub gain_db: Option<f32>,
+}
+
 #[derive(Clone)]
 pub struct PlexClient {
     inner: Arc<Inner>,
@@ -78,9 +89,12 @@ struct Inner {
     /// Talks to plex.tv, which can take longer to connect to than a server on the same network.
     tv: reqwest::Client,
     client_id: String,
+    /// The name this installation goes by on the server's device list.
+    device: String,
     /// The slug of the account this client signs in as, which names the file a new address
     /// is kept in.
-    slug: &'static str,
+    #[cfg(feature = "desktop")]
+    slug: RwLock<&'static str>,
     stored: Credentials,
     /// The address of the server that last answered. It moves when the server does.
     uri: RwLock<String>,
@@ -91,29 +105,50 @@ struct Inner {
 }
 
 impl PlexClient {
-    pub fn new(stored: Credentials, client_id: String, slug: &'static str) -> Result<Self> {
-        let http = reqwest::Client::builder()
-            .connect_timeout(CONNECT)
-            .read_timeout(STALL)
-            .https_only(true)
-            .build()
-            .context("cannot build the plex http client")?;
-        let tv = reqwest::Client::builder()
-            .https_only(true)
-            .build()
-            .context("cannot build the plex.tv http client")?;
+    /// Builds a client for one Plex account.
+    ///
+    /// The client id and the device name are how Plex knows which client is asking, so a caller
+    /// that keeps its own credential keeps both of them beside it.
+    pub fn new(stored: Credentials, client_id: String, device: String) -> Result<Self> {
+        let http = tv::server_client()?;
+        let tv = tv::tv_client()?;
         Ok(Self {
             inner: Arc::new(Inner {
                 http,
                 tv,
                 client_id,
-                slug,
+                device,
+                #[cfg(feature = "desktop")]
+                slug: RwLock::new(crate::SLUG),
                 uri: RwLock::new(stored.server.uri.clone()),
                 stored,
                 revoked: AtomicBool::new(false),
                 reported: Mutex::new(None),
             }),
         })
+    }
+
+    /// The address of the server this client reads from, with no trailing slash.
+    pub fn server_uri(&self) -> String {
+        self.base()
+    }
+
+    /// Remembers which of the desktop app's Plex accounts this client belongs to.
+    ///
+    /// The desktop keeps several accounts, each in a file of its own, so a server that moved is
+    /// remembered in the account it belongs to.
+    #[cfg(feature = "desktop")]
+    pub fn remember_account(&self, slug: &'static str) {
+        *self
+            .inner
+            .slug
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = slug;
+    }
+
+    /// The token that opens this server's streams, which never goes into an address.
+    pub fn token(&self) -> &str {
+        &self.inner.stored.server.token
     }
 
     /// The account and server this client plays from. A track id only means something on its
@@ -134,7 +169,7 @@ impl PlexClient {
     }
 
     fn headers(&self) -> HeaderMap {
-        let mut headers = tv::identity(&self.inner.client_id);
+        let mut headers = tv::identity(&self.inner.client_id, &self.inner.device);
         if let Ok(token) = HeaderValue::from_str(&self.inner.stored.server.token) {
             headers.insert("x-plex-token", token);
         }
@@ -145,7 +180,13 @@ impl PlexClient {
     /// answering: the server moved, or the listener left the network it was on.
     async fn reroute(&self) -> Result<()> {
         let stored = &self.inner.stored;
-        let servers = tv::servers(&self.inner.tv, &self.inner.client_id, &stored.token).await?;
+        let servers = tv::servers(
+            &self.inner.tv,
+            &self.inner.client_id,
+            &self.inner.device,
+            &stored.token,
+        )
+        .await?;
         let server = servers
             .into_iter()
             .find(|server| server.client_identifier == stored.server.id)
@@ -153,17 +194,25 @@ impl PlexClient {
         let uri = tv::reach(
             &self.inner.http,
             &self.inner.client_id,
+            &self.inner.device,
             &stored.server.token,
             &server.connections,
         )
         .await?;
         log::info!("plex: reached {} at {uri}", stored.server.name);
-        if let Some(mut remembered) = auth::load(self.inner.slug)
+        #[cfg(feature = "desktop")]
+        let slug = *self
+            .inner
+            .slug
+            .read()
+            .unwrap_or_else(PoisonError::into_inner);
+        #[cfg(feature = "desktop")]
+        if let Some(mut remembered) = crate::auth::load(slug)
             && remembered.server.id == stored.server.id
             && remembered.server.uri != uri
         {
             remembered.server.uri = uri.clone();
-            if let Err(error) = auth::store(self.inner.slug, &remembered) {
+            if let Err(error) = crate::auth::store(slug, &remembered) {
                 log::warn!("plex: cannot keep the new address: {error:#}");
             }
         }
@@ -743,6 +792,7 @@ impl PlexClient {
 
     /// The lyrics the server holds for a track, as the text of the first lyrics stream, and
     /// whether that text is timed.
+    #[cfg(feature = "desktop")]
     pub(crate) async fn lyrics_text(&self, track_id: &str) -> Result<Option<String>> {
         let item = self.metadata(track_id).await?;
         let stream = item
@@ -1743,15 +1793,20 @@ fn details_of(item: &Item) -> Details {
 fn loudness_of(stream: &Stream) -> Option<Loudness> {
     if let Some(lufs) = stream.loudness {
         return Some(Loudness {
-            lufs,
+            lufs: Some(lufs),
             peak: stream.peak.filter(|peak| *peak > 0.0),
+            gain_db: None,
         });
     }
     let (gain, peak) = match stream.gain {
         Some(track) => (track, stream.peak),
         None => (stream.album_gain?, stream.album_peak),
     };
-    Some(Loudness::replay_gain(gain, peak))
+    Some(Loudness {
+        lufs: None,
+        peak: peak.filter(|peak| *peak > 0.0),
+        gain_db: Some(gain),
+    })
 }
 
 /// The ids of `tags` joined by commas, which a filter reads as any one of them.
@@ -1795,4 +1850,46 @@ pub fn thumbnail_at(url: &str, edge: u32) -> Option<String> {
     Some(format!(
         "{server}{TRANSCODE}{side}&height={side}{FILLED}{rest}"
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A track the server analysed has its own integrated loudness; a track it only read the
+    /// tags of has a replay gain, the track's before the album's.
+    #[test]
+    fn the_loudness_of_a_stream_is_measured_or_tagged() {
+        let measured = loudness_of(&Stream {
+            loudness: Some(-14.5),
+            peak: Some(0.9),
+            ..Stream::default()
+        })
+        .unwrap();
+        assert_eq!(measured.lufs, Some(-14.5));
+        assert_eq!(measured.peak, Some(0.9));
+        assert_eq!(measured.gain_db, None);
+
+        let tagged = loudness_of(&Stream {
+            gain: Some(-3.0),
+            peak: Some(0.8),
+            album_gain: Some(-6.0),
+            ..Stream::default()
+        })
+        .unwrap();
+        assert_eq!(tagged.lufs, None);
+        assert_eq!(tagged.gain_db, Some(-3.0));
+        assert_eq!(tagged.peak, Some(0.8));
+
+        let album = loudness_of(&Stream {
+            album_gain: Some(-6.0),
+            album_peak: Some(0.7),
+            ..Stream::default()
+        })
+        .unwrap();
+        assert_eq!(album.gain_db, Some(-6.0));
+        assert_eq!(album.peak, Some(0.7));
+
+        assert!(loudness_of(&Stream::default()).is_none());
+    }
 }

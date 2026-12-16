@@ -17,10 +17,17 @@ data class ServerStoredAccount(
     val deviceId: String,
     /** The name this installation goes by on the server's device list. */
     val device: String,
+    /**
+     * The credential the provider itself wrote, for a provider that signs in through a browser.
+     *
+     * Only the provider can read it, so the app keeps it as it is and hands it back unchanged.
+     */
+    val credential: String = "",
 ) {
-    /** Keeps the password out of diagnostic output. */
+    /** Keeps the password and the provider's credential out of diagnostic output. */
     override fun toString(): String =
-        "ServerStoredAccount(provider=$provider, server=$server, username=$username, password=<redacted>)"
+        "ServerStoredAccount(provider=$provider, server=$server, username=$username, " +
+            "password=<redacted>, credential=<redacted>)"
 }
 
 /** The durable state of the one encrypted self-hosted account. */
@@ -90,6 +97,7 @@ class ServerCredentialStore internal constructor(
                 password = account.password,
                 deviceId = account.deviceId,
                 device = account.device,
+                credential = account.credential,
             ),
         )
         store.write(payload.toByteArray(Charsets.UTF_8))
@@ -132,6 +140,7 @@ class ServerCredentialStore internal constructor(
                 password = stored.password,
                 deviceId = stored.deviceId,
                 device = stored.device,
+                credential = stored.credential,
             ),
         )
     }
@@ -166,10 +175,12 @@ class ServerCredentialStore internal constructor(
 
 /** The plaintext shape encrypted before it enters private app storage. */
 @Serializable
-private data class ServerCredentialPayload(
+internal data class ServerCredentialPayload(
     val server: String,
     val username: String,
     val password: String,
     val deviceId: String = "",
     val device: String = "",
+    /** The credential the provider itself wrote, for a provider that signs in through a browser. */
+    val credential: String = "",
 )

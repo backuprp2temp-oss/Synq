@@ -73,6 +73,7 @@
     <string name="settings_providers_guest_account">Guest account</string>
     <string name="settings_providers_stored_account">%1$s at %2$s</string>
     <string name="settings_server_sign_in">Connect a server</string>
+    <string name="settings_server_sign_in_browser">Sign in in your browser</string>
     <string name="settings_server_use_stored">Use the stored server account</string>
     <string name="settings_server_sign_in_title">Connect a music server</string>
     <string name="settings_server_sign_in_body">Enter the address of your music server with an account name and password. Sonora keeps the password encrypted on this device.</string>
@@ -82,6 +83,12 @@
     <string name="settings_server_error_rejected">The server did not accept this account.</string>
     <string name="settings_server_error_storage">The server account could not be stored securely on this device.</string>
     <string name="settings_server_error_unknown">The server account could not be changed.</string>
+    <string name="settings_plex_title">Sign in to Plex</string>
+    <string name="settings_plex_body">Sonora opens Plex in your browser. Approve the code there, then choose your server and music library. The account is kept encrypted on this device.</string>
+    <string name="settings_plex_code">Your Plex code is %1$s</string>
+    <string name="settings_plex_open_again">Open Plex again</string>
+    <string name="settings_plex_choose_server">Choose a Plex server</string>
+    <string name="settings_plex_choose_section">Choose a music library</string>
     <string name="settings_native_status">Native bridge</string>
     <string name="settings_notifications">Playback notifications</string>
     <string name="settings_notifications_allowed">Allowed</string>

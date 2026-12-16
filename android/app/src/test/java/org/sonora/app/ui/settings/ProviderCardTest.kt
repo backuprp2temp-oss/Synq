@@ -23,6 +23,13 @@ class ProviderCardTest {
         keepsSeveralAccounts = true,
     )
 
+    private val plex = ProviderDescriptor(
+        id = "plex",
+        name = "Plex",
+        signInMethods = listOf("default"),
+        keepsSeveralAccounts = true,
+    )
+
     private val youtube = ProviderDescriptor(
         id = "youtube",
         name = "YouTube Music",
@@ -36,6 +43,16 @@ class ProviderCardTest {
         password = "secret",
         deviceId = "device-1",
         device = "phone",
+    )
+
+    private val storedPlex = ServerStoredAccount(
+        provider = "plex",
+        server = "Living Room",
+        username = "listener",
+        password = "",
+        deviceId = "",
+        device = "",
+        credential = "{\"token\":\"plex-token\"}",
     )
 
     @Test
@@ -52,6 +69,24 @@ class ProviderCardTest {
         assertTrue(providerActions(subsonic, null, null).connect)
         assertTrue(providerActions(jellyfin, null, null).connect)
         assertFalse(providerActions(youtube, null, null).connect)
+    }
+
+    @Test
+    fun aProviderThatSignsInInABrowserIsConnectedThatWay() {
+        val actions = providerActions(plex, null, "youtube")
+
+        assertTrue(actions.connectBrowser)
+        assertFalse(actions.connect)
+        assertFalse(actions.useStored)
+        assertFalse(actions.signOut)
+    }
+
+    @Test
+    fun aStoredBrowserAccountIsSignedOutOfLikeAnyOther() {
+        val actions = providerActions(plex, storedPlex, "youtube")
+
+        assertTrue(actions.useStored)
+        assertTrue(actions.signOut)
     }
 
     @Test

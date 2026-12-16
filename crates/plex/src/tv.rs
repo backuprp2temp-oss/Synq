@@ -18,8 +18,10 @@ const TIMEOUT: Duration = Duration::from_secs(20);
 
 /// The headers that say who is asking. Plex lists a client on the account by what they say, and
 /// a media server wants them on every request.
-pub fn identity(client_id: &str) -> HeaderMap {
-    let device = gethostname::gethostname().to_string_lossy().into_owned();
+///
+/// The device is the name this installation goes by, which a phone works out for itself and a
+/// desktop takes from the machine's own name.
+pub fn identity(client_id: &str, device: &str) -> HeaderMap {
     let mut headers = HeaderMap::new();
     headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
     for (name, value) in [
@@ -28,7 +30,7 @@ pub fn identity(client_id: &str) -> HeaderMap {
         ("x-plex-version", env!("CARGO_PKG_VERSION")),
         ("x-plex-platform", std::env::consts::OS),
         ("x-plex-device", PRODUCT),
-        ("x-plex-device-name", device.as_str()),
+        ("x-plex-device-name", device),
     ] {
         if let Ok(value) = HeaderValue::from_str(value) {
             headers.insert(HeaderName::from_static(name), value);
@@ -37,11 +39,29 @@ pub fn identity(client_id: &str) -> HeaderMap {
     headers
 }
 
+/// The client that talks to plex.tv.
+pub fn tv_client() -> Result<reqwest::Client> {
+    reqwest::Client::builder()
+        .https_only(true)
+        .build()
+        .context("cannot build the plex.tv http client")
+}
+
+/// The client that talks to a media server, which may sit on a slow network.
+pub fn server_client() -> Result<reqwest::Client> {
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(5))
+        .read_timeout(Duration::from_secs(30))
+        .https_only(true)
+        .build()
+        .context("cannot build the plex http client")
+}
+
 /// Asks plex.tv for a pin. The user approves it in a browser, and polling it then hands over the
 /// account's token.
-pub async fn create_pin(http: &reqwest::Client, client_id: &str) -> Result<Pin> {
+pub async fn create_pin(http: &reqwest::Client, client_id: &str, device: &str) -> Result<Pin> {
     http.post(format!("{API}/pins"))
-        .headers(identity(client_id))
+        .headers(identity(client_id, device))
         .form(&[("strong", "true")])
         .timeout(TIMEOUT)
         .send()
@@ -64,11 +84,20 @@ pub fn approval_url(client_id: &str, pin: &Pin) -> String {
 }
 
 /// The account token once the user has approved `pin`, or `None` while they have not.
-pub async fn claimed(http: &reqwest::Client, client_id: &str, pin: &Pin) -> Result<Option<String>> {
+///
+/// The pin is asked for by its own id and answered with its code, which is what the listener
+/// typed into the approval page.
+pub async fn claimed(
+    http: &reqwest::Client,
+    client_id: &str,
+    device: &str,
+    id: u64,
+    code: &str,
+) -> Result<Option<String>> {
     let answer: Pin = http
-        .get(format!("{API}/pins/{}", pin.id))
-        .headers(identity(client_id))
-        .query(&[("code", pin.code.as_str())])
+        .get(format!("{API}/pins/{id}"))
+        .headers(identity(client_id, device))
+        .query(&[("code", code)])
         .timeout(TIMEOUT)
         .send()
         .await
@@ -81,8 +110,13 @@ pub async fn claimed(http: &reqwest::Client, client_id: &str, pin: &Pin) -> Resu
     Ok(answer.auth_token.filter(|token| !token.is_empty()))
 }
 
-pub async fn account(http: &reqwest::Client, client_id: &str, token: &str) -> Result<Account> {
-    let mut headers = identity(client_id);
+pub async fn account(
+    http: &reqwest::Client,
+    client_id: &str,
+    device: &str,
+    token: &str,
+) -> Result<Account> {
+    let mut headers = identity(client_id, device);
     headers.insert("x-plex-token", HeaderValue::from_str(token)?);
     http.get(format!("{API}/user"))
         .headers(headers)
@@ -101,9 +135,10 @@ pub async fn account(http: &reqwest::Client, client_id: &str, token: &str) -> Re
 pub async fn servers(
     http: &reqwest::Client,
     client_id: &str,
+    device: &str,
     token: &str,
 ) -> Result<Vec<Resource>> {
-    let mut headers = identity(client_id);
+    let mut headers = identity(client_id, device);
     headers.insert("x-plex-token", HeaderValue::from_str(token)?);
     let resources: Vec<Resource> = http
         .get(format!("{API}/resources"))
@@ -130,6 +165,7 @@ pub async fn servers(
 pub async fn reach(
     http: &reqwest::Client,
     client_id: &str,
+    device: &str,
     server_token: &str,
     connections: &[Connection],
 ) -> Result<String> {
@@ -140,7 +176,7 @@ pub async fn reach(
     ordered.sort_by_key(|connection| (connection.relay, !connection.local, connection.ipv6));
     for connection in ordered {
         let uri = connection.uri.trim_end_matches('/');
-        let mut headers = identity(client_id);
+        let mut headers = identity(client_id, device);
         headers.insert("x-plex-token", HeaderValue::from_str(server_token)?);
         let answered = http
             .get(format!("{uri}/identity"))

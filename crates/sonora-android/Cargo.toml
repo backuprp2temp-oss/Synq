@@ -18,6 +18,7 @@ log.workspace = true
 lyric-sources.workspace = true
 lyrics.workspace = true
 music = { workspace = true, default-features = false }
+plex = { workspace = true, default-features = false, features = ["android"] }
 provider-session.workspace = true
 rusqlite.workspace = true
 serde.workspace = true

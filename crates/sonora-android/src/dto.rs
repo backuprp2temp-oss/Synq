@@ -272,14 +272,12 @@ pub(crate) struct PlaylistDto {
     pub tracks: Vec<TrackDto>,
 }
 
-/// The credential one self-hosted server account is opened with.
+/// The credential a server account that has a password is opened with.
 ///
-/// The app keeps it encrypted and sends it here, so the native runtime never writes one
-/// itself.
-#[derive(Clone, Debug, Default, Deserialize)]
-pub(crate) struct ServerSignInRequest {
-    /// The provider that owns the account, such as `subsonic` or `jellyfin`.
-    pub provider: String,
+/// The app keeps it encrypted and sends it here, so the native runtime never writes one itself.
+/// The provider is named beside it, since one shape serves every server that has a password.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+pub(crate) struct PasswordCredential {
     /// The server's address.
     pub server: String,
     /// The account's name on that server.
@@ -294,17 +292,67 @@ pub(crate) struct ServerSignInRequest {
     pub device: String,
 }
 
-impl ServerSignInRequest {
-    /// The credential the request names.
-    pub(crate) fn credential(&self) -> crate::server::ServerCredential {
-        crate::server::ServerCredential {
-            server: self.server.clone(),
-            username: self.username.clone(),
-            password: self.password.clone(),
-            device_id: self.device_id.clone(),
-            device: self.device.clone(),
-        }
-    }
+/// The pin a Plex sign-in waits for.
+#[derive(Debug, Serialize)]
+pub(crate) struct PlexLinkDto {
+    /// The code the listener approves.
+    pub code: String,
+    /// The address the listener approves the code at.
+    pub url: String,
+}
+
+/// One server a Plex account can use.
+#[derive(Debug, Serialize)]
+pub(crate) struct PlexServerDto {
+    /// The server's machine identifier.
+    pub id: String,
+    /// The name the server is shown by.
+    pub name: String,
+    /// Who shares the server with the account, when it is not the account's own.
+    pub detail: Option<String>,
+}
+
+/// One music library of a Plex server.
+#[derive(Debug, Serialize)]
+pub(crate) struct PlexSectionDto {
+    /// The library's key.
+    pub key: String,
+    /// The library's title.
+    pub title: String,
+}
+
+/// Where a Plex sign-in stands.
+#[derive(Debug, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub(crate) enum PlexSignInDto {
+    /// The listener has not approved the pin yet.
+    Pending {
+        /// The code the listener approves.
+        code: String,
+    },
+    /// The account has several servers, and the listener has to pick one.
+    ChooseServer {
+        /// The servers the account can use.
+        servers: Vec<PlexServerDto>,
+    },
+    /// The server has several music libraries, and the listener has to pick one.
+    ChooseSection {
+        /// The libraries the server serves.
+        sections: Vec<PlexSectionDto>,
+    },
+    /// The account is open, and the credential is ready to keep.
+    Ready(Box<PlexReadyDto>),
+}
+
+/// The Plex account a sign-in opened.
+#[derive(Debug, Serialize)]
+pub(crate) struct PlexReadyDto {
+    /// The credential the app keeps encrypted, as Plex wrote it.
+    pub credential: String,
+    /// The name of the server the account reads.
+    pub server: String,
+    /// The name of the account on plex.tv.
+    pub account: String,
 }
 
 /// The order the listener chose for one playlist's songs.

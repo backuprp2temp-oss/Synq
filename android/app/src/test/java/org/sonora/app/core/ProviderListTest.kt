@@ -27,6 +27,14 @@ class ProviderListTest {
                     "public_artwork": false
                   },
                   {
+                    "id": "plex",
+                    "name": "Plex",
+                    "sign_in_methods": ["default"],
+                    "keeps_several_accounts": true,
+                    "protected": false,
+                    "public_artwork": false
+                  },
+                  {
                     "id": "subsonic",
                     "name": "Subsonic",
                     "sign_in_methods": ["credentials"],
@@ -48,6 +56,15 @@ class ProviderListTest {
                     "provider": "jellyfin",
                     "slot": "jellyfin",
                     "name": "Jellyfin",
+                    "detail": null,
+                    "location": null,
+                    "stored": false,
+                    "guest": false
+                  },
+                  {
+                    "provider": "plex",
+                    "slot": "plex",
+                    "name": "Plex",
                     "detail": null,
                     "location": null,
                     "stored": false,
@@ -79,8 +96,11 @@ class ProviderListTest {
         val value = CoreJson.envelopeValue(raw)
         val providers = CoreJson.json.decodeFromJsonElement(Providers.serializer(), value)
 
-        assertEquals(listOf("jellyfin", "subsonic", "youtube"), providers.providers.map { it.id })
-        val subsonic = providers.providers[1]
+        assertEquals(
+            listOf("jellyfin", "plex", "subsonic", "youtube"),
+            providers.providers.map { it.id },
+        )
+        val subsonic = providers.providers[2]
         assertEquals("Subsonic", subsonic.name)
         assertEquals(listOf("credentials"), subsonic.signInMethods)
         assertTrue(subsonic.keepsSeveralAccounts)
@@ -92,11 +112,20 @@ class ProviderListTest {
         assertEquals("Jellyfin", jellyfin.name)
         assertTrue(jellyfin.usesCredentials)
 
+        val plex = providers.providers[1]
+        assertEquals("Plex", plex.name)
+        assertEquals(listOf("default"), plex.signInMethods)
+        assertTrue(plex.usesBrowserSignIn)
+        assertFalse(plex.usesCredentials)
+        assertTrue(plex.keepsDeviceAccount)
+
         val youtube = providers.providers.last()
         assertFalse(youtube.usesCredentials)
+        assertFalse(youtube.usesBrowserSignIn)
+        assertFalse(youtube.keepsDeviceAccount)
         assertTrue(youtube.publicArtwork)
 
-        assertEquals(3, providers.accounts.size)
+        assertEquals(4, providers.accounts.size)
         val guest = providers.accounts.last()
         assertEquals("youtube", guest.provider)
         assertEquals("youtube-guest", guest.slot)

@@ -25,14 +25,17 @@ pub(crate) struct JellyfinOpener;
 #[async_trait]
 impl ServerOpener for JellyfinOpener {
     async fn open(&self, credential: &ServerCredential) -> Result<OpenedSession> {
-        let session = open(
-            &credential.server,
-            &credential.username,
-            &credential.password,
-            &credential.device,
-            &credential.device_id,
-        )
-        .await?;
+        let ServerCredential::Password {
+            server,
+            username,
+            password,
+            device,
+            device_id,
+        } = credential
+        else {
+            anyhow::bail!("a jellyfin account signs in with an address, a name and a password")
+        };
+        let session = open(server, username, password, device, device_id).await?;
         Ok(opened(session))
     }
 }

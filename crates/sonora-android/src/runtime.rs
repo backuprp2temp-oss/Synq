@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::Duration;
@@ -12,7 +12,7 @@ use provider_session::{
     ProviderBackend, ProviderDescriptor, ProviderId, ProviderRegistry, SessionManager,
     SessionServices, SignInMethod,
 };
-use tokio::sync::{OwnedRwLockReadGuard, RwLock as AsyncRwLock};
+use tokio::sync::{Mutex as AsyncMutex, OwnedRwLockReadGuard, RwLock as AsyncRwLock};
 use youtube::{AuthenticatedClient, GuestClient, YouTubeAccount};
 
 use crate::dto::{
@@ -33,6 +33,12 @@ pub(crate) struct ProviderRuntime {
     prepared: Mutex<Option<PreparedYouTubeSession>>,
     /// The server sessions waiting for Android's durable credential commit.
     prepared_servers: Mutex<HashMap<String, PreparedServerSession>>,
+    /// How this installation is known to plex.tv, which the sign-in may name better.
+    plex_identity: Arc<Mutex<crate::plex::PlexIdentity>>,
+    /// The Plex sign-in in progress, waiting for the listener's approval and their choices.
+    plex_link: AsyncMutex<Option<crate::plex::PlexLink>>,
+    /// The app's private data directory, where the runtime keeps what it owns.
+    data_root: PathBuf,
     /// The songs each artist page already showed, so the catalogue read can rank around them.
     artist_pages: Mutex<HashMap<String, Vec<music::Track>>>,
     /// The play log of the app, below its private data directory.
@@ -139,10 +145,29 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         registry
             .register(Arc::new(crate::server::ServerProviderBackend::new(
                 Arc::clone(&account),
+                SignInMethod::Credentials,
             )))
             .with_context(|| format!("cannot register the {name} provider"))?;
         servers.insert(provider.to_owned(), account);
     }
+    // Plex signs in through plex.tv, so the app drives its own approval and the runtime only
+    // opens the account the app comes back with.
+    let plex_identity = Arc::new(Mutex::new(crate::plex::read_identity(Path::new(
+        data_root,
+    ))?));
+    let plex_account = Arc::new(crate::server::ServerAccount::new(
+        crate::server::key(crate::plex::PROVIDER)?,
+        ProviderId::new(crate::plex::PROVIDER)?,
+        crate::plex::NAME.to_owned(),
+        Arc::new(crate::plex::PlexOpener::new(Arc::clone(&plex_identity))),
+    ));
+    registry
+        .register(Arc::new(crate::server::ServerProviderBackend::new(
+            Arc::clone(&plex_account),
+            SignInMethod::Default,
+        )))
+        .context("cannot register the Plex provider")?;
+    servers.insert(crate::plex::PROVIDER.to_owned(), plex_account);
     let manager = SessionManager::new(registry);
     manager
         .activate(
@@ -163,6 +188,9 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         transition: Arc::new(AsyncRwLock::new(())),
         prepared: Mutex::new(None),
         prepared_servers: Mutex::new(HashMap::new()),
+        plex_identity,
+        plex_link: AsyncMutex::new(None),
+        data_root: PathBuf::from(data_root),
         artist_pages: Mutex::new(HashMap::new()),
         play_log: Arc::new(crate::history::PlayLog::at(
             PathBuf::from(data_root).join("history.sqlite"),
@@ -258,6 +286,9 @@ pub(crate) fn provider_slug() -> Result<&'static str> {
         "youtube" => Ok("youtube"),
         "subsonic" => Ok("subsonic"),
         "jellyfin" => Ok("jellyfin"),
+        // Plex keeps its own words beside the files, but the Android build has no source for
+        // them, so a Plex song's lyrics come from the public sources like any other.
+        "plex" => Ok("plex"),
         other => Err(anyhow::anyhow!(
             "the provider {other} has no lyrics source yet"
         )),
@@ -530,11 +561,9 @@ fn sign_in_method_name(method: SignInMethod) -> &'static str {
 /// Validates one server account without changing the active provider session.
 ///
 /// The credential comes from the Android application, which keeps it encrypted, so the native
-/// runtime never writes one itself.
-pub(crate) async fn prepare_server_session(
-    provider: &str,
-    credential: &crate::server::ServerCredential,
-) -> Result<SessionDto> {
+/// runtime never writes one itself. The payload is the provider's own, so a provider that signs
+/// in another way needs no change here.
+pub(crate) async fn prepare_server_session(provider: &str, payload: &str) -> Result<SessionDto> {
     let active = runtime()?;
     let _transition = active.transition.write().await;
     let account = server_account(&active, provider)?;
@@ -543,7 +572,8 @@ pub(crate) async fn prepare_server_session(
         .lock()
         .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
         .remove(provider);
-    let opened = account.open(credential).await?;
+    let credential = crate::server::ServerCredential::read(provider, payload)?;
+    let opened = account.open(&credential).await?;
     let session = session_dto(account.key(), &opened.catalog);
     active
         .prepared_servers
@@ -637,6 +667,113 @@ fn server_account(
         .get(provider)
         .cloned()
         .with_context(|| format!("the provider {provider} is not a server provider"))
+}
+
+/// Starts a Plex sign-in and answers with the pin and the address it is approved at.
+///
+/// The sign-in is the listener's own browser, so the app opens the address and asks the runtime
+/// again until the pin is approved.
+pub(crate) async fn start_plex_sign_in(device: &str) -> Result<crate::dto::PlexLinkDto> {
+    let active = runtime()?;
+    let _transition = active.transition.write().await;
+    let identity = {
+        let mut identity = active
+            .plex_identity
+            .lock()
+            .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?;
+        // The phone names itself, so the server's device list says what this installation is.
+        if !device.trim().is_empty() && identity.device != device {
+            identity.device = device.to_owned();
+            crate::plex::write_identity(&active.data_root, &identity)?;
+        }
+        identity.clone()
+    };
+    let (link, dto) = crate::plex::PlexLink::start(&identity).await?;
+    *active.plex_link.lock().await = Some(link);
+    Ok(dto)
+}
+
+/// Where the Plex sign-in stands.
+pub(crate) async fn plex_sign_in_status() -> Result<crate::dto::PlexSignInDto> {
+    let active = runtime()?;
+    let _transition = active.transition.write().await;
+    let mut pending = active.plex_link.lock().await;
+    let link = pending
+        .as_mut()
+        .context("there is no plex sign-in in progress")?;
+    advance_plex_link(&active, link).await
+}
+
+/// The listener chose the server the Plex account is read from.
+pub(crate) async fn choose_plex_server(id: &str) -> Result<crate::dto::PlexSignInDto> {
+    let active = runtime()?;
+    let _transition = active.transition.write().await;
+    let mut pending = active.plex_link.lock().await;
+    let link = pending
+        .as_mut()
+        .context("there is no plex sign-in in progress")?;
+    link.choose_server(id)?;
+    advance_plex_link(&active, link).await
+}
+
+/// The listener chose the music library the Plex account shows.
+pub(crate) async fn choose_plex_section(key: &str) -> Result<crate::dto::PlexSignInDto> {
+    let active = runtime()?;
+    let _transition = active.transition.write().await;
+    let mut pending = active.plex_link.lock().await;
+    let link = pending
+        .as_mut()
+        .context("there is no plex sign-in in progress")?;
+    link.choose_section(key)?;
+    advance_plex_link(&active, link).await
+}
+
+/// Moves the Plex sign-in on and answers where it stands.
+///
+/// An account that is open waits for the app to keep its credential before it is made active,
+/// which is the same two-step the other servers go through.
+async fn advance_plex_link(
+    active: &Arc<ProviderRuntime>,
+    link: &mut crate::plex::PlexLink,
+) -> Result<crate::dto::PlexSignInDto> {
+    let identity = active
+        .plex_identity
+        .lock()
+        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
+        .clone();
+    match link.status(&identity).await? {
+        crate::plex::PlexState::Pending => Ok(crate::dto::PlexSignInDto::Pending {
+            code: link.code().to_owned(),
+        }),
+        crate::plex::PlexState::ChooseServer(servers) => {
+            Ok(crate::dto::PlexSignInDto::ChooseServer { servers })
+        }
+        crate::plex::PlexState::ChooseSection(sections) => {
+            Ok(crate::dto::PlexSignInDto::ChooseSection { sections })
+        }
+        crate::plex::PlexState::Ready(claimed) => {
+            let opened =
+                crate::plex::opened(claimed.profile.clone(), Arc::new(claimed.client.clone()));
+            let session = session_dto(&crate::server::key(crate::plex::PROVIDER)?, &opened.catalog);
+            active
+                .prepared_servers
+                .lock()
+                .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
+                .insert(
+                    crate::plex::PROVIDER.to_owned(),
+                    PreparedServerSession { session, opened },
+                );
+            let credential = serde_json::to_string(&claimed.credentials)
+                .context("cannot serialize the plex credential")?;
+            Ok(crate::dto::PlexSignInDto::Ready(Box::new(
+                crate::dto::PlexReadyDto {
+                    credential,
+                    server: claimed.server,
+                    account: claimed.account,
+                },
+            )))
+        }
+    }
 }
 
 /// The initialized provider runtime.
@@ -1041,7 +1178,7 @@ mod tests {
         let listed = providers().unwrap();
 
         let ids: Vec<&str> = listed.providers.iter().map(|p| p.id.as_str()).collect();
-        assert_eq!(ids, vec!["jellyfin", "subsonic", "youtube"]);
+        assert_eq!(ids, vec!["jellyfin", "plex", "subsonic", "youtube"]);
         let subsonic = listed
             .providers
             .iter()
@@ -1056,6 +1193,14 @@ mod tests {
             .unwrap();
         assert_eq!(jellyfin.sign_in_methods, vec!["credentials"]);
         assert!(!jellyfin.protected);
+        // Plex signs in through plex.tv, so the app opens a browser for it.
+        let plex = listed
+            .providers
+            .iter()
+            .find(|provider| provider.id == "plex")
+            .unwrap();
+        assert_eq!(plex.sign_in_methods, vec!["default"]);
+        assert!(!plex.protected);
     }
 
     #[test]
@@ -1076,6 +1221,7 @@ mod tests {
             slots,
             vec![
                 ("jellyfin".to_owned(), "jellyfin".to_owned()),
+                ("plex".to_owned(), "plex".to_owned()),
                 ("subsonic".to_owned(), "subsonic".to_owned()),
                 ("youtube".to_owned(), "youtube".to_owned()),
                 ("youtube".to_owned(), "youtube-guest".to_owned()),
@@ -1099,14 +1245,14 @@ mod tests {
     }
 
     /// The credential one unreachable server is asked with.
-    fn unreachable() -> crate::server::ServerCredential {
-        crate::server::ServerCredential {
-            server: "http://127.0.0.1:9".to_owned(),
-            username: "listener".to_owned(),
-            password: "secret".to_owned(),
-            device_id: String::new(),
-            device: String::new(),
-        }
+    fn unreachable() -> String {
+        serde_json::json!({
+            "provider": "subsonic",
+            "server": "http://127.0.0.1:9",
+            "username": "listener",
+            "password": "secret",
+        })
+        .to_string()
     }
 
     #[tokio::test]

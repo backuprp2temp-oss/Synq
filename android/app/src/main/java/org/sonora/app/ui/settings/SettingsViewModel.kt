@@ -5,6 +5,8 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,9 +18,18 @@ import org.sonora.app.core.AppTheme
 import org.sonora.app.core.SonoraCoreException
 import org.sonora.app.core.ServerStoredAccount
 import org.sonora.app.core.model.LyricsPreferences
+import org.sonora.app.core.model.PlexSection
+import org.sonora.app.core.model.PlexServer
+import org.sonora.app.core.model.PlexSignIn
 import org.sonora.app.core.model.Providers
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.YouTubeAccount
+
+/** The provider id of the Plex provider, which signs in through plex.tv. */
+private const val PLEX = "plex"
+
+/** How often the Plex sign-in asks whether the listener has approved the code yet. */
+private const val PLEX_POLL_MILLIS = 2_000L
 
 /** Where the profiles currently shown in Settings came from. */
 enum class AccountProfileSource {
@@ -90,6 +101,21 @@ data class AccountUiState(
     val serverNotice: AccountNotice? = null,
 )
 
+/** Where a Plex sign-in stands in the Settings screen. */
+sealed interface PlexSignInState {
+    /** No Plex sign-in is running. */
+    data object Idle : PlexSignInState
+
+    /** The listener is asked to approve the code in a browser. */
+    data class Waiting(val code: String, val url: String) : PlexSignInState
+
+    /** The account has several servers, and the listener has to pick one. */
+    data class ChooseServer(val servers: List<PlexServer>) : PlexSignInState
+
+    /** The server has several music libraries, and the listener has to pick one. */
+    data class ChooseSection(val sections: List<PlexSection>) : PlexSignInState
+}
+
 /** The app's own settings, as the Settings screen shows them. */
 data class AppearanceUiState(
     /** The theme the app draws itself in. */
@@ -104,12 +130,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val appSettings = (application as SonoraApplication).appSettings
     private val mutableState = MutableStateFlow(AccountUiState())
     private val mutablePendingCookie = MutableStateFlow("")
+    private val mutablePlexState = MutableStateFlow<PlexSignInState>(PlexSignInState.Idle)
+    private var plexPolling: Job? = null
 
     /** The current account operation state. */
     val state: StateFlow<AccountUiState> = mutableState.asStateFlow()
 
     /** The pending manual cookie header. It stays in memory and is never saved in Android state. */
     val pendingCookie: StateFlow<String> = mutablePendingCookie.asStateFlow()
+
+    /** Where the Plex sign-in stands. */
+    val plexState: StateFlow<PlexSignInState> = mutablePlexState.asStateFlow()
 
     /**
      * The app's own settings.
@@ -272,7 +303,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             try {
                 val providers = coreClient.providers()
                 val stored = providers.providers
-                    .filter { it.usesCredentials }
+                    .filter { it.keepsDeviceAccount }
                     .mapNotNull { provider ->
                         coreClient.storedServerAccount(provider.id)?.let { provider.id to it }
                     }
@@ -379,5 +410,127 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             else -> AccountError.UNKNOWN
         }
         else -> AccountError.UNKNOWN
+    }
+
+    /**
+     * Starts the sign-in one provider asks for in a browser.
+     *
+     * A provider that signs in through a browser has a flow of its own, so the provider says
+     * which one it is.
+     */
+    fun startBrowserSignIn(provider: String) {
+        when (provider) {
+            PLEX -> startPlexSignIn()
+            else -> Log.w("account", "The provider $provider has no browser sign-in yet")
+        }
+    }
+
+    /**
+     * Starts a Plex sign-in and asks the listener to approve the code in a browser.
+     *
+     * The sign-in waits in the browser, so the screen keeps asking the native runtime where it
+     * stands until the listener has approved it.
+     */
+    fun startPlexSignIn() {
+        plexPolling?.cancel()
+        mutableState.update { it.copy(busy = true, serverError = null, serverNotice = null) }
+        plexPolling = viewModelScope.launch {
+            try {
+                val link = coreClient.startPlexSignIn(coreClient.deviceName())
+                mutablePlexState.value = PlexSignInState.Waiting(link.code, link.url)
+                while (true) {
+                    delay(PLEX_POLL_MILLIS)
+                    applyPlexSignIn(coreClient.plexSignInStatus())
+                    if (mutablePlexState.value !is PlexSignInState.Waiting) return@launch
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("account", "The Plex sign-in could not be continued", error)
+                mutablePlexState.value = PlexSignInState.Idle
+                mutableState.update {
+                    it.copy(busy = false, serverError = error.accountError())
+                }
+            }
+        }
+    }
+
+    /** The listener chose the server the Plex account is read from. */
+    fun choosePlexServer(id: String) {
+        viewModelScope.launch {
+            try {
+                applyPlexSignIn(coreClient.choosePlexServer(id))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("account", "The Plex server could not be chosen", error)
+                mutablePlexState.value = PlexSignInState.Idle
+                mutableState.update {
+                    it.copy(busy = false, serverError = error.accountError())
+                }
+            }
+        }
+    }
+
+    /** The listener chose the music library the Plex account shows. */
+    fun choosePlexSection(key: String) {
+        viewModelScope.launch {
+            try {
+                applyPlexSignIn(coreClient.choosePlexSection(key))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("account", "The Plex library could not be chosen", error)
+                mutablePlexState.value = PlexSignInState.Idle
+                mutableState.update {
+                    it.copy(busy = false, serverError = error.accountError())
+                }
+            }
+        }
+    }
+
+    /** Leaves the Plex sign-in, which lets the pin the listener never approved expire. */
+    fun cancelPlexSignIn() {
+        plexPolling?.cancel()
+        plexPolling = null
+        mutablePlexState.value = PlexSignInState.Idle
+        mutableState.update { it.copy(busy = false) }
+    }
+
+    /**
+     * Moves the Plex sign-in on and answers where it stands.
+     *
+     * An account that is open is kept encrypted before it is made the active session, so the
+     * device and the native runtime never disagree about the account.
+     */
+    private suspend fun applyPlexSignIn(state: PlexSignIn) {
+        when (state) {
+            is PlexSignIn.Pending -> {
+                val url = (mutablePlexState.value as? PlexSignInState.Waiting)?.url.orEmpty()
+                mutablePlexState.value = PlexSignInState.Waiting(state.code, url)
+            }
+            is PlexSignIn.ChooseServer -> {
+                mutablePlexState.value = PlexSignInState.ChooseServer(state.servers)
+            }
+            is PlexSignIn.ChooseSection -> {
+                mutablePlexState.value = PlexSignInState.ChooseSection(state.sections)
+            }
+            is PlexSignIn.Ready -> {
+                coreClient.signInPlex(state)
+                val stored = coreClient.storedServerAccount(PLEX)
+                mutablePlexState.value = PlexSignInState.Idle
+                mutableState.update {
+                    it.copy(
+                        busy = false,
+                        storedServers = if (stored == null) {
+                            it.storedServers
+                        } else {
+                            it.storedServers + (PLEX to stored)
+                        },
+                        serverNotice = AccountNotice.ServerSignedIn,
+                    )
+                }
+            }
+        }
     }
 }

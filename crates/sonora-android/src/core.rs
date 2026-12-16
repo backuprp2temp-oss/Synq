@@ -74,11 +74,30 @@ pub(crate) fn providers() -> Result<crate::dto::ProvidersDto> {
 }
 
 /// Validates one server account without changing the active provider session.
-pub(crate) async fn prepare_server_session(
-    provider: &str,
-    credential: &crate::server::ServerCredential,
-) -> Result<SessionDto> {
-    crate::runtime::prepare_server_session(provider, credential).await
+///
+/// The payload is the provider's own credential, as the app kept it encrypted.
+pub(crate) async fn prepare_server_session(provider: &str, payload: &str) -> Result<SessionDto> {
+    crate::runtime::prepare_server_session(provider, payload).await
+}
+
+/// Starts a Plex sign-in and answers with the pin and the address it is approved at.
+pub(crate) async fn start_plex_sign_in(device: &str) -> Result<crate::dto::PlexLinkDto> {
+    crate::runtime::start_plex_sign_in(device).await
+}
+
+/// Where the Plex sign-in stands.
+pub(crate) async fn plex_sign_in_status() -> Result<crate::dto::PlexSignInDto> {
+    crate::runtime::plex_sign_in_status().await
+}
+
+/// The listener chose the server the Plex account is read from.
+pub(crate) async fn choose_plex_server(id: &str) -> Result<crate::dto::PlexSignInDto> {
+    crate::runtime::choose_plex_server(id).await
+}
+
+/// The listener chose the music library the Plex account shows.
+pub(crate) async fn choose_plex_section(key: &str) -> Result<crate::dto::PlexSignInDto> {
+    crate::runtime::choose_plex_section(key).await
 }
 
 /// Makes the prepared server account active after Android persists its credential.

@@ -8,6 +8,7 @@ mod dto;
 mod history;
 mod jellyfin;
 mod lyrics;
+mod plex;
 mod radio;
 mod runtime;
 mod search;
@@ -173,17 +174,74 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeProviders<'loca
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePrepareServerSession<'local>(
     env: EnvUnowned<'local>,
     _class: JClass<'local>,
-    request: JString<'local>,
+    provider: JString<'local>,
+    payload: JString<'local>,
 ) -> jstring {
     with_jni_env(env, |env| {
         let body = json_operation(|| {
-            let request = read_java_string(env, &request)?;
-            let request: crate::dto::ServerSignInRequest =
-                serde_json::from_str(&request).context("cannot read the server sign-in request")?;
-            core::block_on(core::prepare_server_session(
-                &request.provider,
-                &request.credential(),
-            ))
+            let provider = read_java_string(env, &provider)?;
+            let payload = read_java_string(env, &payload)?;
+            core::block_on(core::prepare_server_session(&provider, &payload))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Starts a Plex sign-in and answers with the pin and the address it is approved at.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeStartPlexSignIn<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    device: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let device = read_java_string(env, &device)?;
+            core::block_on(core::start_plex_sign_in(&device))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Where the Plex sign-in stands.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePlexSignInStatus<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::plex_sign_in_status()));
+        java_string(env, body)
+    })
+}
+
+/// The listener chose the server the Plex account is read from.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeChoosePlexServer<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let id = read_java_string(env, &id)?;
+            core::block_on(core::choose_plex_server(&id))
+        });
+        java_string(env, body)
+    })
+}
+
+/// The listener chose the music library the Plex account shows.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeChoosePlexSection<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    key: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let key = read_java_string(env, &key)?;
+            core::block_on(core::choose_plex_section(&key))
         });
         java_string(env, body)
     })
@@ -1278,6 +1336,44 @@ mod tests {
         assert!(hit.to_hit().is_err());
     }
 
+    /// The Plex sign-in answers with the state it stands in, which the app reads by name.
+    #[test]
+    fn a_plex_sign_in_says_which_state_it_stands_in() {
+        let pending = serde_json::to_value(crate::dto::PlexSignInDto::Pending {
+            code: "ABCD".to_owned(),
+        })
+        .unwrap();
+        assert_eq!(pending["state"], serde_json::json!("pending"));
+        assert_eq!(pending["code"], serde_json::json!("ABCD"));
+
+        let choose = serde_json::to_value(crate::dto::PlexSignInDto::ChooseServer {
+            servers: vec![crate::dto::PlexServerDto {
+                id: "machine-1".to_owned(),
+                name: "Living Room".to_owned(),
+                detail: None,
+            }],
+        })
+        .unwrap();
+        assert_eq!(choose["state"], serde_json::json!("choose_server"));
+        assert_eq!(choose["servers"][0]["id"], serde_json::json!("machine-1"));
+
+        let ready = serde_json::to_value(crate::dto::PlexSignInDto::Ready(Box::new(
+            crate::dto::PlexReadyDto {
+                credential: "{\"token\":\"plex-token\"}".to_owned(),
+                server: "Living Room".to_owned(),
+                account: "listener".to_owned(),
+            },
+        )))
+        .unwrap();
+        assert_eq!(ready["state"], serde_json::json!("ready"));
+        assert_eq!(
+            ready["credential"],
+            serde_json::json!("{\"token\":\"plex-token\"}")
+        );
+        assert_eq!(ready["server"], serde_json::json!("Living Room"));
+        assert_eq!(ready["account"], serde_json::json!("listener"));
+    }
+
     #[test]
     fn library_dto_keeps_every_library_tab() {
         let value = serde_json::to_value(crate::dto::LibraryDto {
@@ -1337,39 +1433,47 @@ mod tests {
     }
 
     #[test]
-    fn a_server_sign_in_request_reads_the_credential_and_the_device() {
-        let request: crate::dto::ServerSignInRequest = serde_json::from_str(
-            r#"{"provider":"jellyfin","server":"https://media.example.test","username":"listener",
+    fn a_server_credential_reads_the_account_and_the_device() {
+        let credential: crate::dto::PasswordCredential = serde_json::from_str(
+            r#"{"server":"https://media.example.test","username":"listener",
                 "password":"secret","device_id":"device-1","device":"phone"}"#,
         )
         .unwrap();
 
-        assert_eq!(request.provider, "jellyfin");
-        assert_eq!(request.server, "https://media.example.test");
-        assert_eq!(request.username, "listener");
-        assert_eq!(request.password, "secret");
-        assert_eq!(request.device_id, "device-1");
-        assert_eq!(request.device, "phone");
-
-        let credential = request.credential();
         assert_eq!(credential.server, "https://media.example.test");
         assert_eq!(credential.username, "listener");
         assert_eq!(credential.password, "secret");
         assert_eq!(credential.device_id, "device-1");
         assert_eq!(credential.device, "phone");
+
+        let payload = serde_json::to_string(&credential).unwrap();
+        let read = crate::server::ServerCredential::read("jellyfin", &payload).unwrap();
+        let crate::server::ServerCredential::Password {
+            server,
+            username,
+            password,
+            device_id,
+            device,
+        } = read
+        else {
+            panic!("a jellyfin credential is a password");
+        };
+        assert_eq!(server, "https://media.example.test");
+        assert_eq!(username, "listener");
+        assert_eq!(password, "secret");
+        assert_eq!(device_id, "device-1");
+        assert_eq!(device, "phone");
     }
 
     #[test]
-    fn a_server_sign_in_request_without_a_device_still_reads() {
-        let request: crate::dto::ServerSignInRequest = serde_json::from_str(
-            r#"{"provider":"subsonic","server":"https://music.example.test","username":"listener",
-                "password":"secret"}"#,
+    fn a_server_credential_without_a_device_still_reads() {
+        let credential: crate::dto::PasswordCredential = serde_json::from_str(
+            r#"{"server":"https://music.example.test","username":"listener","password":"secret"}"#,
         )
         .unwrap();
 
-        assert_eq!(request.provider, "subsonic");
-        assert!(request.device_id.is_empty());
-        assert!(request.device.is_empty());
+        assert!(credential.device_id.is_empty());
+        assert!(credential.device.is_empty());
     }
 
     /// A song with an id, for the tests that read one.

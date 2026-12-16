@@ -141,6 +141,9 @@ The current `feature/desktop-parity` branch additionally provides:
 - a third provider on Android: a Jellyfin server is connected the same way, its
   whole library is browsable, searchable, and playable, and the access token
   the server hands out reaches the player in a header instead of in the address;
+- a fourth provider on Android: a Plex account is signed in at plex.tv in the
+  listener's own browser, the server and the music library are chosen there, and
+  the whole library that server serves is browsable, searchable, and playable;
 - a provider list and account list the Settings screen draws from the native
   runtime, so every provider the app knows about is named there with the
   account it keeps;
@@ -392,7 +395,7 @@ Status values:
 | Provider catalogue and account cards | Settings provider and account cards | done |
 | Guest, signed-in, and switched YouTube profiles | Rust session manager plus encrypted Android session state | done |
 | Browser and manual-cookie YouTube sign-in | Private WebView handoff plus manual cookie-header import | done |
-| Other provider sign-in methods | Provider-specific Android flows: server accounts for Subsonic and Jellyfin, browser flows for the commercial providers | adapted |
+| Other provider sign-in methods | Provider-specific Android flows: server accounts for Subsonic and Jellyfin, a plex.tv browser flow for Plex, browser flows for the commercial providers | adapted |
 | YouTube sign-out and stored-session recovery | Rust provider restore/sign-out plus Android storage | done |
 | Saved songs | Library songs tab | done |
 | Saved albums, artists, and playlists | Library tabs | done |
@@ -1059,9 +1062,71 @@ The desktop app's Jellyfin remote control stays on the desktop: the crate's
 remote module is behind the `desktop` feature, so the Android build has no
 remote control to offer.
 
+### Phase 4.3 — the Plex provider
+
+A Plex account now works on Android. A listener signs in at plex.tv in their own
+browser, approves the code Sonora shows, and then picks the server and the music
+library the account reads. Everything that server serves is browsable,
+searchable, and playable.
+
+Plex signs in through a browser rather than with an address and a password, so
+the app drives the sign-in and the native runtime keeps the pin. Four bridge
+operations carry it:
+
+- `nativeStartPlexSignIn` asks plex.tv for a pin and answers with the code and
+  the address the code is approved at;
+- `nativePlexSignInStatus` answers where the sign-in stands: waiting for the
+  approval, choosing a server, choosing a music library, or ready;
+- `nativeChoosePlexServer` and `nativeChoosePlexSection` record the listener's
+  choices and answer with the new state.
+
+The pin, the code, the account token, and the choices live in the native runtime
+while the sign-in runs. Once the account is open, the runtime hands the app the
+credential Plex wrote, and the app keeps it in the same encrypted per-provider
+store the other servers use. The account is then made active with the existing
+`nativeCommitServerSession`, `nativeDiscardPreparedServerSession`, and
+`nativeSignOutServer` operations, so the browser flow needed no new commit path.
+
+Plex lists every client that signed in by its identifier, so one install keeps
+one identifier for good: the runtime keeps it beside the app's private files and
+the phone names itself after its own maker and model, which is what the server's
+device list shows.
+
+The provider is the same crate the desktop app uses. Its desktop-only parts —
+the engine's playback path, the sound decoder, the server's own lyrics source,
+and the credential files the desktop keeps — are behind the crate's `desktop`
+feature, so the Android build never compiles them. What the Android build gets
+is the catalogue client and a portable sign-in flow, `plex::link`, that the
+desktop provider and the Android runtime share: the pin, the server list, the
+music libraries, and the opened account are the same steps on both.
+
+A Plex server keeps its access token out of the stream address, so the player
+needs the header that carries it. The Android source resolver asks the client
+for the server's address and its token and hands Media3 the address with the
+`x-plex-token` header. The header is made afresh for every song and is never
+kept.
+
+A Plex account's music library is a fixed catalogue, so it is read as the whole
+catalogue: the library tabs show every song, release, artist, and playlist the
+server serves, which is what the desktop app's Plex library page shows as well.
+
+No Plex server was available while this slice was built, and the emulator
+cannot reach plex.tv at all, so the sign-in was exercised through the
+bridge-shape, the credential-store, and the emulator passes rather than against
+a live account: the provider list names Plex, the card offers the browser
+sign-in, the code, the server list, and the library list are read back the way
+the runtime writes them, and a sign-in that cannot reach plex.tv is reported as
+a network failure with no credential left behind — only the client id and the
+device name stay on the phone, and neither of them is a secret.
+
+The desktop app's Plex lyrics stay on the desktop: the crate's lyrics module is
+behind the `desktop` feature, so a Plex song's lyrics on Android come from the
+public sources, the same level as a Subsonic song's.
+
 ### Phase 4 — self-hosted and local providers
 - add Subsonic, Jellyfin, Plex, and local providers behind the same session
-  contract; Subsonic landed with Phase 4.1 and Jellyfin with Phase 4.2;
+  contract; Subsonic landed with Phase 4.1, Jellyfin with Phase 4.2, and Plex
+  with Phase 4.3;
 - map MediaStore/SAF local files into Sonora tracks;
 - merge local and streaming library sections;
 - support server selection, multi-library selection, and offline server mode.

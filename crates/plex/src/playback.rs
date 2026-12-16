@@ -47,18 +47,35 @@ struct Plex {
 #[derive(Serialize, Deserialize)]
 struct Facts {
     duration_ms: Option<u64>,
+    /// The integrated loudness the server measured.
     lufs: Option<f32>,
+    /// The peak the server measured.
     peak: Option<f32>,
+    /// The replay gain the server read from the file's tags, when it measured no loudness.
+    gain_db: Option<f32>,
 }
 
 impl From<&Details> for Facts {
     fn from(details: &Details) -> Self {
+        let loudness = details.loudness;
         Self {
             duration_ms: details.duration.map(|duration| duration.as_millis() as u64),
-            lufs: details.loudness.map(|loudness| loudness.lufs),
-            peak: details.loudness.and_then(|loudness| loudness.peak),
+            lufs: loudness.and_then(|loudness| loudness.lufs),
+            peak: loudness.and_then(|loudness| loudness.peak),
+            gain_db: loudness.and_then(|loudness| loudness.gain_db),
         }
     }
+}
+
+/// The loudness the engine works with, from what Plex measured.
+///
+/// A track the server analysed has its own integrated loudness; a track it only read the tags of
+/// has a replay gain, which the engine reads against the level that gain was measured for.
+fn engine_loudness(lufs: Option<f32>, gain_db: Option<f32>, peak: Option<f32>) -> Option<Loudness> {
+    if let Some(lufs) = lufs {
+        return Some(Loudness { lufs, peak });
+    }
+    gain_db.map(|gain| Loudness::replay_gain(gain, peak))
 }
 
 impl Plex {
@@ -78,9 +95,10 @@ impl Plex {
         log::debug!("playback: {id} started from the vault");
         let details = facts.map_or_else(Details::default, |facts| Details {
             duration: facts.duration_ms.map(Duration::from_millis),
-            loudness: facts.lufs.map(|lufs| Loudness {
-                lufs,
+            loudness: facts.lufs.map(|lufs| crate::client::Loudness {
+                lufs: Some(lufs),
                 peak: facts.peak,
+                gain_db: facts.gain_db,
             }),
             part: None,
             label: None,
@@ -137,7 +155,10 @@ impl Fetch for Plex {
     }
 
     fn loudness(&self, loaded: &Loaded) -> Option<Loudness> {
-        loaded.details.loudness
+        loaded
+            .details
+            .loudness
+            .and_then(|loudness| engine_loudness(loudness.lufs, loudness.gain_db, loudness.peak))
     }
 
     async fn downloaded(&self, loaded: &Loaded) {

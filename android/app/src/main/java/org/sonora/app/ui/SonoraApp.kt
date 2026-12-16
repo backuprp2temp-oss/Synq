@@ -442,6 +442,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 val settingsViewModel: SettingsViewModel = viewModel()
                 val accountState by settingsViewModel.state.collectAsStateWithLifecycle()
                 val pendingCookie by settingsViewModel.pendingCookie.collectAsStateWithLifecycle()
+                val plexState by settingsViewModel.plexState.collectAsStateWithLifecycle()
                 LaunchedEffect(Unit) {
                     settingsViewModel.loadProviders()
                 }
@@ -469,6 +470,11 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onSignInServer = settingsViewModel::signInServer,
                     onSignOutServer = settingsViewModel::signOutServer,
                     onUseStoredServer = settingsViewModel::useStoredServer,
+                    plexState = plexState,
+                    onSignInBrowser = settingsViewModel::startBrowserSignIn,
+                    onChoosePlexServer = settingsViewModel::choosePlexServer,
+                    onChoosePlexSection = settingsViewModel::choosePlexSection,
+                    onCancelPlexSignIn = settingsViewModel::cancelPlexSignIn,
                     onStreamQualityChange = settingsViewModel::setStreamQuality,
                     onSponsorBlockChange = settingsViewModel::setSponsorBlock,
                     onLyricsChange = settingsViewModel::setLyrics,

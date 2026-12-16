@@ -89,6 +89,11 @@ fun SettingsScreen(
     onSignInServer: (String, String, String, String) -> Unit,
     onSignOutServer: (String) -> Unit,
     onUseStoredServer: (String) -> Unit,
+    plexState: PlexSignInState = PlexSignInState.Idle,
+    onSignInBrowser: (String) -> Unit = {},
+    onChoosePlexServer: (String) -> Unit = {},
+    onChoosePlexSection: (String) -> Unit = {},
+    onCancelPlexSignIn: () -> Unit = {},
     onStreamQualityChange: (StreamQuality) -> Unit,
     onSponsorBlockChange: (Boolean) -> Unit,
     onLyricsChange: (LyricsPreferences) -> Unit,
@@ -140,6 +145,7 @@ fun SettingsScreen(
                 onSignInServer = onSignInServer,
                 onSignOutServer = onSignOutServer,
                 onUseStoredServer = onUseStoredServer,
+                onSignInBrowser = onSignInBrowser,
             )
         }
         item {
@@ -284,6 +290,13 @@ fun SettingsScreen(
             onSelect = { account -> onSelectProfile(account.id) },
         )
     }
+
+    PlexSignInDialog(
+        state = plexState,
+        onChooseServer = onChoosePlexServer,
+        onChooseSection = onChoosePlexSection,
+        onDismiss = onCancelPlexSignIn,
+    )
 }
 
 @Composable
@@ -401,6 +414,7 @@ private fun ProvidersCard(
     onSignInServer: (String, String, String, String) -> Unit,
     onSignOutServer: (String) -> Unit,
     onUseStoredServer: (String) -> Unit,
+    onSignInBrowser: (String) -> Unit,
 ) {
     var signingIn by remember { mutableStateOf<String?>(null) }
 
@@ -444,6 +458,14 @@ private fun ProvidersCard(
                         enabled = !busy,
                     ) {
                         Text(stringResource(R.string.settings_server_sign_in))
+                    }
+                }
+                if (actions.connectBrowser) {
+                    Button(
+                        onClick = { onSignInBrowser(provider.id) },
+                        enabled = !busy,
+                    ) {
+                        Text(stringResource(R.string.settings_server_sign_in_browser))
                     }
                 }
             }
@@ -598,6 +620,111 @@ private fun ServerSignInDialog(
             }
         },
     )
+}
+
+/**
+ * The dialog that walks the listener through a Plex sign-in.
+ *
+ * The listener approves the code in a browser, so the dialog opens the approval page and waits
+ * until the account is claimed. An account with several servers or several music libraries asks
+ * which one to use before the account is kept.
+ */
+@Composable
+private fun PlexSignInDialog(
+    state: PlexSignInState,
+    onChooseServer: (String) -> Unit,
+    onChooseSection: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    when (state) {
+        PlexSignInState.Idle -> Unit
+        is PlexSignInState.Waiting -> {
+            LaunchedEffect(state.url) {
+                if (state.url.isNotEmpty()) openLink(context, state.url)
+            }
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(stringResource(R.string.settings_plex_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.settings_plex_body),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_plex_code, state.code),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = { if (state.url.isNotEmpty()) openLink(context, state.url) },
+                    ) {
+                        Text(stringResource(R.string.settings_plex_open_again))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                },
+            )
+        }
+        is PlexSignInState.ChooseServer -> {
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(stringResource(R.string.settings_plex_choose_server)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        state.servers.forEach { server ->
+                            Column {
+                                TextButton(onClick = { onChooseServer(server.id) }) {
+                                    Text(server.name)
+                                }
+                                server.detail?.let { detail ->
+                                    Text(
+                                        text = detail,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(start = 12.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                },
+            )
+        }
+        is PlexSignInState.ChooseSection -> {
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(stringResource(R.string.settings_plex_choose_section)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        state.sections.forEach { section ->
+                            TextButton(onClick = { onChooseSection(section.key) }) {
+                                Text(section.title)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                },
+            )
+        }
+    }
 }
 
 /**

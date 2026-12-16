@@ -10,8 +10,10 @@ import org.sonora.app.core.model.ProviderDescriptor
  * not know about yet still shows up with the account it keeps.
  */
 data class ProviderActions(
-    /** Whether the card offers to connect a server. */
+    /** Whether the card offers to connect a server with an address and a password. */
     val connect: Boolean,
+    /** Whether the card offers to sign in through a page the listener opens in a browser. */
+    val connectBrowser: Boolean,
     /** Whether the card offers to switch to the stored server account. */
     val useStored: Boolean,
     /** Whether the card offers to sign out of the server account. */
@@ -21,10 +23,11 @@ data class ProviderActions(
 /**
  * Works out what the provider card offers one provider.
  *
- * A server can be connected when a provider signs in with credentials. A stored server account
- * can be used while another provider is active, and it can be signed out of as long as the
- * device keeps one. An account belongs to the provider that owns it, so another provider's
- * account is never offered here.
+ * A server can be connected when a provider signs in with credentials, and a provider that
+ * signs in through a browser is connected that way instead. A stored server account can be used
+ * while another provider is active, and it can be signed out of as long as the device keeps
+ * one. An account belongs to the provider that owns it, so another provider's account is never
+ * offered here.
  */
 fun providerActions(
     provider: ProviderDescriptor,
@@ -34,6 +37,7 @@ fun providerActions(
     val own = stored?.takeIf { it.provider == provider.id }
     return ProviderActions(
         connect = provider.usesCredentials,
+        connectBrowser = provider.usesBrowserSignIn,
         useStored = own != null && activeProvider != provider.id,
         signOut = own != null,
     )
