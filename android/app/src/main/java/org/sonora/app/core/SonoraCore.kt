@@ -134,6 +134,10 @@ object SonoraCore {
     @JvmStatic
     external fun nativeTrack(id: String): String
 
+    /** Reads the comments listeners left on one song. */
+    @JvmStatic
+    external fun nativeSongComments(id: String): String
+
     /** Reads the lyrics of one song from every source that answers. */
     @JvmStatic
     external fun nativeLyrics(id: String, request: String): String

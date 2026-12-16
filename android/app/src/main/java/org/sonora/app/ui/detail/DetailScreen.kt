@@ -87,6 +87,7 @@ fun DetailScreen(
     onAddTrackToPlaylist: ((Track) -> Unit)? = null,
     onShowSongDetails: ((Track) -> Unit)? = null,
     onStartRadio: ((RadioSeedKind, String) -> Unit)? = null,
+    onPlayFrom: ((Track, Long) -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         DetailTopBar(
@@ -312,6 +313,7 @@ fun DetailScreen(
                 onMoveTrack = onMoveTrack,
                 onShowSongDetails = onShowSongDetails,
                 onStartRadio = onStartRadio,
+                onPlayFrom = onPlayFrom,
             )
         }
     }
@@ -368,6 +370,7 @@ private fun DetailContent(
     onMoveTrack: ((Int, Int) -> Unit)?,
     onShowSongDetails: ((Track) -> Unit)?,
     onStartRadio: ((RadioSeedKind, String) -> Unit)?,
+    onPlayFrom: ((Track, Long) -> Unit)?,
 ) {
     when (state.kind) {
         DetailKind.Album -> state.album?.let { album ->
@@ -598,6 +601,14 @@ private fun DetailContent(
                     }
                 }
                 item { Credits(song.credits) }
+                item {
+                    SongCommentsSection(
+                        track = song.track,
+                        comments = state.comments,
+                        failed = state.commentsFailed,
+                        onPlayFrom = onPlayFrom,
+                    )
+                }
             }
         }
         null -> EmptyState(message = stringResource(R.string.detail_empty))

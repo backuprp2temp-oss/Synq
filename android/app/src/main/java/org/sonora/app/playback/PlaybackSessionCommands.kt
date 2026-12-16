@@ -33,6 +33,7 @@ object PlaybackSessionCommands {
     const val EXTRA_QUEUE_SOURCE = "queue_source"
     const val EXTRA_QUEUE_OCCURRENCE_ID = "queue_occurrence_id"
     const val EXTRA_QUEUE_PLACEMENT = "queue_placement"
+    const val EXTRA_QUEUE_POSITION = "queue_position"
     const val EXTRA_QUEUE_DIRECTION = "queue_direction"
     const val EXTRA_QUEUE_STATION_ITEMS = "queue_station_items"
     const val EXTRA_QUEUE_STATION = "queue_station"

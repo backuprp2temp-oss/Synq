@@ -48,6 +48,7 @@ import org.sonora.app.core.model.SearchResults
 import org.sonora.app.core.model.SearchSuggestions
 import org.sonora.app.core.model.SkipSegment
 import org.sonora.app.core.model.SessionSnapshot
+import org.sonora.app.core.model.SongComments
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.Track
@@ -985,6 +986,18 @@ class SonoraCoreClient(
             detail
         }
     }
+
+    /**
+     * Reads the comments listeners left on one song.
+     *
+     * The comments come from the provider's own capability, so a provider that keeps none
+     * answers with an empty list and says that it keeps none.
+     */
+    suspend fun songComments(id: String): SongComments = call(
+        nativeCall = { SonoraCore.nativeSongComments(id) },
+        serializer = SongComments.serializer(),
+        fallback = null,
+    )
 
     /** Loads the lyrics of one song from every source that answers. */
     suspend fun lyrics(id: String, request: LyricsRequest = LyricsRequest()): LyricsSheet {

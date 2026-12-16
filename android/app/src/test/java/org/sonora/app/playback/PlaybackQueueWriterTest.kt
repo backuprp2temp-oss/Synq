@@ -615,6 +615,24 @@ class PlaybackQueueWriterTest {
         assertEquals(96_000, entry.bitrate)
     }
 
+    @Test
+    fun `a song starts at the moment a comment was left at`() {
+        val fixture = fixture()
+
+        fixture.writer.replace(fixture.owner, track("track-1"), source("source-1"), 42_000L)
+
+        assertEquals(42_000L, fixture.timeline.positionMillis)
+    }
+
+    @Test
+    fun `a song starts at its beginning when no moment was asked for`() {
+        val fixture = fixture()
+
+        fixture.writer.replace(fixture.owner, track("track-1"), source("source-1"))
+
+        assertEquals(0L, fixture.timeline.positionMillis)
+    }
+
     private fun fixture(): Fixture {
         val registry = FakeSourceRegistry()
         val timeline = FakeTimeline()
@@ -717,12 +735,12 @@ private class FakeTimeline : PlaybackTimeline {
         selectedIndex = index
     }
 
-    override fun replace(item: PlaybackQueueItem) {
+    override fun replace(item: PlaybackQueueItem, positionMillis: Long) {
         beforeMutation?.invoke()
         items.clear()
         items += item
         selectedIndex = 0
-        positionMillis = 0L
+        this.positionMillis = positionMillis
         failAfterMutation()
     }
 

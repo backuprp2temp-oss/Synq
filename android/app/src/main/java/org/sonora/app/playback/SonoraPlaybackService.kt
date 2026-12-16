@@ -441,8 +441,10 @@ class SonoraPlaybackService : MediaSessionService() {
         val source = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_SOURCE)
             ?.let(PlaybackQueueCodec::decodeSource)
             ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        val position = args.getLong(PlaybackSessionCommands.EXTRA_QUEUE_POSITION, 0L)
+            .coerceAtLeast(0L)
         return mutateQueue(args) { writer, owner ->
-            writer.replace(owner, track, source)
+            writer.replace(owner, track, source, position)
             forgetStation()
             startPlayback()
         }

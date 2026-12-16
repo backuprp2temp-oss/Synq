@@ -82,6 +82,20 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     /** Replaces the queue with this track and starts it. */
     fun play(track: Track) {
+        play(track, 0L)
+    }
+
+    /**
+     * Replaces the queue with this track and starts it at a moment of the song.
+     *
+     * The moment is where a comment was left, so the listener hears the song from there.
+     */
+    fun playFrom(track: Track, positionMillis: Long) {
+        play(track, positionMillis)
+    }
+
+    /** Replaces the queue with this track and starts it at the given position. */
+    private fun play(track: Track, positionMillis: Long) {
         if (track.id.isNullOrBlank()) {
             emitMissingId()
             return
@@ -95,7 +109,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 requireCurrentScope(source)
                 val result = sendQueueCommand(
                     PlaybackSessionCommands.QUEUE_REPLACE,
-                    queueItemArgs(track, source),
+                    queueItemArgs(track, source, positionMillis = positionMillis),
                 )
                 requireQueueSuccess(result)
             } catch (error: Exception) {
@@ -331,6 +345,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         track: Track,
         source: StreamSource,
         placement: QueuePlacement? = null,
+        positionMillis: Long? = null,
     ): Bundle = Bundle().apply {
         putString(
             PlaybackSessionCommands.EXTRA_QUEUE_TRACK,
@@ -346,6 +361,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         )
         placement?.let {
             putInt(PlaybackSessionCommands.EXTRA_QUEUE_PLACEMENT, it.ordinal)
+        }
+        positionMillis?.let {
+            putLong(PlaybackSessionCommands.EXTRA_QUEUE_POSITION, it.coerceAtLeast(0L))
         }
     }
 

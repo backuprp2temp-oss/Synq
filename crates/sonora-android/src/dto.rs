@@ -143,6 +143,71 @@ impl From<&music::SkipSegment> for SkipSegmentDto {
     }
 }
 
+/// One comment a listener left on a song.
+#[derive(Clone, Debug, Default, Serialize)]
+pub(crate) struct CommentDto {
+    /// The comment's own id, which the provider knows it by.
+    pub id: String,
+    /// Who wrote it.
+    pub author_name: String,
+    /// The page of whoever wrote it, when the provider has one.
+    pub author_id: Option<String>,
+    /// What it says.
+    pub body: String,
+    /// The moment of the song it was left at, in milliseconds.
+    pub at_ms: Option<u64>,
+    /// When it was written, in seconds since the Unix epoch.
+    pub posted: Option<i64>,
+    /// How many listeners liked it, on a provider that counts likes on comments.
+    pub likes: Option<u64>,
+    /// Whether the listener liked it.
+    pub liked: bool,
+    /// The song's own artist, when they liked it.
+    pub artist_liked_name: Option<String>,
+    /// Whether the song's own artist wrote it.
+    pub by_artist: bool,
+    /// The comment it answers, for a reply listed among the comments.
+    pub parent: Option<String>,
+    /// How many replies it has.
+    pub reply_count: usize,
+}
+
+impl From<&music::Comment> for CommentDto {
+    fn from(comment: &music::Comment) -> Self {
+        Self {
+            id: comment.id.clone(),
+            author_name: comment.author.name.clone(),
+            author_id: Some(comment.author.id.clone()).filter(|id| !id.is_empty()),
+            body: comment.body.clone(),
+            at_ms: comment.at.map(|at| at.as_millis() as u64),
+            posted: comment.posted,
+            likes: comment.likes,
+            liked: comment.liked,
+            artist_liked_name: comment
+                .artist_liked
+                .as_ref()
+                .map(|artist| artist.name.clone()),
+            by_artist: comment.by_artist,
+            parent: comment.parent.clone(),
+            reply_count: comment.reply_count,
+        }
+    }
+}
+
+/// The comments of one song.
+#[derive(Clone, Debug, Default, Serialize)]
+pub(crate) struct CommentsDto {
+    /// The comments themselves, in the order the provider ranks them.
+    pub comments: Vec<CommentDto>,
+    /// How many comments the song has in all, when the provider counted them.
+    pub total: Option<u64>,
+    /// Whether the provider keeps comments at all.
+    ///
+    /// A provider that keeps none answers with an empty list, and the app tells that apart
+    /// from a song nobody has commented on.
+    pub supported: bool,
+}
+
 /// Every kind of result found by a search.
 #[derive(Debug, Serialize)]
 pub(crate) struct SearchDto {

@@ -54,8 +54,8 @@ internal interface PlaybackTimeline {
     /** The current occurrence id, or null when the timeline is empty. */
     fun currentItemId(): String?
 
-    /** Replaces the entire timeline with one item. */
-    fun replace(item: PlaybackQueueItem)
+    /** Replaces the entire timeline with one item, starting it at the given position. */
+    fun replace(item: PlaybackQueueItem, positionMillis: Long = 0L)
 
     /** Inserts one item at a timeline index. */
     fun insert(index: Int, item: PlaybackQueueItem)
@@ -99,8 +99,11 @@ internal class Media3PlaybackTimeline(
 
     override fun currentItemId(): String? = player.currentMediaItem?.mediaId
 
-    override fun replace(item: PlaybackQueueItem) {
-        player.setMediaItem(PlaybackMediaFactory.mediaItem(item, sourceRegistry))
+    override fun replace(item: PlaybackQueueItem, positionMillis: Long) {
+        player.setMediaItem(
+            PlaybackMediaFactory.mediaItem(item, sourceRegistry),
+            positionMillis.coerceAtLeast(0L),
+        )
     }
 
     override fun insert(index: Int, item: PlaybackQueueItem) {
@@ -475,11 +478,17 @@ internal class PlaybackQueueWriter(
     private val sourceRegistry: PlaybackSourceRegistry,
     private val generation: Long = nextGeneration(),
 ) {
-    /** Replaces the queue with one track owned by [expectedOwner]. */
+    /**
+     * Replaces the queue with one track owned by [expectedOwner].
+     *
+     * The song starts at [positionMillis], so a comment left at a moment of the song can be
+     * played from there.
+     */
     fun replace(
         expectedOwner: PlaybackQueueOwner,
         track: Track,
         source: StreamSource,
+        positionMillis: Long = 0L,
     ): PlaybackQueueItem {
         val item = store.newItem(expectedOwner, track, source)
         mutate(
@@ -487,7 +496,7 @@ internal class PlaybackQueueWriter(
                 store.replace(expectedOwner, item)
                 item
             },
-            projection = { projected -> timeline.replace(projected) },
+            projection = { projected -> timeline.replace(projected, positionMillis) },
         )
         return item
     }

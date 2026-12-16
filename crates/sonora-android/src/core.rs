@@ -6,11 +6,12 @@ use music::RadioSeed;
 use tokio::runtime::Runtime;
 
 use crate::dto::{
-    AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, GenreDetailDto, GenreDto,
-    HistoryDto, HomeDto, InitializeDto, LibraryDto, LyricsDto, LyricsHitDto, LyricsRequest,
-    PlayedTrackRequest, PlaylistDto, PlaylistOrderRequest, RadioDto, RadioRequest, SearchDto,
-    SearchHistoryDto, SearchHitDto, SearchSuggestionsDto, SessionDto, SkipSegmentDto,
-    StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto, YouTubeSignInDto,
+    AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, CommentDto, CommentsDto,
+    GenreDetailDto, GenreDto, HistoryDto, HomeDto, InitializeDto, LibraryDto, LyricsDto,
+    LyricsHitDto, LyricsRequest, PlayedTrackRequest, PlaylistDto, PlaylistOrderRequest, RadioDto,
+    RadioRequest, SearchDto, SearchHistoryDto, SearchHitDto, SearchSuggestionsDto, SessionDto,
+    SkipSegmentDto, StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto,
+    YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -20,6 +21,9 @@ const HOME_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// How many plays the history shows at once.
 const HISTORY_LIMIT: usize = 500;
+
+/// How many pages of comments one read asks for.
+const COMMENT_PAGES: usize = 3;
 
 /// Initializes the native provider runtime with the Android app's private directories.
 pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<InitializeDto> {
@@ -255,6 +259,55 @@ pub(crate) async fn genres() -> Result<Vec<GenreDto>> {
         .iter()
         .map(crate::dto::GenreDto::from_genre)
         .collect())
+}
+
+/// Reads the comments listeners left on one song.
+///
+/// The comments come from the provider's own capability, so a provider that keeps none answers
+/// with an empty list rather than the bridge naming one.
+pub(crate) async fn song_comments(track_id: &str) -> Result<CommentsDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    read_comments(&active.catalog.features, &active.catalog.api, track_id).await
+}
+
+/// Reads the comments one provider keeps on one song.
+///
+/// A provider that keeps no comments answers with an empty list, so the song page has nothing
+/// to show.
+async fn read_comments(
+    features: &music::Features,
+    api: &Arc<dyn music::MusicApi>,
+    track_id: &str,
+) -> Result<CommentsDto> {
+    let Some(comments) = features.get::<dyn music::features::Comments>() else {
+        return Ok(CommentsDto::default());
+    };
+    let track = api
+        .track(track_id)
+        .await
+        .context("cannot read the song the comments belong to")?;
+    let mut pages = comments.comments(&track).await?;
+    let mut all: Vec<CommentDto> = Vec::new();
+    let mut total: Option<u64> = None;
+    for _ in 0..COMMENT_PAGES {
+        let Some(page) = pages.recv().await else {
+            break;
+        };
+        let page = page.context("cannot read the provider's comments")?;
+        if total.is_none() {
+            total = page.total.map(|count| count as u64);
+        }
+        all.extend(page.items.iter().map(CommentDto::from));
+        if page.items.is_empty() {
+            break;
+        }
+    }
+    Ok(CommentsDto {
+        comments: all,
+        total,
+        supported: true,
+    })
 }
 
 /// Reads the sections of one track that are not music, such as a sponsor read.
@@ -958,5 +1011,55 @@ mod tests {
         assert_eq!(segments[0].start_ms, 1_500);
         assert_eq!(segments[0].end_ms, 4_000);
         assert_eq!(segments[0].recording_ms, 180_000);
+    }
+
+    /// A provider that keeps the comments listeners left on a song.
+    struct KeepsComments;
+
+    #[async_trait]
+    impl music::features::Comments for KeepsComments {
+        async fn comments(&self, _track: &Track) -> Result<music::Pages<music::Comment>> {
+            Ok(music::whole(vec![music::Comment {
+                id: "comment-1".to_owned(),
+                author: music::Contributor {
+                    id: "listener-1".to_owned(),
+                    name: "A Listener".to_owned(),
+                    avatar: None,
+                },
+                body: "The chorus gets me every time".to_owned(),
+                at: Some(std::time::Duration::from_secs(42)),
+                likes: Some(3),
+                ..music::Comment::default()
+            }]))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_provider_that_keeps_no_comments_answers_with_an_empty_list() {
+        let api: Arc<dyn music::MusicApi> = Arc::new(TwoLibraries);
+        let features = music::Features::default();
+
+        let comments = read_comments(&features, &api, "track-1").await.unwrap();
+
+        assert!(comments.comments.is_empty());
+        assert!(!comments.supported);
+    }
+
+    #[tokio::test]
+    async fn the_comments_of_a_song_come_with_who_wrote_them_and_where() {
+        let api: Arc<dyn music::MusicApi> = Arc::new(TwoLibraries);
+        let features = music::Features::default()
+            .with::<dyn music::features::Comments>(Arc::new(KeepsComments));
+
+        let comments = read_comments(&features, &api, "track-1").await.unwrap();
+
+        assert!(comments.supported);
+        assert_eq!(comments.comments.len(), 1);
+        let comment = &comments.comments[0];
+        assert_eq!(comment.author_name, "A Listener");
+        assert_eq!(comment.author_id.as_deref(), Some("listener-1"));
+        assert_eq!(comment.body, "The chorus gets me every time");
+        assert_eq!(comment.at_ms, Some(42_000));
+        assert_eq!(comment.likes, Some(3));
     }
 }

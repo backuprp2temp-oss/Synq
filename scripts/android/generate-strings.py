@@ -11,7 +11,9 @@ hand.
 Only the words the Android app actually uses are written: the script reads the
 resource names out of the Kotlin sources. A message whose placeables do not match the
 arguments of the call site stays by hand, because Fluent's placeables are named and
-Android's are positional, so the two do not line up on their own.
+Android's are positional, so the two do not line up on their own. A count selector
+becomes a plural resource; a locale that states the count in one text keeps that
+text for every count it has.
 
 Every locale carries every resource the app uses. A word a locale has not translated
 yet falls back to the English text, which is what Android does with a missing
@@ -172,18 +174,30 @@ def parse_variants(lines):
 
 
 def plural_text(message, categories):
-    """The count selector as Android plurals, or None when the count is not the only word."""
-    texts = {}
-    for name, text in message.variants.items():
-        placeables = PLACEABLE.findall(text)
+    """The count selector as Android plurals, or None when the count is not the only word.
+
+    A locale that states the count in one text keeps that text for every count it has,
+    which is what a language that does not vary the word says.
+    """
+    if message.is_plural:
+        texts = {}
+        for name, text in message.variants.items():
+            placeables = PLACEABLE.findall(text)
+            if len(placeables) != 1:
+                return None
+            if texts and placeables[0] != next(iter(texts.values()))[0]:
+                return None
+            texts[name] = (placeables[0], text)
+        counted = next(iter(texts.values()))[0]
+        default = texts.get(message.default)
+    else:
+        placeables = PLACEABLE.findall(message.text)
         if len(placeables) != 1:
             return None
-        if texts and placeables[0] != next(iter(texts.values()))[0]:
-            return None
-        texts[name] = (placeables[0], text)
-    counted = next(iter(texts.values()))[0]
+        counted = placeables[0]
+        texts = {"other": (counted, message.text)}
+        default = texts["other"]
     pattern = re.compile(r"\{\s*\$" + re.escape(counted) + r"\s*\}")
-    default = texts.get(message.default)
     result = {}
     for category in categories:
         chosen = texts.get(category, default)
@@ -325,8 +339,6 @@ def collect(locale, used, mapping, arguments, source_messages):
         if message is None:
             continue
         if kind == "plurals":
-            if not message.is_plural:
-                continue
             variants = plural_text(message, categories)
             if variants is None:
                 continue

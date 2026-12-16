@@ -667,6 +667,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     } else {
                         null
                     },
+                    onPlayFrom = { track, moment ->
+                        playbackViewModel.playFrom(track, moment)
+                    },
                 )
             }
         }

@@ -16,6 +16,7 @@ import org.sonora.app.core.model.AlbumDetail
 import org.sonora.app.core.model.ArtistCatalogue
 import org.sonora.app.core.model.ArtistDetail
 import org.sonora.app.core.model.PlaylistDetail
+import org.sonora.app.core.model.SongComments
 import org.sonora.app.core.model.Track
 import org.sonora.app.core.model.TrackDetail
 import org.sonora.app.ui.navigation.DetailKind
@@ -33,6 +34,10 @@ data class DetailUiState(
     val albumCatalogue: AlbumCatalogue? = null,
     /** The rest of an artist page, loaded after the page itself. */
     val artistCatalogue: ArtistCatalogue? = null,
+    /** The comments listeners left on the song, loaded after the page itself. */
+    val comments: SongComments? = null,
+    /** Whether the comments of the song could not be read. */
+    val commentsFailed: Boolean = false,
     val error: String? = null,
 ) {
     val tracks: List<Track>
@@ -112,6 +117,7 @@ class DetailViewModel(
                             loading = false,
                             song = song,
                         )
+                        loadComments()
                     }
                 }
             } catch (error: Exception) {
@@ -149,6 +155,21 @@ class DetailViewModel(
         val catalogue = runCatching { coreClient.artistCatalogue(id) }.getOrNull()
         if (catalogue != null) {
             mutableState.update { it.copy(artistCatalogue = catalogue) }
+        }
+    }
+
+    /**
+     * Loads the comments listeners left on the song.
+     *
+     * The comments are a second read that may fail on its own, so a page whose song is already
+     * on screen keeps it rather than turning into an error.
+     */
+    private suspend fun loadComments() {
+        try {
+            val comments = coreClient.songComments(id)
+            mutableState.update { it.copy(comments = comments, commentsFailed = false) }
+        } catch (_: Exception) {
+            mutableState.update { it.copy(commentsFailed = true) }
         }
     }
 }

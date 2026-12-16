@@ -143,7 +143,10 @@ The current `feature/desktop-parity` branch additionally provides:
   account it keeps;
 - the parts of a song that are not music, such as a sponsor read, marked by the
   provider and sought over while the song plays, with the sections drawn on the
-  seek bar and a switch that only appears when the provider marks any.
+  seek bar and a switch that only appears when the provider marks any;
+- the comments listeners left on a song, read from the provider's own capability
+  and shown on the song page, with a comment left at a moment of the song
+  playable from that moment.
 
 ## Target architecture
 
@@ -450,7 +453,7 @@ Status values:
 | Karaoke, romanization, and writing systems | Compose lyrics sheet and fullscreen destination | adapted |
 | Lyrics settings and source priority | Android settings store | planned |
 | Public cover lookup and upload | Portable `artwork` crate and Android file picker | planned |
-| Comments and timed comments | Provider feature capability and Compose panel | planned |
+| Comments and timed comments | Provider feature capability and song-page comment list | adapted |
 | Comment likes, writing, replies, and reposts | Capability-gated actions | planned |
 | Last.fm, Libre.fm, ListenBrainz, Maloja, and teal.fm scrobbling | Portable `scrobble` crate plus account settings | planned |
 | Spotify Jam | Provider capability and Android join/share flow | planned |
@@ -633,8 +636,9 @@ The bridge protocol stays at version 2: every new endpoint is additive.
   what the credited people did;
 - every song row gained a "song details" action that opens that page.
 
-The waveform, the comments, and the fan lists of a song page remain for a later
-slice; the provider's own counts are shown when it keeps them.
+The waveform and the fan lists of a song page remain for a later slice; the
+provider's own counts are shown when it keeps them, and the comments of the song
+landed with Phase 3.13.
 
 ### Phase 3.3 — lyrics
 
@@ -907,6 +911,38 @@ song will be cut before it happens.
 pins the rules, and the bridge's own tests answer with an empty list for a
 provider that marks no sections.
 
+### Phase 3.13 — the comments of a song
+
+**Status: landed.** The song page shows what listeners said about the song, and
+a comment left at a moment of the song can be played from there.
+
+The comments come from the provider's own capability, `music::features::
+Comments`, so the bridge never names a service. A provider that keeps no comments
+says so on the page, which is not the same as a song nobody has commented on,
+and a provider that keeps comments but has none for this song says that too.
+
+Each comment carries what the provider listed: who wrote it, what it says, when
+it was written, the moment of the song it was left at, the likes beside it, and
+whether the song's own artist wrote it or liked it. The age of a comment is worded
+the way the desktop app words it: a comment written just now says so, one written
+a minute ago says so, one written within the hour counts the minutes, and an older
+one shows the day and the time it was written. The words are the desktop app's own,
+read from the same Fluent messages.
+
+A comment left at a moment of the song offers to play the song from that moment.
+The moment travels with the queue command, so the playback service starts the
+song there instead of at its beginning, and the listener hears the song from the
+place the comment was left.
+
+`android/app/src/test/java/org/sonora/app/ui/detail/CommentAgeTest.kt` pins the
+age buckets and the moment label,
+`android/app/src/test/java/org/sonora/app/core/CommentWireTest.kt` pins the wire
+shape of a comment, and the bridge's own tests answer with an empty list for a
+provider that keeps no comments.
+
+Writing a comment, replying to one, liking one, and the comments that pop up
+while the song plays wait for a later slice.
+
 ### Phase 4.1 — the Subsonic provider
 
 The first provider beyond YouTube Music now works on Android. A listener can
@@ -988,7 +1024,7 @@ sign-out paths work on Android, not merely when its catalogue opens.
   suggestions, the best match, and the search history landed with Phase 3.6;
 - complete album, artist, playlist, song, user, genre, and shelf destinations;
 - add capability-gated covers, biography, credits, waveform, statistics,
-  comments, and related content.
+  comments, and related content; the comments landed with Phase 3.13.
 
 ### Phase 7 — library editing parity
 
@@ -1011,7 +1047,9 @@ sign-out paths work on Android, not merely when its catalogue opens.
 - port lyrics lookup, parsing, ranking, and romanization without GPUI;
 - add the full lyrics sheet and karaoke rendering;
 - add scrobbling accounts and resilient backlog handling;
-- add comments, timed comments, likes, writing, and reposts where supported;
+- add comments, timed comments, likes, writing, and reposts where supported; the
+  comments landed with Phase 3.13, and the rest wait for the slices that bring
+  them;
 - add Spotify Jam and Sonora Sessions after their account foundations exist.
 
 ### Phase 10 — remote playback

@@ -471,6 +471,22 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeTrack<'local>(
     })
 }
 
+/// Reads the comments listeners left on one song.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSongComments<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let id = read_java_string(env, &id)?;
+            core::block_on(core::song_comments(&id))
+        });
+        java_string(env, body)
+    })
+}
+
 /// Reads the lyrics of one song from every source that answers.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeLyrics<'local>(
