@@ -25,6 +25,7 @@ object PlaybackSessionCommands {
     const val EXTRA_SLEEP_TIMER_MODE = "sleep_timer_mode"
     const val EXTRA_SLEEP_TIMER_MINUTES = "sleep_timer_minutes"
     const val EXTRA_SLEEP_TIMER_REMAINING = "sleep_timer_remaining"
+    const val EXTRA_SKIP_RANGES = "skip_ranges"
     const val EXTRA_QUEUE_SNAPSHOT = "queue_snapshot"
     const val EXTRA_QUEUE_OWNER = "queue_owner"
     const val EXTRA_QUEUE_OPERATION_ID = "queue_operation_id"

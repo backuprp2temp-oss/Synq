@@ -29,6 +29,7 @@ class AppSettings(context: Context) {
             streamQuality = StreamQuality.fromId(preferences.getString(KEY_STREAM_QUALITY, null)),
             lyrics = readLyrics(),
             language = preferences.getString(KEY_LANGUAGE, null),
+            sponsorBlock = preferences.getBoolean(KEY_SPONSOR_BLOCK, false),
         ),
     )
 
@@ -76,6 +77,16 @@ class AppSettings(context: Context) {
             putStringSet(KEY_LYRICS_SOURCES, lyrics.enabledSources.map { source -> source.id }.toSet())
         }.apply()
         mutableState.value = mutableState.value.copy(lyrics = lyrics)
+    }
+
+    /**
+     * Chooses whether the sections of a song that are not music are skipped.
+     *
+     * The sections come from the provider, so a provider that marks none plays as it is.
+     */
+    fun setSponsorBlock(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_SPONSOR_BLOCK, enabled).apply()
+        mutableState.value = mutableState.value.copy(sponsorBlock = enabled)
     }
 
     /**
@@ -148,6 +159,9 @@ class AppSettings(context: Context) {
 
         /** The key the sources the listener wants asked are kept under. */
         const val KEY_LYRICS_SOURCES = "lyrics_sources"
+
+        /** The key that says whether the sections that are not music are skipped. */
+        const val KEY_SPONSOR_BLOCK = "sponsor_block"
     }
 }
 
@@ -161,6 +175,8 @@ data class AppSettingsState(
     val streamQuality: StreamQuality? = null,
     /** The lyrics settings the listener chose. */
     val lyrics: LyricsPreferences = LyricsPreferences(),
+    /** Whether the sections of a song that are not music are skipped. */
+    val sponsorBlock: Boolean = false,
     /** The language the app draws itself in, or null when it follows the device. */
     val language: String? = null,
 )

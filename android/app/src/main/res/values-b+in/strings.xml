@@ -101,6 +101,8 @@
     <string name="settings_native_loading">Memuat…</string>
     <string name="settings_playback">Pemutaran</string>
     <string name="settings_source_repository">Kode sumber</string>
+    <string name="settings_sponsor_block">SponsorBlock</string>
+    <string name="settings_sponsor_block_body">Memakai SponsorBlock untuk melewati bagian sponsor, promosi diri, dan bagian non-musik yang ditandai komunitas di YouTube Music</string>
     <string name="settings_stream_quality">Kualitas streaming</string>
     <string name="settings_stream_quality_flac">FLAC, %1$s-bit %2$s kHz</string>
     <string name="settings_stream_quality_flac_up_to">FLAC, hingga %1$s-bit %2$s kHz</string>

@@ -33,10 +33,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
 import org.sonora.app.MainActivity
 import org.sonora.app.R
 import org.sonora.app.SonoraApplication
+import org.sonora.app.core.CoreJson
 import org.sonora.app.core.model.RadioRequest
+import org.sonora.app.core.model.SkipSegment
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.Track
@@ -44,6 +47,9 @@ import org.sonora.app.core.model.asPlayedTrackRequest
 
 /** How often the queue is written while a song plays. */
 private const val QUEUE_SAVE_INTERVAL = 15_000L
+
+/** How often the position is checked against the sections that are not music. */
+private const val SKIP_CHECK_INTERVAL = 250L
 
 /** Hosts the foreground Media3 player and its lock-screen media session. */
 @UnstableApi
@@ -56,6 +62,17 @@ class SonoraPlaybackService : MediaSessionService() {
     private val sleepTimer = SleepTimerController { SystemClock.elapsedRealtime() }
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val completedOperations = PlaybackOperationLedger()
+
+    /**
+     * The sections of the song that are not music, such as a sponsor read.
+     *
+     * The sections come from the provider, so a provider that marks none plays as it is.
+     */
+    private val skipSegments = SkipSegmentController(
+        scope = serviceScope,
+        lookup = { track -> coreClient.skipSegments(track.id.orEmpty()) },
+        onRead = { publishSessionState() },
+    )
     private var station: PlaybackStation? = null
     private var stationLookahead = 0
     private var toppingUp = false
@@ -252,6 +269,7 @@ class SonoraPlaybackService : MediaSessionService() {
             }
             maybeTopUpStation()
             recordCurrentPlay()
+            startSkipLookup()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -271,8 +289,11 @@ class SonoraPlaybackService : MediaSessionService() {
             if (isPlaying) {
                 recordCurrentPlay()
                 startQueueTicker()
+                startSkipLookup()
+                startSkipTicker()
             } else {
                 stopQueueTicker()
+                stopSkipTicker()
             }
         }
 
@@ -326,6 +347,46 @@ class SonoraPlaybackService : MediaSessionService() {
     }
 
     /**
+     * Seeks over the sections of the song that are not music.
+     *
+     * The position is checked while the song plays, so a section that begins while it plays is
+     * seeked over as well.
+     */
+    private val skipTicker = object : Runnable {
+        override fun run() {
+            skipPastSections()
+            handler.postDelayed(this, SKIP_CHECK_INTERVAL)
+        }
+    }
+
+    /** Asks the provider for the sections that are not music in the song that is playing. */
+    private fun startSkipLookup() {
+        val track = queueWriter?.currentTrack()
+        if (track == null || !sponsorBlockEnabled()) {
+            skipSegments.clear()
+            publishSessionState()
+            return
+        }
+        skipSegments.start(track)
+        // The sections of the song before this one go away at once, even before the new ones
+        // have been read.
+        publishSessionState()
+    }
+
+    /** Seeks over the section the song is playing in, when there is one. */
+    private fun skipPastSections() {
+        val mediaPlayer = player ?: return
+        if (!mediaPlayer.isPlaying) return
+        if (!sponsorBlockEnabled()) return
+        val target = skipSegments.seekTarget(mediaPlayer.currentPosition) ?: return
+        mediaPlayer.seekTo(target)
+    }
+
+    /** Whether the listener asked for the sections that are not music to be skipped. */
+    private fun sponsorBlockEnabled(): Boolean =
+        (application as SonoraApplication).appSettings.state.value.sponsorBlock
+
+    /**
      * Writes the queue below the app's private directory.
      *
      * Only the songs are kept: a source holds a signed address that expires, so the next
@@ -360,6 +421,17 @@ class SonoraPlaybackService : MediaSessionService() {
     private fun stopQueueTicker() {
         handler.removeCallbacks(queueTicker)
         persistQueue()
+    }
+
+    /** Starts seeking over the sections that are not music while a song plays. */
+    private fun startSkipTicker() {
+        handler.removeCallbacks(skipTicker)
+        handler.postDelayed(skipTicker, SKIP_CHECK_INTERVAL)
+    }
+
+    /** Stops seeking over the sections that are not music. */
+    private fun stopSkipTicker() {
+        handler.removeCallbacks(skipTicker)
     }
 
     private fun replaceQueue(args: Bundle): ListenableFuture<SessionResult> {
@@ -727,8 +799,20 @@ class SonoraPlaybackService : MediaSessionService() {
                     PlaybackSessionCommands.EXTRA_SLEEP_TIMER_REMAINING,
                     timer.remainingMillis,
                 )
+                putString(
+                    PlaybackSessionCommands.EXTRA_SKIP_RANGES,
+                    encodeSkipRanges(skipSegments.ranges()),
+                )
             },
         )
+    }
+
+    /** Encodes the sections of the song that is playing for the player to draw. */
+    private fun encodeSkipRanges(ranges: List<SkipSegment>): String {
+        if (ranges.isEmpty()) return ""
+        return runCatching {
+            CoreJson.json.encodeToString(ListSerializer(SkipSegment.serializer()), ranges)
+        }.getOrDefault("")
     }
 
     private fun updateMediaButtonPreferences() {

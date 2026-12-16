@@ -9,8 +9,8 @@ use crate::dto::{
     AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, GenreDetailDto, GenreDto,
     HistoryDto, HomeDto, InitializeDto, LibraryDto, LyricsDto, LyricsHitDto, LyricsRequest,
     PlayedTrackRequest, PlaylistDto, PlaylistOrderRequest, RadioDto, RadioRequest, SearchDto,
-    SearchHistoryDto, SearchHitDto, SearchSuggestionsDto, SessionDto, StreamSourceDto,
-    TrackDetailDto, TrackDto, YouTubeAccountsDto, YouTubeSignInDto,
+    SearchHistoryDto, SearchHitDto, SearchSuggestionsDto, SessionDto, SkipSegmentDto,
+    StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto, YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -255,6 +255,34 @@ pub(crate) async fn genres() -> Result<Vec<GenreDto>> {
         .iter()
         .map(crate::dto::GenreDto::from_genre)
         .collect())
+}
+
+/// Reads the sections of one track that are not music, such as a sponsor read.
+///
+/// The sections come from the provider's own capability, so a provider that knows none leaves
+/// the list empty rather than the bridge naming one.
+pub(crate) async fn skip_segments(track_id: &str) -> Result<Vec<SkipSegmentDto>> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    read_skip_segments(&active.catalog.features, track_id).await
+}
+
+/// Reads the sections one provider marks on one track.
+///
+/// A provider that does not mark sections answers with an empty list, so the player has nothing
+/// to seek over.
+async fn read_skip_segments(
+    features: &music::Features,
+    track_id: &str,
+) -> Result<Vec<SkipSegmentDto>> {
+    let Some(segments) = features.get::<dyn music::features::SkipSegments>() else {
+        return Ok(Vec::new());
+    };
+    let segments = segments
+        .skip_segments(track_id)
+        .await
+        .context("cannot read the provider's skip segments")?;
+    Ok(segments.iter().map(SkipSegmentDto::from).collect())
 }
 
 /// Reads one browse category and its shelves.
@@ -894,5 +922,41 @@ mod tests {
             .unwrap();
 
         assert_eq!(rows.tracks[0].name, "whole");
+    }
+
+    /// A provider that marks the sections of a song that are not music.
+    struct MarksSections;
+
+    #[async_trait]
+    impl music::features::SkipSegments for MarksSections {
+        async fn skip_segments(&self, _track_id: &str) -> Result<Vec<music::SkipSegment>> {
+            Ok(vec![music::SkipSegment {
+                start: std::time::Duration::from_millis(1_500),
+                end: std::time::Duration::from_millis(4_000),
+                recording: std::time::Duration::from_millis(180_000),
+            }])
+        }
+    }
+
+    #[tokio::test]
+    async fn a_provider_that_marks_no_sections_answers_with_an_empty_list() {
+        let features = music::Features::default();
+
+        let segments = read_skip_segments(&features, "track-1").await.unwrap();
+
+        assert!(segments.is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_sections_of_a_song_are_given_in_milliseconds() {
+        let features = music::Features::default()
+            .with::<dyn music::features::SkipSegments>(Arc::new(MarksSections));
+
+        let segments = read_skip_segments(&features, "track-1").await.unwrap();
+
+        assert_eq!(segments.len(), 1);
+        assert_eq!(segments[0].start_ms, 1_500);
+        assert_eq!(segments[0].end_ms, 4_000);
+        assert_eq!(segments[0].recording_ms, 180_000);
     }
 }

@@ -102,6 +102,8 @@
     <string name="settings_native_loading">در حال بارگذاری…</string>
     <string name="settings_playback">پخش</string>
     <string name="settings_source_repository">کد منبع</string>
+    <string name="settings_sponsor_block">SponsorBlock</string>
+    <string name="settings_sponsor_block_body">با SponsorBlock بخش‌های دارای اسپانسر، تبلیغ شخصی و بخش‌های غیرموسیقی در YouTube Music را رد می‌کند</string>
     <string name="settings_stream_quality">کیفیت پخش آنلاین</string>
     <string name="settings_stream_quality_flac">FLAC، %1$s بیت %2$s کیلوهرتز</string>
     <string name="settings_stream_quality_flac_up_to">FLAC، تا %1$s بیت %2$s کیلوهرتز</string>

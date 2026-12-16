@@ -119,6 +119,30 @@ pub(crate) struct ProvidersDto {
     pub accounts: Vec<AccountDescriptorDto>,
 }
 
+/// One section of a track that is not music, such as a sponsor read.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct SkipSegmentDto {
+    /// Where the section starts, in milliseconds from the start of the track.
+    pub start_ms: u64,
+    /// Where the section ends, in milliseconds from the start of the track.
+    pub end_ms: u64,
+    /// The length of the recording the section was marked on, in milliseconds.
+    ///
+    /// The section is only played over when the song playing is that recording, so a section
+    /// marked on another take never cuts the music short.
+    pub recording_ms: u64,
+}
+
+impl From<&music::SkipSegment> for SkipSegmentDto {
+    fn from(segment: &music::SkipSegment) -> Self {
+        Self {
+            start_ms: segment.start.as_millis() as u64,
+            end_ms: segment.end.as_millis() as u64,
+            recording_ms: segment.recording.as_millis() as u64,
+        }
+    }
+}
+
 /// Every kind of result found by a search.
 #[derive(Debug, Serialize)]
 pub(crate) struct SearchDto {
@@ -1128,5 +1152,27 @@ fn credit_section(section: music::CreditSection) -> &'static str {
         music::CreditSection::Writing => "writing",
         music::CreditSection::Production => "production",
         music::CreditSection::Source => "source",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    #[test]
+    fn a_section_is_given_in_milliseconds() {
+        let segment = music::SkipSegment {
+            start: Duration::from_millis(1_500),
+            end: Duration::from_secs(4),
+            recording: Duration::from_secs(180),
+        };
+
+        let dto = SkipSegmentDto::from(&segment);
+
+        assert_eq!(dto.start_ms, 1_500);
+        assert_eq!(dto.end_ms, 4_000);
+        assert_eq!(dto.recording_ms, 180_000);
     }
 }

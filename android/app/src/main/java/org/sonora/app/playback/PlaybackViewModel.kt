@@ -37,10 +37,13 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.builtins.ListSerializer
 import org.sonora.app.R
 import org.sonora.app.SonoraApplication
+import org.sonora.app.core.CoreJson
 import org.sonora.app.core.SonoraCoreClient
 import org.sonora.app.core.model.SessionSnapshot
+import org.sonora.app.core.model.SkipSegment
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.Track
@@ -525,6 +528,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                             hasNext = false,
                             streamCodec = "",
                             streamBitrate = 0,
+                            skipRanges = emptyList(),
                         )
                     }
                     if (session != null) {
@@ -711,6 +715,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 shuffleEnabled = mediaController.shuffleModeEnabled,
                 repeatMode = PlaybackRepeatMode.fromMedia3RepeatMode(mediaController.repeatMode),
                 sleepTimer = readSleepTimer(mediaController.sessionExtras),
+                skipRanges = readSkipRanges(mediaController.sessionExtras),
                 hasPrevious = mediaController.hasPreviousMediaItem(),
                 hasNext = mediaController.hasNextMediaItem(),
             )
@@ -730,6 +735,15 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             durationMinutes = minutes,
             remainingMillis = extras.getLong(PlaybackSessionCommands.EXTRA_SLEEP_TIMER_REMAINING, 0L),
         )
+    }
+
+    /** Reads the sections of the current song that are not music from the session extras. */
+    private fun readSkipRanges(extras: Bundle?): List<SkipSegment> {
+        val encoded = extras?.getString(PlaybackSessionCommands.EXTRA_SKIP_RANGES).orEmpty()
+        if (encoded.isEmpty()) return emptyList()
+        return runCatching {
+            CoreJson.json.decodeFromString(ListSerializer(SkipSegment.serializer()), encoded)
+        }.getOrDefault(emptyList())
     }
 
     private fun emitMissingId() {

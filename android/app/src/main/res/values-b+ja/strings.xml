@@ -101,6 +101,8 @@
     <string name="settings_native_loading">読み込み中…</string>
     <string name="settings_playback">再生</string>
     <string name="settings_source_repository">ソースコード</string>
+    <string name="settings_sponsor_block">SponsorBlock</string>
+    <string name="settings_sponsor_block_body">SponsorBlock を使い、YouTube Music でコミュニティがマークしたスポンサー、自己宣伝、音楽以外の部分をスキップする</string>
     <string name="settings_stream_quality">ストリーミング音質</string>
     <string name="settings_stream_quality_flac">FLAC %1$sビット/%2$s kHz</string>
     <string name="settings_stream_quality_flac_up_to">FLAC 最大 %1$sビット/%2$s kHz</string>

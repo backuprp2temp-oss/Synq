@@ -1,5 +1,6 @@
 package org.sonora.app.ui.nowplaying
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,11 +32,13 @@ import androidx.compose.material.icons.rounded.TimerOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +50,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -57,6 +63,7 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToLong
 import org.sonora.app.R
+import org.sonora.app.core.model.SkipSegment
 import org.sonora.app.playback.PlaybackRepeatMode
 import org.sonora.app.playback.PlaybackUiState
 import org.sonora.app.playback.SleepTimerMode
@@ -172,6 +179,7 @@ fun NowPlayingScreen(
         PlaybackSlider(
             positionMillis = state.positionMillis,
             durationMillis = state.durationMillis,
+            skipRanges = state.skipRanges,
             onSeek = onSeek,
         )
 
@@ -293,10 +301,12 @@ fun NowPlayingScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlaybackSlider(
     positionMillis: Long,
     durationMillis: Long,
+    skipRanges: List<SkipSegment>,
     onSeek: (Long) -> Unit,
 ) {
     var sliderPosition by remember { mutableFloatStateOf(positionMillis.toFloat()) }
@@ -309,6 +319,8 @@ private fun PlaybackSlider(
         currentText,
         totalText,
     )
+    val colors = SliderDefaults.colors()
+    val rangeColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
 
     LaunchedEffect(positionMillis, durationMillis) {
         if (!dragging) {
@@ -328,6 +340,33 @@ private fun PlaybackSlider(
         },
         valueRange = 0f..maximum,
         enabled = durationMillis > 0L,
+        colors = colors,
+        track = { sliderState ->
+            Box(modifier = Modifier.fillMaxWidth()) {
+                SliderDefaults.Track(
+                    sliderState = sliderState,
+                    colors = colors,
+                    enabled = durationMillis > 0L,
+                )
+                if (skipRanges.isNotEmpty() && durationMillis > 0L) {
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val width = size.width
+                        val height = size.height
+                        for (range in skipRanges) {
+                            val start = (range.startMs.toFloat() / durationMillis) * width
+                            val end = (range.endMs.toFloat() / durationMillis) * width
+                            if (end <= start) continue
+                            drawRoundRect(
+                                color = rangeColor,
+                                topLeft = Offset(start, 0f),
+                                size = Size(end - start, height),
+                                cornerRadius = CornerRadius(height / 2f),
+                            )
+                        }
+                    }
+                }
+            }
+        },
         modifier = Modifier
             .fillMaxWidth()
             .semantics {

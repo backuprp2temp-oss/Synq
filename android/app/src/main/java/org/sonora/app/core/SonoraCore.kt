@@ -74,6 +74,10 @@ object SonoraCore {
     @JvmStatic
     external fun nativeSearch(query: String): String
 
+    /** Reads the sections of one track that are not music, such as a sponsor read. */
+    @JvmStatic
+    external fun nativeSkipSegments(trackId: String): String
+
     /** Asks the selected provider what it suggests for a typed query. */
     @JvmStatic
     external fun nativeSuggest(query: String): String

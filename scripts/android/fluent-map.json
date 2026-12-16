@@ -97,6 +97,8 @@
     "settings_native_loading": "settings-typeface-loading",
     "settings_playback": "settings-page-playback",
     "settings_source_repository": "settings-source",
+    "settings_sponsor_block": "settings-sponsorblock",
+    "settings_sponsor_block_body": "settings-sponsorblock-detail",
     "settings_stream_quality": "settings-stream-quality",
     "settings_stream_quality_flac": "settings-stream-quality-flac",
     "settings_stream_quality_flac_up_to": "settings-stream-quality-flac-up-to",

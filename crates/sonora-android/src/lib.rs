@@ -242,6 +242,22 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSearch<'local>(
     })
 }
 
+/// Reads the sections of one track that are not music, such as a sponsor read.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSkipSegments<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    track_id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let track_id = read_java_string(env, &track_id)?;
+            core::block_on(core::skip_segments(&track_id))
+        });
+        java_string(env, body)
+    })
+}
+
 /// Asks the selected provider what it suggests for a typed query.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSuggest<'local>(

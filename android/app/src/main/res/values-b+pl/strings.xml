@@ -104,6 +104,8 @@
     <string name="settings_native_loading">Ładowanie…</string>
     <string name="settings_playback">Odtwarzanie</string>
     <string name="settings_source_repository">Kod źródłowy</string>
+    <string name="settings_sponsor_block">SponsorBlock</string>
+    <string name="settings_sponsor_block_body">Używa SponsorBlock, aby w YouTube Music pomijać oznaczone przez społeczność fragmenty sponsorowane, autopromocję i części bez muzyki</string>
     <string name="settings_stream_quality">Jakość streamingu</string>
     <string name="settings_stream_quality_flac">FLAC, %1$s bit, %2$s kHz</string>
     <string name="settings_stream_quality_flac_up_to">FLAC, do %1$s bit, %2$s kHz</string>

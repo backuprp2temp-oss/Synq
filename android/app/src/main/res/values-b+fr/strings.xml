@@ -103,6 +103,8 @@
     <string name="settings_native_loading">Chargement…</string>
     <string name="settings_playback">Lecture</string>
     <string name="settings_source_repository">Code source</string>
+    <string name="settings_sponsor_block">SponsorBlock</string>
+    <string name="settings_sponsor_block_body">Utilise SponsorBlock pour passer les sponsors, l\'autopromotion et les passages non musicaux signalés par la communauté sur YouTube Music</string>
     <string name="settings_stream_quality">Qualité de streaming</string>
     <string name="settings_stream_quality_flac">FLAC, %1$s bits %2$s kHz</string>
     <string name="settings_stream_quality_flac_up_to">FLAC, jusqu\'à %1$s bits %2$s kHz</string>

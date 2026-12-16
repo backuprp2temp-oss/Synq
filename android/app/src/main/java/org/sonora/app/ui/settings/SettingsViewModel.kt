@@ -124,6 +124,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         appSettings.setStreamQuality(quality)
     }
 
+    /** Chooses whether the sections of a song that are not music are skipped. */
+    fun setSponsorBlock(enabled: Boolean) {
+        appSettings.setSponsorBlock(enabled)
+    }
+
     /** Chooses the lyrics settings the next lookup is made with. */
     fun setLyrics(lyrics: LyricsPreferences) {
         appSettings.setLyrics(lyrics)

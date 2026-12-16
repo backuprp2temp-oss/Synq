@@ -470,6 +470,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onSignOutServer = settingsViewModel::signOutServer,
                     onUseStoredServer = settingsViewModel::useStoredServer,
                     onStreamQualityChange = settingsViewModel::setStreamQuality,
+                    onSponsorBlockChange = settingsViewModel::setSponsorBlock,
                     onLyricsChange = settingsViewModel::setLyrics,
                     onThemeChange = settingsViewModel::setTheme,
                     onDynamicColorChange = settingsViewModel::setDynamicColor,

@@ -102,6 +102,8 @@
     <string name="settings_native_loading">Duke u ngarkuar…</string>
     <string name="settings_playback">Luajtja</string>
     <string name="settings_source_repository">Kodi burimor</string>
+    <string name="settings_sponsor_block">SponsorBlock</string>
+    <string name="settings_sponsor_block_body">Përdor SponsorBlock për të kapërcyer sponsorët, vetëpromovimin dhe pjesët jomuzikore të shënuara nga komuniteti në YouTube Music</string>
     <string name="settings_stream_quality">Cilësia e transmetimit</string>
     <string name="settings_stream_quality_flac">FLAC, %1$s-bit %2$s kHz</string>
     <string name="settings_stream_quality_flac_up_to">FLAC, deri në %1$s-bit %2$s kHz</string>

@@ -90,6 +90,7 @@ fun SettingsScreen(
     onSignOutServer: () -> Unit,
     onUseStoredServer: () -> Unit,
     onStreamQualityChange: (StreamQuality) -> Unit,
+    onSponsorBlockChange: (Boolean) -> Unit,
     onLyricsChange: (LyricsPreferences) -> Unit,
     onThemeChange: (AppTheme) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
@@ -175,7 +176,9 @@ fun SettingsScreen(
             PlaybackCard(
                 session = session,
                 quality = settings.streamQuality,
+                sponsorBlock = settings.sponsorBlock,
                 onQualityChange = onStreamQualityChange,
+                onSponsorBlockChange = onSponsorBlockChange,
             )
         }
         item {
@@ -606,14 +609,17 @@ private fun SubsonicSignInDialog(
 private fun PlaybackCard(
     session: SessionSnapshot?,
     quality: StreamQuality?,
+    sponsorBlock: Boolean,
     onQualityChange: (StreamQuality) -> Unit,
+    onSponsorBlockChange: (Boolean) -> Unit,
 ) {
     val offers = sessionQualities(session)
-    if (offers.isEmpty()) return
+    val skipsSections = sessionSkipsSections(session)
+    if (offers.isEmpty() && !skipsSections) return
 
     val levels = offers.mapNotNull { offer -> StreamQuality.fromId(offer.quality) }
-    if (levels.isEmpty()) return
-    val current = StreamQuality.within(quality ?: StreamQuality.HI_RES, levels)
+    val current = levels.takeIf { levels.isNotEmpty() }
+        ?.let { levels -> StreamQuality.within(quality ?: StreamQuality.HI_RES, levels) }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -625,42 +631,56 @@ private fun PlaybackCard(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.sonoraHeading(),
             )
-            Text(
-                text = stringResource(R.string.settings_stream_quality),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            offers.forEach { offer ->
-                val level = StreamQuality.fromId(offer.quality) ?: return@forEach
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(
+            if (levels.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.settings_stream_quality),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                offers.forEach { offer ->
+                    val level = StreamQuality.fromId(offer.quality) ?: return@forEach
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = level == current,
+                                onClick = { onQualityChange(level) },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
                             selected = level == current,
-                            onClick = { onQualityChange(level) },
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = level == current,
-                        onClick = null,
-                    )
-                    Column(modifier = Modifier.padding(start = 8.dp)) {
-                        Text(
-                            text = qualityLabel(level),
-                            style = MaterialTheme.typography.bodyLarge,
+                            onClick = null,
                         )
-                        Text(
-                            text = encodingLabel(offer),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Column(modifier = Modifier.padding(start = 8.dp)) {
+                            Text(
+                                text = qualityLabel(level),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = encodingLabel(offer),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
+            }
+            if (skipsSections) {
+                ToggleRow(
+                    title = stringResource(R.string.settings_sponsor_block),
+                    detail = stringResource(R.string.settings_sponsor_block_body),
+                    checked = sponsorBlock,
+                    onCheckedChange = onSponsorBlockChange,
+                )
             }
         }
     }
 }
+
+/** Whether the active provider marks the sections of its songs that are not music. */
+private fun sessionSkipsSections(session: SessionSnapshot?): Boolean =
+    session?.providerCapabilities?.any { it.key == "skip_segments" } == true
 
 /** The stream levels the active provider serves, best first. */
 private fun sessionQualities(session: SessionSnapshot?): List<QualityOffer> {

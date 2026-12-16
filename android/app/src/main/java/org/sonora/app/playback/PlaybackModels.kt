@@ -5,6 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.sonora.app.core.model.ProviderScope
 import org.sonora.app.core.model.RadioContinuation
+import org.sonora.app.core.model.SkipSegment
 import org.sonora.app.core.model.Track
 
 /** A track and its stable occurrence id in the Media3 timeline. */
@@ -208,6 +209,8 @@ data class PlaybackUiState(
     val streamCodec: String = "",
     /** The bit rate the provider serves the current song at, in bits per second. */
     val streamBitrate: Int = 0,
+    /** The sections of the current song that are not music, such as a sponsor read. */
+    val skipRanges: List<SkipSegment> = emptyList(),
     val error: String? = null,
 )
 

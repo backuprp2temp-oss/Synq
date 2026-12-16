@@ -46,6 +46,7 @@ import org.sonora.app.core.model.SearchHitRequest
 import org.sonora.app.core.model.SearchHistory
 import org.sonora.app.core.model.SearchResults
 import org.sonora.app.core.model.SearchSuggestions
+import org.sonora.app.core.model.SkipSegment
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.StreamSource
@@ -848,6 +849,18 @@ class SonoraCoreClient(
                 null
             }
         },
+    )
+
+    /**
+     * Reads the sections of one track that are not music, such as a sponsor read.
+     *
+     * A provider that knows no sections answers with an empty list, so the player has nothing
+     * to seek over.
+     */
+    suspend fun skipSegments(trackId: String): List<SkipSegment> = call(
+        nativeCall = { SonoraCore.nativeSkipSegments(trackId) },
+        serializer = ListSerializer(SkipSegment.serializer()),
+        fallback = null,
     )
 
     /** Asks the selected provider what it suggests for a typed query. */

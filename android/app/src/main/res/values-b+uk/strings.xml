@@ -104,6 +104,8 @@
     <string name="settings_native_loading">Завантаження…</string>
     <string name="settings_playback">Відтворення</string>
     <string name="settings_source_repository">Початковий код</string>
+    <string name="settings_sponsor_block">SponsorBlock</string>
+    <string name="settings_sponsor_block_body">Пропускає за допомогою SponsorBlock позначені спільнотою спонсорські вставки, самопіар і немузичні фрагменти в YouTube Music</string>
     <string name="settings_stream_quality">Якість стримінгу</string>
     <string name="settings_stream_quality_flac">FLAC, %1$s біт %2$s кГц</string>
     <string name="settings_stream_quality_flac_up_to">FLAC, до %1$s біт %2$s кГц</string>

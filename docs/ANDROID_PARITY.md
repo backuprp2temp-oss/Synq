@@ -140,7 +140,10 @@ The current `feature/desktop-parity` branch additionally provides:
   durable sign-out marker with the YouTube browser session;
 - a provider list and account list the Settings screen draws from the native
   runtime, so every provider the app knows about is named there with the
-  account it keeps.
+  account it keeps;
+- the parts of a song that are not music, such as a sponsor read, marked by the
+  provider and sought over while the song plays, with the sections drawn on the
+  seek bar and a switch that only appears when the provider marks any.
 
 ## Target architecture
 
@@ -374,7 +377,7 @@ Status values:
 | Track and collection radio | Provider radio capability | done |
 | ISRC cross-service lookup | Provider feature capability | planned |
 | AI-generated music marks | Provider feature capability and queue filter | planned |
-| SponsorBlock segment skipping | Provider feature capability and Media3 seek policy | planned |
+| SponsorBlock segment skipping | Provider feature capability and Media3 seek policy | done |
 
 ### Accounts, providers, and library
 
@@ -872,6 +875,38 @@ The row is marked adapted rather than done because Android has no ARIA: the
 same information is carried by Compose semantics, which Android renders in its
 own way.
 
+### Phase 3.12 — the parts of a song that are not music
+
+**Status: landed.** A listener can skip the sponsor reads and other non-music
+sections the community marked on a song.
+
+The sections come from the provider's own capability, `music::features::
+SkipSegments`, so the bridge never names a service. YouTube Music marks its
+videos through SponsorBlock; a provider that marks nothing leaves the song
+alone. The switch in the Settings screen appears only when the provider offers
+the capability, so a listener is never offered a setting that does nothing, and
+the words beside it are the desktop app's own words, read from the same Fluent
+message.
+
+The player asks the provider for the sections of the song that is playing and
+seeks over them while it plays, so a section that begins in the middle of a song
+is skipped as well. The rules are the desktop app's rules:
+
+- a section is only played over when the song playing is the recording the
+  section was marked on, so a section marked on another take never cuts the
+  music short;
+- the seek never goes past the end of the song;
+- sections that touch or overlap are skipped in one go;
+- a section is sought over once for the song it belongs to.
+
+The sections are drawn on the seek bar of the now-playing screen, in the same
+translucent colour the desktop app draws them in, so a listener sees where the
+song will be cut before it happens.
+
+`android/app/src/test/java/org/sonora/app/playback/SkipSegmentControllerTest.kt`
+pins the rules, and the bridge's own tests answer with an empty list for a
+provider that marks no sections.
+
 ### Phase 4.1 — the Subsonic provider
 
 The first provider beyond YouTube Music now works on Android. A listener can
@@ -966,7 +1001,8 @@ sign-out paths work on Android, not merely when its catalogue opens.
 - persist queue snapshots and restore them by re-resolving sources; the queue
   snapshot and the restore landed with Phase 3.7;
 - add similar tracks, radio continuation, quality selection, SponsorBlock, and
-  AI-mark filters; the quality selection landed with Phase 3.8;
+  AI-mark filters; the quality selection landed with Phase 3.8 and the sponsor
+  reads with Phase 3.12;
 - add downloads, offline mode, keep-played cache, and cache controls;
 - add the Android equalizer and system route integration where supported.
 
