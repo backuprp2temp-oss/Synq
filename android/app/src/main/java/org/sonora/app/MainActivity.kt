@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.sonora.app.ui.SonoraApp
 import org.sonora.app.ui.theme.SonoraTheme
 
@@ -20,7 +21,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         navigationRequest = consumeNavigationRequest(intent)
         setContent {
-            SonoraTheme {
+            val settings by (application as SonoraApplication).appSettings.state
+                .collectAsStateWithLifecycle()
+            SonoraTheme(
+                theme = settings.theme,
+                dynamicColor = settings.dynamicColor,
+            ) {
                 SonoraApp(navigationRequest)
             }
         }

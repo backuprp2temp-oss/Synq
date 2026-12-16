@@ -108,6 +108,13 @@ The current `feature/desktop-parity` branch additionally provides:
 - a stream level the listener chooses from the levels the provider serves, kept
   below the app's private directory and reaching the next source the provider
   resolves, with the served codec and bit rate shown while the song plays;
+- a settings tree of its own: the account page with the browser sign-in, the
+  manual cookie import, the profile switcher, and the sign-out; the playback
+  card with the stream level; the lyrics card with the sources the listener
+  asks, the order they are asked in, the writing systems that are romanized,
+  and the switch that turns lyrics off everywhere; the appearance card with the
+  theme and the colours of the wallpaper; and the about card with the version,
+  the source, and the licences;
 - detail pages that carry what the desktop pages carry: a release page with its
   date, label, song count, copyright lines, and related releases; an artist page
   with its listener and follower counts and its whole discography; and a
@@ -436,16 +443,16 @@ Status values:
 
 | Feature | Android implementation | Status |
 | --- | --- | --- |
-| Provider/account settings | Settings account page | planned |
-| Appearance, theme family, and dynamic colour | Material 3 theme and DataStore | planned |
+| Provider/account settings | Settings account page | adapted |
+| Appearance, theme family, and dynamic colour | Material 3 theme and private preferences | adapted |
 | Icon pack, typeface, font size, and row density | Android resources and DataStore | adapted |
 | Reduce motion and animation speed | Android animator scale plus app preference | adapted |
 | Player-bar and now-playing layout options | Compose layout variants | adapted |
-| Lyrics, playback, storage, and scrobbling settings | Android settings tree | planned |
+| Lyrics, playback, storage, and scrobbling settings | Android settings tree | adapted |
 | Audio and equalizer settings | Android audio capability screen | adapted |
 | Community themes | App-private theme import/export | adapted |
 | Usage consent | Android settings and privacy screen | adapted |
-| About, version, source, licenses, and contributors | Settings and repository links | planned |
+| About, version, source, licenses, and contributors | Settings and repository links | adapted |
 | Hardware-keyboard shortcuts | Optional keyboard event handling | adapted |
 | Screen-reader semantics | Compose semantics and instrumentation tests | planned |
 | Localization | Android resources generated from Fluent sources | planned |
@@ -748,6 +755,36 @@ transcoder. Media3 plays the provider's stream as it comes, so those two
 settings have no Android equivalent and the row is marked adapted rather than
 done.
 
+### Phase 3.9 — the settings tree
+
+**Status: landed.** The settings the listener chooses are the app's own, and they
+are kept below the app's private directory:
+
+- the account card signs in through the private browser, takes a pasted cookie
+  header when the browser will not do, finds the profiles of that session, moves
+  between them, and signs out;
+- the playback card offers the levels the active provider serves, which is the
+  stream level of Phase 3.8;
+- the lyrics card says whether lyrics are looked up at all, whether a sheet
+  timed word by word wins over one timed line by line, which writing systems are
+  given a romanization, and which sources are asked. The sources are asked in the
+  order the listener put them in, and a source the listener turned off keeps
+  its place for when it is turned on again;
+- the lyrics settings travel with the question rather than living in the core,
+  so the native side never keeps a listener's choices of its own;
+- turning lyrics off hides the lyrics button everywhere, the way the desktop
+  app leaves the lyrics tab out of the sidebar;
+- the appearance card chooses between the device's own theme, the light theme,
+  and the dark theme, and takes the colours of the wallpaper where Android
+  offers them;
+- the about card says which build is running and opens the source and the
+  licences of the code it uses.
+
+The desktop app also keeps settings for the tracks it caches, the songs it
+downloads, and the services it scrobbles to. Android neither caches nor
+downloads nor scrobbles yet, so those three parts of the row wait for the
+phases that bring them, and the row is marked adapted rather than done.
+
 ### Phase 4 — self-hosted and local providers
 - add Subsonic, Jellyfin, Plex, and local providers behind the same session
   contract;
@@ -810,9 +847,11 @@ sign-out paths work on Android, not merely when its catalogue opens.
 ### Phase 11 — customization, settings, and localization
 
 - build the settings tree from desktop `AppSettings` behavior while keeping
-  Android-only preferences separate;
+  Android-only preferences separate; the account, playback, lyrics, appearance,
+  and about cards landed with Phase 3.9;
 - implement theme, typography, motion, lyrics-source, playback, and storage
-  preferences;
+  preferences; the theme, the lyrics sources, and the playback level landed with
+  Phase 3.9, and the rest wait for the phases that bring them;
 - generate Android string resources from Fluent sources;
 - add TalkBack semantics, large-screen layouts, reduced motion, and hardware
   keyboard support.

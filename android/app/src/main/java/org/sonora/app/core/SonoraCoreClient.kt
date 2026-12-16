@@ -32,6 +32,7 @@ import org.sonora.app.core.model.HomeFeed
 import org.sonora.app.core.model.HomeSection
 import org.sonora.app.core.model.InitializeSnapshot
 import org.sonora.app.core.model.Library
+import org.sonora.app.core.model.LyricsRequest
 import org.sonora.app.core.model.LyricsSheet
 import org.sonora.app.core.model.MusicGenre
 import org.sonora.app.core.model.PlaylistDetail
@@ -770,11 +771,17 @@ class SonoraCoreClient(
     }
 
     /** Loads the lyrics of one song from every source that answers. */
-    suspend fun lyrics(id: String): LyricsSheet = call(
-        nativeCall = { SonoraCore.nativeLyrics(id) },
-        serializer = LyricsSheet.serializer(),
-        fallback = null,
-    )
+    suspend fun lyrics(id: String, request: LyricsRequest = LyricsRequest()): LyricsSheet {
+        val body = CoreJson.requestJson.encodeToString(
+            LyricsRequest.serializer(),
+            request,
+        )
+        return call(
+            nativeCall = { SonoraCore.nativeLyrics(id, body) },
+            serializer = LyricsSheet.serializer(),
+            fallback = null,
+        )
+    }
 
     /** Loads the radio of one song, from its start or from the continuation it gave. */
     suspend fun trackRadio(

@@ -68,6 +68,7 @@ import org.sonora.app.ui.components.Artwork
 @Composable
 fun NowPlayingScreen(
     state: PlaybackUiState,
+    lyricsEnabled: Boolean,
     onBack: () -> Unit,
     onPlayPause: () -> Unit,
     onPrevious: () -> Unit,
@@ -260,11 +261,13 @@ fun NowPlayingScreen(
                     contentDescription = stringResource(R.string.now_playing_queue),
                 )
             }
-            IconButton(onClick = onOpenLyrics) {
-                Icon(
-                    imageVector = Icons.Rounded.Lyrics,
-                    contentDescription = stringResource(R.string.now_playing_lyrics),
-                )
+            if (lyricsEnabled) {
+                IconButton(onClick = onOpenLyrics) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lyrics,
+                        contentDescription = stringResource(R.string.now_playing_lyrics),
+                    )
+                }
             }
         }
 

@@ -32,6 +32,7 @@ data class LyricsUiState(
 /** Loads the lyrics of the song on screen and keeps the source the listener chose. */
 class LyricsViewModel(application: Application) : AndroidViewModel(application) {
     private val coreClient = (application as SonoraApplication).coreClient
+    private val appSettings = (application as SonoraApplication).appSettings
     private val mutableState = MutableStateFlow(LyricsUiState())
     private var loadJob: Job? = null
 
@@ -51,7 +52,8 @@ class LyricsViewModel(application: Application) : AndroidViewModel(application) 
         mutableState.value = LyricsUiState(trackId = trackId, loading = true)
         loadJob = viewModelScope.launch {
             try {
-                val sheet = coreClient.lyrics(trackId)
+                val request = appSettings.state.value.lyrics.request
+                val sheet = coreClient.lyrics(trackId, request)
                 mutableState.update {
                     if (it.trackId != trackId) {
                         it

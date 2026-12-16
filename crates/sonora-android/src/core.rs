@@ -7,10 +7,10 @@ use tokio::runtime::Runtime;
 
 use crate::dto::{
     AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, GenreDetailDto, GenreDto,
-    HistoryDto, HomeDto, InitializeDto, LibraryDto, LyricsDto, LyricsHitDto, PlayedTrackRequest,
-    PlaylistDto, PlaylistOrderRequest, RadioDto, RadioRequest, SearchDto, SearchHistoryDto,
-    SearchHitDto, SearchSuggestionsDto, SessionDto, StreamSourceDto, TrackDetailDto, TrackDto,
-    YouTubeAccountsDto, YouTubeSignInDto,
+    HistoryDto, HomeDto, InitializeDto, LibraryDto, LyricsDto, LyricsHitDto, LyricsRequest,
+    PlayedTrackRequest, PlaylistDto, PlaylistOrderRequest, RadioDto, RadioRequest, SearchDto,
+    SearchHistoryDto, SearchHitDto, SearchSuggestionsDto, SessionDto, StreamSourceDto,
+    TrackDetailDto, TrackDto, YouTubeAccountsDto, YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -358,7 +358,7 @@ pub(crate) async fn track(id: &str) -> Result<TrackDetailDto> {
 }
 
 /// Reads the lyrics of one song from every source that answers.
-pub(crate) async fn lyrics(id: &str) -> Result<LyricsDto> {
+pub(crate) async fn lyrics(id: &str, request: &LyricsRequest) -> Result<LyricsDto> {
     let _session = crate::runtime::provider_read_guard().await?;
     let api = crate::runtime::api()?;
     let provider = crate::runtime::provider_slug()?;
@@ -366,7 +366,8 @@ pub(crate) async fn lyrics(id: &str) -> Result<LyricsDto> {
         .track(id)
         .await
         .context("cannot read the provider's song")?;
-    let hits = crate::lyrics::lookup(&track, provider, id).await;
+    let settings = crate::lyrics::LyricsSettings::from_request(request);
+    let hits = crate::lyrics::lookup(&track, provider, id, &settings).await;
     Ok(LyricsDto {
         hits: hits.iter().map(LyricsHitDto::from_hit).collect(),
     })

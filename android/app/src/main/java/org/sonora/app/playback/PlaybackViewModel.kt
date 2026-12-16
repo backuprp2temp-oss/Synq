@@ -611,7 +611,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
      * best stream when nothing is asked of it.
      */
     private fun streamQuality(): StreamQuality =
-        app.playbackSettings.streamQuality ?: StreamQuality.HI_RES
+        app.appSettings.state.value.streamQuality ?: StreamQuality.HI_RES
 
     /** Resolves the playable source of every song in one stretch of a radio station. */
     private suspend fun resolveStationEntries(

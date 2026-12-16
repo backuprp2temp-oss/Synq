@@ -15,6 +15,26 @@ data class LyricsSheet(
         get() = hits.firstOrNull()
 }
 
+/**
+ * The lyrics settings the listener chose, carried in with the question.
+ *
+ * The settings belong to the listener rather than to the native core, so the app sends them
+ * with every lookup.
+ */
+@Serializable
+data class LyricsRequest(
+    /** Whether lyrics are looked up at all. */
+    val enabled: Boolean = true,
+    /** Whether a sheet timed word by word wins over one timed line by line. */
+    val wordSyncedFirst: Boolean = true,
+    /** Whether the sheets are given a romanization. */
+    val romanized: Boolean = false,
+    /** The writing systems whose lyrics are given a romanization. */
+    val scripts: List<String> = emptyList(),
+    /** The sources to ask, in the order the listener prefers them. */
+    val sources: List<String> = emptyList(),
+)
+
 /** One sheet of lyrics, with the source it came from. */
 @Serializable
 data class LyricsHit(

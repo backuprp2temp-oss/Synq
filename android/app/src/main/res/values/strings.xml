@@ -115,6 +115,41 @@
     <string name="settings_stream_quality_pcm">Uncompressed</string>
     <string name="settings_stream_quality_other">Other</string>
 
+    <string name="settings_lyrics">Lyrics</string>
+    <string name="settings_lyrics_enabled">Show lyrics</string>
+    <string name="settings_lyrics_enabled_body">Turn off to hide lyrics everywhere and stop looking them up.</string>
+    <string name="settings_lyrics_word_synced_first">Prioritize word-synced lyrics</string>
+    <string name="settings_lyrics_word_synced_first_body">Show lyrics timed word by word first, even from a source lower in the list.</string>
+    <string name="settings_lyrics_romanized">Romanized lyrics</string>
+    <string name="settings_lyrics_romanized_body">Show a pronunciation for the writing systems you pick.</string>
+    <string name="settings_lyrics_writing_systems">Writing systems</string>
+    <string name="settings_lyrics_sources">Lyrics sources</string>
+    <string name="settings_lyrics_source_youtube">YouTube Music</string>
+    <string name="settings_lyrics_source_unison">Unison</string>
+    <string name="settings_lyrics_source_apple">Apple Music</string>
+    <string name="settings_lyrics_source_lrclib">LRCLIB</string>
+    <string name="settings_lyrics_source_move_up">Move %1$s up</string>
+    <string name="settings_lyrics_source_move_down">Move %1$s down</string>
+    <string name="settings_writing_system_japanese">Japanese</string>
+    <string name="settings_writing_system_chinese">Chinese</string>
+    <string name="settings_writing_system_korean">Korean</string>
+    <string name="settings_writing_system_cyrillic">Cyrillic</string>
+    <string name="settings_writing_system_greek">Greek</string>
+    <string name="settings_writing_system_arabic">Arabic</string>
+    <string name="settings_writing_system_other">Other writing systems</string>
+
+    <string name="settings_appearance">Appearance</string>    <string name="settings_theme_system">Follow the device</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Wallpaper colours</string>
+    <string name="settings_dynamic_color_body">Take the colours from the device wallpaper. Android offers them from version 12.</string>
+
+    <string name="settings_about">About Sonora</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_about_body">Sonora is a native music player for YouTube Music on Android. The code, the builds, and the issues live on GitHub.</string>
+    <string name="settings_source_repository">Source repository</string>
+    <string name="settings_licenses">Open-source licences</string>
+
     <string name="detail_album">Album</string>
     <string name="detail_artist">Artist</string>
     <string name="detail_playlist">Playlist</string>

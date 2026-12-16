@@ -8,16 +8,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,19 +36,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import org.sonora.app.BuildConfig
 import org.sonora.app.R
+import org.sonora.app.core.AppSettingsState
+import org.sonora.app.core.AppTheme
 import org.sonora.app.core.CoreState
 import org.sonora.app.core.CoreStatus
 import org.sonora.app.core.model.CapabilityEncoding
 import org.sonora.app.core.model.CapabilityValue
+import org.sonora.app.core.model.LyricsPreferences
+import org.sonora.app.core.model.LyricsSource
 import org.sonora.app.core.model.QualityOffer
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.YouTubeAccount
+import org.sonora.app.core.model.WritingSystem
 
 /** Account, native status, notification permission, and the current Android boundaries. */
 @Composable
@@ -51,7 +70,7 @@ fun SettingsScreen(
     pendingCookie: String,
     notificationsRequired: Boolean,
     notificationsAllowed: Boolean,
-    streamQuality: StreamQuality?,
+    settings: AppSettingsState,
     onRequestNotifications: () -> Unit,
     onSignInWithBrowser: () -> Unit,
     onPendingCookieChange: (String) -> Unit,
@@ -61,6 +80,9 @@ fun SettingsScreen(
     onLoadStoredAccounts: () -> Unit,
     onSignOut: () -> Unit,
     onStreamQualityChange: (StreamQuality) -> Unit,
+    onLyricsChange: (LyricsPreferences) -> Unit,
+    onThemeChange: (AppTheme) -> Unit,
+    onDynamicColorChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showManualImport by remember { mutableStateOf(false) }
@@ -127,9 +149,26 @@ fun SettingsScreen(
         item {
             PlaybackCard(
                 session = session,
-                quality = streamQuality,
+                quality = settings.streamQuality,
                 onQualityChange = onStreamQualityChange,
             )
+        }
+        item {
+            LyricsCard(
+                lyrics = settings.lyrics,
+                onLyricsChange = onLyricsChange,
+            )
+        }
+        item {
+            AppearanceCard(
+                theme = settings.theme,
+                dynamicColor = settings.dynamicColor,
+                onThemeChange = onThemeChange,
+                onDynamicColorChange = onDynamicColorChange,
+            )
+        }
+        item {
+            AboutCard()
         }
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -419,6 +458,333 @@ private fun lossyLabel(codec: String, kbps: Int, upTo: Boolean): String = if (up
 } else {
     stringResource(R.string.settings_stream_quality_lossy, codec, kbps)
 }
+
+/** The lyrics settings: whether lyrics are looked up, and where they come from. */
+@Composable
+private fun LyricsCard(
+    lyrics: LyricsPreferences,
+    onLyricsChange: (LyricsPreferences) -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_lyrics),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            ToggleRow(
+                title = stringResource(R.string.settings_lyrics_enabled),
+                detail = stringResource(R.string.settings_lyrics_enabled_body),
+                checked = lyrics.enabled,
+                onCheckedChange = { enabled -> onLyricsChange(lyrics.copy(enabled = enabled)) },
+            )
+            ToggleRow(
+                title = stringResource(R.string.settings_lyrics_word_synced_first),
+                detail = stringResource(R.string.settings_lyrics_word_synced_first_body),
+                checked = lyrics.wordSyncedFirst,
+                onCheckedChange = { first ->
+                    onLyricsChange(lyrics.copy(wordSyncedFirst = first))
+                },
+            )
+            ToggleRow(
+                title = stringResource(R.string.settings_lyrics_romanized),
+                detail = stringResource(R.string.settings_lyrics_romanized_body),
+                checked = lyrics.romanized,
+                onCheckedChange = { romanized ->
+                    onLyricsChange(lyrics.copy(romanized = romanized))
+                },
+            )
+            if (lyrics.romanized) {
+                Text(
+                    text = stringResource(R.string.settings_lyrics_writing_systems),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                WritingSystem.entries.forEach { system ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = system in lyrics.scripts,
+                                onValueChange = { chosen ->
+                                    val scripts = if (chosen) {
+                                        lyrics.scripts + system
+                                    } else {
+                                        lyrics.scripts - system
+                                    }
+                                    onLyricsChange(lyrics.copy(scripts = scripts))
+                                },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = system in lyrics.scripts,
+                            onCheckedChange = null,
+                        )
+                        Text(
+                            text = stringResource(writingSystemLabel(system)),
+                            modifier = Modifier.padding(start = 8.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
+            }
+            Text(
+                text = stringResource(R.string.settings_lyrics_sources),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            lyrics.order.forEach { source ->
+                LyricsSourceRow(
+                    source = source,
+                    enabled = source in lyrics.enabledSources,
+                    onEnabledChange = { chosen ->
+                        val sources = if (chosen) {
+                            lyrics.enabledSources + source
+                        } else {
+                            lyrics.enabledSources - source
+                        }
+                        onLyricsChange(lyrics.copy(enabledSources = sources))
+                    },
+                    onMoveUp = {
+                        onLyricsChange(lyrics.moved(source, -1))
+                    },
+                    onMoveDown = {
+                        onLyricsChange(lyrics.moved(source, 1))
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** One lyrics source, with the switch that asks it and the buttons that move it. */
+@Composable
+private fun LyricsSourceRow(
+    source: LyricsSource,
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = enabled,
+                onValueChange = onEnabledChange,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = enabled,
+            onCheckedChange = null,
+        )
+        Text(
+            text = stringResource(lyricsSourceLabel(source)),
+            modifier = Modifier
+                .padding(start = 8.dp)
+                .weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        IconButton(onClick = onMoveUp) {
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowUp,
+                contentDescription = stringResource(
+                    R.string.settings_lyrics_source_move_up,
+                    stringResource(lyricsSourceLabel(source)),
+                ),
+            )
+        }
+        IconButton(onClick = onMoveDown) {
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = stringResource(
+                    R.string.settings_lyrics_source_move_down,
+                    stringResource(lyricsSourceLabel(source)),
+                ),
+            )
+        }
+    }
+}
+
+/** A setting with a switch, a name, and the line under it. */
+@Composable
+private fun ToggleRow(
+    title: String,
+    detail: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                onValueChange = onCheckedChange,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+        )
+    }
+}
+
+/** The name of a lyrics source. */
+@Composable
+private fun lyricsSourceLabel(source: LyricsSource): Int = when (source) {
+    LyricsSource.YOUTUBE_MUSIC -> R.string.settings_lyrics_source_youtube
+    LyricsSource.UNISON -> R.string.settings_lyrics_source_unison
+    LyricsSource.APPLE_MUSIC -> R.string.settings_lyrics_source_apple
+    LyricsSource.LRCLIB -> R.string.settings_lyrics_source_lrclib
+}
+
+/** The name of a writing system. */
+@Composable
+private fun writingSystemLabel(system: WritingSystem): Int = when (system) {
+    WritingSystem.JAPANESE -> R.string.settings_writing_system_japanese
+    WritingSystem.CHINESE -> R.string.settings_writing_system_chinese
+    WritingSystem.KOREAN -> R.string.settings_writing_system_korean
+    WritingSystem.CYRILLIC -> R.string.settings_writing_system_cyrillic
+    WritingSystem.GREEK -> R.string.settings_writing_system_greek
+    WritingSystem.ARABIC -> R.string.settings_writing_system_arabic
+    WritingSystem.OTHER -> R.string.settings_writing_system_other
+}
+
+/** The theme the app draws itself in, and the colours it takes from the wallpaper. */
+@Composable
+private fun AppearanceCard(
+    theme: AppTheme,
+    dynamicColor: Boolean,
+    onThemeChange: (AppTheme) -> Unit,
+    onDynamicColorChange: (Boolean) -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_appearance),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            AppTheme.entries.forEach { option ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = option == theme,
+                            onClick = { onThemeChange(option) },
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = option == theme,
+                        onClick = null,
+                    )
+                    Text(
+                        text = stringResource(themeLabel(option)),
+                        modifier = Modifier.padding(start = 8.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+            HorizontalDivider()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_dynamic_color),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_dynamic_color_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = dynamicColor,
+                    onCheckedChange = onDynamicColorChange,
+                    enabled = dynamicColorAvailable(),
+                )
+            }
+        }
+    }
+}
+
+/** The name of a theme. */
+private fun themeLabel(theme: AppTheme): Int = when (theme) {
+    AppTheme.SYSTEM -> R.string.settings_theme_system
+    AppTheme.LIGHT -> R.string.settings_theme_light
+    AppTheme.DARK -> R.string.settings_theme_dark
+}
+
+/** Whether the device offers the colours of its wallpaper. */
+private fun dynamicColorAvailable(): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+/** The version of the app, its source, and the licences of the code it uses. */
+@Composable
+private fun AboutCard() {
+    val context = LocalContext.current
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_about),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            SettingRow(
+                title = stringResource(R.string.settings_version),
+                value = BuildConfig.VERSION_NAME,
+            )
+            HorizontalDivider()
+            Text(
+                text = stringResource(R.string.settings_about_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = { openLink(context, REPOSITORY_URL) }) {
+                Text(stringResource(R.string.settings_source_repository))
+            }
+            TextButton(onClick = { openLink(context, LICENSES_URL) }) {
+                Text(stringResource(R.string.settings_licenses))
+            }
+        }
+    }
+}
+
+/** Opens a page in the browser the device has for it. */
+private fun openLink(context: Context, url: String) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+    runCatching { context.startActivity(intent) }
+}
+
+/** Where the app's source lives. */
+private const val REPOSITORY_URL = "https://github.com/sonorahq/sonora"
+
+/** Where the licences of the code the app uses are written down. */
+private const val LICENSES_URL = "https://github.com/sonorahq/sonora/blob/main/docs/THIRD-PARTY.md"
 
 @Composable
 private fun ManualCookieDialog(

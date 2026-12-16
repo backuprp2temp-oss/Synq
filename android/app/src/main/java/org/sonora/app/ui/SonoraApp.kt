@@ -95,6 +95,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val libraryState by libraryActionsViewModel.state.collectAsStateWithLifecycle()
     val historyViewModel: HistoryViewModel = viewModel()
     val session by coreClient.session.collectAsStateWithLifecycle()
+    val settings by application.appSettings.state.collectAsStateWithLifecycle()
     val savedTrackIds = remember(libraryState.library) {
         libraryState.library?.tracks?.mapNotNull { it.id }?.toSet().orEmpty()
     }
@@ -439,7 +440,6 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 val settingsViewModel: SettingsViewModel = viewModel()
                 val accountState by settingsViewModel.state.collectAsStateWithLifecycle()
                 val pendingCookie by settingsViewModel.pendingCookie.collectAsStateWithLifecycle()
-                val streamQuality by settingsViewModel.streamQuality.collectAsStateWithLifecycle()
                 val signInLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.StartActivityForResult(),
                 ) { }
@@ -450,7 +450,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     pendingCookie = pendingCookie,
                     notificationsRequired = notificationPermission.required,
                     notificationsAllowed = notificationPermission.allowed,
-                    streamQuality = streamQuality,
+                    settings = settings,
                     onRequestNotifications = { notificationPermission.request() },
                     onSignInWithBrowser = {
                         signInLauncher.launch(Intent(context, YouTubeSignInActivity::class.java))
@@ -462,11 +462,15 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onLoadStoredAccounts = settingsViewModel::loadStoredAccounts,
                     onSignOut = settingsViewModel::signOut,
                     onStreamQualityChange = settingsViewModel::setStreamQuality,
+                    onLyricsChange = settingsViewModel::setLyrics,
+                    onThemeChange = settingsViewModel::setTheme,
+                    onDynamicColorChange = settingsViewModel::setDynamicColor,
                 )
             }
             composable(SonoraRoutes.NOW_PLAYING) {
                 NowPlayingScreen(
                     state = playbackState,
+                    lyricsEnabled = settings.lyrics.enabled,
                     onBack = navController::navigateUp,
                     onPlayPause = playbackViewModel::togglePlayPause,
                     onPrevious = playbackViewModel::previous,

@@ -397,6 +397,47 @@ pub(crate) struct LyricsDto {
     pub hits: Vec<LyricsHitDto>,
 }
 
+/// The lyrics settings the listener chose, carried in with the question.
+///
+/// The settings belong to the listener rather than to the core, so the app sends them with
+/// every lookup. A missing field means the default, so an older app that sends less still
+/// gets the settings the core expects.
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct LyricsRequest {
+    /// Whether lyrics are looked up at all.
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    /// Whether a sheet timed word by word wins over one timed line by line.
+    #[serde(default = "yes")]
+    pub word_synced_first: bool,
+    /// Whether the sheets are given a romanization.
+    #[serde(default)]
+    pub romanized: bool,
+    /// The writing systems whose lyrics are given a romanization.
+    #[serde(default)]
+    pub scripts: Vec<String>,
+    /// The sources to ask, in the order the listener prefers them.
+    #[serde(default)]
+    pub sources: Vec<String>,
+}
+
+impl Default for LyricsRequest {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            word_synced_first: true,
+            romanized: false,
+            scripts: Vec::new(),
+            sources: Vec::new(),
+        }
+    }
+}
+
+/// The value a setting takes when the app leaves it out.
+fn yes() -> bool {
+    true
+}
+
 /// One sheet of lyrics, with the source it came from.
 #[derive(Debug, Serialize)]
 pub(crate) struct LyricsHitDto {

@@ -76,7 +76,8 @@ class SonoraPlaybackService : MediaSessionService() {
      * best stream when nothing is asked of it.
      */
     private fun streamQuality(): StreamQuality =
-        (application as SonoraApplication).playbackSettings.streamQuality ?: StreamQuality.HI_RES
+        (application as SonoraApplication).appSettings.state.value.streamQuality
+            ?: StreamQuality.HI_RES
 
     override fun onCreate() {
         super.onCreate()

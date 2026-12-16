@@ -21,6 +21,76 @@ const PRIORITY: [&str; 4] = ["Unison", "Apple Music", "YouTube Music", "LrcLib"]
 /// How long one source may take before its answer is given up on.
 const SOURCE_TIMEOUT: Duration = Duration::from_secs(20);
 
+/// The lyrics settings the listener chose.
+///
+/// The settings are the listener's own, so they are carried in with the question rather than
+/// kept by the core.
+pub(crate) struct LyricsSettings {
+    /// Whether lyrics are looked up at all.
+    pub enabled: bool,
+    /// Whether a sheet with word-level timing wins over one with line-level timing.
+    pub word_synced_first: bool,
+    /// Whether the sheets are given a romanization.
+    pub romanized: bool,
+    /// The writing systems whose lyrics are given a romanization.
+    pub scripts: Scripts,
+    /// The sources to ask, in the order the listener prefers them.
+    pub sources: Vec<String>,
+}
+
+impl Default for LyricsSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            word_synced_first: true,
+            romanized: false,
+            scripts: default_scripts(),
+            sources: priority(),
+        }
+    }
+}
+
+impl LyricsSettings {
+    /// Reads the settings the listener chose.
+    ///
+    /// The sources the app named are the ones it wants, in the order it wants them. An empty
+    /// list means the app did not choose any, so every source is asked in the default order.
+    pub(crate) fn from_request(request: &crate::dto::LyricsRequest) -> Self {
+        let sources = if request.sources.is_empty() {
+            priority()
+        } else {
+            request.sources.clone()
+        };
+        Self {
+            enabled: request.enabled,
+            word_synced_first: request.word_synced_first,
+            romanized: request.romanized,
+            scripts: scripts_of(&request.scripts),
+            sources,
+        }
+    }
+}
+
+/// The writing systems the app named, as the romanizer knows them.
+///
+/// A writing system the app does not name is left out, and a name the app does not know is
+/// ignored, so a newer app can name one the core has not heard of without breaking a lookup.
+fn scripts_of(names: &[String]) -> Scripts {
+    names
+        .iter()
+        .filter_map(|name| match name.as_str() {
+            "japanese" => Some(WritingSystem::Japanese),
+            "chinese" => Some(WritingSystem::Chinese),
+            "korean" => Some(WritingSystem::Korean),
+            "cyrillic" => Some(WritingSystem::Cyrillic),
+            "greek" => Some(WritingSystem::Greek),
+            "arabic" => Some(WritingSystem::Arabic),
+            "other" => Some(WritingSystem::Other),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The lyrics sources Android asks, in the order the desktop app prefers them.
 ///
 /// The YouTube source reads the watch panel of the song itself. The other three are the
@@ -64,10 +134,19 @@ pub(crate) fn query_for(track: &Track, provider: &'static str, id: &str) -> Lyri
 /// A source that fails or takes too long costs the lookup its own answer only. The sheets
 /// are ranked by the shared rules, so a synced sheet beats a plain one and the source the
 /// listener prefers wins between two of a kind.
-pub(crate) async fn lookup(track: &Track, provider: &'static str, id: &str) -> Vec<LyricsHit> {
+pub(crate) async fn lookup(
+    track: &Track,
+    provider: &'static str,
+    id: &str,
+    settings: &LyricsSettings,
+) -> Vec<LyricsHit> {
+    if !settings.enabled {
+        return Vec::new();
+    }
     let query = query_for(track, provider, id);
     let sources: Vec<Arc<dyn LyricsProvider>> = providers()
         .into_iter()
+        .filter(|source| settings.sources.iter().any(|name| name == source.name()))
         .map(|source| Arc::new(Timed { inner: source }) as Arc<dyn LyricsProvider>)
         .collect();
     let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
@@ -82,20 +161,24 @@ pub(crate) async fn lookup(track: &Track, provider: &'static str, id: &str) -> V
     // only says which sources answered at all.
     let _ = gathered.await;
 
+    let scripts = if settings.romanized {
+        settings.scripts
+    } else {
+        Scripts::NONE
+    };
     logic::lyrics::ordered_with_romanizer(
         &query,
         hits,
-        &priority(),
-        true,
-        &mut Romanizer::new(scripts()),
+        &settings.sources,
+        settings.word_synced_first,
+        &mut Romanizer::new(scripts),
     )
 }
 
 /// The writing systems whose lyrics are given a romanization.
 ///
-/// This is the desktop app's default: Japanese, Chinese, and Korean. The other scripts wait
-/// for the Android lyrics settings that let the listener choose.
-fn scripts() -> Scripts {
+/// This is the desktop app's default: Japanese, Chinese, and Korean.
+fn default_scripts() -> Scripts {
     [
         WritingSystem::Japanese,
         WritingSystem::Chinese,

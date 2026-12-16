@@ -388,11 +388,13 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeLyrics<'local>(
     env: EnvUnowned<'local>,
     _class: JClass<'local>,
     id: JString<'local>,
+    request: JString<'local>,
 ) -> jstring {
     with_jni_env(env, |env| {
         let body = json_operation(|| {
             let id = read_java_string(env, &id)?;
-            core::block_on(core::lyrics(&id))
+            let request = read_lyrics_request(env, &request)?;
+            core::block_on(core::lyrics(&id, &request))
         });
         java_string(env, body)
     })
@@ -863,6 +865,27 @@ fn parse_radio_request(body: &str) -> Result<crate::dto::RadioRequest> {
     serde_json::from_str(body).context("cannot read the radio's request")
 }
 
+/// Reads the lyrics settings the app sends with the question.
+///
+/// A blank request means the app did not choose any, so the default settings are used.
+fn read_lyrics_request(
+    env: &mut Env<'_>,
+    value: &JString<'_>,
+) -> Result<crate::dto::LyricsRequest> {
+    let body = read_java_string(env, value)?;
+    parse_lyrics_request(&body)
+}
+
+/// Reads the lyrics settings the app sent with the question.
+///
+/// A blank request means the app did not choose any, so the default settings are used.
+fn parse_lyrics_request(body: &str) -> Result<crate::dto::LyricsRequest> {
+    if body.trim().is_empty() {
+        return Ok(crate::dto::LyricsRequest::default());
+    }
+    serde_json::from_str(body).context("cannot read the lyrics settings")
+}
+
 /// Encodes the successful JSON envelope.
 fn success<T: Serialize>(value: T) -> String {
     serde_json::to_string(&SuccessEnvelope {
@@ -968,6 +991,48 @@ mod tests {
     fn an_unknown_stream_level_asks_for_the_best_one() {
         assert_eq!(music::Quality::default(), quality_id(""));
         assert_eq!(music::Quality::default(), quality_id("perfect"));
+    }
+
+    #[test]
+    fn a_blank_lyrics_request_leaves_the_settings_at_their_defaults() {
+        let request = parse_lyrics_request("  ").unwrap();
+        let settings = crate::lyrics::LyricsSettings::from_request(&request);
+
+        assert!(settings.enabled);
+        assert!(settings.word_synced_first);
+        assert!(!settings.romanized);
+        assert_eq!(settings.sources, crate::lyrics::priority());
+    }
+
+    #[test]
+    fn the_lyrics_settings_are_read_from_the_request() {
+        let request = parse_lyrics_request(
+            r#"{"enabled":false,"word_synced_first":true,"romanized":true,"scripts":["korean"],"sources":["LrcLib","Unison"]}"#,
+        )
+        .unwrap();
+        let settings = crate::lyrics::LyricsSettings::from_request(&request);
+
+        assert!(!settings.enabled);
+        assert!(settings.romanized);
+        assert_eq!(
+            settings.sources,
+            vec!["LrcLib".to_owned(), "Unison".to_owned()]
+        );
+        assert!(settings.scripts.contains(music::WritingSystem::Korean));
+        assert!(!settings.scripts.contains(music::WritingSystem::Japanese));
+    }
+
+    #[test]
+    fn a_writing_system_the_core_does_not_know_is_left_out() {
+        let request =
+            parse_lyrics_request(r#"{"scripts":["japanese","klingon"],"sources":[]}"#).unwrap();
+        let known = parse_lyrics_request(r#"{"scripts":["japanese"],"sources":[]}"#).unwrap();
+        let settings = crate::lyrics::LyricsSettings::from_request(&request);
+        let only_known = crate::lyrics::LyricsSettings::from_request(&known);
+
+        assert!(settings.scripts.contains(music::WritingSystem::Japanese));
+        assert_eq!(settings.scripts.covers(only_known.scripts), true);
+        assert_eq!(only_known.scripts.covers(settings.scripts), true);
     }
 
     #[test]

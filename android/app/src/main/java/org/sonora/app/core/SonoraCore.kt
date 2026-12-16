@@ -108,7 +108,7 @@ object SonoraCore {
 
     /** Reads the lyrics of one song from every source that answers. */
     @JvmStatic
-    external fun nativeLyrics(id: String): String
+    external fun nativeLyrics(id: String, request: String): String
 
     /** Reads the radio of one song from the selected provider. */
     @JvmStatic
