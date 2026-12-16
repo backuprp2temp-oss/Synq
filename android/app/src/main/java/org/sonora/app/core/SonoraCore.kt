@@ -46,6 +46,30 @@ object SonoraCore {
     @JvmStatic
     external fun nativeSignOutYouTube(): String
 
+    /** Returns every provider and account the app knows about. */
+    @JvmStatic
+    external fun nativeProviders(): String
+
+    /** Validates one self-hosted account without changing the active provider session. */
+    @JvmStatic
+    external fun nativePrepareSubsonicSession(
+        server: String,
+        username: String,
+        password: String,
+    ): String
+
+    /** Makes the prepared self-hosted account active after Android persists its credential. */
+    @JvmStatic
+    external fun nativeCommitSubsonicSession(): String
+
+    /** Drops a prepared self-hosted session without changing the active provider session. */
+    @JvmStatic
+    external fun nativeDiscardPreparedSubsonicSession(): String
+
+    /** Signs out of the self-hosted account and returns to the guest session. */
+    @JvmStatic
+    external fun nativeSignOutSubsonic(): String
+
     /** Searches the selected provider's catalog. */
     @JvmStatic
     external fun nativeSearch(query: String): String

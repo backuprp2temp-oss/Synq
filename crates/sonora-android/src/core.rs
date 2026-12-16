@@ -1,4 +1,4 @@
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result};
@@ -62,6 +62,35 @@ pub(crate) async fn current_session() -> Result<SessionDto> {
 /// Signs out of YouTube and returns to the guest session.
 pub(crate) async fn sign_out_youtube() -> Result<SessionDto> {
     crate::runtime::sign_out_youtube().await
+}
+
+/// Every provider and account the app knows about.
+pub(crate) fn providers() -> Result<crate::dto::ProvidersDto> {
+    crate::runtime::providers()
+}
+
+/// Validates one Subsonic account without changing the active provider session.
+pub(crate) async fn prepare_subsonic_session(
+    server: &str,
+    username: &str,
+    password: &str,
+) -> Result<SessionDto> {
+    crate::runtime::prepare_subsonic_session(server, username, password).await
+}
+
+/// Makes the prepared Subsonic account active after Android persists its credential.
+pub(crate) async fn commit_prepared_subsonic_session() -> Result<SessionDto> {
+    crate::runtime::commit_prepared_subsonic_session().await
+}
+
+/// Drops a prepared Subsonic session without changing the active provider session.
+pub(crate) async fn discard_prepared_subsonic_session() -> Result<()> {
+    crate::runtime::discard_prepared_subsonic_session().await
+}
+
+/// Signs out of Subsonic and returns to the YouTube guest session.
+pub(crate) async fn sign_out_subsonic() -> Result<SessionDto> {
+    crate::runtime::sign_out_subsonic().await
 }
 
 /// Searches the selected provider for every kind of result matching `query`.
@@ -138,39 +167,79 @@ pub(crate) async fn home() -> Result<HomeDto> {
     Ok(HomeDto::from_home(&home))
 }
 
-/// Reads the selected provider's saved library.
+/// Reads the selected provider's library.
+///
+/// A provider with a saved library answers the songs, albums and artists the listener kept,
+/// while one with a fixed catalogue answers everything it serves.
 pub(crate) async fn library() -> Result<LibraryDto> {
     let _session = crate::runtime::provider_read_guard().await?;
     let api = crate::runtime::api()?;
-    let (tracks, albums, artists, playlists) = tokio::join!(
-        api.saved_tracks(),
-        api.saved_albums(),
-        api.saved_artists(),
-        api.playlists(),
-    );
-    let tracks = tracks.context("cannot read the provider's saved songs")?;
-    let albums = albums.context("cannot read the provider's saved albums")?;
-    let artists = artists.context("cannot read the provider's saved artists")?;
-    let playlists = playlists.context("cannot read the provider's playlists")?;
+    let shape = crate::runtime::shape()?;
+    let rows = read_library(&api, shape).await?;
     // The search ranks its answers against the library, so the app keeps what it read.
-    crate::runtime::remember_library(tracks.clone(), albums.clone(), playlists.clone());
+    crate::runtime::remember_library(
+        rows.tracks.clone(),
+        rows.albums.clone(),
+        rows.playlists.clone(),
+    );
     Ok(LibraryDto {
-        tracks: tracks
+        tracks: rows
+            .tracks
             .iter()
             .map(crate::dto::TrackDto::from_track)
             .collect(),
-        albums: albums
+        albums: rows
+            .albums
             .iter()
             .map(crate::dto::AlbumSummaryDto::from_album)
             .collect(),
-        artists: artists
+        artists: rows
+            .artists
             .iter()
             .map(crate::dto::ArtistSummaryDto::from_saved)
             .collect(),
-        playlists: playlists
+        playlists: rows
+            .playlists
             .iter()
             .map(crate::dto::PlaylistSummaryDto::from_playlist)
             .collect(),
+    })
+}
+
+/// The rows one library read answers.
+struct LibraryRows {
+    tracks: Vec<music::Track>,
+    albums: Vec<music::Album>,
+    artists: Vec<music::SavedArtist>,
+    playlists: Vec<music::Playlist>,
+}
+
+/// Reads the library of one provider in the way its shape asks for.
+///
+/// The shape is the provider's own answer to what its library holds: a saved library holds the
+/// songs the listener kept, while a catalogue holds everything the provider serves. The songs,
+/// albums and artists therefore come from different calls, and a provider that serves a fixed
+/// catalogue never answers with the songs the listener happened to keep.
+async fn read_library(api: &Arc<dyn music::MusicApi>, shape: music::Shape) -> Result<LibraryRows> {
+    let (tracks, albums, artists, playlists) = match shape {
+        music::Shape::Saved => tokio::join!(
+            api.saved_tracks(),
+            api.saved_albums(),
+            api.saved_artists(),
+            api.playlists(),
+        ),
+        music::Shape::Catalog(_) => tokio::join!(
+            api.all_tracks(),
+            api.all_albums(),
+            api.all_artists(),
+            api.playlists(),
+        ),
+    };
+    Ok(LibraryRows {
+        tracks: tracks.context("cannot read the provider's songs")?,
+        albums: albums.context("cannot read the provider's albums")?,
+        artists: artists.context("cannot read the provider's artists")?,
+        playlists: playlists.context("cannot read the provider's playlists")?,
     })
 }
 
@@ -621,4 +690,209 @@ fn runtime() -> Result<&'static Runtime> {
 /// Runs `operation` on the native Tokio runtime.
 pub(crate) fn block_on<T>(operation: impl Future<Output = Result<T>>) -> Result<T> {
     runtime()?.block_on(operation)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use anyhow::Result;
+    use async_trait::async_trait;
+    use music::{
+        Album, AlbumDetail, Artist, ArtistProfile, Credit, MediaKind, Playlist, PlaylistDetail,
+        SavedArtist, Track, UserProfile,
+    };
+
+    use super::*;
+
+    /// A provider whose saved library and whose whole catalogue answer differently, so the test
+    /// can tell which one the library read asked for.
+    struct TwoLibraries;
+
+    /// One song named after the call that answered it.
+    fn named(name: &str) -> Track {
+        Track {
+            name: name.to_owned(),
+            playable: true,
+            ..Track::default()
+        }
+    }
+
+    #[async_trait]
+    impl music::MusicApi for TwoLibraries {
+        fn share_url(&self, _kind: MediaKind, _id: &str) -> Option<String> {
+            None
+        }
+
+        async fn profile(&self) -> Result<UserProfile> {
+            Ok(UserProfile::default())
+        }
+
+        async fn artist(&self, _artist_id: &str) -> Result<Artist> {
+            Ok(Artist::default())
+        }
+
+        async fn artist_profile(&self, _artist_id: &str) -> Result<ArtistProfile> {
+            Ok(ArtistProfile::default())
+        }
+
+        async fn artist_images(&self, _ids: Vec<String>) -> Result<HashMap<String, String>> {
+            Ok(HashMap::new())
+        }
+
+        async fn saved_tracks(&self) -> Result<Vec<Track>> {
+            Ok(vec![named("kept")])
+        }
+
+        async fn all_tracks(&self) -> Result<Vec<Track>> {
+            Ok(vec![named("whole")])
+        }
+
+        async fn set_track_saved(&self, _track_id: &str, _saved: bool) -> Result<()> {
+            Ok(())
+        }
+
+        async fn track(&self, _track_id: &str) -> Result<Track> {
+            Ok(Track::default())
+        }
+
+        async fn credits(&self, _track_id: &str) -> Result<Vec<Credit>> {
+            Ok(Vec::new())
+        }
+
+        async fn playlists(&self) -> Result<Vec<Playlist>> {
+            Ok(vec![Playlist {
+                name: "lists".to_owned(),
+                ..Playlist::default()
+            }])
+        }
+
+        async fn create_playlist(&self, _name: &str) -> Result<String> {
+            Ok(String::new())
+        }
+
+        async fn rename_playlist(&self, _playlist_id: &str, _name: &str) -> Result<()> {
+            Ok(())
+        }
+
+        async fn delete_playlist(&self, _playlist_id: &str) -> Result<()> {
+            Ok(())
+        }
+
+        async fn remove_playlist_from_library(&self, _playlist_id: &str) -> Result<()> {
+            Ok(())
+        }
+
+        async fn add_playlist_to_library(&self, _playlist_id: &str) -> Result<()> {
+            Ok(())
+        }
+
+        async fn add_track_to_playlist(&self, _playlist_id: &str, _track_id: &str) -> Result<()> {
+            Ok(())
+        }
+
+        async fn remove_track_from_playlist(
+            &self,
+            _playlist_id: &str,
+            _track_id: &str,
+        ) -> Result<()> {
+            Ok(())
+        }
+
+        async fn saved_albums(&self) -> Result<Vec<Album>> {
+            Ok(vec![Album {
+                name: "kept releases".to_owned(),
+                ..Album::default()
+            }])
+        }
+
+        async fn all_albums(&self) -> Result<Vec<Album>> {
+            Ok(vec![Album {
+                name: "every release".to_owned(),
+                ..Album::default()
+            }])
+        }
+
+        async fn set_album_saved(&self, _album_id: &str, _saved: bool) -> Result<()> {
+            Ok(())
+        }
+
+        async fn saved_artists(&self) -> Result<Vec<SavedArtist>> {
+            Ok(vec![SavedArtist {
+                name: "kept artists".to_owned(),
+                ..SavedArtist::default()
+            }])
+        }
+
+        async fn all_artists(&self) -> Result<Vec<SavedArtist>> {
+            Ok(vec![SavedArtist {
+                name: "every artist".to_owned(),
+                ..SavedArtist::default()
+            }])
+        }
+
+        async fn set_artist_saved(&self, _artist_id: &str, _saved: bool) -> Result<()> {
+            Ok(())
+        }
+
+        async fn album(&self, _album_id: &str) -> Result<AlbumDetail> {
+            Ok(AlbumDetail::default())
+        }
+
+        async fn album_tracks(&self, _album_id: &str) -> Result<Vec<Track>> {
+            Ok(Vec::new())
+        }
+
+        async fn playlist(&self, _playlist_id: &str) -> Result<PlaylistDetail> {
+            Ok(PlaylistDetail::default())
+        }
+
+        async fn playlist_tracks(&self, _playlist_id: &str) -> Result<Vec<Track>> {
+            Ok(Vec::new())
+        }
+
+        async fn playlist_covers(&self, _playlist_id: &str, _wanted: usize) -> Result<Vec<String>> {
+            Ok(Vec::new())
+        }
+
+        async fn search(&self, _query: &str) -> Result<Vec<Track>> {
+            Ok(Vec::new())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_saved_library_answers_the_songs_the_listener_kept() {
+        let api: Arc<dyn music::MusicApi> = Arc::new(TwoLibraries);
+
+        let rows = read_library(&api, music::Shape::Saved).await.unwrap();
+
+        assert_eq!(rows.tracks[0].name, "kept");
+        assert_eq!(rows.albums[0].name, "kept releases");
+        assert_eq!(rows.artists[0].name, "kept artists");
+        assert_eq!(rows.playlists[0].name, "lists");
+    }
+
+    #[tokio::test]
+    async fn a_fixed_catalogue_answers_everything_the_provider_serves() {
+        let api: Arc<dyn music::MusicApi> = Arc::new(TwoLibraries);
+
+        let rows = read_library(&api, music::Shape::Catalog(music::Catalog::Fixed))
+            .await
+            .unwrap();
+
+        assert_eq!(rows.tracks[0].name, "whole");
+        assert_eq!(rows.albums[0].name, "every release");
+        assert_eq!(rows.artists[0].name, "every artist");
+    }
+
+    #[tokio::test]
+    async fn an_editable_catalogue_answers_everything_the_provider_serves() {
+        let api: Arc<dyn music::MusicApi> = Arc::new(TwoLibraries);
+
+        let rows = read_library(&api, music::Shape::Catalog(music::Catalog::Editable))
+            .await
+            .unwrap();
+
+        assert_eq!(rows.tracks[0].name, "whole");
+    }
 }

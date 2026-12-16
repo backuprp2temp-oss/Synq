@@ -147,12 +147,20 @@ if (-not $SkipCargo) {
             -Description "cargo check the Android YouTube client"
         Invoke-CheckedNativeCommand `
             -FilePath $cargoExe `
+            -ArgumentList @("check", "--locked", "--package", "subsonic", "--no-default-features", "--features", "android", "--all-targets") `
+            -Description "cargo check the Android Subsonic client"
+        Invoke-CheckedNativeCommand `
+            -FilePath $cargoExe `
             -ArgumentList @("test", "--locked", "--package", "sonora-android") `
             -Description "cargo test the Android bridge"
         Invoke-CheckedNativeCommand `
             -FilePath $cargoExe `
             -ArgumentList @("test", "--locked", "--package", "youtube", "--no-default-features") `
             -Description "cargo test the Android YouTube client"
+        Invoke-CheckedNativeCommand `
+            -FilePath $cargoExe `
+            -ArgumentList @("test", "--locked", "--package", "subsonic", "--no-default-features", "--features", "android") `
+            -Description "cargo test the Android Subsonic client"
     }
 }
 

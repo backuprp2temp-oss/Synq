@@ -76,6 +76,49 @@ pub(crate) struct YouTubeSignInDto {
     pub account: YouTubeAccountDto,
 }
 
+/// One provider family the app can sign in to.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ProviderDescriptorDto {
+    /// The stable provider id, such as `youtube` or `subsonic`.
+    pub id: String,
+    /// The name the provider is shown by.
+    pub name: String,
+    /// The ways this provider can be signed in to.
+    pub sign_in_methods: Vec<String>,
+    /// Whether the provider keeps more than one account.
+    pub keeps_several_accounts: bool,
+    /// Whether the provider's catalogue needs a widevine licence.
+    pub protected: bool,
+    /// Whether the provider's artwork may be shown outside its own app.
+    pub public_artwork: bool,
+}
+
+/// One account slot of a provider.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct AccountDescriptorDto {
+    /// The provider family that owns the account.
+    pub provider: String,
+    /// The local slot of the account within that provider.
+    pub slot: String,
+    /// The name the account is shown by.
+    pub name: Option<String>,
+    /// The line under the name, such as the server's address.
+    pub detail: Option<String>,
+    /// Where the account lives, such as the server's address.
+    pub location: Option<String>,
+    /// Whether the account has a sign-in kept.
+    pub stored: bool,
+    /// Whether the account is anonymous rather than signed in.
+    pub guest: bool,
+}
+
+/// Every provider and account the app knows about.
+#[derive(Debug, Serialize)]
+pub(crate) struct ProvidersDto {
+    pub providers: Vec<ProviderDescriptorDto>,
+    pub accounts: Vec<AccountDescriptorDto>,
+}
+
 /// Every kind of result found by a search.
 #[derive(Debug, Serialize)]
 pub(crate) struct SearchDto {

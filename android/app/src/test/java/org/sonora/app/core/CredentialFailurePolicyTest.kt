@@ -39,7 +39,7 @@ class CredentialFailurePolicyTest {
     @Test
     fun `a complete credential cleanup has no storage failure`() {
         val failure = credentialCleanupFailure(
-            YouTubeCredentialClearResult(
+            CredentialClearResult(
                 fileRemoved = true,
                 keyRemoved = true,
                 signOutRemoved = true,
@@ -52,7 +52,7 @@ class CredentialFailurePolicyTest {
     @Test
     fun `an incomplete credential cleanup is reported as a storage failure`() {
         val failure = credentialCleanupFailure(
-            YouTubeCredentialClearResult(
+            CredentialClearResult(
                 fileRemoved = false,
                 keyRemoved = true,
                 signOutRemoved = false,
@@ -67,7 +67,7 @@ class CredentialFailurePolicyTest {
 
     @Test
     fun `a retained tombstone keeps credential cleanup incomplete`() {
-        val result = YouTubeCredentialClearResult(
+        val result = CredentialClearResult(
             fileRemoved = true,
             keyRemoved = true,
             signOutRemoved = false,

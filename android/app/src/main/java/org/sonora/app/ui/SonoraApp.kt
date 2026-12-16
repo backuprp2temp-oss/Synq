@@ -442,6 +442,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 val settingsViewModel: SettingsViewModel = viewModel()
                 val accountState by settingsViewModel.state.collectAsStateWithLifecycle()
                 val pendingCookie by settingsViewModel.pendingCookie.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) {
+                    settingsViewModel.loadProviders()
+                }
                 val signInLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.StartActivityForResult(),
                 ) { }
@@ -463,6 +466,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onDismissProfiles = settingsViewModel::dismissProfiles,
                     onLoadStoredAccounts = settingsViewModel::loadStoredAccounts,
                     onSignOut = settingsViewModel::signOut,
+                    onSignInServer = settingsViewModel::signInServer,
+                    onSignOutServer = settingsViewModel::signOutServer,
+                    onUseStoredServer = settingsViewModel::useStoredServer,
                     onStreamQualityChange = settingsViewModel::setStreamQuality,
                     onLyricsChange = settingsViewModel::setLyrics,
                     onThemeChange = settingsViewModel::setTheme,

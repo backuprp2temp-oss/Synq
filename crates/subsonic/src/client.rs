@@ -5,6 +5,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, Result, bail};
 use async_trait::async_trait;
+#[cfg(feature = "desktop")]
 use engine::Loudness;
 use futures::{StreamExt as _, stream};
 use music::Library;
@@ -158,6 +159,7 @@ impl InFolder for RandomSongsOptions {
 }
 
 /// What the server records about a track that playback wants before the decoder can tell.
+#[cfg(feature = "desktop")]
 #[derive(Clone, Debug, Default)]
 pub struct Details {
     pub duration: Option<Duration>,
@@ -212,6 +214,9 @@ impl SubsonicClient {
         signature: &Signature,
         libraries: Vec<i64>,
     ) -> Result<Self> {
+        // The OpenSubsonic client builds a reqwest client of its own, and reqwest panics when no
+        // rustls crypto provider has been chosen yet.
+        music::tls::install_crypto_provider();
         let server = server.trim_end_matches('/').to_owned();
         let client = Client::new(&server, Auth::token(&username, password.clone()))
             .context("cannot parse the subsonic server address")?
@@ -2287,6 +2292,7 @@ impl SubsonicClient {
 
     /// The length and ReplayGain the server records for a track, whichever it has. The track
     /// gain wins, and the album gain stands in when that is all the server knows.
+    #[cfg(feature = "desktop")]
     pub async fn details(&self, track_id: &str) -> Details {
         let Ok(song) = self.client.get_song(track_id).await else {
             return Details::default();
@@ -2313,6 +2319,19 @@ impl SubsonicClient {
             loudness,
             label: Some(label),
         }
+    }
+
+    /// The url a player outside this app can fetch the audio of a track from.
+    ///
+    /// The url carries the account's own signing, so a player that fetches it needs no header
+    /// and no credential of its own. It is signed afresh on every call, so it stays valid for
+    /// as long as the server accepts it and never has to be stored.
+    pub fn stream_url(&self, track_id: &str) -> Result<String> {
+        let url = self
+            .client
+            .stream_url(track_id, &StreamOptions::new())
+            .context("cannot build the stream url")?;
+        Ok(url.to_string())
     }
 }
 

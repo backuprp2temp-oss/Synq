@@ -38,6 +38,7 @@ import org.sonora.app.core.model.MusicGenre
 import org.sonora.app.core.model.PlaylistDetail
 import org.sonora.app.core.model.PlaylistOrderRequest
 import org.sonora.app.core.model.PlayedTrackRequest
+import org.sonora.app.core.model.Providers
 import org.sonora.app.core.model.RadioRequest
 import org.sonora.app.core.model.RadioStation
 import org.sonora.app.core.model.SearchHit
@@ -214,7 +215,7 @@ private sealed interface NativeSessionObservation {
 }
 
 /** The guest session and any incomplete cleanup found while restoring stored state. */
-private data class StoredYouTubeRestore(
+private data class StoredProviderRestore(
     /** The native session Android may publish after restore. */
     val session: SessionSnapshot?,
     /** The cleanup failure that must remain visible to the caller. */
@@ -228,13 +229,14 @@ private data class StoredYouTubeRestore(
  * remains incomplete. A fully successful cleanup returns no failure.
  */
 internal fun credentialCleanupFailure(
-    result: YouTubeCredentialClearResult,
+    result: CredentialClearResult,
+    subject: String = "YouTube",
 ): CoreFailure? = if (result.removed) {
     null
 } else {
     CoreFailure(
         code = "storage",
-        message = "The YouTube credential cleanup was incomplete " +
+        message = "The $subject credential cleanup was incomplete " +
             "(fileRemoved=${result.fileRemoved}, keyRemoved=${result.keyRemoved}, " +
             "signOutRemoved=${result.signOutRemoved})",
     )
@@ -252,6 +254,7 @@ class SonoraCoreClient(
 ) {
     private val appContext = context.applicationContext
     private val credentialStore = YouTubeCredentialStore(appContext)
+    private val subsonicCredentialStore = SubsonicCredentialStore(appContext)
     private val initializeMutex = Mutex()
     private val sessionMutex = Mutex()
     private val sessionStateLock = ReentrantReadWriteLock()
@@ -302,7 +305,12 @@ class SonoraCoreClient(
             )
             guestSession = snapshot.session
             val restored = withContext(NonCancellable) {
-                restoreStoredYouTube(snapshot.session, browserCleanupFailure)
+                val youtube = restoreStoredYouTube(snapshot.session, browserCleanupFailure)
+                if (youtube.session != null) {
+                    youtube
+                } else {
+                    restoreStoredSubsonic(youtube)
+                }
             }
             val published = restored.session?.let(::publishSession)
             val detail = published?.let { session ->
@@ -386,7 +394,9 @@ class SonoraCoreClient(
                 val expected = guestSession?.let { guest ->
                     SessionExpectation.exact(guest)
                 } ?: SessionExpectation(authenticated = false)
-                val outcome = nativeSignOutOutcome(expected)
+                val outcome = nativeSignOutOutcome(expected) {
+                    SonoraCore.nativeSignOutYouTube()
+                }
                 val policy = signOutPolicy(outcome)
                 val guest = when (outcome) {
                     is SessionCommitOutcome.Committed -> outcome.session
@@ -441,6 +451,197 @@ class SonoraCoreClient(
                 }
                 guest
             }
+        }
+    }
+
+    /** Returns every provider and account the app knows about. */
+    suspend fun providers(): Providers = call(
+        nativeCall = { SonoraCore.nativeProviders() },
+        serializer = Providers.serializer(),
+        fallback = null,
+    )
+
+    /** Signs in one self-hosted account and stores its credential encrypted. */
+    suspend fun signInSubsonic(
+        server: String,
+        username: String,
+        password: String,
+    ): SessionSnapshot {
+        initialize()
+        return sessionMutex.withLock {
+            // The network validation stays cancellable: a dismissed sign-in must not persist a
+            // credential the listener never finished choosing.
+            val prepared = nativeValue(
+                nativeCall = { SonoraCore.nativePrepareSubsonicSession(server, username, password) },
+                serializer = SessionSnapshot.serializer(),
+            )
+            currentCoroutineContext().ensureActive()
+            // Once the durable transition starts, it finishes even if the caller goes away, so the
+            // encrypted credential and the native session can never disagree.
+            withContext(NonCancellable) {
+                try {
+                    withContext(ioDispatcher) {
+                        subsonicCredentialStore.write(
+                            SubsonicStoredAccount(
+                                server = server,
+                                username = username,
+                                password = password,
+                            ),
+                        )
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    discardPreparedSubsonicSession()
+                    throw SonoraCoreException(
+                        message = "The signed-in server account could not be stored",
+                        cause = error,
+                        code = "storage",
+                    )
+                }
+                val outcome = nativeSessionCommitOutcome(
+                    nativeCall = { SonoraCore.nativeCommitSubsonicSession() },
+                    expected = SessionExpectation.exact(prepared),
+                )
+                val session = when (outcome) {
+                    is SessionCommitOutcome.Committed -> outcome.session
+                    is SessionCommitOutcome.Failed -> {
+                        discardPreparedSubsonicSession()
+                        throw outcome.error
+                    }
+                }
+                markSessionTransition()
+                publishSession(session)
+            }
+        }
+    }
+
+    /** The self-hosted account kept for this installation, when there is one. */
+    suspend fun storedSubsonicAccount(): SubsonicStoredAccount? = withContext(ioDispatcher) {
+        subsonicCredentialStore.read()
+    }
+
+    /**
+     * Makes the stored self-hosted account the active provider session.
+     *
+     * The credential is already encrypted on the device, so only the server is asked whether it
+     * still works. A server that refuses it leaves the stored account in place, since the
+     * failure may be a temporary outage rather than a rejected password.
+     */
+    suspend fun activateStoredSubsonic(): SessionSnapshot {
+        initialize()
+        return sessionMutex.withLock {
+            val stored = withContext(ioDispatcher) { subsonicCredentialStore.read() }
+                ?: throw SonoraCoreException(
+                    message = "There is no stored server account",
+                    code = "provider",
+                )
+            val prepared = nativeValue(
+                nativeCall = {
+                    SonoraCore.nativePrepareSubsonicSession(
+                        stored.server,
+                        stored.username,
+                        stored.password,
+                    )
+                },
+                serializer = SessionSnapshot.serializer(),
+            )
+            withContext(NonCancellable) {
+                val outcome = nativeSessionCommitOutcome(
+                    nativeCall = { SonoraCore.nativeCommitSubsonicSession() },
+                    expected = SessionExpectation.exact(prepared),
+                )
+                val session = when (outcome) {
+                    is SessionCommitOutcome.Committed -> outcome.session
+                    is SessionCommitOutcome.Failed -> {
+                        discardPreparedSubsonicSession()
+                        throw outcome.error
+                    }
+                }
+                markSessionTransition()
+                publishSession(session)
+            }
+        }
+    }
+
+    /**
+     * Signs out of the self-hosted account, removes its encrypted credential, and returns to the
+     * guest session.
+     */
+    suspend fun signOutSubsonic(): SessionSnapshot {
+        initialize()
+        return sessionMutex.withLock {
+            withContext(NonCancellable) {
+                try {
+                    withContext(ioDispatcher) { subsonicCredentialStore.beginSignOut() }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    throw SonoraCoreException(
+                        message = "The server sign-out could not be recorded securely",
+                        cause = failure,
+                        code = "storage",
+                    )
+                }
+                discardPreparedSubsonicSession()
+                val expected = guestSession?.let { guest ->
+                    SessionExpectation.exact(guest)
+                } ?: SessionExpectation(authenticated = false)
+                val outcome = nativeSignOutOutcome(expected) {
+                    SonoraCore.nativeSignOutSubsonic()
+                }
+                val policy = signOutPolicy(outcome)
+                val guest = when (outcome) {
+                    is SessionCommitOutcome.Committed -> outcome.session
+                    is SessionCommitOutcome.Failed -> {
+                        guestSession
+                            ?: withCurrentSession { current ->
+                                current?.takeIf { !it.authenticated }
+                            }
+                            ?: throw nativeSignOutException(outcome)
+                    }
+                }
+                if (policy.publishGuestSession) {
+                    markSessionTransition()
+                    publishSession(guest)
+                }
+                if (outcome is SessionCommitOutcome.Failed) {
+                    // The durable marker stays in place, so a retained credential cannot be restored.
+                    throw nativeSignOutException(outcome)
+                }
+
+                val cleanup = try {
+                    withContext(ioDispatcher) { subsonicCredentialStore.completeSignOut() }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    throw SonoraCoreException(
+                        message = "The server credential cleanup could not be completed",
+                        cause = failure,
+                        code = "storage",
+                    )
+                }
+                credentialCleanupFailure(cleanup, "Subsonic")?.let { failure ->
+                    throw SonoraCoreException(
+                        message = failure.message,
+                        code = failure.code,
+                    )
+                }
+                guest
+            }
+        }
+    }
+
+    /** Drops a prepared native session after Android could not complete its durable commit. */
+    private suspend fun discardPreparedSubsonicSession() {
+        try {
+            withContext(ioDispatcher) {
+                CoreJson.envelopeValue(SonoraCore.nativeDiscardPreparedSubsonicSession())
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.w("session", "The prepared server session could not be discarded", failure)
         }
     }
 
@@ -534,7 +735,9 @@ class SonoraCoreClient(
         val expected = guestSession?.let { guest ->
             SessionExpectation.exact(guest)
         } ?: SessionExpectation(authenticated = false)
-        val outcome = nativeSignOutOutcome(expected)
+        val outcome = nativeSignOutOutcome(expected) {
+            SonoraCore.nativeSignOutYouTube()
+        }
         val guest = when (outcome) {
             is SessionCommitOutcome.Committed -> outcome.session
             is SessionCommitOutcome.Failed -> {
@@ -1068,16 +1271,17 @@ class SonoraCoreClient(
     /** Signs out natively and retries once because the operation is idempotent. */
     private suspend fun nativeSignOutOutcome(
         expected: SessionExpectation,
+        nativeCall: () -> String,
     ): SessionCommitOutcome {
         val first = nativeSessionCommitOutcome(
-            nativeCall = { SonoraCore.nativeSignOutYouTube() },
+            nativeCall = nativeCall,
             expected = expected,
         )
         if (first !is SessionCommitOutcome.Failed) return first
         val policy = signOutPolicy(first)
         if (!policy.retryNativeSignOut) return first
         return nativeSessionCommitOutcome(
-            nativeCall = { SonoraCore.nativeSignOutYouTube() },
+            nativeCall = nativeCall,
             expected = expected,
         )
     }
@@ -1087,9 +1291,9 @@ class SonoraCoreClient(
         outcome: SessionCommitOutcome.Failed,
     ): SonoraCoreException = SonoraCoreException(
         message = if (outcome.uncertain) {
-            "The YouTube sign-out could not be confirmed"
+            "The sign-out could not be confirmed"
         } else {
-            "The YouTube sign-out could not be completed"
+            "The sign-out could not be completed"
         },
         cause = outcome.error,
         code = "provider",
@@ -1336,10 +1540,10 @@ class SonoraCoreClient(
     private suspend fun restoreStoredYouTube(
         guest: SessionSnapshot?,
         startupBrowserFailure: Throwable?,
-    ): StoredYouTubeRestore = sessionMutex.withLock {
+    ): StoredProviderRestore = sessionMutex.withLock {
         val state = withContext(ioDispatcher) { credentialStore.readState() }
         when (state) {
-            YouTubeCredentialState.Absent -> StoredYouTubeRestore(guest)
+            YouTubeCredentialState.Absent -> StoredProviderRestore(guest)
             YouTubeCredentialState.SigningOut -> {
                 if (startupBrowserFailure != null) {
                     Log.w(
@@ -1347,7 +1551,7 @@ class SonoraCoreClient(
                         "A pending YouTube sign-out kept its credential because browser cleanup failed",
                         startupBrowserFailure,
                     )
-                    return@withLock StoredYouTubeRestore(
+                    return@withLock StoredProviderRestore(
                         session = guest,
                         failure = browserCleanupCoreFailure(startupBrowserFailure),
                     )
@@ -1360,11 +1564,11 @@ class SonoraCoreClient(
                         "A pending YouTube sign-out could not be cleaned up completely",
                     )
                 }
-                StoredYouTubeRestore(guest, failure)
+                StoredProviderRestore(guest, failure)
             }
             is YouTubeCredentialState.Unavailable -> {
                 Log.w("session", "The stored YouTube session is temporarily unavailable", state.cause)
-                StoredYouTubeRestore(
+                StoredProviderRestore(
                     session = guest,
                     failure = CoreFailure(
                         code = "storage",
@@ -1397,7 +1601,7 @@ class SonoraCoreClient(
                                 "YouTube rejected the stored session, but its cleanup failed",
                                 failure,
                             )
-                            return@withLock StoredYouTubeRestore(
+                            return@withLock StoredProviderRestore(
                                 session = guest,
                                 failure = CoreFailure(
                                     code = "storage",
@@ -1413,10 +1617,10 @@ class SonoraCoreClient(
                                 "YouTube rejected the stored session, but its cleanup will be retried",
                             )
                         }
-                        return@withLock StoredYouTubeRestore(guest, failure)
+                        return@withLock StoredProviderRestore(guest, failure)
                     } else {
                         Log.w("session", "The stored YouTube session could not be restored", error)
-                        return@withLock StoredYouTubeRestore(guest)
+                        return@withLock StoredProviderRestore(guest)
                     }
                 }
                 when (
@@ -1429,7 +1633,7 @@ class SonoraCoreClient(
                 ) {
                     is SessionCommitOutcome.Committed -> {
                         markSessionTransition()
-                        StoredYouTubeRestore(outcome.session)
+                        StoredProviderRestore(outcome.session)
                     }
                     is SessionCommitOutcome.Failed -> {
                         discardPreparedYouTubeSession()
@@ -1438,7 +1642,112 @@ class SonoraCoreClient(
                             "The stored YouTube session could not be activated",
                             outcome.error,
                         )
-                        StoredYouTubeRestore(guest)
+                        StoredProviderRestore(guest)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Restores the encrypted self-hosted account when one was stored by an earlier sign-in.
+     *
+     * The account is only restored when no YouTube session was, so one stored account owns the
+     * app at a time and the listener never has two providers signed in at once.
+     */
+    private suspend fun restoreStoredSubsonic(
+        fallback: StoredProviderRestore,
+    ): StoredProviderRestore = sessionMutex.withLock {
+        val state = withContext(ioDispatcher) { subsonicCredentialStore.readState() }
+        when (state) {
+            SubsonicCredentialState.Absent -> fallback
+            SubsonicCredentialState.SigningOut -> {
+                val cleanup = withContext(ioDispatcher) { subsonicCredentialStore.completeSignOut() }
+                val failure = credentialCleanupFailure(cleanup, "Subsonic")
+                if (failure != null) {
+                    Log.w(
+                        "session",
+                        "A pending server sign-out could not be cleaned up completely",
+                    )
+                }
+                StoredProviderRestore(fallback.session, failure)
+            }
+            is SubsonicCredentialState.Unavailable -> {
+                Log.w("session", "The stored server account is temporarily unavailable", state.cause)
+                StoredProviderRestore(
+                    session = fallback.session,
+                    failure = CoreFailure(
+                        code = "storage",
+                        message = "The stored server account could not be read: " +
+                            (state.cause.message ?: state.cause::class.java.simpleName),
+                    ),
+                )
+            }
+            is SubsonicCredentialState.Active -> {
+                val stored = state.account
+                val prepared = try {
+                    nativeValue(
+                        nativeCall = {
+                            SonoraCore.nativePrepareSubsonicSession(
+                                stored.server,
+                                stored.username,
+                                stored.password,
+                            )
+                        },
+                        serializer = SessionSnapshot.serializer(),
+                    )
+                } catch (error: SonoraCoreException) {
+                    if (storedSessionDisposition(error) == StoredSessionDisposition.REMOVE) {
+                        val cleanup = try {
+                            withContext(ioDispatcher) { subsonicCredentialStore.clear() }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            Log.w(
+                                "session",
+                                "The server refused the stored account, but its cleanup failed",
+                                failure,
+                            )
+                            return@withLock StoredProviderRestore(
+                                session = fallback.session,
+                                failure = CoreFailure(
+                                    code = "storage",
+                                    message = "The rejected server credential could not be cleaned up: " +
+                                        (failure.message ?: failure::class.java.simpleName),
+                                ),
+                            )
+                        }
+                        val failure = credentialCleanupFailure(cleanup, "Subsonic")
+                        if (failure != null) {
+                            Log.w(
+                                "session",
+                                "The server refused the stored account, but its cleanup will be retried",
+                            )
+                        }
+                        return@withLock StoredProviderRestore(fallback.session, failure)
+                    } else {
+                        Log.w("session", "The stored server account could not be restored", error)
+                        return@withLock StoredProviderRestore(fallback.session)
+                    }
+                }
+                when (
+                    val outcome = nativeSessionCommitOutcome(
+                        nativeCall = { SonoraCore.nativeCommitSubsonicSession() },
+                        expected = SessionExpectation.exact(prepared),
+                    )
+                ) {
+                    is SessionCommitOutcome.Committed -> {
+                        markSessionTransition()
+                        StoredProviderRestore(outcome.session)
+                    }
+                    is SessionCommitOutcome.Failed -> {
+                        discardPreparedSubsonicSession()
+                        Log.w(
+                            "session",
+                            "The stored server account could not be activated",
+                            outcome.error,
+                        )
+                        StoredProviderRestore(fallback.session)
                     }
                 }
             }

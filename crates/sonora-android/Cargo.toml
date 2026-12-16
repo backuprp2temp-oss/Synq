@@ -22,6 +22,7 @@ rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 storage.workspace = true
+subsonic = { workspace = true, default-features = false, features = ["android"] }
 tokio.workspace = true
 youtube = { workspace = true, default-features = false, features = ["android"] }
 

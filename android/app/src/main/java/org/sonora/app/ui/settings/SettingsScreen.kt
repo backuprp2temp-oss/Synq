@@ -54,10 +54,13 @@ import org.sonora.app.core.AppSettingsState
 import org.sonora.app.core.AppTheme
 import org.sonora.app.core.CoreState
 import org.sonora.app.core.CoreStatus
+import org.sonora.app.core.SubsonicStoredAccount
 import org.sonora.app.core.model.CapabilityEncoding
 import org.sonora.app.core.model.CapabilityValue
 import org.sonora.app.core.model.LyricsPreferences
 import org.sonora.app.core.model.LyricsSource
+import org.sonora.app.core.model.ProviderDescriptor
+import org.sonora.app.core.model.Providers
 import org.sonora.app.core.model.QualityOffer
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamQuality
@@ -83,6 +86,9 @@ fun SettingsScreen(
     onDismissProfiles: () -> Unit,
     onLoadStoredAccounts: () -> Unit,
     onSignOut: () -> Unit,
+    onSignInServer: (String, String, String) -> Unit,
+    onSignOutServer: () -> Unit,
+    onUseStoredServer: () -> Unit,
     onStreamQualityChange: (StreamQuality) -> Unit,
     onLyricsChange: (LyricsPreferences) -> Unit,
     onThemeChange: (AppTheme) -> Unit,
@@ -120,6 +126,19 @@ fun SettingsScreen(
                 },
                 onSwitchAccount = onLoadStoredAccounts,
                 onSignOut = onSignOut,
+            )
+        }
+        item {
+            ProvidersCard(
+                providers = accountState.providers,
+                session = session,
+                storedServer = accountState.storedServer,
+                busy = accountState.busy,
+                error = accountState.serverError,
+                notice = accountState.serverNotice,
+                onSignInServer = onSignInServer,
+                onSignOutServer = onSignOutServer,
+                onUseStoredServer = onUseStoredServer,
             )
         }
         item {
@@ -317,6 +336,8 @@ private fun AccountCard(
                             AccountNotice.SignedIn -> R.string.settings_account_signed_in
                             AccountNotice.Switched -> R.string.settings_account_switched
                             AccountNotice.SignedOut -> R.string.settings_account_signed_out
+                            AccountNotice.ServerSignedIn -> R.string.settings_server_signed_in
+                            AccountNotice.ServerSignedOut -> R.string.settings_server_signed_out
                         },
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -357,6 +378,222 @@ private fun AccountCard(
             }
         }
     }
+}
+
+/**
+ * The provider families the app can sign in to, and the account it keeps for each.
+ *
+ * The native runtime owns the list of providers, while the app owns the encrypted credential
+ * of the self-hosted account, so the card shows what the runtime reports next to what the
+ * device kept.
+ */
+@Composable
+private fun ProvidersCard(
+    providers: Providers,
+    session: SessionSnapshot?,
+    storedServer: SubsonicStoredAccount?,
+    busy: Boolean,
+    error: AccountError?,
+    notice: AccountNotice?,
+    onSignInServer: (String, String, String) -> Unit,
+    onSignOutServer: () -> Unit,
+    onUseStoredServer: () -> Unit,
+) {
+    var showServerSignIn by remember { mutableStateOf(false) }
+    val actions = providerActions(providers, storedServer, session?.scope?.provider)
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_providers),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.sonoraHeading(),
+            )
+            providers.providers.forEach { provider ->
+                ProviderRow(
+                    provider = provider,
+                    active = session?.scope?.provider == provider.id,
+                    detail = providerDetailLine(provider, storedServer),
+                )
+            }
+            error?.let { failure ->
+                Text(
+                    text = stringResource(serverErrorLabel(failure)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            notice?.let { action ->
+                Text(
+                    text = stringResource(
+                        when (action) {
+                            AccountNotice.ServerSignedIn -> R.string.settings_server_signed_in
+                            AccountNotice.ServerSignedOut -> R.string.settings_server_signed_out
+                            else -> R.string.settings_server_signed_in
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (actions.useStored) {
+                Button(
+                    onClick = onUseStoredServer,
+                    enabled = !busy,
+                ) {
+                    Text(stringResource(R.string.settings_server_use_stored))
+                }
+            }
+            if (actions.signOut) {
+                OutlinedButton(
+                    onClick = onSignOutServer,
+                    enabled = !busy,
+                ) {
+                    Text(stringResource(R.string.settings_server_sign_out))
+                }
+            }
+            if (actions.connect) {
+                Button(
+                    onClick = { showServerSignIn = true },
+                    enabled = !busy,
+                ) {
+                    Text(stringResource(R.string.settings_server_sign_in))
+                }
+            }
+        }
+    }
+
+    if (showServerSignIn) {
+        SubsonicSignInDialog(
+            busy = busy,
+            onDismiss = { showServerSignIn = false },
+            onSignIn = { server, username, password ->
+                showServerSignIn = false
+                onSignInServer(server, username, password)
+            },
+        )
+    }
+}
+
+/** One provider family, with the account the device keeps for it. */
+@Composable
+private fun ProviderRow(
+    provider: ProviderDescriptor,
+    active: Boolean,
+    detail: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = provider.name,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (active) {
+            Text(
+                text = stringResource(R.string.settings_providers_active),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+/** The line under one provider's name: where its account lives, or that it has none. */
+@Composable
+private fun providerDetailLine(
+    provider: ProviderDescriptor,
+    storedServer: SubsonicStoredAccount?,
+): String = when (val detail = providerDetail(provider, storedServer)) {
+    is ProviderDetail.Stored -> stringResource(
+        R.string.settings_providers_stored_account,
+        detail.username,
+        detail.server,
+    )
+    ProviderDetail.Guest -> stringResource(R.string.settings_providers_guest_account)
+    ProviderDetail.NotSignedIn -> stringResource(R.string.settings_providers_not_signed_in)
+}
+
+/** The message one self-hosted account failure is shown with. */
+private fun serverErrorLabel(error: AccountError): Int = when (error) {
+    AccountError.NETWORK -> R.string.settings_server_error_network
+    AccountError.REJECTED -> R.string.settings_server_error_rejected
+    AccountError.STORAGE -> R.string.settings_server_error_storage
+    AccountError.UNKNOWN -> R.string.settings_server_error_unknown
+}
+
+/** The dialog that asks for the address, the name and the password of a server account. */
+@Composable
+private fun SubsonicSignInDialog(
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onSignIn: (String, String, String) -> Unit,
+) {
+    var server by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_server_sign_in_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_server_sign_in_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    value = server,
+                    onValueChange = { server = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.settings_server_address)) },
+                )
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.settings_server_username)) },
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    visualTransformation = PasswordVisualTransformation(),
+                    label = { Text(stringResource(R.string.settings_server_password)) },
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSignIn(server.trim(), username.trim(), password) },
+                enabled = server.isNotBlank() && username.isNotBlank() &&
+                    password.isNotBlank() && !busy,
+            ) {
+                Text(stringResource(R.string.settings_server_sign_in))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        },
+    )
 }
 
 /**

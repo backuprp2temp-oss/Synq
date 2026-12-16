@@ -37,6 +37,18 @@ pub fn client() -> reqwest::Client {
     CLIENT.clone()
 }
 
+/// Chooses ring as the process-wide rustls crypto provider when the app has not chosen one.
+///
+/// reqwest is built without a provider of its own, so a client made before this runs panics. A
+/// host that already installed one keeps it: the call is harmless when it is made twice.
+pub fn install_crypto_provider() {
+    if CryptoProvider::get_default().is_none() {
+        rustls::crypto::ring::default_provider()
+            .install_default()
+            .ok();
+    }
+}
+
 /// Hands `builder` the shared TLS setup. It offers HTTP/2 and HTTP/1.1 the way reqwest does by
 /// default, so a builder held to HTTP/1 must not take it.
 pub fn preconfigure(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {

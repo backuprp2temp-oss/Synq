@@ -10,6 +10,7 @@ mod lyrics;
 mod radio;
 mod runtime;
 mod search;
+mod subsonic;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -149,6 +150,78 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSignOutYouTube<
 ) -> jstring {
     with_jni_env(env, |env| {
         let body = json_operation(|| core::block_on(core::sign_out_youtube()));
+        java_string(env, body)
+    })
+}
+
+/// Returns every provider and account the app knows about.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeProviders<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(core::providers);
+        java_string(env, body)
+    })
+}
+
+/// Validates one Subsonic account without changing the active provider session.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePrepareSubsonicSession<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    server: JString<'local>,
+    username: JString<'local>,
+    password: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let server = read_java_string(env, &server)?;
+            let username = read_java_string(env, &username)?;
+            let password = read_java_string(env, &password)?;
+            core::block_on(core::prepare_subsonic_session(
+                &server, &username, &password,
+            ))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Makes the prepared Subsonic account active after Android persists its credential.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCommitSubsonicSession<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::commit_prepared_subsonic_session()));
+        java_string(env, body)
+    })
+}
+
+/// Drops a prepared Subsonic session without changing the active provider session.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDiscardPreparedSubsonicSession<
+    'local,
+>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::discard_prepared_subsonic_session()));
+        java_string(env, body)
+    })
+}
+
+/// Signs out of Subsonic and returns to the YouTube guest session.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSignOutSubsonic<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::sign_out_subsonic()));
         java_string(env, body)
     })
 }
@@ -811,9 +884,18 @@ fn json_operation<T: Serialize>(operation: impl FnOnce() -> Result<T>) -> String
 }
 
 /// Runs an operation without letting a panic cross the JNI boundary.
+///
+/// The panic's own message is kept, so a failure Android has to report names the place it
+/// happened rather than only saying that something went wrong.
 fn guarded<T>(operation: impl FnOnce() -> Result<T>) -> Result<T> {
-    catch_unwind(AssertUnwindSafe(operation))
-        .map_err(|_| anyhow::anyhow!("native operation panicked"))?
+    catch_unwind(AssertUnwindSafe(operation)).map_err(|panic| {
+        let detail = panic
+            .downcast_ref::<&str>()
+            .map(|text| (*text).to_owned())
+            .or_else(|| panic.downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "the reason was not given".to_owned());
+        anyhow::anyhow!("native operation panicked: {detail}")
+    })?
 }
 
 /// Gives Android's certificate verifier the application context it needs.
@@ -1031,8 +1113,8 @@ mod tests {
         let only_known = crate::lyrics::LyricsSettings::from_request(&known);
 
         assert!(settings.scripts.contains(music::WritingSystem::Japanese));
-        assert_eq!(settings.scripts.covers(only_known.scripts), true);
-        assert_eq!(only_known.scripts.covers(settings.scripts), true);
+        assert!(settings.scripts.covers(only_known.scripts));
+        assert!(only_known.scripts.covers(settings.scripts));
     }
 
     #[test]

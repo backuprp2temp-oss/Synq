@@ -1,0 +1,99 @@
+package org.sonora.app.core
+
+import kotlinx.serialization.json.decodeFromJsonElement
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.sonora.app.core.model.Providers
+
+/** Pins the provider and account list exchanged with the Rust JNI bridge. */
+class ProviderListTest {
+    @Test
+    fun theProviderListDecodesTheRustSnakeCaseShape() {
+        val raw =
+            """
+            {
+              "ok": true,
+              "version": 2,
+              "value": {
+                "providers": [
+                  {
+                    "id": "subsonic",
+                    "name": "Subsonic",
+                    "sign_in_methods": ["credentials"],
+                    "keeps_several_accounts": true,
+                    "protected": false,
+                    "public_artwork": false
+                  },
+                  {
+                    "id": "youtube",
+                    "name": "YouTube Music",
+                    "sign_in_methods": ["anonymous", "secret"],
+                    "keeps_several_accounts": false,
+                    "protected": false,
+                    "public_artwork": true
+                  }
+                ],
+                "accounts": [
+                  {
+                    "provider": "subsonic",
+                    "slot": "subsonic",
+                    "name": "Subsonic",
+                    "detail": null,
+                    "location": null,
+                    "stored": false,
+                    "guest": false
+                  },
+                  {
+                    "provider": "youtube",
+                    "slot": "youtube-guest",
+                    "name": "Guest",
+                    "detail": null,
+                    "location": null,
+                    "stored": false,
+                    "guest": true
+                  }
+                ]
+              }
+            }
+            """.trimIndent()
+
+        val value = CoreJson.envelopeValue(raw)
+        val providers = CoreJson.json.decodeFromJsonElement(Providers.serializer(), value)
+
+        assertEquals(listOf("subsonic", "youtube"), providers.providers.map { it.id })
+        val subsonic = providers.providers.first()
+        assertEquals("Subsonic", subsonic.name)
+        assertEquals(listOf("credentials"), subsonic.signInMethods)
+        assertTrue(subsonic.keepsSeveralAccounts)
+        assertFalse(subsonic.protected)
+        assertFalse(subsonic.publicArtwork)
+        assertTrue(subsonic.usesCredentials)
+
+        val youtube = providers.providers.last()
+        assertFalse(youtube.usesCredentials)
+        assertTrue(youtube.publicArtwork)
+
+        assertEquals(2, providers.accounts.size)
+        val guest = providers.accounts.last()
+        assertEquals("youtube", guest.provider)
+        assertEquals("youtube-guest", guest.slot)
+        assertTrue(guest.guest)
+        assertFalse(guest.stored)
+    }
+
+    @Test
+    fun anEmptyProviderListIsStillDecoded() {
+        val raw =
+            """
+            {"ok": true, "version": 2, "value": {"providers": [], "accounts": []}}
+            """.trimIndent()
+
+        val value = CoreJson.envelopeValue(raw)
+        val providers = CoreJson.json.decodeFromJsonElement(Providers.serializer(), value)
+
+        assertTrue(providers.providers.isEmpty())
+        assertTrue(providers.accounts.isEmpty())
+    }
+}

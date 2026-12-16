@@ -7408,6 +7408,7 @@ dependencies = [
  "serde",
  "serde_json",
  "storage",
+ "subsonic",
  "tempfile",
  "tokio",
  "youtube",

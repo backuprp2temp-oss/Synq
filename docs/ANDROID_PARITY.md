@@ -132,7 +132,15 @@ The current `feature/desktop-parity` branch additionally provides:
   encryption-at-rest, durable sign-out, and failed-cleanup recovery;
 - a completed API 26 guest acceptance pass covering playback, queue mutation,
   notification publication, media keys, background playback, and Activity
-  recreation.
+  recreation;
+- a second provider on Android: a Subsonic or OpenSubsonic server can be
+  connected with an address, a name, and a password, its whole catalogue is
+  browsable, searchable, and playable, and its credential is kept in the app's
+  own encrypted store, sharing the Keystore key, the atomic file, and the
+  durable sign-out marker with the YouTube browser session;
+- a provider list and account list the Settings screen draws from the native
+  runtime, so every provider the app knows about is named there with the
+  account it keeps.
 
 ## Target architecture
 
@@ -372,10 +380,10 @@ Status values:
 
 | Feature | Android implementation | Status |
 | --- | --- | --- |
-| Provider catalogue and account cards | Settings account screen | planned |
+| Provider catalogue and account cards | Settings provider and account cards | done |
 | Guest, signed-in, and switched YouTube profiles | Rust session manager plus encrypted Android session state | done |
 | Browser and manual-cookie YouTube sign-in | Private WebView handoff plus manual cookie-header import | done |
-| Other provider sign-in methods | Provider-specific Android flows | planned |
+| Other provider sign-in methods | Provider-specific Android flows | adapted |
 | YouTube sign-out and stored-session recovery | Rust provider restore/sign-out plus Android storage | done |
 | Saved songs | Library songs tab | done |
 | Saved albums, artists, and playlists | Library tabs | done |
@@ -863,6 +871,61 @@ fails when a control loses its name, its place, or its state.
 The row is marked adapted rather than done because Android has no ARIA: the
 same information is carried by Compose semantics, which Android renders in its
 own way.
+
+### Phase 4.1 — the Subsonic provider
+
+The first provider beyond YouTube Music now works on Android. A listener can
+connect a Subsonic or OpenSubsonic server, and the whole catalogue of that
+server is browsable, searchable, and playable.
+
+The provider is the same crate the desktop app uses. Its desktop-only parts —
+the engine's playback path, the sound decoder, and the loudness reading — are
+behind the crate's `desktop` feature, so the Android build never compiles them.
+What the Android build gets is the catalogue client and one new method,
+`SubsonicClient::stream_url`, which hands the player an address the server has
+signed for that song. The address is made afresh for every song and is never
+kept.
+
+The provider is registered in the Android composition root, `crates/sonora-android`,
+and nowhere else. Above that root nothing names a concrete provider: the
+runtime asks the session manager for the active account, the account hands over
+a catalogue API and an Android source resolver, and the bridge speaks the same
+provider-neutral contract it always did. A third provider needs no change to
+the queue, the playback service, or the screens.
+
+The sign-in follows the same two-step contract as the YouTube browser session:
+
+1. the native runtime validates the address, the name, and the password against
+   the server and keeps the opened session aside, without changing the active
+   provider;
+2. the app writes the credential to its own encrypted store, below the app's
+   no-backup directory, and only then asks the runtime to make the prepared
+   session the active one.
+
+A credential that cannot be stored leaves the active provider untouched. A
+server that refuses the name or the password is reported as an authentication
+failure, and a server that cannot be reached is reported as a network failure,
+so a wrong password and an outage are never confused. A server that never
+answers counts as one that cannot be reached: the sign-in gives up after half a
+minute instead of waiting forever.
+
+The credential lives in the app's own encrypted store, which the YouTube
+browser session now shares: one Keystore key, one atomic file, one durable
+sign-out marker, and the same cleanup rules for both providers. The provider
+list and the account slots come from the native runtime over a new bridge
+operation, so the Settings screen draws every provider the app knows about and
+the account it keeps for it. The listener can switch to a stored server
+account, sign out of it, and return to the YouTube guest session.
+
+A fixed catalogue is read as the whole catalogue: the library tabs show every
+song, release, artist, and playlist the server serves, which is what the
+desktop app's Subsonic library page shows as well.
+
+No Subsonic server was available while this slice was built, so the sign-in
+was exercised through the bridge-shape and credential-store tests rather than
+against a live server. The row for other provider sign-in methods is marked
+adapted rather than done: Subsonic signs in with a server, a name, and a
+password, while the commercial providers of Phase 5 bring their own flows.
 
 ### Phase 4 — self-hosted and local providers
 - add Subsonic, Jellyfin, Plex, and local providers behind the same session

@@ -1,6 +1,7 @@
 package org.sonora.app.ui.settings
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -13,7 +14,9 @@ import org.sonora.app.SonoraApplication
 import org.sonora.app.core.AppSettingsState
 import org.sonora.app.core.AppTheme
 import org.sonora.app.core.SonoraCoreException
+import org.sonora.app.core.SubsonicStoredAccount
 import org.sonora.app.core.model.LyricsPreferences
+import org.sonora.app.core.model.Providers
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.YouTubeAccount
 
@@ -57,6 +60,12 @@ enum class AccountNotice {
 
     /** The provider returned to guest mode. */
     SignedOut,
+
+    /** A self-hosted server account was signed in. */
+    ServerSignedIn,
+
+    /** The self-hosted server account was signed out. */
+    ServerSignedOut,
 }
 
 /** The state of account sign-in and profile switching in Settings. */
@@ -71,6 +80,14 @@ data class AccountUiState(
     val error: AccountError? = null,
     /** The last successful account action. */
     val notice: AccountNotice? = null,
+    /** The provider families and account slots the native runtime knows about. */
+    val providers: Providers = Providers(),
+    /** The self-hosted account kept on this device, when there is one. */
+    val storedServer: SubsonicStoredAccount? = null,
+    /** The last failure of a self-hosted server account operation. */
+    val serverError: AccountError? = null,
+    /** The last successful self-hosted server account action. */
+    val serverNotice: AccountNotice? = null,
 )
 
 /** The app's own settings, as the Settings screen shows them. */
@@ -237,6 +254,104 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** Clears a notice or failure after the screen has shown it. */
     fun clearMessage() {
         mutableState.update { it.copy(error = null, notice = null) }
+    }
+
+    /**
+     * Reads the provider families and the accounts the app keeps.
+     *
+     * The native runtime owns the list of providers, while the app owns the encrypted
+     * credential of the self-hosted account, so both are read here.
+     */
+    fun loadProviders() {
+        viewModelScope.launch {
+            try {
+                val providers = coreClient.providers()
+                val stored = coreClient.storedSubsonicAccount()
+                mutableState.update {
+                    it.copy(providers = providers, storedServer = stored)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableState.update { it.copy(serverError = error.accountError()) }
+            }
+        }
+    }
+
+    /** Signs in one self-hosted server account and keeps its credential encrypted. */
+    fun signInServer(server: String, username: String, password: String) {
+        viewModelScope.launch {
+            mutableState.update {
+                it.copy(busy = true, serverError = null, serverNotice = null)
+            }
+            try {
+                coreClient.signInSubsonic(server, username, password)
+                val stored = coreClient.storedSubsonicAccount()
+                mutableState.update {
+                    it.copy(
+                        busy = false,
+                        storedServer = stored,
+                        serverNotice = AccountNotice.ServerSignedIn,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("account", "The server account could not be signed in", error)
+                mutableState.update {
+                    it.copy(busy = false, serverError = error.accountError())
+                }
+            }
+        }
+    }
+
+    /** Signs out of the self-hosted server account and returns to the guest session. */
+    fun signOutServer() {
+        viewModelScope.launch {
+            mutableState.update {
+                it.copy(busy = true, serverError = null, serverNotice = null)
+            }
+            try {
+                coreClient.signOutSubsonic()
+                mutableState.update {
+                    it.copy(
+                        busy = false,
+                        storedServer = null,
+                        serverNotice = AccountNotice.ServerSignedOut,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableState.update {
+                    it.copy(busy = false, serverError = error.accountError())
+                }
+            }
+        }
+    }
+
+    /** Makes the stored self-hosted server account the active provider session. */
+    fun useStoredServer() {
+        viewModelScope.launch {
+            mutableState.update {
+                it.copy(busy = true, serverError = null, serverNotice = null)
+            }
+            try {
+                coreClient.activateStoredSubsonic()
+                mutableState.update {
+                    it.copy(
+                        busy = false,
+                        serverNotice = AccountNotice.ServerSignedIn,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableState.update {
+                    it.copy(busy = false, serverError = error.accountError())
+                }
+            }
+        }
     }
 
     /** Maps a native or local account failure to a stable screen category. */
