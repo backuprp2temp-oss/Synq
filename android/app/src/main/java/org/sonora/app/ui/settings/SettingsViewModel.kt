@@ -122,6 +122,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         appSettings.setDynamicColor(enabled)
     }
 
+    /** Chooses the language the app draws itself in. */
+    fun setLanguage(language: String?) {
+        appSettings.setLanguage(language)
+    }
+
     /** Keeps the manually imported browser header while the Settings screen is open. */
     fun updatePendingCookie(cookieHeader: String) {
         mutablePendingCookie.value = cookieHeader

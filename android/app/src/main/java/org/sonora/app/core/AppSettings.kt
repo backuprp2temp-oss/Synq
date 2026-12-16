@@ -18,7 +18,7 @@ import org.sonora.app.core.model.WritingSystem
  */
 class AppSettings(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences(
-        NAME,
+        PREFERENCES,
         Context.MODE_PRIVATE,
     )
 
@@ -28,6 +28,7 @@ class AppSettings(context: Context) {
             dynamicColor = preferences.getBoolean(KEY_DYNAMIC_COLOR, true),
             streamQuality = StreamQuality.fromId(preferences.getString(KEY_STREAM_QUALITY, null)),
             lyrics = readLyrics(),
+            language = preferences.getString(KEY_LANGUAGE, null),
         ),
     )
 
@@ -77,6 +78,18 @@ class AppSettings(context: Context) {
         mutableState.value = mutableState.value.copy(lyrics = lyrics)
     }
 
+    /**
+     * Chooses the language the app draws itself in.
+     *
+     * A null language means the language of the device.
+     */
+    fun setLanguage(language: String?) {
+        preferences.edit().apply {
+            if (language == null) remove(KEY_LANGUAGE) else putString(KEY_LANGUAGE, language)
+        }.apply()
+        mutableState.value = mutableState.value.copy(language = language)
+    }
+
     /** Reads the lyrics settings the listener chose. */
     private fun readLyrics(): LyricsPreferences {
         val storedOrder = preferences.getString(KEY_LYRICS_ORDER, null)
@@ -102,9 +115,12 @@ class AppSettings(context: Context) {
         )
     }
 
-    private companion object {
+    companion object {
         /** The preferences file the settings live in. */
-        const val NAME = "sonora_settings"
+        const val PREFERENCES = "sonora_settings"
+
+        /** The key the chosen language is kept under. */
+        const val KEY_LANGUAGE = "language"
 
         /** The key the chosen stream level is kept under. */
         const val KEY_STREAM_QUALITY = "stream_quality"
@@ -145,6 +161,8 @@ data class AppSettingsState(
     val streamQuality: StreamQuality? = null,
     /** The lyrics settings the listener chose. */
     val lyrics: LyricsPreferences = LyricsPreferences(),
+    /** The language the app draws itself in, or null when it follows the device. */
+    val language: String? = null,
 )
 
 /** The themes the app draws itself in. */

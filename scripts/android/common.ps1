@@ -194,6 +194,37 @@ function Write-LocalEnvironmentFile {
     [System.IO.File]::WriteAllLines($Path, $lines, $utf8WithBom)
 }
 
+function Get-PythonCommand {
+    <#
+    .SYNOPSIS
+    Finds the Python interpreter the repository's own scripts run under.
+    #>
+    [CmdletBinding()]
+    param()
+
+    foreach ($candidate in @("python3", "python")) {
+        $command = Get-Command $candidate -ErrorAction SilentlyContinue
+        if ($null -eq $command -or $command.CommandType -ne "Application") {
+            continue
+        }
+        # The Windows execution aliases are stubs that fail when they run, so the
+        # interpreter is asked for its version before it is used.
+        $previousErrorAction = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        try {
+            & $command.Source "--version" 2>$null | Out-Null
+            $exitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $previousErrorAction
+        }
+        if ($exitCode -eq 0) {
+            return $command
+        }
+    }
+    throw "Python 3 is required to generate the Android string resources but was not found on PATH."
+}
+
 function Invoke-CheckedNativeCommand {
     <#
     .SYNOPSIS

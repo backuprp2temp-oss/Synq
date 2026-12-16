@@ -6,6 +6,7 @@ on:
     tags: ["android-v*"]
     paths:
       - "android/**"
+      - "assets/i18n/**"
       - "crates/sonora-android/**"
       - "crates/youtube/**"
       - "crates/music/**"
@@ -14,6 +15,7 @@ on:
       - "crates/storage/**"
       - "crates/sound/**"
       - "crates/widevine/**"
+      - "scripts/android/**"
       - "third_party/rquickjs-sys/**"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -21,6 +23,7 @@ on:
   pull_request:
     paths:
       - "android/**"
+      - "assets/i18n/**"
       - "crates/sonora-android/**"
       - "crates/youtube/**"
       - "crates/music/**"
@@ -29,6 +32,7 @@ on:
       - "crates/storage/**"
       - "crates/sound/**"
       - "crates/widevine/**"
+      - "scripts/android/**"
       - "third_party/rquickjs-sys/**"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -84,6 +88,7 @@ jobs:
           cargo test --locked --package logic
           cargo test --locked --package provider-session
           cargo test --locked --package youtube --no-default-features --features android
+          python3 scripts/android/generate-strings.py --check
           bash android/gradlew --project-dir android testDebugUnitTest lintDebug --no-daemon --stacktrace
 
       - name: build native libraries

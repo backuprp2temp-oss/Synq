@@ -104,6 +104,14 @@ android {
         )
     }
 
+    bundle {
+        language {
+            // The app picks its own language at runtime, so the languages are not split
+            // out of the bundle: a split would leave the app without the words it needs.
+            enableSplit = false
+        }
+    }
+
     sourceSets {
         getByName("main").jniLibs.srcDir("src/main/jniLibs")
         getByName("test").resources.srcDir("../../crates/sonora-android/protocol/v2")

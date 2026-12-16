@@ -113,8 +113,11 @@ The current `feature/desktop-parity` branch additionally provides:
   card with the stream level; the lyrics card with the sources the listener
   asks, the order they are asked in, the writing systems that are romanized,
   and the switch that turns lyrics off everywhere; the appearance card with the
-  theme and the colours of the wallpaper; and the about card with the version,
-  the source, and the licences;
+  theme and the colours of the wallpaper; the language card with the language
+  of the app; and the about card with the version, the source, and the licences;
+- string resources written out of the same Fluent messages the desktop app
+  reads, for every locale the desktop app ships, checked in CI so a wording
+  change cannot reach one app without the other;
 - detail pages that carry what the desktop pages carry: a release page with its
   date, label, song count, copyright lines, and related releases; an artist page
   with its listener and follower counts and its whole discography; and a
@@ -455,7 +458,7 @@ Status values:
 | About, version, source, licenses, and contributors | Settings and repository links | adapted |
 | Hardware-keyboard shortcuts | Optional keyboard event handling | adapted |
 | Screen-reader semantics | Compose semantics and instrumentation tests | planned |
-| Localization | Android resources generated from Fluent sources | planned |
+| Localization | Android resources generated from Fluent sources | adapted |
 
 ### Platform integrations
 
@@ -785,6 +788,45 @@ downloads, and the services it scrobbles to. Android neither caches nor
 downloads nor scrobbles yet, so those three parts of the row wait for the
 phases that bring them, and the row is marked adapted rather than done.
 
+### Phase 3.10 — localization
+
+**Status: landed.** The Android app speaks the languages the desktop app does:
+
+- the words the app uses are written out of the same Fluent messages the desktop
+  app reads, so a wording change on one side reaches the other. The script
+  `scripts/android/generate-strings.py` writes the Android resources for every
+  locale under `assets/i18n`, and `scripts/android/fluent-map.json` says which
+  Android resource comes from which Fluent message;
+- only the words the app actually asks for are written. The script reads the
+  resource names out of the Kotlin sources, so a word nothing uses does not
+  travel, and a resource the app asks for but Fluent does not have stays by hand
+  in `values/app_strings.xml`;
+- Fluent's placeables are named and Android's are positional, so a message whose
+  placeables do not match the arguments of the call site stays by hand rather
+  than being translated into the wrong argument order;
+- a count keeps the plural categories of its own locale. Android's rules use
+  more categories than Fluent's English message has, so the script fills the
+  gaps the way Fluent itself falls back: a category the locale has not written
+  takes the text of the locale's default variant;
+- the generated resources are checked in CI and by `scripts/android/test.ps1`,
+  so a Fluent change that was not carried over fails the build instead of
+  quietly shipping the old words;
+- the language card in the settings chooses the language of the app, or leaves
+  it with the device. Android has no per-app language of its own before version
+  13, so the app wraps its own context with the language the listener chose;
+- the names of the languages are said in the language the app is drawn in, the
+  way a language picker is expected to read.
+
+The row is marked adapted rather than done because the copy that belongs to
+Android alone — the guest mode, the private browser sign-in, the native bridge
+status, the wallpaper colours, and the sleep timer — has no Fluent source yet
+and stays in English. Those words join the shared catalogue when the desktop
+app grows the same ideas.
+
+The API 26 acceptance pass picked German, Indonesian, and Simplified Chinese
+from the language card and saw the app draw itself in each of them, with the
+names of the languages said in the language of the app.
+
 ### Phase 4 — self-hosted and local providers
 - add Subsonic, Jellyfin, Plex, and local providers behind the same session
   contract;
@@ -852,7 +894,8 @@ sign-out paths work on Android, not merely when its catalogue opens.
 - implement theme, typography, motion, lyrics-source, playback, and storage
   preferences; the theme, the lyrics sources, and the playback level landed with
   Phase 3.9, and the rest wait for the phases that bring them;
-- generate Android string resources from Fluent sources;
+- generate Android string resources from Fluent sources; the resources and the
+  per-app language choice landed with Phase 3.10;
 - add TalkBack semantics, large-screen layouts, reduced motion, and hardware
   keyboard support.
 

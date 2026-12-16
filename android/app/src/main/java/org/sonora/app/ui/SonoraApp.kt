@@ -3,6 +3,8 @@ package org.sonora.app.ui
 import android.Manifest
 import android.app.Activity
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -465,6 +467,12 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onLyricsChange = settingsViewModel::setLyrics,
                     onThemeChange = settingsViewModel::setTheme,
                     onDynamicColorChange = settingsViewModel::setDynamicColor,
+                    onLanguageChange = { language ->
+                        settingsViewModel.setLanguage(language)
+                        // The app draws itself in the language of its context, so the window
+                        // is opened again to pick the new one up.
+                        context.findActivity()?.recreate()
+                    },
                 )
             }
             composable(SonoraRoutes.NOW_PLAYING) {
@@ -775,4 +783,16 @@ private fun rememberNotificationPermission(): NotificationPermissionState {
         allowed = allowed,
         request = request,
     )
+}
+
+/**
+ * The activity a context belongs to.
+ *
+ * Compose hands out a themed wrapper rather than the activity itself, so the
+ * wrapper is unwrapped to find the window that has to be opened again.
+ */
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

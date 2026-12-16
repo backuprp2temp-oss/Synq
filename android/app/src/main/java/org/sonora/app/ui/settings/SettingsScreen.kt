@@ -36,7 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,7 @@ import android.net.Uri
 import android.os.Build
 import org.sonora.app.BuildConfig
 import org.sonora.app.R
+import org.sonora.app.core.AppLocale
 import org.sonora.app.core.AppSettingsState
 import org.sonora.app.core.AppTheme
 import org.sonora.app.core.CoreState
@@ -83,6 +86,7 @@ fun SettingsScreen(
     onLyricsChange: (LyricsPreferences) -> Unit,
     onThemeChange: (AppTheme) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
+    onLanguageChange: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showManualImport by remember { mutableStateOf(false) }
@@ -165,6 +169,12 @@ fun SettingsScreen(
                 dynamicColor = settings.dynamicColor,
                 onThemeChange = onThemeChange,
                 onDynamicColorChange = onDynamicColorChange,
+            )
+        }
+        item {
+            LanguageCard(
+                language = settings.language,
+                onLanguageChange = onLanguageChange,
             )
         }
         item {
@@ -650,7 +660,7 @@ private fun ToggleRow(
 private fun lyricsSourceLabel(source: LyricsSource): Int = when (source) {
     LyricsSource.YOUTUBE_MUSIC -> R.string.settings_lyrics_source_youtube
     LyricsSource.UNISON -> R.string.settings_lyrics_source_unison
-    LyricsSource.APPLE_MUSIC -> R.string.settings_lyrics_source_apple
+    LyricsSource.APPLE_MUSIC -> R.string.settings_lyrics_source_lrc_red
     LyricsSource.LRCLIB -> R.string.settings_lyrics_source_lrclib
 }
 
@@ -664,6 +674,55 @@ private fun writingSystemLabel(system: WritingSystem): Int = when (system) {
     WritingSystem.GREEK -> R.string.settings_writing_system_greek
     WritingSystem.ARABIC -> R.string.settings_writing_system_arabic
     WritingSystem.OTHER -> R.string.settings_writing_system_other
+}
+
+/** The language the app draws itself in. */
+@Composable
+private fun LanguageCard(
+    language: String?,
+    onLanguageChange: (String?) -> Unit,
+) {
+    val languages = stringArrayResource(R.array.languages)
+    val configuration = LocalConfiguration.current
+    val appLocale = configuration.locales[0]
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_language),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            languages.forEach { tag ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = tag == (language ?: AppLocale.SYSTEM),
+                            onClick = {
+                                onLanguageChange(if (tag == AppLocale.SYSTEM) null else tag)
+                            },
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = tag == (language ?: AppLocale.SYSTEM),
+                        onClick = null,
+                    )
+                    Text(
+                        text = if (tag == AppLocale.SYSTEM) {
+                            stringResource(R.string.settings_language_system)
+                        } else {
+                            AppLocale.nameOf(tag, appLocale)
+                        },
+                        modifier = Modifier.padding(start = 8.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+        }
+    }
 }
 
 /** The theme the app draws itself in, and the colours it takes from the wallpaper. */

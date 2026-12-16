@@ -50,6 +50,16 @@ foreach ($scriptFile in $scriptFiles) {
     Write-Host "  parsed $($scriptFile.Name)" -ForegroundColor DarkGray
 }
 
+Write-Host "Checking the generated Android string resources" -ForegroundColor Cyan
+$pythonCommand = Get-PythonCommand
+Invoke-CheckedNativeCommand `
+    -FilePath $pythonCommand.Path `
+    -ArgumentList @(
+        (Join-Path $PSScriptRoot "generate-strings.py"),
+        "--check"
+    ) `
+    -Description "check the generated Android string resources"
+
 if (-not $SkipAndroidSdk) {
     $androidRequirements = @(
         @{ Path = (Join-Path $AndroidPaths.Jdk "bin\java.exe"); Description = "JDK 17" },
