@@ -166,6 +166,19 @@ internal class PlaybackQueueStore(
         expectedOwner: PlaybackQueueOwner,
         track: Track,
         source: StreamSource,
+    ): PlaybackQueueItem = newItemWithId(expectedOwner, occurrenceIds(), track, source)
+
+    /**
+     * Creates one queue occurrence with a known id, owned by [expectedOwner].
+     *
+     * A queue kept across restarts brings its occurrence ids back with it, so the songs it
+     * holds keep the identity they had.
+     */
+    fun newItemWithId(
+        expectedOwner: PlaybackQueueOwner,
+        occurrenceId: String,
+        track: Track,
+        source: StreamSource,
     ): PlaybackQueueItem {
         require(source.scope == expectedOwner.scope) {
             "The resolved source does not belong to the queue owner"
@@ -180,7 +193,7 @@ internal class PlaybackQueueStore(
             "The playback queue belongs to another provider session"
         }
         return PlaybackQueueItem(
-            occurrenceId = occurrenceIds(),
+            occurrenceId = occurrenceId,
             track = track,
             source = source,
         )
@@ -343,6 +356,28 @@ internal class PlaybackQueueStore(
             items = emptyList(),
             currentOccurrenceId = null,
             owner = nextOwner,
+            revision = revision + 1L,
+        )
+    }
+
+    /**
+     * Installs a queue that was kept across restarts.
+     *
+     * The songs keep the occurrence ids they had, so the queue the listener comes back to is
+     * the same one they left.
+     */
+    fun installRestored(
+        expectedOwner: PlaybackQueueOwner,
+        items: List<PlaybackQueueItem>,
+        currentOccurrenceId: String?,
+    ) {
+        require(owner == null || owner == expectedOwner) {
+            "The playback queue belongs to another provider session"
+        }
+        install(
+            items = items,
+            currentOccurrenceId = currentOccurrenceId,
+            owner = expectedOwner,
             revision = revision + 1L,
         )
     }
@@ -582,6 +617,45 @@ internal class PlaybackQueueWriter(
         )
         return true
     }
+
+    /**
+     * Restores a queue kept across restarts.
+     *
+     * The songs come back with the occurrence ids they had, and the queue waits at the place
+     * the listener left it, so the next launch offers the same queue again.
+     */
+    fun restore(
+        expectedOwner: PlaybackQueueOwner,
+        items: List<PlaybackQueueItem>,
+        currentOccurrenceId: String?,
+        positionMillis: Long,
+        playWhenReady: Boolean,
+    ) {
+        require(items.isNotEmpty()) { "Cannot restore an empty queue" }
+        mutate(
+            semantic = {
+                store.installRestored(expectedOwner, items, currentOccurrenceId)
+                items
+            },
+            projection = { projected ->
+                timeline.replaceAll(
+                    items = projected,
+                    currentOccurrenceId = currentOccurrenceId,
+                    positionMillis = positionMillis,
+                    playWhenReady = playWhenReady,
+                )
+            },
+        )
+    }
+
+    /** Creates one occurrence with a known id, owned by [expectedOwner]. */
+    fun restoredItem(
+        expectedOwner: PlaybackQueueOwner,
+        occurrenceId: String,
+        track: Track,
+        source: StreamSource,
+    ): PlaybackQueueItem =
+        store.newItemWithId(expectedOwner, occurrenceId, track, source)
 
     /** Removes the whole queue after the provider session changes. */
     fun reset(nextOwner: PlaybackQueueOwner) {

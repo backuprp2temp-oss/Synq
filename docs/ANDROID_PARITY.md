@@ -103,6 +103,8 @@ The current `feature/desktop-parity` branch additionally provides:
   results, and a search history of the hits the listener chose, kept below the
   app's private directory and filed with the shared ranking rules the desktop
   app uses;
+- a queue that comes back after the app is closed, with the songs it held and
+  the place the listener left it, and with every source asked for again;
 - detail pages that carry what the desktop pages carry: a release page with its
   date, label, song count, copyright lines, and related releases; an artist page
   with its listener and follower counts and its whole discography; and a
@@ -400,7 +402,7 @@ Status values:
 | Play next and play last | Service-owned semantic queue and track menus | done |
 | Shuffle and repeat | Media3 player state | done |
 | Sleep timer | Playback-service timer | done |
-| Queue persistence across restarts | Room/DataStore queue snapshot with source re-resolution | planned |
+| Queue persistence across restarts | Private queue snapshot with source re-resolution | done |
 | Similar tracks and radio continuation | Provider radio capability | done |
 | Start radio from song, album, artist, or playlist | Provider radio capability | done |
 | Stream quality, format, and bitrate | Provider quality capability and Media3 selection | planned |
@@ -698,6 +700,26 @@ the best match, and keeps what the listener chose:
 The suggestions come from the provider's own quick search, so a provider that
 has none suggests nothing; the Android settings store and the other providers
 wait for their own slices.
+
+### Phase 3.7 — queue persistence
+
+**Status: landed.** The queue the listener left is the queue they come back to:
+
+- the service writes the queue below the app's private directory as it changes:
+  the songs in their order, the one that was playing, and how far into it the
+  listener had come;
+- only the songs are written. A source holds a signed address that expires, so
+  the next launch asks the provider for a fresh one instead of keeping an
+  address that no longer works;
+- the queue belongs to the provider session that made it, so a queue of another
+  account or profile is never brought back;
+- the songs keep the occurrence ids they had, so the restored queue is the same
+  queue rather than a copy of it;
+- the restored queue waits at the place the listener left it instead of
+  starting to play on its own, as the desktop app's restored queue does.
+
+The file is written beside the old one and moved into place, so a launch that
+reads it while it is being written still finds the queue of the last launch.
 
 ### Phase 4 — self-hosted and local providers
 - add Subsonic, Jellyfin, Plex, and local providers behind the same session

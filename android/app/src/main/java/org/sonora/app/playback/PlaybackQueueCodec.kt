@@ -32,6 +32,28 @@ internal data class PlaybackStationItem(
     val source: PlaybackSourcePayload,
 )
 
+/** One song of a queue kept across restarts, with the source it plays from again. */
+@Serializable
+internal data class PlaybackRestoreItem(
+    /** The occurrence id the song had in the queue it was saved from. */
+    val occurrenceId: String,
+    /** The song itself. */
+    val track: Track,
+    /** The source the provider gave again. */
+    val source: PlaybackSourcePayload,
+)
+
+/** A queue kept across restarts, with the sources the provider gave again. */
+@Serializable
+internal data class PlaybackRestoredQueue(
+    /** The occurrence that was playing. */
+    val currentOccurrenceId: String? = null,
+    /** How far into the playing song the listener had come, in milliseconds. */
+    val positionMillis: Long = 0L,
+    /** The songs of the queue, in the order they were queued. */
+    val items: List<PlaybackRestoreItem> = emptyList(),
+)
+
 /** Encodes queue state for service-owned Media3 session snapshots. */
 internal object PlaybackQueueCodec {
     private val json = Json {
@@ -84,6 +106,14 @@ internal object PlaybackQueueCodec {
     /** Decodes the radio station the queue is following. */
     fun decodeStation(value: String): PlaybackStation? = runCatching {
         json.decodeFromString<PlaybackStation>(value)
+    }.getOrNull()
+
+    /** Encodes a queue kept across restarts for one queue mutation command. */
+    fun encodeRestoredQueue(queue: PlaybackRestoredQueue): String = json.encodeToString(queue)
+
+    /** Decodes a queue kept across restarts from one queue mutation command. */
+    fun decodeRestoredQueue(value: String): PlaybackRestoredQueue? = runCatching {
+        json.decodeFromString<PlaybackRestoredQueue>(value)
     }.getOrNull()
 
     /** Reads the transport shape of one resolved source. */

@@ -27,6 +27,7 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,6 +40,9 @@ import org.sonora.app.core.model.RadioRequest
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.Track
 import org.sonora.app.core.model.asPlayedTrackRequest
+
+/** How often the queue is written while a song plays. */
+private const val QUEUE_SAVE_INTERVAL = 15_000L
 
 /** Hosts the foreground Media3 player and its lock-screen media session. */
 @UnstableApi
@@ -56,6 +60,11 @@ class SonoraPlaybackService : MediaSessionService() {
     private var toppingUp = false
     /** The song the listening history already holds, so it is not recorded twice. */
     private var lastRecordedTrackId: String? = null
+
+    /** The queue kept across restarts, below the app's private directory. */
+    private val persistence by lazy {
+        PlaybackQueuePersistence(File(filesDir, PLAYBACK_QUEUE_FILE))
+    }
     private val coreClient
         get() = (application as SonoraApplication).coreClient
 
@@ -136,6 +145,8 @@ class SonoraPlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(timerTicker)
+        handler.removeCallbacks(queueTicker)
+        persistQueue()
         serviceScope.cancel()
         mediaSession?.release()
         mediaSession = null
@@ -212,6 +223,7 @@ class SonoraPlaybackService : MediaSessionService() {
                 PlaybackSessionCommands.ACTION_QUEUE_SNAPSHOT -> snapshotQueue()
                 PlaybackSessionCommands.ACTION_QUEUE_PLAY -> playQueue(args)
                 PlaybackSessionCommands.ACTION_QUEUE_START_STATION -> startStation(args)
+                PlaybackSessionCommands.ACTION_QUEUE_RESTORE -> restoreQueue(args)
                 else -> Futures.immediateFuture(
                     SessionResult(SessionError.ERROR_NOT_SUPPORTED),
                 )
@@ -223,6 +235,7 @@ class SonoraPlaybackService : MediaSessionService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             queueWriter?.onCurrentItemChanged(mediaItem?.mediaId)
             publishSessionState()
+            persistQueue()
             if (PlaybackTrackBoundary.isTrackEnd(reason) && sleepTimer.trackEnded()) {
                 pauseForSleepTimer()
             }
@@ -246,6 +259,9 @@ class SonoraPlaybackService : MediaSessionService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
                 recordCurrentPlay()
+                startQueueTicker()
+            } else {
+                stopQueueTicker()
             }
         }
 
@@ -288,6 +304,51 @@ class SonoraPlaybackService : MediaSessionService() {
                 handler.postDelayed(this, 1_000L)
             }
         }
+    }
+
+    /** Writes the queue while a song plays, so the next launch finds where it was left. */
+    private val queueTicker = object : Runnable {
+        override fun run() {
+            persistQueue()
+            handler.postDelayed(this, QUEUE_SAVE_INTERVAL)
+        }
+    }
+
+    /**
+     * Writes the queue below the app's private directory.
+     *
+     * Only the songs are kept: a source holds a signed address that expires, so the next
+     * launch asks the provider for a fresh one.
+     */
+    private fun persistQueue() {
+        val writer = queueWriter ?: return
+        val snapshot = writer.snapshot()
+        val scope = snapshot.owner?.scope ?: return
+        if (snapshot.entries.isEmpty()) {
+            serviceScope.launch(Dispatchers.IO) { persistence.clear() }
+            return
+        }
+        val saved = PlaybackSavedQueue(
+            scope = scope,
+            currentOccurrenceId = snapshot.currentOccurrenceId,
+            positionMillis = player?.currentPosition?.coerceAtLeast(0L) ?: 0L,
+            entries = snapshot.entries.map { entry ->
+                PlaybackSavedEntry(entry.occurrenceId, entry.track)
+            },
+        )
+        serviceScope.launch(Dispatchers.IO) { persistence.write(saved) }
+    }
+
+    /** Starts writing the queue while a song plays. */
+    private fun startQueueTicker() {
+        handler.removeCallbacks(queueTicker)
+        handler.postDelayed(queueTicker, QUEUE_SAVE_INTERVAL)
+    }
+
+    /** Stops writing the queue and keeps what it holds. */
+    private fun stopQueueTicker() {
+        handler.removeCallbacks(queueTicker)
+        persistQueue()
     }
 
     private fun replaceQueue(args: Bundle): ListenableFuture<SessionResult> {
@@ -346,6 +407,41 @@ class SonoraPlaybackService : MediaSessionService() {
             writer.clear(owner)
             forgetStation()
         }
+
+    /**
+     * Puts back the queue that was kept across restarts.
+     *
+     * The songs come back with the occurrence ids they had, and the queue waits at the place
+     * the listener left it, so the next launch offers the same queue again.
+     */
+    private fun restoreQueue(args: Bundle): ListenableFuture<SessionResult> {
+        val restored = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_RESTORED)
+            ?.let(PlaybackQueueCodec::decodeRestoredQueue)
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        if (restored.items.isEmpty()) {
+            return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        }
+        return mutateQueue(args) { writer, owner ->
+            val items = restored.items.map { item ->
+                writer.restoredItem(
+                    owner,
+                    item.occurrenceId,
+                    item.track,
+                    PlaybackQueueCodec.sourceFrom(item.source),
+                )
+            }
+            val current = restored.currentOccurrenceId
+                ?.takeIf { occurrenceId -> items.any { it.occurrenceId == occurrenceId } }
+                ?: items.first().occurrenceId
+            writer.restore(
+                expectedOwner = owner,
+                items = items,
+                currentOccurrenceId = current,
+                positionMillis = restored.positionMillis,
+                playWhenReady = false,
+            )
+        }
+    }
 
     /** Stops following a radio station, so the queue is no longer topped up. */
     private fun forgetStation() {
@@ -512,6 +608,7 @@ class SonoraPlaybackService : MediaSessionService() {
                 mutation(writer, owner)
                 val snapshot = writer.snapshot()
                 completedOperations.remember(owner, operationId, snapshot)
+                persistQueue()
                 queueSuccess(snapshot)
             }
             Futures.immediateFuture(result)

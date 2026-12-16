@@ -14,6 +14,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
@@ -39,6 +40,7 @@ import kotlinx.coroutines.withTimeout
 import org.sonora.app.R
 import org.sonora.app.SonoraApplication
 import org.sonora.app.core.SonoraCoreClient
+import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.Track
 
@@ -56,6 +58,14 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private val queueSnapshots = PlaybackQueueSnapshotTracker()
     private var connectionAttempt = 0
     private var reconnectJob: Job? = null
+
+    /** The queue kept across restarts, below the app's private directory. */
+    private val persistence by lazy {
+        PlaybackQueuePersistence(File(app.filesDir, PLAYBACK_QUEUE_FILE))
+    }
+
+    /** Whether the queue of the last launch has already been looked for. */
+    private var restored = false
 
     /** Media3 keeps the future so the controller is not collected while it connects. */
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -514,7 +524,10 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                             hasNext = false,
                         )
                     }
-                    if (session != null) syncQueueSnapshot()
+                    if (session != null) {
+                        restoreSavedQueue(session)
+                        syncQueueSnapshot()
+                    }
                 }
         }
         viewModelScope.launch {
@@ -523,6 +536,56 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 syncQueueSnapshot()
                 refreshState()
             }
+        }
+    }
+
+    /**
+     * Puts back the queue that was kept across restarts.
+     *
+     * The queue belongs to the provider session that made it, so a queue of another account is
+     * left alone. The sources are asked for again, since a source holds a signed address that
+     * expires.
+     */
+    private suspend fun restoreSavedQueue(session: SessionSnapshot) {
+        if (restored) return
+        restored = true
+        val saved = persistence.read() ?: return
+        if (saved.scope != session.scope) return
+        if (saved.entries.isEmpty()) return
+
+        val items = saved.entries.mapNotNull { entry ->
+            val id = entry.track.id ?: return@mapNotNull null
+            val source = runCatching {
+                val resolved = coreClient.streamSource(id)
+                requireCurrentScope(resolved)
+                resolved
+            }.getOrNull() ?: return@mapNotNull null
+            PlaybackRestoreItem(
+                occurrenceId = entry.occurrenceId,
+                track = entry.track,
+                source = PlaybackQueueCodec.sourcePayload(source),
+            )
+        }
+        if (items.isEmpty()) return
+
+        val args = ownerBundle() ?: return
+        args.putString(
+            PlaybackSessionCommands.EXTRA_QUEUE_RESTORED,
+            PlaybackQueueCodec.encodeRestoredQueue(
+                PlaybackRestoredQueue(
+                    currentOccurrenceId = saved.currentOccurrenceId,
+                    positionMillis = saved.positionMillis,
+                    items = items,
+                ),
+            ),
+        )
+        try {
+            val result = sendQueueCommand(PlaybackSessionCommands.QUEUE_RESTORE, args)
+            requireQueueSuccess(result)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A queue that cannot be brought back leaves the app with an empty one.
         }
     }
 

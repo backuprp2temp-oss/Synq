@@ -506,6 +506,103 @@ class PlaybackQueueWriterTest {
         assertEquals(1, fixture.writer.snapshot().entries.size)
     }
 
+    @Test
+    fun `a queue kept across restarts comes back with its occurrence ids`() {
+        val fixture = fixture()
+        val items = listOf(
+            fixture.writer.restoredItem(
+                fixture.owner,
+                "occurrence-1",
+                track("track-1"),
+                source("source-1"),
+            ),
+            fixture.writer.restoredItem(
+                fixture.owner,
+                "occurrence-2",
+                track("track-2"),
+                source("source-2"),
+            ),
+        )
+
+        fixture.writer.restore(
+            expectedOwner = fixture.owner,
+            items = items,
+            currentOccurrenceId = "occurrence-2",
+            positionMillis = 42_000L,
+            playWhenReady = false,
+        )
+
+        val queue = fixture.writer.snapshot().entries
+        assertEquals(listOf("track-1", "track-2"), queue.map { entry -> entry.track.id })
+        assertEquals(
+            listOf("occurrence-1", "occurrence-2"),
+            queue.map { entry -> entry.occurrenceId },
+        )
+        assertEquals("occurrence-2", fixture.writer.snapshot().currentOccurrenceId)
+        assertEquals(42_000L, fixture.timeline.positionMillis)
+        assertFalse(fixture.timeline.playWhenReady)
+        assertEquals(setOf("source-1", "source-2"), fixture.registry.sourceIds)
+    }
+
+    @Test
+    fun `a restored queue waits at its place instead of playing`() {
+        val fixture = fixture()
+        val items = listOf(
+            fixture.writer.restoredItem(
+                fixture.owner,
+                "occurrence-1",
+                track("track-1"),
+                source("source-1"),
+            ),
+        )
+
+        fixture.writer.restore(
+            expectedOwner = fixture.owner,
+            items = items,
+            currentOccurrenceId = "occurrence-1",
+            positionMillis = 0L,
+            playWhenReady = false,
+        )
+
+        assertEquals("track-1", fixture.writer.currentTrack()?.id)
+        assertFalse(fixture.timeline.playWhenReady)
+    }
+
+    @Test
+    fun `an empty queue cannot be restored`() {
+        val fixture = fixture()
+
+        val result = runCatching {
+            fixture.writer.restore(
+                expectedOwner = fixture.owner,
+                items = emptyList(),
+                currentOccurrenceId = null,
+                positionMillis = 0L,
+                playWhenReady = false,
+            )
+        }
+
+        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(fixture.writer.snapshot().entries.isEmpty())
+    }
+
+    @Test
+    fun `a source from another session cannot enter a restored queue`() {
+        val fixture = fixture()
+        val staleSource = source("source-1").copy(sessionEpoch = fixture.owner.epoch - 1L)
+
+        val result = runCatching {
+            fixture.writer.restoredItem(
+                fixture.owner,
+                "occurrence-1",
+                track("track-1"),
+                staleSource,
+            )
+        }
+
+        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+    }
+
     private fun fixture(): Fixture {
         val registry = FakeSourceRegistry()
         val timeline = FakeTimeline()
