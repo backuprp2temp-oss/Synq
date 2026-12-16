@@ -172,9 +172,6 @@
     <string name="playback_play_next_added">Playing %1$s next</string>
     <string name="playback_play_last_added">Playing %1$s last</string>
 
-    <string name="notification_shuffle_on">Shuffle on</string>
-    <string name="notification_shuffle_off">Shuffle off</string>
-    <string name="notification_repeat_off">Repeat off</string>
     <string name="notification_open_queue">Open queue</string>
 
     <string name="potoken_page_title">YouTube proof-of-origin helper</string>

@@ -3,12 +3,20 @@
 <resources>
     <string name="common_back">뒤로</string>
     <string name="common_cancel">취소</string>
+    <string name="common_collapsed">collapsed</string>
+    <string name="common_expanded">expanded</string>
     <string name="common_loading">불러오는 중…</string>
     <string name="common_play">재생</string>
+    <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">재생 목록에 추가</string>
     <string name="common_remove_saved">즐겨찾기에서 제거</string>
+    <string name="common_repeat_all">전체 반복</string>
+    <string name="common_repeat_off">Repeat off</string>
+    <string name="common_repeat_one">한 곡 반복</string>
     <string name="common_retry">다시 시도</string>
     <string name="common_save">즐겨찾기에 추가</string>
+    <string name="common_shuffle_off">Shuffle off</string>
+    <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">라디오 시작</string>
     <string name="common_undo">실행 취소</string>
     <string name="detail_album">앨범</string>
@@ -49,8 +57,6 @@
     <string name="nav_library">라이브러리</string>
     <string name="nav_search">검색</string>
     <string name="nav_settings">설정</string>
-    <string name="notification_repeat_all">전체 반복</string>
-    <string name="notification_repeat_one">한 곡 반복</string>
     <string name="now_playing">지금 재생 중</string>
     <string name="now_playing_next">다음 트랙</string>
     <string name="now_playing_nothing">재생 중인 곡 없음</string>

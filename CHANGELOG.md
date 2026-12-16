@@ -29,6 +29,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Android lets you pick the stream quality, and shows the format you are hearing.
 - Android settings now hold your theme, your lyrics sources, and the app's version.
 - Android speaks the languages the desktop app does, and you can pick one in Settings.
+- Android tells a screen reader where a song sits in its list and whether its menu is open.
 - Android restores the selected YouTube profile after restarting.
 - Android can switch between the YouTube profiles in one signed-in browser session.
 - Show or hide the sidebar with Cmd+B, or Ctrl+B on Linux and Windows.

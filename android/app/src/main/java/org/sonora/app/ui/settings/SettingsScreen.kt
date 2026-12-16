@@ -63,6 +63,7 @@ import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.YouTubeAccount
 import org.sonora.app.core.model.WritingSystem
+import org.sonora.app.ui.components.sonoraHeading
 
 /** Account, native status, notification permission, and the current Android boundaries. */
 @Composable
@@ -105,6 +106,7 @@ fun SettingsScreen(
             Text(
                 text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.sonoraHeading(),
             )
         }
         item {
@@ -189,6 +191,7 @@ fun SettingsScreen(
                     Text(
                         text = stringResource(R.string.settings_notifications),
                         style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.sonoraHeading(),
                     )
                     Text(
                         text = when {
@@ -220,6 +223,7 @@ fun SettingsScreen(
                     Text(
                         text = stringResource(R.string.settings_limitations),
                         style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.sonoraHeading(),
                     )
                     Text(
                         text = stringResource(R.string.settings_limitations_body),
@@ -277,6 +281,7 @@ private fun AccountCard(
             Text(
                 text = stringResource(R.string.settings_account),
                 style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.sonoraHeading(),
             )
             SettingRow(
                 title = stringResource(R.string.settings_account_status),
@@ -381,6 +386,7 @@ private fun PlaybackCard(
             Text(
                 text = stringResource(R.string.settings_playback),
                 style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.sonoraHeading(),
             )
             Text(
                 text = stringResource(R.string.settings_stream_quality),
@@ -483,6 +489,7 @@ private fun LyricsCard(
             Text(
                 text = stringResource(R.string.settings_lyrics),
                 style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.sonoraHeading(),
             )
             ToggleRow(
                 title = stringResource(R.string.settings_lyrics_enabled),
@@ -693,6 +700,7 @@ private fun LanguageCard(
             Text(
                 text = stringResource(R.string.settings_language),
                 style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.sonoraHeading(),
             )
             languages.forEach { tag ->
                 Row(
@@ -741,6 +749,7 @@ private fun AppearanceCard(
             Text(
                 text = stringResource(R.string.settings_appearance),
                 style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.sonoraHeading(),
             )
             AppTheme.entries.forEach { option ->
                 Row(
@@ -812,6 +821,7 @@ private fun AboutCard() {
             Text(
                 text = stringResource(R.string.settings_about),
                 style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.sonoraHeading(),
             )
             SettingRow(
                 title = stringResource(R.string.settings_version),

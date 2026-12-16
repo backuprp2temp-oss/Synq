@@ -3,12 +3,20 @@
 <resources>
     <string name="common_back">Назад</string>
     <string name="common_cancel">Скасувати</string>
+    <string name="common_collapsed">collapsed</string>
+    <string name="common_expanded">expanded</string>
     <string name="common_loading">Завантаження…</string>
     <string name="common_play">Відтворити</string>
+    <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Queue</string>
     <string name="common_remove_saved">Прибрати з улюбленого</string>
+    <string name="common_repeat_all">Повторювати все</string>
+    <string name="common_repeat_off">Repeat off</string>
+    <string name="common_repeat_one">Повторювати трек</string>
     <string name="common_retry">Повторити</string>
     <string name="common_save">До улюбленого</string>
+    <string name="common_shuffle_off">Shuffle off</string>
+    <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">Запустити радіо</string>
     <string name="common_undo">Скасувати</string>
     <string name="detail_album">Альбом</string>
@@ -52,8 +60,6 @@
     <string name="nav_library">Медіатека</string>
     <string name="nav_search">Пошук</string>
     <string name="nav_settings">Налаштування</string>
-    <string name="notification_repeat_all">Повторювати все</string>
-    <string name="notification_repeat_one">Повторювати трек</string>
     <string name="now_playing">Зараз грає</string>
     <string name="now_playing_next">Наступний трек</string>
     <string name="now_playing_nothing">Нічого не грає</string>

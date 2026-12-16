@@ -3,12 +3,20 @@
 <resources>
     <string name="common_back">Zpět</string>
     <string name="common_cancel">Zrušit</string>
+    <string name="common_collapsed">collapsed</string>
+    <string name="common_expanded">expanded</string>
     <string name="common_loading">Načítá se…</string>
     <string name="common_play">Přehrát</string>
+    <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Fronta</string>
     <string name="common_remove_saved">Odebrat z oblíbených</string>
+    <string name="common_repeat_all">Opakovat vše</string>
+    <string name="common_repeat_off">Repeat off</string>
+    <string name="common_repeat_one">Opakovat jednu</string>
     <string name="common_retry">Zkusit znovu</string>
     <string name="common_save">Přidat do oblíbených</string>
+    <string name="common_shuffle_off">Shuffle off</string>
+    <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">Spustit rádio</string>
     <string name="common_undo">Zpět</string>
     <string name="detail_album">Album</string>
@@ -52,8 +60,6 @@
     <string name="nav_library">Knihovna</string>
     <string name="nav_search">Hledat</string>
     <string name="nav_settings">Nastavení</string>
-    <string name="notification_repeat_all">Opakovat vše</string>
-    <string name="notification_repeat_one">Opakovat jednu</string>
     <string name="now_playing">Teď se hraje</string>
     <string name="now_playing_next">Další skladba</string>
     <string name="now_playing_nothing">Nic se nehraje</string>

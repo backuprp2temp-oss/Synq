@@ -18,7 +18,10 @@ queue-return-playing = Back to now playing
 # player bar
 player-nothing-playing = Nothing playing
 player-shuffle = Shuffle
+player-shuffle-on = Shuffle on
+player-shuffle-off = Shuffle off
 player-repeat = Repeat
+player-repeat-off = Repeat off
 player-repeat-all = Repeat all
 player-repeat-one = Repeat one
 player-mute = Mute

@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 
 /**
  * A menu button that opens the actions one row offers.
@@ -28,7 +29,8 @@ fun MoreActionsMenu(
         IconButton(onClick = { expanded = true }) {
             Icon(
                 imageVector = Icons.Rounded.MoreVert,
-                contentDescription = contentDescription,
+                contentDescription = menuButtonName(contentDescription, expanded),
+                modifier = Modifier.sonoraMenuButton(expanded),
             )
         }
         DropdownMenu(

@@ -53,7 +53,9 @@ import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
 import org.sonora.app.ui.components.MoreActionsMenu
+import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
+import org.sonora.app.ui.components.sonoraHeading
 import org.sonora.app.ui.navigation.DetailKind
 
 /** One native detail page for an album, artist, playlist, or song. */
@@ -342,7 +344,9 @@ private fun DetailTopBar(
                 null -> stringResource(R.string.app_name)
             },
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .sonoraHeading(),
         )
         actions()
     }
@@ -924,7 +928,9 @@ private fun TrackList(
     Column {
         Text(
             text = title,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .sonoraHeading(),
             style = MaterialTheme.typography.titleLarge,
         )
         if (tracks.isEmpty()) {
@@ -973,6 +979,7 @@ private fun TrackList(
                     } else {
                         null
                     },
+                    position = RowPosition(index, tracks.size),
                 )
             }
         }

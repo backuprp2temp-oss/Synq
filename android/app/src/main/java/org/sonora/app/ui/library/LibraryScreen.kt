@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.History
@@ -45,7 +45,10 @@ import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
 import org.sonora.app.ui.components.MoreActionsMenu
+import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
+import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.components.sonoraRow
 
 /** The saved library for a signed-in account, with a guest explanation otherwise. */
 @Composable
@@ -136,7 +139,9 @@ private fun GuestLibrary(
             Text(
                 text = stringResource(R.string.library_title),
                 style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .sonoraHeading(),
             )
             IconButton(onClick = onOpenHistory) {
                 Icon(
@@ -227,6 +232,7 @@ private fun SignedInLibrary(
                 Text(
                     text = stringResource(R.string.library_title),
                     style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.sonoraHeading(),
                 )
                 Text(
                     text = session.profile.displayName,
@@ -305,7 +311,10 @@ private fun TrackLibrary(
         return
     }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        items(tracks, key = { track -> track.id ?: "${track.name}:${track.artistNames}" }) { track ->
+        itemsIndexed(
+            items = tracks,
+            key = { _, track -> track.id ?: "${track.name}:${track.artistNames}" },
+        ) { index, track ->
             TrackRow(
                 track = track,
                 onPlay = { onPlayTrack(track) },
@@ -318,6 +327,7 @@ private fun TrackLibrary(
                 onStartRadio = onStartRadio?.let { action ->
                     { action(track) }
                 },
+                position = RowPosition(index, tracks.size),
             )
         }
     }
@@ -334,12 +344,16 @@ private fun AlbumLibrary(
         return
     }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        items(albums, key = { album -> album.id ?: album.name }) { album ->
+        itemsIndexed(
+            items = albums,
+            key = { _, album -> album.id ?: album.name },
+        ) { index, album ->
             CatalogRow(
                 name = album.name,
                 detail = album.artistNames,
                 cover = album.cover,
-                contentDescription = stringResource(R.string.common_artwork, album.name),
+                tag = "album:${album.id ?: album.name}",
+                position = RowPosition(index, albums.size),
                 onClick = { album.id?.let(onOpen) },
                 actions = { dismiss ->
                     DropdownMenuItem(
@@ -366,12 +380,16 @@ private fun ArtistLibrary(
         return
     }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        items(artists, key = { artist -> artist.id ?: artist.name }) { artist ->
+        itemsIndexed(
+            items = artists,
+            key = { _, artist -> artist.id ?: artist.name },
+        ) { index, artist ->
             CatalogRow(
                 name = artist.name,
                 detail = "",
                 cover = artist.artworkUrl,
-                contentDescription = stringResource(R.string.common_artist_artwork, artist.name),
+                tag = "artist:${artist.id ?: artist.name}",
+                position = RowPosition(index, artists.size),
                 onClick = { artist.id?.let(onOpen) },
                 actions = { dismiss ->
                     DropdownMenuItem(
@@ -400,12 +418,16 @@ private fun PlaylistLibrary(
         return
     }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        items(playlists, key = { playlist -> playlist.id ?: playlist.name }) { playlist ->
+        itemsIndexed(
+            items = playlists,
+            key = { _, playlist -> playlist.id ?: playlist.name },
+        ) { index, playlist ->
             CatalogRow(
                 name = playlist.name,
                 detail = playlist.owner,
                 cover = playlist.artworkUrl,
-                contentDescription = stringResource(R.string.common_artwork, playlist.name),
+                tag = "playlist:${playlist.id ?: playlist.name}",
+                position = RowPosition(index, playlists.size),
                 onClick = { playlist.id?.let(onOpen) },
                 actions = { dismiss ->
                     if (playlist.owned) {
@@ -442,7 +464,8 @@ private fun CatalogRow(
     name: String,
     detail: String,
     cover: String?,
-    contentDescription: String,
+    tag: String,
+    position: RowPosition,
     onClick: () -> Unit,
     actions: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
 ) {
@@ -450,13 +473,14 @@ private fun CatalogRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
+            .sonoraRow(position, tag)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Artwork(
             url = cover,
-            contentDescription = contentDescription,
+            contentDescription = null,
             modifier = Modifier.size(48.dp),
         )
         Column(modifier = Modifier.weight(1f)) {

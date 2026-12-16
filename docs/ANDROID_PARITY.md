@@ -118,6 +118,10 @@ The current `feature/desktop-parity` branch additionally provides:
 - string resources written out of the same Fluent messages the desktop app
   reads, for every locale the desktop app ships, checked in CI so a wording
   change cannot reach one app without the other;
+- screen-reader semantics of its own: every row says where it sits in the list
+  it belongs to, every menu says whether it is open, every heading is marked as
+  one, and every control carries a name, all of it checked by an
+  instrumentation test that walks the tree the platform hands to a listener;
 - detail pages that carry what the desktop pages carry: a release page with its
   date, label, song count, copyright lines, and related releases; an artist page
   with its listener and follower counts and its whole discography; and a
@@ -457,7 +461,7 @@ Status values:
 | Usage consent | Android settings and privacy screen | adapted |
 | About, version, source, licenses, and contributors | Settings and repository links | adapted |
 | Hardware-keyboard shortcuts | Optional keyboard event handling | adapted |
-| Screen-reader semantics | Compose semantics and instrumentation tests | planned |
+| Screen-reader semantics | Compose semantics and instrumentation tests | adapted |
 | Localization | Android resources generated from Fluent sources | adapted |
 
 ### Platform integrations
@@ -826,6 +830,39 @@ app grows the same ideas.
 The API 26 acceptance pass picked German, Indonesian, and Simplified Chinese
 from the language card and saw the app draw itself in each of them, with the
 names of the languages said in the language of the app.
+
+### Phase 3.11 — screen-reader semantics
+
+**Status: landed.** A listener hears what a listener of the desktop app hears:
+
+- every row in a list says where it sits in that list — "3 of 12" — so a
+  listener who hears one row knows how many rows came before it and how many
+  are left. The numbers belong to the list the row is drawn in, so a screen
+  with several sections keeps its own count in each;
+- every button that opens a menu says whether the menu is open, so a press is
+  never a mystery;
+- every heading is marked as a heading, so a listener can jump from one part
+  of a page to the next;
+- every control carries a name. A picture that stands beside the name of the
+  thing it shows stays decorative, so the name is read once and not twice;
+- the words are the desktop app's own words: the place in a list, the state of
+  a menu, the state of shuffle, and the state of repeat come from the same
+  Fluent messages the desktop app reads.
+
+Android can carry a state description of its own from API 30. On the older
+versions the app supports, the words that say what state a control is in go
+into the words the control speaks instead, so the information reaches a
+listener either way. The API 26 acceptance pass saw the place of a row and the
+state of a menu in the tree the platform handed over.
+
+`android/app/src/androidTest/java/org/sonora/app/ui/AccessibilityTest.kt` is the
+Android counterpart of the desktop's `crates/ui/tests/a11y_tree.rs`: it renders
+a song row, the player bar, and the now-playing screen, walks the tree, and
+fails when a control loses its name, its place, or its state.
+
+The row is marked adapted rather than done because Android has no ARIA: the
+same information is carried by Compose semantics, which Android renders in its
+own way.
 
 ### Phase 4 — self-hosted and local providers
 - add Subsonic, Jellyfin, Plex, and local providers behind the same session

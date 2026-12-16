@@ -60,19 +60,21 @@ fun TrackRow(
     detail: String? = null,
     onRemove: (() -> Unit)? = null,
     removeLabel: String = "",
+    position: RowPosition? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onPlay)
+            .sonoraRow(position, songTag(track))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Artwork(
             url = track.cover,
-            contentDescription = stringResource(R.string.common_artwork, track.name),
+            contentDescription = null,
             modifier = Modifier.size(48.dp),
         )
         Column(
@@ -108,10 +110,14 @@ fun TrackRow(
             IconButton(onClick = { menuExpanded = true }) {
                 Icon(
                     imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = stringResource(
-                        R.string.common_track_options,
-                        track.name,
+                    contentDescription = menuButtonName(
+                        stringResource(
+                            R.string.common_track_options,
+                            track.name,
+                        ),
+                        menuExpanded,
                     ),
+                    modifier = Modifier.sonoraMenuButton(menuExpanded),
                 )
             }
             DropdownMenu(

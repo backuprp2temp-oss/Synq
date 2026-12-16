@@ -36,7 +36,9 @@ import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
+import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
+import org.sonora.app.ui.components.sonoraHeading
 
 /** The guest YouTube Music home feed. */
 @Composable
@@ -125,6 +127,7 @@ private fun HomeFeedContent(
                 Text(
                     text = stringResource(R.string.home_title),
                     style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.sonoraHeading(),
                 )
                 Text(
                     text = stringResource(R.string.home_guest_label),
@@ -182,7 +185,7 @@ private fun HomeFeedContent(
                     SectionTitle(section.title)
                     val tracks = section.tracks.distinctBy { it.id ?: it.name }
                     if (tracks.isNotEmpty()) {
-                        tracks.forEach { track ->
+                        tracks.forEachIndexed { index, track ->
                             TrackRow(
                                 track = track,
                                 onPlay = { onPlayTrack(track) },
@@ -202,6 +205,7 @@ private fun HomeFeedContent(
                                 onStartRadio = onStartRadio?.let { action ->
                                     { action(track) }
                                 },
+                                position = RowPosition(index, tracks.size),
                             )
                         }
                     }
@@ -235,7 +239,9 @@ private fun HomeFeedContent(
 private fun SectionTitle(title: String) {
     Text(
         text = title,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .sonoraHeading(),
         style = MaterialTheme.typography.titleLarge,
     )
 }
@@ -253,7 +259,7 @@ private fun TrackCard(
     ) {
         Artwork(
             url = track.cover,
-            contentDescription = stringResource(R.string.common_artwork, track.name),
+            contentDescription = null,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
@@ -307,10 +313,7 @@ private fun HomeItemCard(
                 if (item.cover != null) {
                     Artwork(
                         url = item.cover,
-                        contentDescription = stringResource(
-                            R.string.common_artist_artwork,
-                            item.title,
-                        ),
+                        contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {

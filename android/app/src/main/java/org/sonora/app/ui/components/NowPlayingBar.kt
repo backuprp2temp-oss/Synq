@@ -54,7 +54,7 @@ fun NowPlayingBar(
         ) {
             Artwork(
                 url = track.cover,
-                contentDescription = stringResource(R.string.common_artwork, track.name),
+                contentDescription = null,
                 modifier = Modifier.size(48.dp),
             )
             Column(

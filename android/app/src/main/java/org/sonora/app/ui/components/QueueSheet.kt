@@ -52,7 +52,9 @@ fun QueueSheet(
         ) {
             Text(
                 text = stringResource(R.string.queue_title),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .sonoraHeading(),
                 style = MaterialTheme.typography.titleLarge,
             )
             if (queue.isNotEmpty()) {
@@ -84,6 +86,7 @@ fun QueueSheet(
                 ) { index, entry ->
                     QueueRow(
                         entry = entry,
+                        position = RowPosition(index, queue.size),
                         canMoveUp = currentIndex >= 0 && index > currentIndex + 1,
                         canMoveDown = currentIndex >= 0 &&
                             index > currentIndex &&
@@ -104,6 +107,7 @@ fun QueueSheet(
 @Composable
 private fun QueueRow(
     entry: PlaybackQueueEntry,
+    position: RowPosition,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     canRemove: Boolean,
@@ -116,13 +120,14 @@ private fun QueueRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onPlay)
+            .sonoraRow(position, songTag(entry.track))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Artwork(
             url = entry.track.cover,
-            contentDescription = stringResource(R.string.common_artwork, entry.track.name),
+            contentDescription = null,
             modifier = Modifier.size(48.dp),
         )
         Column(

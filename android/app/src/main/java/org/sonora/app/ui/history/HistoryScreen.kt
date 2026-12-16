@@ -37,7 +37,9 @@ import org.sonora.app.core.model.Track
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
+import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
+import org.sonora.app.ui.components.sonoraHeading
 
 /**
  * The time a play was made, as the history shows it.
@@ -90,7 +92,9 @@ fun HistoryScreen(
             Text(
                 text = stringResource(R.string.history_title),
                 style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .sonoraHeading(),
             )
             if (state.plays.isNotEmpty()) {
                 IconButton(onClick = { confirmingClear = true }) {
@@ -114,7 +118,7 @@ fun HistoryScreen(
                     key = { index, play ->
                         "${play.track.id}:${play.playedAt}:${play.track.name}:$index"
                     },
-                ) { _, play ->
+                ) { index, play ->
                     TrackRow(
                         track = play.track,
                         onPlay = { onPlayTrack(play.track) },
@@ -124,6 +128,7 @@ fun HistoryScreen(
                         detail = playedAtLabel(play.playedAt),
                         onRemove = { onRemove(play) },
                         removeLabel = stringResource(R.string.history_remove),
+                        position = RowPosition(index, state.plays.size),
                     )
                 }
             }

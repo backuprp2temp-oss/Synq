@@ -3,12 +3,20 @@
 <resources>
     <string name="common_back">Quay lại</string>
     <string name="common_cancel">Hủy</string>
+    <string name="common_collapsed">collapsed</string>
+    <string name="common_expanded">expanded</string>
     <string name="common_loading">Đang tải…</string>
     <string name="common_play">Phát</string>
+    <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Queue</string>
     <string name="common_remove_saved">Xóa khỏi Yêu thích</string>
+    <string name="common_repeat_all">Lặp lại tất cả</string>
+    <string name="common_repeat_off">Repeat off</string>
+    <string name="common_repeat_one">Lặp lại một bài</string>
     <string name="common_retry">Thử lại</string>
     <string name="common_save">Thêm vào Yêu thích</string>
+    <string name="common_shuffle_off">Shuffle off</string>
+    <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">Bắt đầu radio</string>
     <string name="common_undo">Hoàn tác</string>
     <string name="detail_album">Album</string>
@@ -49,8 +57,6 @@
     <string name="nav_library">Thư viện</string>
     <string name="nav_search">Tìm kiếm</string>
     <string name="nav_settings">Cài đặt</string>
-    <string name="notification_repeat_all">Lặp lại tất cả</string>
-    <string name="notification_repeat_one">Lặp lại một bài</string>
     <string name="now_playing">Đang phát</string>
     <string name="now_playing_next">Bài hát tiếp theo</string>
     <string name="now_playing_nothing">Không có gì đang phát</string>

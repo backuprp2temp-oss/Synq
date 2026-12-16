@@ -3,12 +3,20 @@
 <resources>
     <string name="common_back">戻る</string>
     <string name="common_cancel">キャンセル</string>
+    <string name="common_collapsed">collapsed</string>
+    <string name="common_expanded">expanded</string>
     <string name="common_loading">読み込み中…</string>
     <string name="common_play">再生</string>
+    <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Queue</string>
     <string name="common_remove_saved">お気に入りから削除</string>
+    <string name="common_repeat_all">全曲リピート</string>
+    <string name="common_repeat_off">Repeat off</string>
+    <string name="common_repeat_one">1曲リピート</string>
     <string name="common_retry">再試行</string>
     <string name="common_save">お気に入りに追加</string>
+    <string name="common_shuffle_off">Shuffle off</string>
+    <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">ラジオを開始</string>
     <string name="common_undo">元に戻す</string>
     <string name="detail_album">アルバム</string>
@@ -49,8 +57,6 @@
     <string name="nav_library">ライブラリ</string>
     <string name="nav_search">検索</string>
     <string name="nav_settings">設定</string>
-    <string name="notification_repeat_all">全曲リピート</string>
-    <string name="notification_repeat_one">1曲リピート</string>
     <string name="now_playing">再生中</string>
     <string name="now_playing_next">次の曲</string>
     <string name="now_playing_nothing">再生中の曲はありません</string>

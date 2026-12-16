@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -48,7 +48,10 @@ import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
+import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
+import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.components.sonoraRow
 
 /**
  * Searches the selected provider: quick suggestions while a query is typed, the whole answer
@@ -210,10 +213,10 @@ private fun SearchResultsContent(
             item(key = "tracks-title") {
                 ResultTitle(stringResource(R.string.detail_tracks))
             }
-            items(
+            itemsIndexed(
                 items = tracks,
-                key = { track -> "track:${track.id ?: "${track.name}:${track.artistNames}"}" },
-            ) { track ->
+                key = { _, track -> "track:${track.id ?: "${track.name}:${track.artistNames}"}" },
+            ) { index, track ->
                 TrackRow(
                     track = track,
                     onPlay = {
@@ -236,6 +239,7 @@ private fun SearchResultsContent(
                     onStartRadio = onStartRadio?.let { action ->
                         { action(track) }
                     },
+                    position = RowPosition(index, tracks.size),
                 )
             }
         }
@@ -243,12 +247,13 @@ private fun SearchResultsContent(
             item(key = "albums-title") {
                 ResultTitle(stringResource(R.string.detail_albums))
             }
-            items(
+            itemsIndexed(
                 items = albums,
-                key = { album -> "album:${album.id ?: album.name}" },
-            ) { album ->
+                key = { _, album -> "album:${album.id ?: album.name}" },
+            ) { index, album ->
                 AlbumResultRow(
                     album = album,
+                    position = RowPosition(index, albums.size),
                     onClick = {
                         onRememberHit(album.asSearchHit())
                         album.id?.let(onOpenAlbum)
@@ -260,12 +265,13 @@ private fun SearchResultsContent(
             item(key = "artists-title") {
                 ResultTitle(stringResource(R.string.detail_artist))
             }
-            items(
+            itemsIndexed(
                 items = artists,
-                key = { artist -> "artist:${artist.id ?: artist.name}" },
-            ) { artist ->
+                key = { _, artist -> "artist:${artist.id ?: artist.name}" },
+            ) { index, artist ->
                 ArtistResultRow(
                     artist = artist,
+                    position = RowPosition(index, artists.size),
                     onClick = {
                         onRememberHit(artist.asSearchHit())
                         artist.id?.let(onOpenArtist)
@@ -277,12 +283,13 @@ private fun SearchResultsContent(
             item(key = "playlists-title") {
                 ResultTitle(stringResource(R.string.detail_playlist))
             }
-            items(
+            itemsIndexed(
                 items = playlists,
-                key = { playlist -> "playlist:${playlist.id ?: playlist.name}" },
-            ) { playlist ->
+                key = { _, playlist -> "playlist:${playlist.id ?: playlist.name}" },
+            ) { index, playlist ->
                 PlaylistResultRow(
                     playlist = playlist,
+                    position = RowPosition(index, playlists.size),
                     onClick = {
                         onRememberHit(playlist.asSearchHit())
                         playlist.id?.let(onOpenPlaylist)
@@ -318,7 +325,7 @@ private fun BestMatchCard(
         ) {
             Artwork(
                 url = hit.artwork,
-                contentDescription = stringResource(R.string.common_artwork, hit.title),
+                contentDescription = null,
                 modifier = Modifier.size(72.dp),
             )
             Column(modifier = Modifier.weight(1f)) {
@@ -376,12 +383,13 @@ private fun SearchHitList(
         item(key = "title") {
             ResultTitle(title)
         }
-        items(
+        itemsIndexed(
             items = hits,
-            key = { hit -> "hit:${hit.key}" },
-        ) { hit ->
+            key = { _, hit -> "hit:${hit.key}" },
+        ) { index, hit ->
             SearchHitRow(
                 hit = hit,
+                position = RowPosition(index, hits.size),
                 onClick = { onOpenHit(hit) },
                 onForget = onForgetHit?.let { action ->
                     { action(hit) }
@@ -395,6 +403,7 @@ private fun SearchHitList(
 @Composable
 private fun SearchHitRow(
     hit: SearchHit,
+    position: RowPosition,
     onClick: () -> Unit,
     onForget: (() -> Unit)?,
 ) {
@@ -402,13 +411,14 @@ private fun SearchHitRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
+            .sonoraRow(position, "hit:${hit.key}")
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Artwork(
             url = hit.artwork,
-            contentDescription = stringResource(R.string.common_artwork, hit.title),
+            contentDescription = null,
             modifier = Modifier.size(48.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
@@ -443,7 +453,9 @@ private fun SearchHitRow(
 private fun ResultTitle(title: String) {
     Text(
         text = title,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .sonoraHeading(),
         style = MaterialTheme.typography.titleLarge,
     )
 }
@@ -451,6 +463,7 @@ private fun ResultTitle(title: String) {
 @Composable
 private fun AlbumResultRow(
     album: Album,
+    position: RowPosition,
     onClick: () -> Unit,
 ) {
     ResultRow(
@@ -458,7 +471,8 @@ private fun AlbumResultRow(
         title = album.name,
         subtitle = album.artistNames,
         fallbackIcon = Icons.Rounded.Album,
-        description = stringResource(R.string.common_artist_artwork, album.name),
+        tag = "album:${album.id ?: album.name}",
+        position = position,
         onClick = onClick,
     )
 }
@@ -466,6 +480,7 @@ private fun AlbumResultRow(
 @Composable
 private fun ArtistResultRow(
     artist: Artist,
+    position: RowPosition,
     onClick: () -> Unit,
 ) {
     ResultRow(
@@ -473,7 +488,8 @@ private fun ArtistResultRow(
         title = artist.name,
         subtitle = "",
         fallbackIcon = Icons.Rounded.Person,
-        description = stringResource(R.string.common_artist_artwork, artist.name),
+        tag = "artist:${artist.id ?: artist.name}",
+        position = position,
         onClick = onClick,
     )
 }
@@ -481,6 +497,7 @@ private fun ArtistResultRow(
 @Composable
 private fun PlaylistResultRow(
     playlist: Playlist,
+    position: RowPosition,
     onClick: () -> Unit,
 ) {
     ResultRow(
@@ -488,7 +505,8 @@ private fun PlaylistResultRow(
         title = playlist.name,
         subtitle = playlist.owner,
         fallbackIcon = Icons.Rounded.LibraryMusic,
-        description = stringResource(R.string.common_artist_artwork, playlist.name),
+        tag = "playlist:${playlist.id ?: playlist.name}",
+        position = position,
         onClick = onClick,
     )
 }
@@ -499,13 +517,15 @@ private fun ResultRow(
     title: String,
     subtitle: String,
     fallbackIcon: androidx.compose.ui.graphics.vector.ImageVector,
-    description: String,
+    tag: String,
+    position: RowPosition,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
+            .sonoraRow(position, tag)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -513,7 +533,7 @@ private fun ResultRow(
         if (artwork != null) {
             Artwork(
                 url = artwork,
-                contentDescription = description,
+                contentDescription = null,
                 modifier = Modifier.size(48.dp),
             )
         } else {

@@ -3,12 +3,20 @@
 <resources>
     <string name="common_back">Zurück</string>
     <string name="common_cancel">Abbrechen</string>
+    <string name="common_collapsed">collapsed</string>
+    <string name="common_expanded">expanded</string>
     <string name="common_loading">Wird geladen…</string>
     <string name="common_play">Spielen</string>
+    <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Queue</string>
     <string name="common_remove_saved">Aus Favoriten entfernen</string>
+    <string name="common_repeat_all">Alle wiederholen</string>
+    <string name="common_repeat_off">Repeat off</string>
+    <string name="common_repeat_one">Titel wiederholen</string>
     <string name="common_retry">Erneut versuchen</string>
     <string name="common_save">Zu Favoriten hinzufügen</string>
+    <string name="common_shuffle_off">Shuffle off</string>
+    <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">Radio starten</string>
     <string name="common_undo">Rückgängig</string>
     <string name="detail_album">Album</string>
@@ -50,8 +58,6 @@
     <string name="nav_library">Bibliothek</string>
     <string name="nav_search">Suche</string>
     <string name="nav_settings">Einstellungen</string>
-    <string name="notification_repeat_all">Alle wiederholen</string>
-    <string name="notification_repeat_one">Titel wiederholen</string>
     <string name="now_playing">Läuft gerade</string>
     <string name="now_playing_next">Nächster Titel</string>
     <string name="now_playing_nothing">Nichts wird abgespielt</string>

@@ -747,9 +747,9 @@ class SonoraPlaybackService : MediaSessionService() {
             .setDisplayName(
                 getString(
                     if (shuffleEnabled) {
-                        R.string.notification_shuffle_on
+                        R.string.common_shuffle_on
                     } else {
-                        R.string.notification_shuffle_off
+                        R.string.common_shuffle_off
                     },
                 ),
             )
@@ -766,9 +766,9 @@ class SonoraPlaybackService : MediaSessionService() {
             .setDisplayName(
                 getString(
                     when (repeatMode) {
-                        Player.REPEAT_MODE_ALL -> R.string.notification_repeat_all
-                        Player.REPEAT_MODE_ONE -> R.string.notification_repeat_one
-                        else -> R.string.notification_repeat_off
+                        Player.REPEAT_MODE_ALL -> R.string.common_repeat_all
+                        Player.REPEAT_MODE_ONE -> R.string.common_repeat_one
+                        else -> R.string.common_repeat_off
                     },
                 ),
             )

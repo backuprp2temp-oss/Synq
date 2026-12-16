@@ -63,6 +63,10 @@ import org.sonora.app.playback.SleepTimerMode
 import org.sonora.app.playback.SleepTimerState
 import org.sonora.app.playback.StreamFormat
 import org.sonora.app.ui.components.Artwork
+import org.sonora.app.ui.components.menuButtonName
+import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.components.sonoraMenuButton
+import org.sonora.app.ui.components.sonoraState
 
 /** The full-screen playback destination for the active track. */
 @Composable
@@ -102,6 +106,7 @@ fun NowPlayingScreen(
             Text(
                 text = stringResource(R.string.now_playing),
                 style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.sonoraHeading(),
             )
         }
 
@@ -226,6 +231,15 @@ fun NowPlayingScreen(
                         } else {
                             R.string.now_playing_shuffle_off
                         },
+                    ),
+                    modifier = Modifier.sonoraState(
+                        stringResource(
+                            if (state.shuffleEnabled) {
+                                R.string.common_shuffle_on
+                            } else {
+                                R.string.common_shuffle_off
+                            },
+                        ),
                     ),
                     tint = if (state.shuffleEnabled) {
                         MaterialTheme.colorScheme.primary
@@ -358,7 +372,11 @@ private fun SleepTimerControl(
         TextButton(onClick = { expanded = true }) {
             Icon(
                 imageVector = Icons.Rounded.Bedtime,
-                contentDescription = stringResource(R.string.sleep_timer_title),
+                contentDescription = menuButtonName(
+                    stringResource(R.string.sleep_timer_title),
+                    expanded,
+                ),
+                modifier = Modifier.sonoraMenuButton(expanded),
             )
             Text(
                 text = status,

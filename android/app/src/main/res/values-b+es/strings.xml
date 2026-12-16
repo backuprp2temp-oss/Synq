@@ -3,12 +3,20 @@
 <resources>
     <string name="common_back">Atrás</string>
     <string name="common_cancel">Cancelar</string>
+    <string name="common_collapsed">collapsed</string>
+    <string name="common_expanded">expanded</string>
     <string name="common_loading">Cargando…</string>
     <string name="common_play">Reproducir</string>
+    <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Añadir a la cola</string>
     <string name="common_remove_saved">Quitar de Favoritos</string>
+    <string name="common_repeat_all">Repetir todo</string>
+    <string name="common_repeat_off">Repeat off</string>
+    <string name="common_repeat_one">Repetir una</string>
     <string name="common_retry">Reintentar</string>
     <string name="common_save">Añadir a Favoritos</string>
+    <string name="common_shuffle_off">Shuffle off</string>
+    <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">Iniciar radio</string>
     <string name="common_undo">Deshacer</string>
     <string name="detail_album">Álbum</string>
@@ -51,8 +59,6 @@
     <string name="nav_library">Biblioteca</string>
     <string name="nav_search">Buscar</string>
     <string name="nav_settings">Ajustes</string>
-    <string name="notification_repeat_all">Repetir todo</string>
-    <string name="notification_repeat_one">Repetir una</string>
     <string name="now_playing">Sonando ahora</string>
     <string name="now_playing_next">Pista siguiente</string>
     <string name="now_playing_nothing">No se está reproduciendo nada</string>

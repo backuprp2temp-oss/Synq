@@ -3,12 +3,20 @@
 <resources>
     <string name="common_back">Kembali</string>
     <string name="common_cancel">Batal</string>
+    <string name="common_collapsed">collapsed</string>
+    <string name="common_expanded">expanded</string>
     <string name="common_loading">Memuat…</string>
     <string name="common_play">Putar</string>
+    <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Antrekan</string>
     <string name="common_remove_saved">Hapus dari Favorit</string>
+    <string name="common_repeat_all">Ulangi semua</string>
+    <string name="common_repeat_off">Repeat off</string>
+    <string name="common_repeat_one">Ulangi satu lagu</string>
     <string name="common_retry">Coba lagi</string>
     <string name="common_save">Tambahkan ke Favorit</string>
+    <string name="common_shuffle_off">Shuffle off</string>
+    <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">Mulai radio</string>
     <string name="common_undo">Urungkan</string>
     <string name="detail_album">Album</string>
@@ -49,8 +57,6 @@
     <string name="nav_library">Perpustakaan</string>
     <string name="nav_search">Cari</string>
     <string name="nav_settings">Pengaturan</string>
-    <string name="notification_repeat_all">Ulangi semua</string>
-    <string name="notification_repeat_one">Ulangi satu lagu</string>
     <string name="now_playing">Sedang diputar</string>
     <string name="now_playing_next">Lagu berikutnya</string>
     <string name="now_playing_nothing">Tidak ada lagu yang sedang diputar</string>
