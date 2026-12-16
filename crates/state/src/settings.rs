@@ -29,6 +29,7 @@ use gpui::{
     App, Bounds, Context, DisplayId, EventEmitter, Pixels, Size, Subscription, Task, Window,
     WindowBounds, point, px, size,
 };
+use logic::search::Picked;
 use lyrics::LOCAL;
 use music::{Codec, Quality, Transcode, WritingSystem};
 use notify::{Config, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher as _};
@@ -408,8 +409,6 @@ const THEMES_DIRECTORY: &str = "themes";
 const DEFAULT_VOLUME: f32 = 0.7;
 /// The lowest frame rate cap settings.toml can set, so a typo cannot leave the window unusable.
 const MIN_FRAME_RATE: u32 = 15;
-/// How many chosen search results the history keeps, across every provider.
-const PICKS: usize = 40;
 const DEFAULT_SIDEBAR_WIDTH: f32 = 195.;
 const DEFAULT_SIDEBAR_RIGHT_WIDTH: f32 = 254.;
 const DEFAULT_FONT_SIZE: f32 = 14.;
@@ -440,13 +439,6 @@ struct Held {
     slug: String,
     #[serde(flatten)]
     pin: Pin,
-}
-
-/// A search result the listener chose, with the provider it belongs to.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-struct Picked {
-    slug: String,
-    hit: Hit,
 }
 
 /// Every preference `settings.toml` holds, one field per table of the file. Missing keys take
@@ -2958,38 +2950,21 @@ impl AppSettings {
 
     /// The search results chosen on the providers in `slugs`, newest first.
     pub fn picks(&self, slugs: &[&str]) -> Vec<Hit> {
-        self.state
-            .picks
-            .iter()
-            .filter(|picked| slugs.contains(&picked.slug.as_str()))
-            .map(|picked| picked.hit.clone())
-            .collect()
+        logic::search::recent(&self.state.picks, slugs)
     }
 
     /// Puts `hit` at the top of the search history, dropping an earlier copy and the oldest
     /// entry past the cap. The save skips settings observers, so the caller repaints what shows
     /// the history.
     pub fn remember_pick(&mut self, slug: &str, hit: Hit, cx: &mut Context<Self>) {
-        let key = hit.key();
-        let picks = &mut self.state.picks;
-        picks.retain(|picked| picked.hit.key() != key);
-        picks.insert(
-            0,
-            Picked {
-                slug: slug.to_owned(),
-                hit,
-            },
-        );
-        picks.truncate(PICKS);
+        logic::search::remember(&mut self.state.picks, slug, hit);
         self.save_state_quietly(cx);
     }
 
     /// Drops the hit with `key` from the search history. Like `remember_pick`, it wakes no
     /// observers.
     pub fn forget_pick(&mut self, key: &str, cx: &mut Context<Self>) {
-        let kept = self.state.picks.len();
-        self.state.picks.retain(|picked| picked.hit.key() != key);
-        if self.state.picks.len() != kept {
+        if logic::search::forget(&mut self.state.picks, key) {
             self.save_state_quietly(cx);
         }
     }

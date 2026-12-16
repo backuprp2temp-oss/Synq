@@ -10,6 +10,8 @@ data class SearchResults(
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
+    /** The hit that fits the query best, which the app shows above the results. */
+    val best: SearchHit? = null,
 ) {
     /** Whether the search produced no rows in any category. */
     val isEmpty: Boolean

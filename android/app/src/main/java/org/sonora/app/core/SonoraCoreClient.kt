@@ -39,7 +39,11 @@ import org.sonora.app.core.model.PlaylistOrderRequest
 import org.sonora.app.core.model.PlayedTrackRequest
 import org.sonora.app.core.model.RadioRequest
 import org.sonora.app.core.model.RadioStation
+import org.sonora.app.core.model.SearchHit
+import org.sonora.app.core.model.SearchHitRequest
+import org.sonora.app.core.model.SearchHistory
 import org.sonora.app.core.model.SearchResults
+import org.sonora.app.core.model.SearchSuggestions
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.Track
@@ -47,6 +51,7 @@ import org.sonora.app.core.model.TrackDetail
 import org.sonora.app.core.model.YouTubeAccount
 import org.sonora.app.core.model.YouTubeAccounts
 import org.sonora.app.core.model.YouTubeSignIn
+import org.sonora.app.core.model.asSearchHitRequest
 
 /** The lifecycle of the native Rust core. */
 sealed interface CoreState {
@@ -638,6 +643,34 @@ class SonoraCoreClient(
                 null
             }
         },
+    )
+
+    /** Asks the selected provider what it suggests for a typed query. */
+    suspend fun suggest(query: String): SearchSuggestions = call(
+        nativeCall = { SonoraCore.nativeSuggest(query) },
+        serializer = SearchSuggestions.serializer(),
+        fallback = null,
+    )
+
+    /** Reads the hits the listener chose out of earlier searches. */
+    suspend fun searchHistory(): SearchHistory = call(
+        nativeCall = { SonoraCore.nativeSearchHistory() },
+        serializer = SearchHistory.serializer(),
+        fallback = null,
+    )
+
+    /** Files a chosen search hit at the top of the search history. */
+    suspend fun rememberSearchHit(hit: SearchHit) = mutate {
+        SonoraCore.nativeRememberSearchHit(
+            CoreJson.requestJson.encodeToString(SearchHitRequest.serializer(), hit.asSearchHitRequest()),
+        )
+    }
+
+    /** Drops a search hit from the search history, and says whether the history held it. */
+    suspend fun forgetSearchHit(key: String): Boolean = call(
+        nativeCall = { SonoraCore.nativeForgetSearchHit(key) },
+        serializer = Boolean.serializer(),
+        fallback = null,
     )
 
     /** Loads the selected provider's home feed. */

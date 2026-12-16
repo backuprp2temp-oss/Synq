@@ -10,6 +10,7 @@ use gpui::{
 use i18n::t;
 use input::{SEARCH_CONTEXT, SearchQueue};
 use music::{Album, Playlist, SavedArtist, Track};
+use state::HitHistory as _;
 use state::{
     AlbumHit, ArtistHit, Genres, Hit, Kind, Listed, Network, Playback, PlaylistHit, Search, Sonora,
 };

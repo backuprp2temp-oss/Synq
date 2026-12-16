@@ -52,6 +52,20 @@ const PLAY_LOG_SCHEMA: &str = "
         cleared_at INTEGER NOT NULL
     );";
 
+/// The tables of the search history, which the Android app keeps: the results the listener
+/// chose, and the moment each one was chosen.
+const SEARCH_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS search_picks (
+        scope TEXT NOT NULL,
+        slug TEXT NOT NULL,
+        key TEXT NOT NULL,
+        hit TEXT NOT NULL,
+        remembered_at INTEGER NOT NULL,
+        PRIMARY KEY (scope, key)
+    );
+    CREATE INDEX IF NOT EXISTS search_picks_scope_time
+        ON search_picks (scope, remembered_at DESC);";
+
 /// The tables of the desktop app's own state, which the Android app has no use for.
 const APP_SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS app_state (
@@ -164,6 +178,14 @@ impl Database {
     pub fn play_log_at(path: PathBuf) -> Self {
         Self {
             file: Arc::new(File::new(path, &[PLAY_LOG_SCHEMA], None, "play log")),
+        }
+    }
+
+    /// A database that holds only the search history, which the Android app keeps beside its
+    /// play log.
+    pub fn search_history_at(path: PathBuf) -> Self {
+        Self {
+            file: Arc::new(File::new(path, &[SEARCH_SCHEMA], None, "search history")),
         }
     }
 

@@ -21,12 +21,12 @@ use music::{
 };
 use tokio::sync::{mpsc, oneshot};
 
-use crate::search::{self, Catalog};
 use crate::{
     Addition, Hit, Io, Library, LibraryPart, LyricsState, Origin, Playback, PlaybackState,
     QueueKind, QueuePlacement, QueuePosition, Repeat, Session, SessionState, Shelf, Sonora, Whence,
     join, noted,
 };
+use logic::search::{self, Catalog};
 
 /// What `sonora current` calls the provider of a local file, the slug `sonora providers` gives it.
 const LOCAL: &str = "local";

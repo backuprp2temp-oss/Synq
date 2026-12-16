@@ -8,8 +8,9 @@ use tokio::runtime::Runtime;
 use crate::dto::{
     AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, GenreDetailDto, GenreDto,
     HistoryDto, HomeDto, InitializeDto, LibraryDto, LyricsDto, LyricsHitDto, PlayedTrackRequest,
-    PlaylistDto, PlaylistOrderRequest, RadioDto, RadioRequest, SearchDto, SessionDto,
-    StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto, YouTubeSignInDto,
+    PlaylistDto, PlaylistOrderRequest, RadioDto, RadioRequest, SearchDto, SearchHistoryDto,
+    SearchHitDto, SearchSuggestionsDto, SessionDto, StreamSourceDto, TrackDetailDto, TrackDto,
+    YouTubeAccountsDto, YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -68,32 +69,56 @@ pub(crate) async fn search(query: &str) -> Result<SearchDto> {
     let _session = crate::runtime::provider_read_guard().await?;
     let api = crate::runtime::api()?;
     let found = api.search_all(query).await;
+    if let Some(reason) = crate::search::failure(&found) {
+        return Err(reason);
+    }
+    let catalog = crate::search::catalog(found);
+    let hits = crate::search::rank(&catalog, query);
     Ok(SearchDto {
-        tracks: found
+        tracks: catalog
             .tracks
-            .context("cannot search the provider for songs")?
             .iter()
             .map(crate::dto::TrackDto::from_track)
             .collect(),
-        albums: found
+        albums: catalog
             .albums
-            .context("cannot search the provider for albums")?
             .iter()
             .map(crate::dto::AlbumSummaryDto::from_album)
             .collect(),
-        artists: found
+        artists: catalog
             .artists
-            .context("cannot search the provider for artists")?
             .iter()
             .map(crate::dto::ArtistSummaryDto::from_saved)
             .collect(),
-        playlists: found
+        playlists: catalog
             .playlists
-            .context("cannot search the provider for playlists")?
             .iter()
             .map(crate::dto::PlaylistSummaryDto::from_playlist)
             .collect(),
+        best: hits.first().map(crate::dto::SearchHitDto::from_hit),
     })
+}
+
+/// Asks the selected provider what it suggests for `query`, ranked as the desktop app ranks it.
+pub(crate) async fn suggest(query: &str) -> Result<SearchSuggestionsDto> {
+    crate::search::suggest(query).await
+}
+
+/// Reads the hits the listener chose out of earlier searches.
+pub(crate) async fn search_history() -> Result<SearchHistoryDto> {
+    crate::search::history()
+}
+
+/// Files a chosen search hit at the top of the search history.
+pub(crate) async fn remember_search_hit(hit: &SearchHitDto) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    crate::search::remember(&hit.to_hit()?)
+}
+
+/// Drops a search hit from the history, and says whether the history held it.
+pub(crate) async fn forget_search_hit(key: &str) -> Result<bool> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    crate::search::forget(key)
 }
 
 /// Reads the selected provider's home page.
@@ -123,24 +148,26 @@ pub(crate) async fn library() -> Result<LibraryDto> {
         api.saved_artists(),
         api.playlists(),
     );
+    let tracks = tracks.context("cannot read the provider's saved songs")?;
+    let albums = albums.context("cannot read the provider's saved albums")?;
+    let artists = artists.context("cannot read the provider's saved artists")?;
+    let playlists = playlists.context("cannot read the provider's playlists")?;
+    // The search ranks its answers against the library, so the app keeps what it read.
+    crate::runtime::remember_library(tracks.clone(), albums.clone(), playlists.clone());
     Ok(LibraryDto {
         tracks: tracks
-            .context("cannot read the provider's saved songs")?
             .iter()
             .map(crate::dto::TrackDto::from_track)
             .collect(),
         albums: albums
-            .context("cannot read the provider's saved albums")?
             .iter()
             .map(crate::dto::AlbumSummaryDto::from_album)
             .collect(),
         artists: artists
-            .context("cannot read the provider's saved artists")?
             .iter()
             .map(crate::dto::ArtistSummaryDto::from_saved)
             .collect(),
         playlists: playlists
-            .context("cannot read the provider's playlists")?
             .iter()
             .map(crate::dto::PlaylistSummaryDto::from_playlist)
             .collect(),

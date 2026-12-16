@@ -50,6 +50,22 @@ object SonoraCore {
     @JvmStatic
     external fun nativeSearch(query: String): String
 
+    /** Asks the selected provider what it suggests for a typed query. */
+    @JvmStatic
+    external fun nativeSuggest(query: String): String
+
+    /** Reads the hits the listener chose out of earlier searches. */
+    @JvmStatic
+    external fun nativeSearchHistory(): String
+
+    /** Files a chosen search hit at the top of the search history. */
+    @JvmStatic
+    external fun nativeRememberSearchHit(hit: String): String
+
+    /** Drops a search hit from the search history. */
+    @JvmStatic
+    external fun nativeForgetSearchHit(key: String): String
+
     /** Loads the selected provider's home feed. */
     @JvmStatic
     external fun nativeHome(): String

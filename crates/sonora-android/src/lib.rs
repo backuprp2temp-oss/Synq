@@ -9,6 +9,7 @@ mod history;
 mod lyrics;
 mod radio;
 mod runtime;
+mod search;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -163,6 +164,68 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSearch<'local>(
         let body = json_operation(|| {
             let query = read_java_string(env, &query)?;
             core::block_on(core::search(&query))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Asks the selected provider what it suggests for a typed query.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSuggest<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    query: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let query = read_java_string(env, &query)?;
+            core::block_on(core::suggest(&query))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Reads the hits the listener chose out of earlier searches.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSearchHistory<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::search_history()));
+        java_string(env, body)
+    })
+}
+
+/// Files a chosen search hit at the top of the search history.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRememberSearchHit<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    hit: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let hit = read_java_string(env, &hit)?;
+            let hit: crate::dto::SearchHitDto =
+                serde_json::from_str(&hit).context("cannot read the chosen search hit")?;
+            core::block_on(core::remember_search_hit(&hit))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Drops a search hit from the history.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeForgetSearchHit<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    key: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let key = read_java_string(env, &key)?;
+            core::block_on(core::forget_search_hit(&key))
         });
         java_string(env, body)
     })
@@ -955,6 +1018,7 @@ mod tests {
             albums: Vec::new(),
             artists: Vec::new(),
             playlists: Vec::new(),
+            best: None,
         })
         .unwrap();
 
@@ -962,6 +1026,44 @@ mod tests {
         assert_eq!(value["albums"], serde_json::json!([]));
         assert_eq!(value["artists"], serde_json::json!([]));
         assert_eq!(value["playlists"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn a_search_hit_keeps_its_kind_and_its_song() {
+        let hit = crate::dto::SearchHitDto::from_hit(&logic::search::Hit::Song(Box::new(track())));
+
+        assert_eq!(hit.kind, "song");
+        assert_eq!(hit.key, "song:track-1");
+        assert_eq!(hit.id.as_deref(), Some("track-1"));
+        assert_eq!(hit.title, "A Song");
+        assert_eq!(
+            hit.track.as_ref().map(|track| track.id.as_deref()),
+            Some(Some("track-1"))
+        );
+    }
+
+    #[test]
+    fn a_search_hit_survives_the_trip_back_to_the_history() {
+        let hit = crate::dto::SearchHitDto::from_hit(&logic::search::Hit::Song(Box::new(track())));
+
+        let kept = hit.to_hit().unwrap();
+
+        assert!(kept.same(&logic::search::Hit::Song(Box::new(track()))));
+    }
+
+    #[test]
+    fn a_search_hit_of_an_unknown_kind_is_refused() {
+        let hit = crate::dto::SearchHitDto {
+            kind: "station".to_owned(),
+            key: "station:one".to_owned(),
+            id: None,
+            title: "A Station".to_owned(),
+            detail: None,
+            artwork: None,
+            track: None,
+        };
+
+        assert!(hit.to_hit().is_err());
     }
 
     #[test]

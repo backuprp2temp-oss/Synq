@@ -16,9 +16,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,19 +41,27 @@ import org.sonora.app.R
 import org.sonora.app.core.model.Album
 import org.sonora.app.core.model.Artist
 import org.sonora.app.core.model.Playlist
+import org.sonora.app.core.model.SearchHit
 import org.sonora.app.core.model.Track
+import org.sonora.app.core.model.asSearchHit
 import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
 import org.sonora.app.ui.components.TrackRow
 
-/** Debounced search over the guest YouTube Music catalog. */
+/**
+ * Searches the selected provider: quick suggestions while a query is typed, the whole answer
+ * once it is submitted, and the history of the hits the listener chose.
+ */
 @Composable
 fun SearchScreen(
     state: SearchUiState,
     onQueryChange: (String) -> Unit,
     onClear: () -> Unit,
+    onSubmit: () -> Unit,
+    onOpenHit: (SearchHit) -> Unit,
+    onRememberHit: (SearchHit) -> Unit,
     onPlayTrack: (Track) -> Unit,
     onQueueTrack: (Track) -> Unit,
     onPlayNextTrack: (Track) -> Unit,
@@ -62,6 +75,7 @@ fun SearchScreen(
     onAddTrackToPlaylist: ((Track) -> Unit)? = null,
     onShowSongDetails: ((Track) -> Unit)? = null,
     onStartRadio: ((Track) -> Unit)? = null,
+    onForgetHit: ((SearchHit) -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     Column(modifier = modifier.fillMaxSize()) {
@@ -78,17 +92,33 @@ fun SearchScreen(
                 Icon(imageVector = Icons.Rounded.Search, contentDescription = null)
             },
             trailingIcon = {
-                if (state.query.isNotEmpty()) {
-                    IconButton(onClick = onClear) {
-                        Icon(
-                            imageVector = Icons.Rounded.Clear,
-                            contentDescription = stringResource(R.string.search_clear),
-                        )
+                Row {
+                    if (state.query.isNotEmpty()) {
+                        IconButton(onClick = {
+                            focusManager.clearFocus()
+                            onSubmit()
+                        }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = stringResource(R.string.search_submit),
+                            )
+                        }
+                        IconButton(onClick = onClear) {
+                            Icon(
+                                imageVector = Icons.Rounded.Clear,
+                                contentDescription = stringResource(R.string.search_clear),
+                            )
+                        }
                     }
                 }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+            keyboardActions = KeyboardActions(
+                onSearch = {
+                    focusManager.clearFocus()
+                    onSubmit()
+                },
+            ),
         )
 
         Box(modifier = Modifier.weight(1f)) {
@@ -96,16 +126,12 @@ fun SearchScreen(
                 state.loading && state.results == null -> LoadingState()
                 state.error != null && state.results == null -> ErrorState(
                     message = state.error,
-                    onRetry = { onQueryChange(state.query) },
+                    onRetry = onSubmit,
                 )
-                state.results == null || !state.searched -> EmptyState(
-                    message = stringResource(R.string.search_empty),
-                )
-                state.results.isEmpty -> EmptyState(
-                    message = stringResource(R.string.search_no_results, state.query),
-                )
-                else -> SearchResultsContent(
+                state.searched && state.results != null -> SearchResultsContent(
                     state = state,
+                    onOpenHit = onOpenHit,
+                    onRememberHit = onRememberHit,
                     onPlayTrack = onPlayTrack,
                     onQueueTrack = onQueueTrack,
                     onPlayNextTrack = onPlayNextTrack,
@@ -119,6 +145,20 @@ fun SearchScreen(
                     onShowSongDetails = onShowSongDetails,
                     onStartRadio = onStartRadio,
                 )
+                state.query.isNotBlank() -> SearchHitList(
+                    title = stringResource(R.string.search_suggestions),
+                    hits = state.suggestions,
+                    empty = stringResource(R.string.search_no_suggestions),
+                    onOpenHit = onOpenHit,
+                    onForgetHit = null,
+                )
+                else -> SearchHitList(
+                    title = stringResource(R.string.search_recent),
+                    hits = state.history,
+                    empty = stringResource(R.string.search_no_history),
+                    onOpenHit = onOpenHit,
+                    onForgetHit = onForgetHit,
+                )
             }
         }
     }
@@ -127,6 +167,8 @@ fun SearchScreen(
 @Composable
 private fun SearchResultsContent(
     state: SearchUiState,
+    onOpenHit: (SearchHit) -> Unit,
+    onRememberHit: (SearchHit) -> Unit,
     onPlayTrack: (Track) -> Unit,
     onQueueTrack: (Track) -> Unit,
     onPlayNextTrack: (Track) -> Unit,
@@ -141,21 +183,43 @@ private fun SearchResultsContent(
     onStartRadio: ((Track) -> Unit)?,
 ) {
     val results = state.results ?: return
+    val best = results.best
+    // The best match is shown above the results, so it is left out of the lists below it,
+    // as the desktop page leaves it out of its columns.
+    val bestId = best?.id
+    val tracks = results.tracks.filter { bestId == null || it.id != bestId }
+    val albums = results.albums.filter { bestId == null || it.id != bestId }
+    val artists = results.artists.filter { bestId == null || it.id != bestId }
+    val playlists = results.playlists.filter { bestId == null || it.id != bestId }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
     ) {
-        if (results.tracks.isNotEmpty()) {
+        if (best != null) {
+            item(key = "best") {
+                BestMatchCard(
+                    hit = best,
+                    onOpen = { onOpenHit(best) },
+                    // The card's button plays the song, which files the hit the same way
+                    // opening it does.
+                    onPlay = best.track?.let { { onOpenHit(best) } },
+                )
+            }
+        }
+        if (tracks.isNotEmpty()) {
             item(key = "tracks-title") {
                 ResultTitle(stringResource(R.string.detail_tracks))
             }
             items(
-                items = results.tracks,
+                items = tracks,
                 key = { track -> "track:${track.id ?: "${track.name}:${track.artistNames}"}" },
             ) { track ->
                 TrackRow(
                     track = track,
-                    onPlay = { onPlayTrack(track) },
+                    onPlay = {
+                        onRememberHit(track.asSearchHit())
+                        onPlayTrack(track)
+                    },
                     onQueue = { onQueueTrack(track) },
                     onPlayNext = { onPlayNextTrack(track) },
                     onPlayLast = { onPlayLastTrack(track) },
@@ -175,45 +239,200 @@ private fun SearchResultsContent(
                 )
             }
         }
-        if (results.albums.isNotEmpty()) {
+        if (albums.isNotEmpty()) {
             item(key = "albums-title") {
                 ResultTitle(stringResource(R.string.detail_albums))
             }
             items(
-                items = results.albums,
+                items = albums,
                 key = { album -> "album:${album.id ?: album.name}" },
             ) { album ->
                 AlbumResultRow(
                     album = album,
-                    onClick = { album.id?.let(onOpenAlbum) },
+                    onClick = {
+                        onRememberHit(album.asSearchHit())
+                        album.id?.let(onOpenAlbum)
+                    },
                 )
             }
         }
-        if (results.artists.isNotEmpty()) {
+        if (artists.isNotEmpty()) {
             item(key = "artists-title") {
                 ResultTitle(stringResource(R.string.detail_artist))
             }
             items(
-                items = results.artists,
+                items = artists,
                 key = { artist -> "artist:${artist.id ?: artist.name}" },
             ) { artist ->
                 ArtistResultRow(
                     artist = artist,
-                    onClick = { artist.id?.let(onOpenArtist) },
+                    onClick = {
+                        onRememberHit(artist.asSearchHit())
+                        artist.id?.let(onOpenArtist)
+                    },
                 )
             }
         }
-        if (results.playlists.isNotEmpty()) {
+        if (playlists.isNotEmpty()) {
             item(key = "playlists-title") {
                 ResultTitle(stringResource(R.string.detail_playlist))
             }
             items(
-                items = results.playlists,
+                items = playlists,
                 key = { playlist -> "playlist:${playlist.id ?: playlist.name}" },
             ) { playlist ->
                 PlaylistResultRow(
                     playlist = playlist,
-                    onClick = { playlist.id?.let(onOpenPlaylist) },
+                    onClick = {
+                        onRememberHit(playlist.asSearchHit())
+                        playlist.id?.let(onOpenPlaylist)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** The hit that fits the query best, shown above the results. */
+@Composable
+private fun BestMatchCard(
+    hit: SearchHit,
+    onOpen: () -> Unit,
+    onPlay: (() -> Unit)?,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clickable(onClick = onOpen),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Artwork(
+                url = hit.artwork,
+                contentDescription = stringResource(R.string.common_artwork, hit.title),
+                modifier = Modifier.size(72.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.search_best_match),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                Text(
+                    text = hit.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!hit.detail.isNullOrBlank()) {
+                    Text(
+                        text = hit.detail,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (onPlay != null) {
+                FilledIconButton(onClick = onPlay) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = stringResource(R.string.common_play),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The hits of a search: the suggestions under the field, or the hits of earlier searches. */
+@Composable
+private fun SearchHitList(
+    title: String,
+    hits: List<SearchHit>,
+    empty: String,
+    onOpenHit: (SearchHit) -> Unit,
+    onForgetHit: ((SearchHit) -> Unit)?,
+) {
+    if (hits.isEmpty()) {
+        EmptyState(message = empty)
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+    ) {
+        item(key = "title") {
+            ResultTitle(title)
+        }
+        items(
+            items = hits,
+            key = { hit -> "hit:${hit.key}" },
+        ) { hit ->
+            SearchHitRow(
+                hit = hit,
+                onClick = { onOpenHit(hit) },
+                onForget = onForgetHit?.let { action ->
+                    { action(hit) }
+                },
+            )
+        }
+    }
+}
+
+/** One search hit, with the action that drops it from the search history. */
+@Composable
+private fun SearchHitRow(
+    hit: SearchHit,
+    onClick: () -> Unit,
+    onForget: (() -> Unit)?,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Artwork(
+            url = hit.artwork,
+            contentDescription = stringResource(R.string.common_artwork, hit.title),
+            modifier = Modifier.size(48.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = hit.title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!hit.detail.isNullOrBlank()) {
+                Text(
+                    text = hit.detail,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (onForget != null) {
+            IconButton(onClick = onForget) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.search_forget),
                 )
             }
         }

@@ -99,6 +99,10 @@ The current `feature/desktop-parity` branch additionally provides:
 - a listening history of its own, with the plays made on this device kept in a
   local log below the app's private directory, the provider's own plays folded
   into the same list, and a removed play that can be put back;
+- search suggestions while a query is typed, a "Best match" card above the
+  results, and a search history of the hits the listener chose, kept below the
+  app's private directory and filed with the shared ranking rules the desktop
+  app uses;
 - detail pages that carry what the desktop pages carry: a release page with its
   date, label, song count, copyright lines, and related releases; an artist page
   with its listener and follower counts and its whole discography; and a
@@ -334,8 +338,8 @@ Status values:
 | Quick picks | Rust DTO and Compose home screen | done |
 | Song search | Rust DTO and Compose search screen | done |
 | Artist, album, and playlist search | Typed Rust DTOs and result sections | done |
-| Search suggestions and best match | Provider-neutral suggestion contract | planned |
-| Search history and forgetting history | Room/DataStore history | planned |
+| Search suggestions and best match | Provider-neutral suggestion contract | done |
+| Search history and forgetting history | Room/DataStore history | done |
 | Browse by genre | Genre route and provider-neutral genre DTOs | done |
 | New releases and followed-artist releases | Provider feature capability | planned |
 | Editors' Picks and provider shelf pages | Provider feature capability | planned |
@@ -670,6 +674,31 @@ back out of the history:
 - a removed play can be put back from the snackbar the removal raises, and the
   whole history can be cleared after the listener confirms it.
 
+### Phase 3.6 — search suggestions and history
+
+**Status: landed.** The search screen suggests while the listener types, names
+the best match, and keeps what the listener chose:
+
+- the hits a search finds, the rules that rank them, and the rules that file the
+  chosen ones are the shared ones in `logic::search`, so the desktop app and the
+  Android app rank the same answers the same way and keep their history the same
+  way;
+- typing asks the provider's quick search and the panel lists the best hits under
+  the field, as the desktop panel does; an empty field lists what earlier
+  searches ended on, newest first;
+- submitting the query runs the whole search, and the hit that fits it best is
+  shown above the results as a "Best match" card with its own play button;
+- choosing a hit — from the panel, the best match, or a row of the results —
+  files it at the top of the search history, and the history keeps the newest
+  forty choices of the account that made them;
+- a row of the history can be dropped from it, and the history survives the app
+  being closed, because it lives in a database below the app's private
+  directory.
+
+The suggestions come from the provider's own quick search, so a provider that
+has none suggests nothing; the Android settings store and the other providers
+wait for their own slices.
+
 ### Phase 4 — self-hosted and local providers
 - add Subsonic, Jellyfin, Plex, and local providers behind the same session
   contract;
@@ -692,7 +721,8 @@ sign-out paths work on Android, not merely when its catalogue opens.
 ### Phase 6 — discovery and detail parity
 
 - add typed search results, suggestions, history, genres, releases, picks,
-  shelves, radio stations, and radio playback;
+  shelves, radio stations, and radio playback; the typed results, the
+  suggestions, the best match, and the search history landed with Phase 3.6;
 - complete album, artist, playlist, song, user, genre, and shelf destinations;
 - add capability-gated covers, biography, credits, waveform, statistics,
   comments, and related content.

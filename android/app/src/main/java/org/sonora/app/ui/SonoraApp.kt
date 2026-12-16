@@ -291,6 +291,26 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     state = state,
                     onQueryChange = searchViewModel::onQueryChange,
                     onClear = searchViewModel::clear,
+                    onSubmit = searchViewModel::submit,
+                    onOpenHit = { hit ->
+                        searchViewModel.remember(hit)
+                        val song = hit.track
+                        val id = hit.id
+                        when {
+                            song != null && hit.kind == "song" -> playbackViewModel.play(song)
+                            id != null && hit.kind == "artist" -> navController.navigate(
+                                SonoraRoutes.detail(DetailKind.Artist, id),
+                            )
+                            id != null && hit.kind == "album" -> navController.navigate(
+                                SonoraRoutes.detail(DetailKind.Album, id),
+                            )
+                            id != null && hit.kind == "playlist" -> navController.navigate(
+                                SonoraRoutes.detail(DetailKind.Playlist, id),
+                            )
+                        }
+                    },
+                    onForgetHit = searchViewModel::forget,
+                    onRememberHit = searchViewModel::remember,
                     onPlayTrack = playbackViewModel::play,
                     onQueueTrack = playbackViewModel::queue,
                     onPlayNextTrack = playbackViewModel::playNext,

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use anyhow::Context as _;
 use music::{
     Album, Artist, CapabilityDescriptor, GenreItem, HomeFeed, ItemId, Playlist, ReleaseType, Track,
 };
@@ -82,6 +83,46 @@ pub(crate) struct SearchDto {
     pub albums: Vec<AlbumSummaryDto>,
     pub artists: Vec<ArtistSummaryDto>,
     pub playlists: Vec<PlaylistSummaryDto>,
+    /// The hit that fits the query best, which the app shows above the results.
+    pub best: Option<SearchHitDto>,
+}
+
+/// The hits a search suggests while a query is typed.
+#[derive(Debug, Serialize)]
+pub(crate) struct SearchSuggestionsDto {
+    pub hits: Vec<SearchHitDto>,
+}
+
+/// The hits the listener chose out of earlier searches, newest first.
+#[derive(Debug, Serialize)]
+pub(crate) struct SearchHistoryDto {
+    pub hits: Vec<SearchHitDto>,
+}
+
+/// One result of a search, in the shape both apps show.
+///
+/// The hit names its own kind, so the app opens or plays it the way the desktop app does, and
+/// keeps the song whole, so a song chosen out of the history still plays.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct SearchHitDto {
+    /// The kind of the hit: `song`, `artist`, `album` or `playlist`.
+    pub kind: String,
+    /// The key the search history files the hit under.
+    pub key: String,
+    /// The provider's own id of what the hit opens, when it has one.
+    #[serde(default)]
+    pub id: Option<String>,
+    /// The name of the hit.
+    pub title: String,
+    /// The line under the name: the artists of a song or a release, the owner of a playlist.
+    #[serde(default)]
+    pub detail: Option<String>,
+    /// The picture of the hit.
+    #[serde(default)]
+    pub artwork: Option<String>,
+    /// The song itself, when the hit is one.
+    #[serde(default)]
+    pub track: Option<TrackDto>,
 }
 
 /// The guest session's home page.
@@ -533,7 +574,8 @@ pub(crate) enum StreamSourceDto {
 }
 
 /// A song as the Android app sees it.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub(crate) struct TrackDto {
     pub id: Option<String>,
     pub title: String,
@@ -547,7 +589,8 @@ pub(crate) struct TrackDto {
 }
 
 /// A credited artist and the page that identifies them.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub(crate) struct ArtistRefDto {
     pub id: Option<String>,
     pub name: String,
@@ -648,6 +691,145 @@ impl ArtistRefDto {
             id: artist.id.as_ref().map(item_id),
             name: artist.name.clone(),
             is_channel: artist.channel,
+        }
+    }
+}
+
+impl TrackDto {
+    /// The song as the search history keeps it.
+    pub(crate) fn to_track(&self) -> Track {
+        let artist_refs: Vec<music::ArtistRef> = self
+            .artist_refs
+            .iter()
+            .map(|artist| music::ArtistRef {
+                name: artist.name.clone(),
+                id: artist.id.as_deref().map(ItemId::read),
+                channel: artist.is_channel,
+            })
+            .collect();
+        let artists = if artist_refs.is_empty() {
+            self.artists.join(", ")
+        } else {
+            artist_refs
+                .iter()
+                .map(|artist| artist.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        Track {
+            id: self.id.as_deref().map(music::TrackId::from),
+            name: self.title.clone(),
+            playable: self.playable,
+            artists: artists.into(),
+            artist_refs: artist_refs.into(),
+            album: self.album.clone().into(),
+            album_id: self.album_id.as_deref().map(ItemId::read),
+            cover: self.artwork.clone().map(Into::into),
+            duration: std::time::Duration::from_millis(self.duration_ms),
+            ..Default::default()
+        }
+    }
+}
+
+impl SearchHitDto {
+    /// Builds the Android view of one search hit.
+    pub(crate) fn from_hit(hit: &logic::search::Hit) -> Self {
+        use logic::search::Hit;
+        let (kind, id, title, detail, artwork, track) = match hit {
+            Hit::Song(track) => (
+                "song",
+                track.id.as_ref().map(ToString::to_string),
+                track.name.clone(),
+                Some(track.artists.to_string()),
+                track.cover.as_ref().map(ToString::to_string),
+                Some(TrackDto::from_track(track)),
+            ),
+            Hit::Artist(artist) => (
+                "artist",
+                artist.id.as_ref().map(|id| id.as_str().to_owned()),
+                artist.name.clone(),
+                None,
+                artist.cover.clone(),
+                None,
+            ),
+            Hit::Album(album) => (
+                "album",
+                Some(album.id.as_str().to_owned()),
+                album.name.clone(),
+                Some(album.artists.clone()),
+                album.cover.clone(),
+                None,
+            ),
+            Hit::Playlist(list) => (
+                "playlist",
+                Some(list.id.as_str().to_owned()),
+                list.name.clone(),
+                Some(list.owner.clone()).filter(|owner| !owner.is_empty()),
+                list.cover.clone(),
+                None,
+            ),
+            Hit::Station(station) => (
+                "station",
+                None,
+                station.name.clone(),
+                None,
+                station.cover.clone(),
+                None,
+            ),
+        };
+        Self {
+            kind: kind.to_owned(),
+            key: hit.key(),
+            id,
+            title,
+            detail,
+            artwork,
+            track,
+        }
+    }
+
+    /// The hit as the search history keeps it.
+    ///
+    /// A hit of a kind the app does not know is refused rather than filed under another one.
+    pub(crate) fn to_hit(&self) -> anyhow::Result<logic::search::Hit> {
+        use logic::search::{AlbumHit, ArtistHit, Hit, PlaylistHit};
+        match self.kind.as_str() {
+            "song" => {
+                let track = self
+                    .track
+                    .as_ref()
+                    .context("the chosen search hit has no song")?;
+                Ok(Hit::Song(Box::new(track.to_track())))
+            }
+            "artist" => Ok(Hit::Artist(ArtistHit {
+                name: self.title.clone(),
+                id: self.id.as_deref().map(ItemId::read),
+                cover: self.artwork.clone(),
+                saved: 0,
+            })),
+            "album" => Ok(Hit::Album(AlbumHit {
+                id: ItemId::read(
+                    self.id
+                        .as_deref()
+                        .context("the chosen search hit has no release id")?,
+                ),
+                name: self.title.clone(),
+                artists: self.detail.clone().unwrap_or_default(),
+                artist_refs: Vec::new(),
+                cover: self.artwork.clone(),
+                year: 0,
+            })),
+            "playlist" => Ok(Hit::Playlist(PlaylistHit {
+                id: ItemId::read(
+                    self.id
+                        .as_deref()
+                        .context("the chosen search hit has no playlist id")?,
+                ),
+                name: self.title.clone(),
+                owner: self.detail.clone().unwrap_or_default(),
+                cover: self.artwork.clone(),
+            })),
+            other => anyhow::bail!("the search hit is of an unknown kind: {other}"),
         }
     }
 }

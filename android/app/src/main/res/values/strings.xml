@@ -19,6 +19,13 @@
     <string name="search_empty">Search YouTube Music for something to play.</string>
     <string name="search_no_results">No results found for “%1$s”.</string>
     <string name="search_clear">Clear search</string>
+    <string name="search_submit">Search</string>
+    <string name="search_suggestions">Suggestions</string>
+    <string name="search_no_suggestions">Nothing is suggested for this search yet.</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_no_history">The searches you choose are kept here.</string>
+    <string name="search_forget">Remove from history</string>
+    <string name="search_best_match">Best match</string>
 
     <string name="library_title">Library</string>
     <string name="library_guest_title">YouTube Music guest mode</string>

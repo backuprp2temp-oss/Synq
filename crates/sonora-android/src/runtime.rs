@@ -33,6 +33,28 @@ pub(crate) struct ProviderRuntime {
     artist_pages: Mutex<HashMap<String, Vec<music::Track>>>,
     /// The play log of the app, below its private data directory.
     play_log: Arc<crate::history::PlayLog>,
+    /// The search history of the app, below its private data directory.
+    search_history: Arc<crate::search::SearchHistory>,
+    /// The provider's saved library, as the search ranks its answers against it.
+    library: Mutex<Arc<LibrarySnapshot>>,
+}
+
+/// The provider's saved library, as the search ranks its answers against it.
+pub(crate) struct LibrarySnapshot {
+    pub tracks: Vec<music::Track>,
+    pub albums: Vec<music::Album>,
+    pub playlists: Vec<music::Playlist>,
+}
+
+impl LibrarySnapshot {
+    /// A library that holds nothing, before the app has read one.
+    fn empty() -> Self {
+        Self {
+            tracks: Vec::new(),
+            albums: Vec::new(),
+            playlists: Vec::new(),
+        }
+    }
 }
 
 /// One validated signed-in session waiting for Android's durable credential commit.
@@ -97,6 +119,10 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         play_log: Arc::new(crate::history::PlayLog::at(
             PathBuf::from(data_root).join("history.sqlite"),
         )),
+        search_history: Arc::new(crate::search::SearchHistory::at(
+            PathBuf::from(data_root).join("search.sqlite"),
+        )),
+        library: Mutex::new(Arc::new(LibrarySnapshot::empty())),
     }));
     Ok(())
 }
@@ -126,6 +152,44 @@ pub(crate) fn api() -> Result<Arc<dyn MusicApi>> {
 /// The play log of the app, which holds the plays made on this device.
 pub(crate) fn play_log() -> Result<Arc<crate::history::PlayLog>> {
     Ok(Arc::clone(&runtime()?.play_log))
+}
+
+/// The search history of the app, which holds the results the listener chose.
+pub(crate) fn search_history() -> Result<Arc<crate::search::SearchHistory>> {
+    Ok(Arc::clone(&runtime()?.search_history))
+}
+
+/// The provider's saved library, as the search ranks its answers against it.
+pub(crate) fn library() -> Arc<LibrarySnapshot> {
+    runtime()
+        .ok()
+        .and_then(|active| {
+            active
+                .library
+                .lock()
+                .ok()
+                .map(|library| Arc::clone(&library))
+        })
+        .unwrap_or_else(|| Arc::new(LibrarySnapshot::empty()))
+}
+
+/// Remembers the provider's saved library, so the search ranks its answers against it.
+pub(crate) fn remember_library(
+    tracks: Vec<music::Track>,
+    albums: Vec<music::Album>,
+    playlists: Vec<music::Playlist>,
+) {
+    let Ok(active) = runtime() else {
+        return;
+    };
+    let Ok(mut library) = active.library.lock() else {
+        return;
+    };
+    *library = Arc::new(LibrarySnapshot {
+        tracks,
+        albums,
+        playlists,
+    });
 }
 
 /// The static slug of the active provider, as the lyrics sources know it.
@@ -221,10 +285,13 @@ pub(crate) fn artist_top_tracks(id: &str) -> Vec<music::Track> {
         .unwrap_or_default()
 }
 
-/// Drops the artist pages read under the session that is ending.
+/// Drops the artist pages and the library read under the session that is ending.
 fn forget_artist_pages(active: &ProviderRuntime) {
     if let Ok(mut pages) = active.artist_pages.lock() {
         pages.clear();
+    }
+    if let Ok(mut library) = active.library.lock() {
+        *library = Arc::new(LibrarySnapshot::empty());
     }
 }
 
