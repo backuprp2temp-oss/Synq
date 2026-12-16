@@ -336,7 +336,7 @@ async fn socket(
     request.headers_mut().insert(
         reqwest::header::AUTHORIZATION,
         client
-            .header
+            .authorization()
             .parse()
             .context("cannot put the token in the socket request")?,
     );

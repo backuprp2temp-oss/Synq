@@ -73,28 +73,27 @@ pub(crate) fn providers() -> Result<crate::dto::ProvidersDto> {
     crate::runtime::providers()
 }
 
-/// Validates one Subsonic account without changing the active provider session.
-pub(crate) async fn prepare_subsonic_session(
-    server: &str,
-    username: &str,
-    password: &str,
+/// Validates one server account without changing the active provider session.
+pub(crate) async fn prepare_server_session(
+    provider: &str,
+    credential: &crate::server::ServerCredential,
 ) -> Result<SessionDto> {
-    crate::runtime::prepare_subsonic_session(server, username, password).await
+    crate::runtime::prepare_server_session(provider, credential).await
 }
 
-/// Makes the prepared Subsonic account active after Android persists its credential.
-pub(crate) async fn commit_prepared_subsonic_session() -> Result<SessionDto> {
-    crate::runtime::commit_prepared_subsonic_session().await
+/// Makes the prepared server account active after Android persists its credential.
+pub(crate) async fn commit_prepared_server_session(provider: &str) -> Result<SessionDto> {
+    crate::runtime::commit_prepared_server_session(provider).await
 }
 
-/// Drops a prepared Subsonic session without changing the active provider session.
-pub(crate) async fn discard_prepared_subsonic_session() -> Result<()> {
-    crate::runtime::discard_prepared_subsonic_session().await
+/// Drops a prepared server session without changing the active provider session.
+pub(crate) async fn discard_prepared_server_session(provider: &str) -> Result<()> {
+    crate::runtime::discard_prepared_server_session(provider).await
 }
 
-/// Signs out of Subsonic and returns to the YouTube guest session.
-pub(crate) async fn sign_out_subsonic() -> Result<SessionDto> {
-    crate::runtime::sign_out_subsonic().await
+/// Signs out of one server account and returns to the YouTube guest session.
+pub(crate) async fn sign_out_server(provider: &str) -> Result<SessionDto> {
+    crate::runtime::sign_out_server(provider).await
 }
 
 /// Searches the selected provider for every kind of result matching `query`.

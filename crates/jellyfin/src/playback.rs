@@ -68,8 +68,7 @@ struct Jellyfin {
 #[derive(Serialize, Deserialize)]
 struct Facts {
     duration_ms: Option<u64>,
-    lufs: Option<f32>,
-    peak: Option<f32>,
+    gain_db: Option<f32>,
     #[serde(default)]
     encoding: Option<Encoding>,
 }
@@ -78,8 +77,7 @@ impl From<Details> for Facts {
     fn from(details: Details) -> Self {
         Self {
             duration_ms: details.duration.map(|duration| duration.as_millis() as u64),
-            lufs: details.loudness.map(|loudness| loudness.lufs),
-            peak: details.loudness.and_then(|loudness| loudness.peak),
+            gain_db: details.gain_db,
             encoding: details.encoding,
         }
     }
@@ -115,10 +113,7 @@ impl Jellyfin {
         let details = match facts {
             Some(facts) => Details {
                 duration: facts.duration_ms.map(Duration::from_millis),
-                loudness: facts.lufs.map(|lufs| Loudness {
-                    lufs,
-                    peak: facts.peak,
-                }),
+                gain_db: facts.gain_db,
                 encoding: facts.encoding,
                 label: None,
             },
@@ -172,8 +167,9 @@ impl Fetch for Jellyfin {
                 };
                 let response = self.client.open_stream(http, id, ask.transcode).await?;
                 let total = response.content_length();
-                let remote = Remote::new(&response)
-                    .map(|remote| remote.authorized(self.client.server(), &self.client.header));
+                let remote = Remote::new(&response).map(|remote| {
+                    remote.authorized(self.client.server(), self.client.authorization())
+                });
                 let seekable = original && ranged::ranges(&response);
                 let body = match &self.shelf {
                     Some(shelf) => {
@@ -223,7 +219,10 @@ impl Fetch for Jellyfin {
     }
 
     fn loudness(&self, loaded: &Loaded) -> Option<Loudness> {
-        loaded.details.loudness
+        loaded
+            .details
+            .gain_db
+            .map(|gain| Loudness::replay_gain(gain, None))
     }
 
     /// The file's own encoding. A converted stream is whatever the conversion made, which the

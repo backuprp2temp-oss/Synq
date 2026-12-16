@@ -5,9 +5,7 @@ use std::time::{Duration, SystemTime};
 use anyhow::{Context as _, Result};
 use async_trait::async_trait;
 use base64::Engine as _;
-use engine::Loudness;
 use futures::{StreamExt as _, stream};
-use music::connect::Connect;
 use music::cover::{self, CoverLimits};
 use music::escape;
 use music::features::{CollectionRadio, PlaylistCovers, PlaylistOrder, PlaylistVisibility, Radio};
@@ -21,6 +19,9 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use reqwest::{Method, StatusCode};
 use serde::de::DeserializeOwned;
 
+#[cfg(feature = "desktop")]
+use music::connect::Connect;
+
 use crate::auth::{self, Credentials};
 use crate::session::{self, Session};
 use crate::wire::{self, Covers, Item, Items, Permission, PlaylistInfo};
@@ -29,6 +30,7 @@ use crate::wire::{self, Covers, Item, Items, Permission, PlaylistInfo};
 const LIBRARY_PAGE: usize = 500;
 /// How long the server's name is waited for. It only labels the account, so a slow server is
 /// not worth holding up a sign-in or a launch for.
+#[cfg(feature = "desktop")]
 const SERVER_NAME_WAIT: Duration = Duration::from_secs(5);
 /// How many tracks, albums, artists and playlists a search lists.
 const SEARCH_TRACKS: usize = 50;
@@ -75,13 +77,15 @@ pub struct JellyfinClient {
     user_id: String,
     username: String,
     /// The whole `Authorization` header, token included.
-    pub(crate) header: String,
+    header: String,
     covers: Covers,
     /// What this device last told the server it plays, shared by every clone.
     session: Session,
     /// The id this install signed in under, which names its session on the server.
+    #[cfg(feature = "desktop")]
     device_id: String,
     /// The remote control handle of a signed-in session, which the session's client hands out.
+    #[cfg(feature = "desktop")]
     remote: Option<Arc<Connect>>,
 }
 
@@ -89,7 +93,11 @@ pub struct JellyfinClient {
 #[derive(Clone, Debug, Default)]
 pub struct Details {
     pub duration: Option<Duration>,
-    pub loudness: Option<Loudness>,
+    /// The normalisation gain the server measured, in decibels.
+    ///
+    /// The gain is the provider's own number, so a player outside this crate reads it the way
+    /// it needs it.
+    pub gain_db: Option<f32>,
     pub encoding: Option<Encoding>,
     /// "Artist - Title", what a plain download is named after.
     pub label: Option<String>,
@@ -179,7 +187,7 @@ pub async fn authenticate(
         .json()
         .await
         .context("the jellyfin sign-in answered something other than an account")?;
-    account(server, answer, username, device_id)
+    account(server, answer, username, device, device_id)
 }
 
 /// The account a sign-in answered with, as it is kept. Fails when the answer lacks the user id
@@ -188,6 +196,7 @@ pub(crate) fn account(
     server: &str,
     answer: wire::Authentication,
     username: &str,
+    device: &str,
     device_id: &str,
 ) -> Result<Credentials> {
     let user = answer.user.unwrap_or_default();
@@ -203,12 +212,14 @@ pub(crate) fn account(
         username: user.name.unwrap_or_else(|| username.to_owned()),
         token,
         device_id: device_id.to_owned(),
+        device_name: device.to_owned(),
         server_name: None,
     })
 }
 
 /// The name the server at `server` goes by, from the public part of its system info that any
 /// client may read. `None` when it cannot be asked or names nothing.
+#[cfg(feature = "desktop")]
 pub async fn server_name(server: &str) -> Option<String> {
     let answer: serde_json::Value = reqwest::Client::new()
         .get(format!("{server}/System/Info/Public"))
@@ -233,39 +244,57 @@ impl JellyfinClient {
             http: reqwest::Client::new(),
             covers: Covers::new(&server),
             session: Session::default(),
+            #[cfg(feature = "desktop")]
             device_id: credentials.device_id.clone(),
+            #[cfg(feature = "desktop")]
             remote: None,
             server,
             user_id: credentials.user_id.clone(),
             username: credentials.username.clone(),
             header: auth::header(
-                &auth::device_name(),
+                &auth::device_name(&credentials.device_name),
                 &credentials.device_id,
                 Some(&credentials.token),
             ),
         }
     }
 
+    /// The `Authorization` header every request of this account carries, token included.
+    ///
+    /// A player outside this process needs it as well, since the server keeps the token out of
+    /// the stream url.
+    pub fn authorization(&self) -> &str {
+        &self.header
+    }
+
     /// Hands out `remote` as this client's remote control, for the client of a signed-in
     /// session.
+    #[cfg(feature = "desktop")]
     pub(crate) fn with_remote(mut self, remote: Arc<Connect>) -> Self {
         self.remote = Some(remote);
         self
     }
 
+    /// The id this install signed in under, which names its session on the server.
+    #[cfg(feature = "desktop")]
     pub(crate) fn device_id(&self) -> &str {
         &self.device_id
     }
 
+    /// The address of the server this account reads.
+    #[cfg(feature = "desktop")]
     pub(crate) fn server(&self) -> &str {
         &self.server
     }
 
+    /// The id of the account every per-user listing is asked for.
+    #[cfg(feature = "desktop")]
     pub(crate) fn user_id(&self) -> &str {
         &self.user_id
     }
 
     /// Sends a request whose path already holds its query, and reads nothing back.
+    #[cfg(feature = "desktop")]
     pub(crate) async fn request(
         &self,
         method: Method,
@@ -278,12 +307,14 @@ impl JellyfinClient {
     }
 
     /// Reads the json at a path that already holds its query.
+    #[cfg(feature = "desktop")]
     pub(crate) async fn read<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
         self.get(path, &Query::default()).await
     }
 
     /// The songs that items stand for, in order: a song is itself, and an album, a playlist or
     /// an artist is the songs in it. Items the server does not know are left out.
+    #[cfg(feature = "desktop")]
     pub(crate) async fn songs_of(&self, ids: &[String]) -> Result<Vec<String>> {
         if ids.is_empty() {
             return Ok(Vec::new());
@@ -314,6 +345,7 @@ impl JellyfinClient {
     }
 
     /// The instant mix of an item, as song ids with the seed first.
+    #[cfg(feature = "desktop")]
     pub(crate) async fn instant_mix(&self, seed: &str) -> Result<Vec<String>> {
         let (mix, _) = self.track_radio(seed, None).await?;
         Ok(std::iter::once(seed.to_owned())
@@ -325,6 +357,7 @@ impl JellyfinClient {
     }
 
     /// Which of these ids are songs.
+    #[cfg(feature = "desktop")]
     pub(crate) async fn audio_ids(&self, ids: &[String]) -> Result<HashSet<String>> {
         Ok(self
             .list(Query::ids(&ids.join(",")))
@@ -392,9 +425,8 @@ impl JellyfinClient {
         checked(response, "the stream")
     }
 
-    /// The length, loudness and encoding the server records for a track. Jellyfin's
-    /// normalization gain is measured against -18 LUFS, the same reference as ReplayGain, so it
-    /// reads as one.
+    /// The length, gain and encoding the server records for a track. Jellyfin's normalization
+    /// gain is measured against -18 LUFS, the same reference as ReplayGain.
     pub async fn details(&self, track_id: &str) -> Details {
         let query = Query::ids(track_id).with("Fields", TRACK_FIELDS);
         let Ok(Some(item)) = self
@@ -411,9 +443,7 @@ impl JellyfinClient {
         };
         Details {
             duration: item.run_time_ticks.map(wire::ticks),
-            loudness: item
-                .normalization_gain
-                .map(|gain| Loudness::replay_gain(gain, None)),
+            gain_db: item.normalization_gain,
             encoding: item.encoding(),
             label: Some(label),
         }
@@ -421,6 +451,7 @@ impl JellyfinClient {
 
     /// The lyrics the server keeps for a track, from a sidecar file, the file's tags or a
     /// lyrics plugin. A track with none answers 404, which reads as `None`.
+    #[cfg(feature = "desktop")]
     pub(crate) async fn lyrics(&self, track_id: &str) -> Result<Option<wire::LyricsAnswer>> {
         let path = format!("/Audio/{}/Lyrics", escape::component(track_id));
         let response = self
@@ -768,6 +799,8 @@ impl JellyfinClient {
 
 #[async_trait]
 impl MusicApi for JellyfinClient {
+    /// The remote control of a signed-in session, which only the desktop app drives.
+    #[cfg(feature = "desktop")]
     fn connect(&self) -> Option<Arc<Connect>> {
         self.remote.clone()
     }
@@ -1726,6 +1759,7 @@ mod tests {
                 username: "liam".to_owned(),
                 token: "secret-token".to_owned(),
                 device_id: "sonora-test".to_owned(),
+                device_name: "sonora-test".to_owned(),
                 server_name: None,
             })
         }
@@ -2192,7 +2226,7 @@ mod tests {
         let details = mock.client().details("t1").await;
 
         assert_eq!(details.duration, Some(Duration::from_secs(180)));
-        assert_eq!(details.loudness, Some(Loudness::replay_gain(-6.5, None)));
+        assert_eq!(details.gain_db, Some(-6.5));
     }
 
     #[tokio::test]

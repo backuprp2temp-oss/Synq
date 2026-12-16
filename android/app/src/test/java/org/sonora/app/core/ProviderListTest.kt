@@ -19,6 +19,14 @@ class ProviderListTest {
               "value": {
                 "providers": [
                   {
+                    "id": "jellyfin",
+                    "name": "Jellyfin",
+                    "sign_in_methods": ["credentials"],
+                    "keeps_several_accounts": true,
+                    "protected": false,
+                    "public_artwork": false
+                  },
+                  {
                     "id": "subsonic",
                     "name": "Subsonic",
                     "sign_in_methods": ["credentials"],
@@ -36,6 +44,15 @@ class ProviderListTest {
                   }
                 ],
                 "accounts": [
+                  {
+                    "provider": "jellyfin",
+                    "slot": "jellyfin",
+                    "name": "Jellyfin",
+                    "detail": null,
+                    "location": null,
+                    "stored": false,
+                    "guest": false
+                  },
                   {
                     "provider": "subsonic",
                     "slot": "subsonic",
@@ -62,8 +79,8 @@ class ProviderListTest {
         val value = CoreJson.envelopeValue(raw)
         val providers = CoreJson.json.decodeFromJsonElement(Providers.serializer(), value)
 
-        assertEquals(listOf("subsonic", "youtube"), providers.providers.map { it.id })
-        val subsonic = providers.providers.first()
+        assertEquals(listOf("jellyfin", "subsonic", "youtube"), providers.providers.map { it.id })
+        val subsonic = providers.providers[1]
         assertEquals("Subsonic", subsonic.name)
         assertEquals(listOf("credentials"), subsonic.signInMethods)
         assertTrue(subsonic.keepsSeveralAccounts)
@@ -71,11 +88,15 @@ class ProviderListTest {
         assertFalse(subsonic.publicArtwork)
         assertTrue(subsonic.usesCredentials)
 
+        val jellyfin = providers.providers.first()
+        assertEquals("Jellyfin", jellyfin.name)
+        assertTrue(jellyfin.usesCredentials)
+
         val youtube = providers.providers.last()
         assertFalse(youtube.usesCredentials)
         assertTrue(youtube.publicArtwork)
 
-        assertEquals(2, providers.accounts.size)
+        assertEquals(3, providers.accounts.size)
         val guest = providers.accounts.last()
         assertEquals("youtube", guest.provider)
         assertEquals("youtube-guest", guest.slot)

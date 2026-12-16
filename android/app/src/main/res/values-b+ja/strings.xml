@@ -121,6 +121,10 @@
     <string name="settings_lyrics_writing_systems">文字体系</string>
     <string name="settings_native_loading">読み込み中…</string>
     <string name="settings_playback">再生</string>
+    <string name="settings_server_address">サーバーアドレス</string>
+    <string name="settings_server_password">パスワード</string>
+    <string name="settings_server_sign_out">サインアウト</string>
+    <string name="settings_server_username">ユーザー名</string>
     <string name="settings_source_repository">ソースコード</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">SponsorBlock を使い、YouTube Music でコミュニティがマークしたスポンサー、自己宣伝、音楽以外の部分をスキップする</string>

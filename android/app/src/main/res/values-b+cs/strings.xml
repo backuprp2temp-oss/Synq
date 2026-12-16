@@ -133,6 +133,10 @@
     <string name="settings_lyrics_writing_systems">Písmové systémy</string>
     <string name="settings_native_loading">Načítá se…</string>
     <string name="settings_playback">Přehrávání</string>
+    <string name="settings_server_address">Adresa serveru</string>
+    <string name="settings_server_password">Heslo</string>
+    <string name="settings_server_sign_out">Odhlásit se</string>
+    <string name="settings_server_username">Uživatelské jméno</string>
     <string name="settings_source_repository">Zdrojový kód</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Používá SponsorBlock k přeskakování sponzorovaných částí, sebepropagace a nehudebních úseků označených komunitou na YouTube Music</string>

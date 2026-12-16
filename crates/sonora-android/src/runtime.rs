@@ -27,12 +27,12 @@ pub(crate) struct ProviderRuntime {
     manager: SessionManager,
     guest: Arc<YouTubeGuestAccount>,
     signed_in: Arc<YouTubeSignedInAccount>,
-    /// The one Subsonic account slot, whose credential the Android application keeps.
-    subsonic: Arc<crate::subsonic::SubsonicAccount>,
+    /// The self-hosted server accounts, by the provider id that owns them.
+    servers: HashMap<String, Arc<crate::server::ServerAccount>>,
     transition: Arc<AsyncRwLock<()>>,
     prepared: Mutex<Option<PreparedYouTubeSession>>,
-    /// One Subsonic session waiting for Android's durable credential commit.
-    prepared_subsonic: Mutex<Option<PreparedSubsonicSession>>,
+    /// The server sessions waiting for Android's durable credential commit.
+    prepared_servers: Mutex<HashMap<String, PreparedServerSession>>,
     /// The songs each artist page already showed, so the catalogue read can rank around them.
     artist_pages: Mutex<HashMap<String, Vec<music::Track>>>,
     /// The play log of the app, below its private data directory.
@@ -68,8 +68,8 @@ struct PreparedYouTubeSession {
     opened: OpenedSession,
 }
 
-/// One validated Subsonic session waiting for Android's durable credential commit.
-struct PreparedSubsonicSession {
+/// One validated server session waiting for Android's durable credential commit.
+struct PreparedServerSession {
     session: SessionDto,
     opened: OpenedSession,
 }
@@ -110,9 +110,6 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         key: signed_in_key()?,
         cache_root: PathBuf::from(cache_root),
     });
-    let subsonic = Arc::new(crate::subsonic::SubsonicAccount::new(
-        crate::subsonic::key()?
-    ));
     let mut registry = ProviderRegistry::new();
     registry
         .register(Arc::new(YouTubeProviderBackend {
@@ -120,11 +117,32 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
             signed_in: Arc::clone(&signed_in),
         }))
         .context("cannot register the YouTube provider")?;
-    registry
-        .register(Arc::new(crate::subsonic::SubsonicProviderBackend::new(
-            Arc::clone(&subsonic),
-        )))
-        .context("cannot register the Subsonic provider")?;
+    let mut servers: HashMap<String, Arc<crate::server::ServerAccount>> = HashMap::new();
+    for (provider, name, opener) in [
+        (
+            "subsonic",
+            "Subsonic",
+            Arc::new(crate::subsonic::SubsonicOpener) as Arc<dyn crate::server::ServerOpener>,
+        ),
+        (
+            "jellyfin",
+            "Jellyfin",
+            Arc::new(crate::jellyfin::JellyfinOpener) as Arc<dyn crate::server::ServerOpener>,
+        ),
+    ] {
+        let account = Arc::new(crate::server::ServerAccount::new(
+            crate::server::key(provider)?,
+            ProviderId::new(provider)?,
+            name.to_owned(),
+            opener,
+        ));
+        registry
+            .register(Arc::new(crate::server::ServerProviderBackend::new(
+                Arc::clone(&account),
+            )))
+            .with_context(|| format!("cannot register the {name} provider"))?;
+        servers.insert(provider.to_owned(), account);
+    }
     let manager = SessionManager::new(registry);
     manager
         .activate(
@@ -141,10 +159,10 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         manager,
         guest: guest_account,
         signed_in,
-        subsonic,
+        servers,
         transition: Arc::new(AsyncRwLock::new(())),
         prepared: Mutex::new(None),
-        prepared_subsonic: Mutex::new(None),
+        prepared_servers: Mutex::new(HashMap::new()),
         artist_pages: Mutex::new(HashMap::new()),
         play_log: Arc::new(crate::history::PlayLog::at(
             PathBuf::from(data_root).join("history.sqlite"),
@@ -239,6 +257,7 @@ pub(crate) fn provider_slug() -> Result<&'static str> {
     match active.account.provider.as_str() {
         "youtube" => Ok("youtube"),
         "subsonic" => Ok("subsonic"),
+        "jellyfin" => Ok("jellyfin"),
         other => Err(anyhow::anyhow!(
             "the provider {other} has no lyrics source yet"
         )),
@@ -508,48 +527,55 @@ fn sign_in_method_name(method: SignInMethod) -> &'static str {
     }
 }
 
-/// Validates one Subsonic account without changing the active provider session.
-pub(crate) async fn prepare_subsonic_session(
-    server: &str,
-    username: &str,
-    password: &str,
+/// Validates one server account without changing the active provider session.
+///
+/// The credential comes from the Android application, which keeps it encrypted, so the native
+/// runtime never writes one itself.
+pub(crate) async fn prepare_server_session(
+    provider: &str,
+    credential: &crate::server::ServerCredential,
 ) -> Result<SessionDto> {
     let active = runtime()?;
     let _transition = active.transition.write().await;
+    let account = server_account(&active, provider)?;
     active
-        .prepared_subsonic
+        .prepared_servers
         .lock()
         .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
-        .take();
-    let opened = crate::subsonic::opened(crate::subsonic::open(server, username, password).await?);
-    let session = session_dto(&active.subsonic.key, &opened.catalog);
-    *active
-        .prepared_subsonic
+        .remove(provider);
+    let opened = account.open(credential).await?;
+    let session = session_dto(account.key(), &opened.catalog);
+    active
+        .prepared_servers
         .lock()
-        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))? =
-        Some(PreparedSubsonicSession {
-            session: session.clone(),
-            opened,
-        });
+        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
+        .insert(
+            provider.to_owned(),
+            PreparedServerSession {
+                session: session.clone(),
+                opened,
+            },
+        );
     Ok(session)
 }
 
-/// Makes the prepared Subsonic account active after Android persists its credential.
-pub(crate) async fn commit_prepared_subsonic_session() -> Result<SessionDto> {
+/// Makes the prepared server account active after Android persists its credential.
+pub(crate) async fn commit_prepared_server_session(provider: &str) -> Result<SessionDto> {
     let active = runtime()?;
     let _transition = active.transition.write().await;
+    let account = server_account(&active, provider)?;
     let prepared = {
         let mut pending = active
-            .prepared_subsonic
+            .prepared_servers
             .lock()
             .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?;
-        pending.take()
+        pending.remove(provider)
     };
     if let Some(prepared) = prepared {
         active
             .manager
-            .activate(active.subsonic.key.clone(), prepared.opened)
-            .context("cannot activate the Subsonic account")?;
+            .activate(account.key().clone(), prepared.opened)
+            .with_context(|| format!("cannot activate the {provider} account"))?;
         forget_artist_pages(&active);
         return Ok(prepared.session);
     }
@@ -557,47 +583,60 @@ pub(crate) async fn commit_prepared_subsonic_session() -> Result<SessionDto> {
     let current = active
         .manager
         .active()
-        .context("there is no prepared Subsonic session")?;
+        .with_context(|| format!("there is no prepared {provider} session"))?;
     anyhow::ensure!(
-        current.account == active.subsonic.key,
-        "there is no prepared Subsonic session"
+        current.account == *account.key(),
+        "there is no prepared {provider} session"
     );
     Ok(session_dto(&current.account, &current.catalog))
 }
 
-/// Drops a prepared Subsonic session without changing the active provider session.
-pub(crate) async fn discard_prepared_subsonic_session() -> Result<()> {
+/// Drops a prepared server session without changing the active provider session.
+pub(crate) async fn discard_prepared_server_session(provider: &str) -> Result<()> {
     let active = runtime()?;
     let _transition = active.transition.write().await;
     active
-        .prepared_subsonic
+        .prepared_servers
         .lock()
         .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
-        .take();
+        .remove(provider);
     Ok(())
 }
 
-/// Signs out of Subsonic and returns to the YouTube guest session.
-pub(crate) async fn sign_out_subsonic() -> Result<SessionDto> {
+/// Signs out of one server account and returns to the YouTube guest session.
+pub(crate) async fn sign_out_server(provider: &str) -> Result<SessionDto> {
     let active = runtime()?;
     let _transition = active.transition.write().await;
+    let account = server_account(&active, provider)?;
     active
-        .prepared_subsonic
+        .prepared_servers
         .lock()
         .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
-        .take();
+        .remove(provider);
     let guest = open_guest_session(active.guest.guest.clone(), active.guest.source.clone());
     let session = session_dto(&active.guest.key, &guest.catalog);
     active
         .manager
-        .sign_out(&active.subsonic.key)
-        .context("cannot sign out of the Subsonic account")?;
+        .sign_out(account.key())
+        .with_context(|| format!("cannot sign out of the {provider} account"))?;
     active
         .manager
         .activate(active.guest.key.clone(), guest)
         .context("cannot activate the YouTube guest account")?;
     forget_artist_pages(&active);
     Ok(session)
+}
+
+/// The account slot of one server provider.
+fn server_account(
+    active: &Arc<ProviderRuntime>,
+    provider: &str,
+) -> Result<Arc<crate::server::ServerAccount>> {
+    active
+        .servers
+        .get(provider)
+        .cloned()
+        .with_context(|| format!("the provider {provider} is not a server provider"))
 }
 
 /// The initialized provider runtime.
@@ -1002,7 +1041,7 @@ mod tests {
         let listed = providers().unwrap();
 
         let ids: Vec<&str> = listed.providers.iter().map(|p| p.id.as_str()).collect();
-        assert_eq!(ids, vec!["subsonic", "youtube"]);
+        assert_eq!(ids, vec!["jellyfin", "subsonic", "youtube"]);
         let subsonic = listed
             .providers
             .iter()
@@ -1010,6 +1049,13 @@ mod tests {
             .unwrap();
         assert_eq!(subsonic.sign_in_methods, vec!["credentials"]);
         assert!(!subsonic.protected);
+        let jellyfin = listed
+            .providers
+            .iter()
+            .find(|provider| provider.id == "jellyfin")
+            .unwrap();
+        assert_eq!(jellyfin.sign_in_methods, vec!["credentials"]);
+        assert!(!jellyfin.protected);
     }
 
     #[test]
@@ -1029,6 +1075,7 @@ mod tests {
         assert_eq!(
             slots,
             vec![
+                ("jellyfin".to_owned(), "jellyfin".to_owned()),
                 ("subsonic".to_owned(), "subsonic".to_owned()),
                 ("youtube".to_owned(), "youtube".to_owned()),
                 ("youtube".to_owned(), "youtube-guest".to_owned()),
@@ -1051,12 +1098,22 @@ mod tests {
         root
     }
 
+    /// The credential one unreachable server is asked with.
+    fn unreachable() -> crate::server::ServerCredential {
+        crate::server::ServerCredential {
+            server: "http://127.0.0.1:9".to_owned(),
+            username: "listener".to_owned(),
+            password: "secret".to_owned(),
+            device_id: String::new(),
+            device: String::new(),
+        }
+    }
+
     #[tokio::test]
     async fn a_server_that_cannot_be_reached_leaves_the_guest_session_active() {
         let _root = started();
 
-        let error = match prepare_subsonic_session("http://127.0.0.1:9", "listener", "secret").await
-        {
+        let error = match prepare_server_session("subsonic", &unreachable()).await {
             Ok(_) => panic!("a server that cannot be reached must not open a session"),
             Err(error) => error,
         };
@@ -1072,15 +1129,45 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_jellyfin_server_that_cannot_be_reached_leaves_the_guest_session_active() {
+        let _root = started();
+
+        let error = match prepare_server_session("jellyfin", &unreachable()).await {
+            Ok(_) => panic!("a server that cannot be reached must not open a session"),
+            Err(error) => error,
+        };
+
+        assert!(
+            error
+                .chain()
+                .any(|cause| cause.downcast_ref::<music::SignInFailure>().is_some())
+        );
+        let session = session().unwrap();
+        assert_eq!(session.scope.account, "youtube-guest");
+    }
+
+    #[tokio::test]
+    async fn a_provider_that_is_not_a_server_cannot_be_signed_in_to() {
+        let _root = started();
+
+        let error = match prepare_server_session("youtube", &unreachable()).await {
+            Ok(_) => panic!("a provider that is not a server must not open a session"),
+            Err(error) => error,
+        };
+
+        assert!(error.to_string().contains("not a server provider"));
+    }
+
+    #[tokio::test]
     async fn committing_a_server_session_that_was_never_prepared_fails() {
         let _root = started();
 
-        let error = match commit_prepared_subsonic_session().await {
+        let error = match commit_prepared_server_session("subsonic").await {
             Ok(_) => panic!("a session that was never prepared must not be committed"),
             Err(error) => error,
         };
 
-        assert!(error.to_string().contains("no prepared Subsonic session"));
+        assert!(error.to_string().contains("no prepared subsonic session"));
         let session = session().unwrap();
         assert_eq!(session.scope.account, "youtube-guest");
     }
@@ -1089,7 +1176,7 @@ mod tests {
     async fn discarding_a_server_session_leaves_the_active_session_alone() {
         let _root = started();
 
-        discard_prepared_subsonic_session().await.unwrap();
+        discard_prepared_server_session("subsonic").await.unwrap();
 
         let session = session().unwrap();
         assert_eq!(session.scope.provider, "youtube");
@@ -1100,7 +1187,17 @@ mod tests {
     async fn signing_out_of_the_server_account_returns_to_the_guest_session() {
         let _root = started();
 
-        let session = sign_out_subsonic().await.unwrap();
+        let session = sign_out_server("subsonic").await.unwrap();
+
+        assert_eq!(session.scope.provider, "youtube");
+        assert_eq!(session.scope.account, "youtube-guest");
+    }
+
+    #[tokio::test]
+    async fn signing_out_of_the_jellyfin_account_returns_to_the_guest_session() {
+        let _root = started();
+
+        let session = sign_out_server("jellyfin").await.unwrap();
 
         assert_eq!(session.scope.provider, "youtube");
         assert_eq!(session.scope.account, "youtube-guest");

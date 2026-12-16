@@ -133,6 +133,10 @@
     <string name="settings_lyrics_writing_systems">Системи письма</string>
     <string name="settings_native_loading">Завантаження…</string>
     <string name="settings_playback">Відтворення</string>
+    <string name="settings_server_address">Адреса сервера</string>
+    <string name="settings_server_password">Пароль</string>
+    <string name="settings_server_sign_out">Вийти</string>
+    <string name="settings_server_username">Ім\'я користувача</string>
     <string name="settings_source_repository">Початковий код</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Пропускає за допомогою SponsorBlock позначені спільнотою спонсорські вставки, самопіар і немузичні фрагменти в YouTube Music</string>

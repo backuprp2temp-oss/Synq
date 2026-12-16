@@ -133,6 +133,10 @@
     <string name="settings_lyrics_writing_systems">Systemy pisma</string>
     <string name="settings_native_loading">Ładowanie…</string>
     <string name="settings_playback">Odtwarzanie</string>
+    <string name="settings_server_address">Adres serwera</string>
+    <string name="settings_server_password">Hasło</string>
+    <string name="settings_server_sign_out">Wyloguj się</string>
+    <string name="settings_server_username">Nazwa użytkownika</string>
     <string name="settings_source_repository">Kod źródłowy</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Używa SponsorBlock, aby w YouTube Music pomijać oznaczone przez społeczność fragmenty sponsorowane, autopromocję i części bez muzyki</string>

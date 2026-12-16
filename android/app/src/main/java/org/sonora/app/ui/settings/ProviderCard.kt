@@ -1,14 +1,10 @@
 package org.sonora.app.ui.settings
 
-import org.sonora.app.core.SubsonicStoredAccount
+import org.sonora.app.core.ServerStoredAccount
 import org.sonora.app.core.model.ProviderDescriptor
-import org.sonora.app.core.model.Providers
-
-/** The provider id of the self-hosted music server family. */
-const val SUBSONIC_PROVIDER = "subsonic"
 
 /**
- * What the provider card offers the listener.
+ * What the provider card offers for one provider.
  *
  * The card is drawn from the provider list the native runtime sends, so a provider the app does
  * not know about yet still shows up with the account it keeps.
@@ -23,21 +19,25 @@ data class ProviderActions(
 )
 
 /**
- * Works out what the provider card offers.
+ * Works out what the provider card offers one provider.
  *
  * A server can be connected when a provider signs in with credentials. A stored server account
  * can be used while another provider is active, and it can be signed out of as long as the
- * device keeps one.
+ * device keeps one. An account belongs to the provider that owns it, so another provider's
+ * account is never offered here.
  */
 fun providerActions(
-    providers: Providers,
-    storedServer: SubsonicStoredAccount?,
+    provider: ProviderDescriptor,
+    stored: ServerStoredAccount?,
     activeProvider: String?,
-): ProviderActions = ProviderActions(
-    connect = providers.providers.any { it.usesCredentials },
-    useStored = storedServer != null && activeProvider != SUBSONIC_PROVIDER,
-    signOut = storedServer != null,
-)
+): ProviderActions {
+    val own = stored?.takeIf { it.provider == provider.id }
+    return ProviderActions(
+        connect = provider.usesCredentials,
+        useStored = own != null && activeProvider != provider.id,
+        signOut = own != null,
+    )
+}
 
 /** What the line under one provider's name says. */
 sealed interface ProviderDetail {
@@ -59,10 +59,10 @@ sealed interface ProviderDetail {
  */
 fun providerDetail(
     provider: ProviderDescriptor,
-    storedServer: SubsonicStoredAccount?,
+    stored: ServerStoredAccount?,
 ): ProviderDetail = when {
-    provider.id == SUBSONIC_PROVIDER && storedServer != null ->
-        ProviderDetail.Stored(storedServer.username, storedServer.server)
+    stored != null && stored.provider == provider.id ->
+        ProviderDetail.Stored(stored.username, stored.server)
     provider.usesCredentials -> ProviderDetail.NotSignedIn
     provider.signInMethods.contains("anonymous") -> ProviderDetail.Guest
     else -> ProviderDetail.NotSignedIn

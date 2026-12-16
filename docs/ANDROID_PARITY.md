@@ -138,6 +138,9 @@ The current `feature/desktop-parity` branch additionally provides:
   browsable, searchable, and playable, and its credential is kept in the app's
   own encrypted store, sharing the Keystore key, the atomic file, and the
   durable sign-out marker with the YouTube browser session;
+- a third provider on Android: a Jellyfin server is connected the same way, its
+  whole library is browsable, searchable, and playable, and the access token
+  the server hands out reaches the player in a header instead of in the address;
 - a provider list and account list the Settings screen draws from the native
   runtime, so every provider the app knows about is named there with the
   account it keeps;
@@ -389,7 +392,7 @@ Status values:
 | Provider catalogue and account cards | Settings provider and account cards | done |
 | Guest, signed-in, and switched YouTube profiles | Rust session manager plus encrypted Android session state | done |
 | Browser and manual-cookie YouTube sign-in | Private WebView handoff plus manual cookie-header import | done |
-| Other provider sign-in methods | Provider-specific Android flows | adapted |
+| Other provider sign-in methods | Provider-specific Android flows: server accounts for Subsonic and Jellyfin, browser flows for the commercial providers | adapted |
 | YouTube sign-out and stored-session recovery | Rust provider restore/sign-out plus Android storage | done |
 | Saved songs | Library songs tab | done |
 | Saved albums, artists, and playlists | Library tabs | done |
@@ -998,9 +1001,67 @@ against a live server. The row for other provider sign-in methods is marked
 adapted rather than done: Subsonic signs in with a server, a name, and a
 password, while the commercial providers of Phase 5 bring their own flows.
 
+### Phase 4.2 — the Jellyfin provider
+
+A Jellyfin server now works on Android the same way a Subsonic server does. A
+listener can connect a server with an address, a name, and a password, and the
+whole library that server serves is browsable, searchable, and playable.
+
+The provider is the same crate the desktop app uses. Its desktop-only parts —
+the engine's playback path, the sound decoder, the remote control, and the
+lyrics source that reads the server's own words — are behind the crate's
+`desktop` feature, so the Android build never compiles them. What the Android
+build gets is the catalogue client and one new method,
+`JellyfinClient::authorization`, which hands the player the header that carries
+the server's access token.
+
+A Jellyfin server keeps its access token out of the stream address, so the
+player needs the header that carries it. The Android source resolver asks the
+client for that header and hands it to Media3 with the address. The header is
+made afresh for every song and is never kept.
+
+The server also keeps one token per device id, so the phone names itself: the
+app works out a device name from the phone and keeps a device id with the
+credential, so the server shows the same device after a restart and the token
+that belongs to it is still the one in use.
+
+The server account is opened through the same provider-neutral session contract
+the Subsonic account uses. The Subsonic-specific bridge operations became
+operations about a server account rather than about one provider:
+
+- `nativePrepareServerSession` validates an address, a name, a password, and a
+  device against the server named in the request, and keeps the opened session
+  aside without changing the active provider;
+- `nativeCommitServerSession` makes the prepared session the active one, once
+  the app has written the credential to its own encrypted store;
+- `nativeDiscardPreparedServerSession` drops a prepared session the app could
+  not commit;
+- `nativeSignOutServer` signs out of one server account and returns to the
+  YouTube guest session.
+
+Every self-hosted provider now keeps its own credential: the app's encrypted
+store names one file and one Keystore key per provider, so a Jellyfin sign-out
+never touches a Subsonic account. The Settings screen draws one card per
+provider with its own connection, its own stored account, and its own sign-out,
+and the app restores the first stored server account it finds at startup.
+
+A fixed catalogue is read as the whole catalogue: the library tabs show every
+song, release, artist, and playlist the server serves, which is what the
+desktop app's Jellyfin library page shows as well.
+
+No Jellyfin server was available while this slice was built, so the sign-in was
+exercised through the bridge-shape, the credential-store, and the emulator
+passes rather than against a live server: the provider list names Jellyfin, the
+connection dialog asks for the server's address, and a server that cannot be
+reached is reported as a network failure with no credential left behind.
+
+The desktop app's Jellyfin remote control stays on the desktop: the crate's
+remote module is behind the `desktop` feature, so the Android build has no
+remote control to offer.
+
 ### Phase 4 — self-hosted and local providers
 - add Subsonic, Jellyfin, Plex, and local providers behind the same session
-  contract;
+  contract; Subsonic landed with Phase 4.1 and Jellyfin with Phase 4.2;
 - map MediaStore/SAF local files into Sonora tracks;
 - merge local and streaming library sections;
 - support server selection, multi-library selection, and offline server mode.

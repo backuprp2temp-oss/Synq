@@ -14,7 +14,7 @@ import org.sonora.app.SonoraApplication
 import org.sonora.app.core.AppSettingsState
 import org.sonora.app.core.AppTheme
 import org.sonora.app.core.SonoraCoreException
-import org.sonora.app.core.SubsonicStoredAccount
+import org.sonora.app.core.ServerStoredAccount
 import org.sonora.app.core.model.LyricsPreferences
 import org.sonora.app.core.model.Providers
 import org.sonora.app.core.model.StreamQuality
@@ -82,8 +82,8 @@ data class AccountUiState(
     val notice: AccountNotice? = null,
     /** The provider families and account slots the native runtime knows about. */
     val providers: Providers = Providers(),
-    /** The self-hosted account kept on this device, when there is one. */
-    val storedServer: SubsonicStoredAccount? = null,
+    /** The self-hosted accounts kept on this device, by the provider that owns them. */
+    val storedServers: Map<String, ServerStoredAccount> = emptyMap(),
     /** The last failure of a self-hosted server account operation. */
     val serverError: AccountError? = null,
     /** The last successful self-hosted server account action. */
@@ -265,15 +265,20 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
      * Reads the provider families and the accounts the app keeps.
      *
      * The native runtime owns the list of providers, while the app owns the encrypted
-     * credential of the self-hosted account, so both are read here.
+     * credential of each self-hosted account, so both are read here.
      */
     fun loadProviders() {
         viewModelScope.launch {
             try {
                 val providers = coreClient.providers()
-                val stored = coreClient.storedSubsonicAccount()
+                val stored = providers.providers
+                    .filter { it.usesCredentials }
+                    .mapNotNull { provider ->
+                        coreClient.storedServerAccount(provider.id)?.let { provider.id to it }
+                    }
+                    .toMap()
                 mutableState.update {
-                    it.copy(providers = providers, storedServer = stored)
+                    it.copy(providers = providers, storedServers = stored)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -284,18 +289,22 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Signs in one self-hosted server account and keeps its credential encrypted. */
-    fun signInServer(server: String, username: String, password: String) {
+    fun signInServer(provider: String, server: String, username: String, password: String) {
         viewModelScope.launch {
             mutableState.update {
                 it.copy(busy = true, serverError = null, serverNotice = null)
             }
             try {
-                coreClient.signInSubsonic(server, username, password)
-                val stored = coreClient.storedSubsonicAccount()
+                coreClient.signInServer(provider, server, username, password)
+                val stored = coreClient.storedServerAccount(provider)
                 mutableState.update {
                     it.copy(
                         busy = false,
-                        storedServer = stored,
+                        storedServers = if (stored == null) {
+                            it.storedServers
+                        } else {
+                            it.storedServers + (provider to stored)
+                        },
                         serverNotice = AccountNotice.ServerSignedIn,
                     )
                 }
@@ -310,18 +319,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Signs out of the self-hosted server account and returns to the guest session. */
-    fun signOutServer() {
+    /** Signs out of one self-hosted server account and returns to the guest session. */
+    fun signOutServer(provider: String) {
         viewModelScope.launch {
             mutableState.update {
                 it.copy(busy = true, serverError = null, serverNotice = null)
             }
             try {
-                coreClient.signOutSubsonic()
+                coreClient.signOutServer(provider)
                 mutableState.update {
                     it.copy(
                         busy = false,
-                        storedServer = null,
+                        storedServers = it.storedServers - provider,
                         serverNotice = AccountNotice.ServerSignedOut,
                     )
                 }
@@ -335,14 +344,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Makes the stored self-hosted server account the active provider session. */
-    fun useStoredServer() {
+    /** Makes one stored self-hosted server account the active provider session. */
+    fun useStoredServer(provider: String) {
         viewModelScope.launch {
             mutableState.update {
                 it.copy(busy = true, serverError = null, serverNotice = null)
             }
             try {
-                coreClient.activateStoredSubsonic()
+                coreClient.activateStoredServer(provider)
                 mutableState.update {
                     it.copy(
                         busy = false,

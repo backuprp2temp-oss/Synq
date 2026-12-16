@@ -272,6 +272,41 @@ pub(crate) struct PlaylistDto {
     pub tracks: Vec<TrackDto>,
 }
 
+/// The credential one self-hosted server account is opened with.
+///
+/// The app keeps it encrypted and sends it here, so the native runtime never writes one
+/// itself.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub(crate) struct ServerSignInRequest {
+    /// The provider that owns the account, such as `subsonic` or `jellyfin`.
+    pub provider: String,
+    /// The server's address.
+    pub server: String,
+    /// The account's name on that server.
+    pub username: String,
+    /// The account's password.
+    pub password: String,
+    /// The id this installation signs in under, for a server that keeps one device per id.
+    #[serde(default)]
+    pub device_id: String,
+    /// The name this installation goes by on the server's device list.
+    #[serde(default)]
+    pub device: String,
+}
+
+impl ServerSignInRequest {
+    /// The credential the request names.
+    pub(crate) fn credential(&self) -> crate::server::ServerCredential {
+        crate::server::ServerCredential {
+            server: self.server.clone(),
+            username: self.username.clone(),
+            password: self.password.clone(),
+            device_id: self.device_id.clone(),
+            device: self.device.clone(),
+        }
+    }
+}
+
 /// The order the listener chose for one playlist's songs.
 ///
 /// `seen` holds every song the playlist held before the move, in order, and `wanted` the

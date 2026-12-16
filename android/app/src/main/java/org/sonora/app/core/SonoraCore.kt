@@ -50,25 +50,25 @@ object SonoraCore {
     @JvmStatic
     external fun nativeProviders(): String
 
-    /** Validates one self-hosted account without changing the active provider session. */
+    /**
+     * Validates one self-hosted account without changing the active provider session.
+     *
+     * The request names the provider and carries the credential the app keeps encrypted.
+     */
     @JvmStatic
-    external fun nativePrepareSubsonicSession(
-        server: String,
-        username: String,
-        password: String,
-    ): String
+    external fun nativePrepareServerSession(request: String): String
 
     /** Makes the prepared self-hosted account active after Android persists its credential. */
     @JvmStatic
-    external fun nativeCommitSubsonicSession(): String
+    external fun nativeCommitServerSession(provider: String): String
 
     /** Drops a prepared self-hosted session without changing the active provider session. */
     @JvmStatic
-    external fun nativeDiscardPreparedSubsonicSession(): String
+    external fun nativeDiscardPreparedServerSession(provider: String): String
 
     /** Signs out of the self-hosted account and returns to the guest session. */
     @JvmStatic
-    external fun nativeSignOutSubsonic(): String
+    external fun nativeSignOutServer(provider: String): String
 
     /** Searches the selected provider's catalog. */
     @JvmStatic

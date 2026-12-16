@@ -121,6 +121,10 @@
     <string name="settings_lyrics_writing_systems">Hệ chữ viết</string>
     <string name="settings_native_loading">Đang tải…</string>
     <string name="settings_playback">Phát lại</string>
+    <string name="settings_server_address">Địa chỉ máy chủ</string>
+    <string name="settings_server_password">Mật khẩu</string>
+    <string name="settings_server_sign_out">Đăng xuất</string>
+    <string name="settings_server_username">Tên người dùng</string>
     <string name="settings_source_repository">Mã nguồn</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Dùng SponsorBlock để bỏ qua đoạn tài trợ, tự quảng cáo và đoạn không phải nhạc do cộng đồng đánh dấu trên YouTube Music</string>

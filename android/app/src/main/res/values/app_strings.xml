@@ -74,12 +74,8 @@
     <string name="settings_providers_stored_account">%1$s at %2$s</string>
     <string name="settings_server_sign_in">Connect a server</string>
     <string name="settings_server_use_stored">Use the stored server account</string>
-    <string name="settings_server_sign_out">Sign out of the server</string>
     <string name="settings_server_sign_in_title">Connect a music server</string>
-    <string name="settings_server_sign_in_body">Enter the address of your Subsonic or OpenSubsonic server with an account name and password. Sonora keeps the password encrypted on this device.</string>
-    <string name="settings_server_address">Server address</string>
-    <string name="settings_server_username">Account name</string>
-    <string name="settings_server_password">Password</string>
+    <string name="settings_server_sign_in_body">Enter the address of your music server with an account name and password. Sonora keeps the password encrypted on this device.</string>
     <string name="settings_server_signed_in">Signed in to the server</string>
     <string name="settings_server_signed_out">Signed out of the server</string>
     <string name="settings_server_error_network">The server could not be reached. Check the address and the connection, then try again.</string>

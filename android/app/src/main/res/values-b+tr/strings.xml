@@ -125,6 +125,10 @@
     <string name="settings_lyrics_writing_systems">Yazı sistemleri</string>
     <string name="settings_native_loading">Yükleniyor…</string>
     <string name="settings_playback">Çalma</string>
+    <string name="settings_server_address">Sunucu adresi</string>
+    <string name="settings_server_password">Parola</string>
+    <string name="settings_server_sign_out">Oturumu kapat</string>
+    <string name="settings_server_username">Kullanıcı adı</string>
     <string name="settings_source_repository">Kaynak kodu</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">YouTube Music\'te topluluğun işaretlediği sponsor, kişisel tanıtım ve müzik dışı bölümleri atlamak için SponsorBlock\'u kullanır</string>

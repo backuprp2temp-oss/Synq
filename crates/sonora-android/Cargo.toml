@@ -11,6 +11,7 @@ crate-type = ["cdylib"]
 [dependencies]
 anyhow.workspace = true
 async-trait.workspace = true
+jellyfin = { workspace = true, default-features = false, features = ["android"] }
 jni.workspace = true
 logic.workspace = true
 log.workspace = true

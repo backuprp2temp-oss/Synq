@@ -54,7 +54,7 @@ import org.sonora.app.core.AppSettingsState
 import org.sonora.app.core.AppTheme
 import org.sonora.app.core.CoreState
 import org.sonora.app.core.CoreStatus
-import org.sonora.app.core.SubsonicStoredAccount
+import org.sonora.app.core.ServerStoredAccount
 import org.sonora.app.core.model.CapabilityEncoding
 import org.sonora.app.core.model.CapabilityValue
 import org.sonora.app.core.model.LyricsPreferences
@@ -86,9 +86,9 @@ fun SettingsScreen(
     onDismissProfiles: () -> Unit,
     onLoadStoredAccounts: () -> Unit,
     onSignOut: () -> Unit,
-    onSignInServer: (String, String, String) -> Unit,
-    onSignOutServer: () -> Unit,
-    onUseStoredServer: () -> Unit,
+    onSignInServer: (String, String, String, String) -> Unit,
+    onSignOutServer: (String) -> Unit,
+    onUseStoredServer: (String) -> Unit,
     onStreamQualityChange: (StreamQuality) -> Unit,
     onSponsorBlockChange: (Boolean) -> Unit,
     onLyricsChange: (LyricsPreferences) -> Unit,
@@ -133,7 +133,7 @@ fun SettingsScreen(
             ProvidersCard(
                 providers = accountState.providers,
                 session = session,
-                storedServer = accountState.storedServer,
+                storedServers = accountState.storedServers,
                 busy = accountState.busy,
                 error = accountState.serverError,
                 notice = accountState.serverNotice,
@@ -387,23 +387,22 @@ private fun AccountCard(
  * The provider families the app can sign in to, and the account it keeps for each.
  *
  * The native runtime owns the list of providers, while the app owns the encrypted credential
- * of the self-hosted account, so the card shows what the runtime reports next to what the
+ * of each self-hosted account, so the card shows what the runtime reports next to what the
  * device kept.
  */
 @Composable
 private fun ProvidersCard(
     providers: Providers,
     session: SessionSnapshot?,
-    storedServer: SubsonicStoredAccount?,
+    storedServers: Map<String, ServerStoredAccount>,
     busy: Boolean,
     error: AccountError?,
     notice: AccountNotice?,
-    onSignInServer: (String, String, String) -> Unit,
-    onSignOutServer: () -> Unit,
-    onUseStoredServer: () -> Unit,
+    onSignInServer: (String, String, String, String) -> Unit,
+    onSignOutServer: (String) -> Unit,
+    onUseStoredServer: (String) -> Unit,
 ) {
-    var showServerSignIn by remember { mutableStateOf(false) }
-    val actions = providerActions(providers, storedServer, session?.scope?.provider)
+    var signingIn by remember { mutableStateOf<String?>(null) }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -416,11 +415,37 @@ private fun ProvidersCard(
                 modifier = Modifier.sonoraHeading(),
             )
             providers.providers.forEach { provider ->
+                val stored = storedServers[provider.id]
+                val actions = providerActions(provider, stored, session?.scope?.provider)
                 ProviderRow(
                     provider = provider,
                     active = session?.scope?.provider == provider.id,
-                    detail = providerDetailLine(provider, storedServer),
+                    detail = providerDetailLine(provider, stored),
                 )
+                if (actions.useStored) {
+                    Button(
+                        onClick = { onUseStoredServer(provider.id) },
+                        enabled = !busy,
+                    ) {
+                        Text(stringResource(R.string.settings_server_use_stored))
+                    }
+                }
+                if (actions.signOut) {
+                    OutlinedButton(
+                        onClick = { onSignOutServer(provider.id) },
+                        enabled = !busy,
+                    ) {
+                        Text(stringResource(R.string.settings_server_sign_out))
+                    }
+                }
+                if (actions.connect) {
+                    Button(
+                        onClick = { signingIn = provider.id },
+                        enabled = !busy,
+                    ) {
+                        Text(stringResource(R.string.settings_server_sign_in))
+                    }
+                }
             }
             error?.let { failure ->
                 Text(
@@ -442,40 +467,16 @@ private fun ProvidersCard(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            if (actions.useStored) {
-                Button(
-                    onClick = onUseStoredServer,
-                    enabled = !busy,
-                ) {
-                    Text(stringResource(R.string.settings_server_use_stored))
-                }
-            }
-            if (actions.signOut) {
-                OutlinedButton(
-                    onClick = onSignOutServer,
-                    enabled = !busy,
-                ) {
-                    Text(stringResource(R.string.settings_server_sign_out))
-                }
-            }
-            if (actions.connect) {
-                Button(
-                    onClick = { showServerSignIn = true },
-                    enabled = !busy,
-                ) {
-                    Text(stringResource(R.string.settings_server_sign_in))
-                }
-            }
         }
     }
 
-    if (showServerSignIn) {
-        SubsonicSignInDialog(
+    signingIn?.let { provider ->
+        ServerSignInDialog(
             busy = busy,
-            onDismiss = { showServerSignIn = false },
+            onDismiss = { signingIn = null },
             onSignIn = { server, username, password ->
-                showServerSignIn = false
-                onSignInServer(server, username, password)
+                signingIn = null
+                onSignInServer(provider, server, username, password)
             },
         )
     }
@@ -517,8 +518,8 @@ private fun ProviderRow(
 @Composable
 private fun providerDetailLine(
     provider: ProviderDescriptor,
-    storedServer: SubsonicStoredAccount?,
-): String = when (val detail = providerDetail(provider, storedServer)) {
+    stored: ServerStoredAccount?,
+): String = when (val detail = providerDetail(provider, stored)) {
     is ProviderDetail.Stored -> stringResource(
         R.string.settings_providers_stored_account,
         detail.username,
@@ -538,7 +539,7 @@ private fun serverErrorLabel(error: AccountError): Int = when (error) {
 
 /** The dialog that asks for the address, the name and the password of a server account. */
 @Composable
-private fun SubsonicSignInDialog(
+private fun ServerSignInDialog(
     busy: Boolean,
     onDismiss: () -> Unit,
     onSignIn: (String, String, String) -> Unit,

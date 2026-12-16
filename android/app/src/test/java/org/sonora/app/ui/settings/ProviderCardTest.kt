@@ -4,9 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.sonora.app.core.SubsonicStoredAccount
+import org.sonora.app.core.ServerStoredAccount
 import org.sonora.app.core.model.ProviderDescriptor
-import org.sonora.app.core.model.Providers
 
 /** Pins what the provider card offers and what it says about each provider's account. */
 class ProviderCardTest {
@@ -17,21 +16,31 @@ class ProviderCardTest {
         keepsSeveralAccounts = true,
     )
 
+    private val jellyfin = ProviderDescriptor(
+        id = "jellyfin",
+        name = "Jellyfin",
+        signInMethods = listOf("credentials"),
+        keepsSeveralAccounts = true,
+    )
+
     private val youtube = ProviderDescriptor(
         id = "youtube",
         name = "YouTube Music",
         signInMethods = listOf("anonymous", "secret"),
     )
 
-    private val stored = SubsonicStoredAccount(
+    private val stored = ServerStoredAccount(
+        provider = "subsonic",
         server = "https://music.example.test",
         username = "listener",
         password = "secret",
+        deviceId = "device-1",
+        device = "phone",
     )
 
     @Test
     fun aServerCanBeConnectedWhenAProviderSignsInWithCredentials() {
-        val actions = providerActions(Providers(providers = listOf(subsonic, youtube)), null, "youtube")
+        val actions = providerActions(subsonic, null, "youtube")
 
         assertTrue(actions.connect)
         assertFalse(actions.useStored)
@@ -39,8 +48,15 @@ class ProviderCardTest {
     }
 
     @Test
+    fun everyServerProviderOffersItsOwnConnection() {
+        assertTrue(providerActions(subsonic, null, null).connect)
+        assertTrue(providerActions(jellyfin, null, null).connect)
+        assertFalse(providerActions(youtube, null, null).connect)
+    }
+
+    @Test
     fun aStoredServerAccountCanBeUsedWhileAnotherProviderIsActive() {
-        val actions = providerActions(Providers(providers = listOf(subsonic, youtube)), stored, "youtube")
+        val actions = providerActions(subsonic, stored, "youtube")
 
         assertTrue(actions.useStored)
         assertTrue(actions.signOut)
@@ -48,10 +64,19 @@ class ProviderCardTest {
 
     @Test
     fun aStoredServerAccountIsNotOfferedWhileItIsTheActiveOne() {
-        val actions = providerActions(Providers(providers = listOf(subsonic, youtube)), stored, "subsonic")
+        val actions = providerActions(subsonic, stored, "subsonic")
 
         assertFalse(actions.useStored)
         assertTrue(actions.signOut)
+    }
+
+    @Test
+    fun anotherProvidersAccountIsNotOfferedToThisProvider() {
+        val actions = providerActions(jellyfin, stored, "youtube")
+
+        assertFalse(actions.useStored)
+        assertFalse(actions.signOut)
+        assertTrue(actions.connect)
     }
 
     @Test

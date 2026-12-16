@@ -6,10 +6,12 @@
 mod core;
 mod dto;
 mod history;
+mod jellyfin;
 mod lyrics;
 mod radio;
 mod runtime;
 mod search;
+mod server;
 mod subsonic;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -166,62 +168,73 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeProviders<'loca
     })
 }
 
-/// Validates one Subsonic account without changing the active provider session.
+/// Validates one self-hosted account without changing the active provider session.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePrepareSubsonicSession<'local>(
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePrepareServerSession<'local>(
     env: EnvUnowned<'local>,
     _class: JClass<'local>,
-    server: JString<'local>,
-    username: JString<'local>,
-    password: JString<'local>,
+    request: JString<'local>,
 ) -> jstring {
     with_jni_env(env, |env| {
         let body = json_operation(|| {
-            let server = read_java_string(env, &server)?;
-            let username = read_java_string(env, &username)?;
-            let password = read_java_string(env, &password)?;
-            core::block_on(core::prepare_subsonic_session(
-                &server, &username, &password,
+            let request = read_java_string(env, &request)?;
+            let request: crate::dto::ServerSignInRequest =
+                serde_json::from_str(&request).context("cannot read the server sign-in request")?;
+            core::block_on(core::prepare_server_session(
+                &request.provider,
+                &request.credential(),
             ))
         });
         java_string(env, body)
     })
 }
 
-/// Makes the prepared Subsonic account active after Android persists its credential.
+/// Makes the prepared self-hosted account active after Android persists its credential.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCommitSubsonicSession<'local>(
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCommitServerSession<'local>(
     env: EnvUnowned<'local>,
     _class: JClass<'local>,
+    provider: JString<'local>,
 ) -> jstring {
     with_jni_env(env, |env| {
-        let body = json_operation(|| core::block_on(core::commit_prepared_subsonic_session()));
+        let body = json_operation(|| {
+            let provider = read_java_string(env, &provider)?;
+            core::block_on(core::commit_prepared_server_session(&provider))
+        });
         java_string(env, body)
     })
 }
 
-/// Drops a prepared Subsonic session without changing the active provider session.
+/// Drops a prepared self-hosted session without changing the active provider session.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDiscardPreparedSubsonicSession<
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDiscardPreparedServerSession<
     'local,
 >(
     env: EnvUnowned<'local>,
     _class: JClass<'local>,
+    provider: JString<'local>,
 ) -> jstring {
     with_jni_env(env, |env| {
-        let body = json_operation(|| core::block_on(core::discard_prepared_subsonic_session()));
+        let body = json_operation(|| {
+            let provider = read_java_string(env, &provider)?;
+            core::block_on(core::discard_prepared_server_session(&provider))
+        });
         java_string(env, body)
     })
 }
 
-/// Signs out of Subsonic and returns to the YouTube guest session.
+/// Signs out of a self-hosted account and returns to the guest session.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSignOutSubsonic<'local>(
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSignOutServer<'local>(
     env: EnvUnowned<'local>,
     _class: JClass<'local>,
+    provider: JString<'local>,
 ) -> jstring {
     with_jni_env(env, |env| {
-        let body = json_operation(|| core::block_on(core::sign_out_subsonic()));
+        let body = json_operation(|| {
+            let provider = read_java_string(env, &provider)?;
+            core::block_on(core::sign_out_server(&provider))
+        });
         java_string(env, body)
     })
 }
@@ -1321,6 +1334,42 @@ mod tests {
 
         assert!(request.seen.is_empty());
         assert!(request.wanted.is_empty());
+    }
+
+    #[test]
+    fn a_server_sign_in_request_reads_the_credential_and_the_device() {
+        let request: crate::dto::ServerSignInRequest = serde_json::from_str(
+            r#"{"provider":"jellyfin","server":"https://media.example.test","username":"listener",
+                "password":"secret","device_id":"device-1","device":"phone"}"#,
+        )
+        .unwrap();
+
+        assert_eq!(request.provider, "jellyfin");
+        assert_eq!(request.server, "https://media.example.test");
+        assert_eq!(request.username, "listener");
+        assert_eq!(request.password, "secret");
+        assert_eq!(request.device_id, "device-1");
+        assert_eq!(request.device, "phone");
+
+        let credential = request.credential();
+        assert_eq!(credential.server, "https://media.example.test");
+        assert_eq!(credential.username, "listener");
+        assert_eq!(credential.password, "secret");
+        assert_eq!(credential.device_id, "device-1");
+        assert_eq!(credential.device, "phone");
+    }
+
+    #[test]
+    fn a_server_sign_in_request_without_a_device_still_reads() {
+        let request: crate::dto::ServerSignInRequest = serde_json::from_str(
+            r#"{"provider":"subsonic","server":"https://music.example.test","username":"listener",
+                "password":"secret"}"#,
+        )
+        .unwrap();
+
+        assert_eq!(request.provider, "subsonic");
+        assert!(request.device_id.is_empty());
+        assert!(request.device.is_empty());
     }
 
     /// A song with an id, for the tests that read one.

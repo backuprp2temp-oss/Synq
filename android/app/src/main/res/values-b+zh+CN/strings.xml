@@ -121,6 +121,10 @@
     <string name="settings_lyrics_writing_systems">书写系统</string>
     <string name="settings_native_loading">加载中…</string>
     <string name="settings_playback">播放</string>
+    <string name="settings_server_address">服务器地址</string>
+    <string name="settings_server_password">密码</string>
+    <string name="settings_server_sign_out">退出登录</string>
+    <string name="settings_server_username">用户名</string>
     <string name="settings_source_repository">源代码</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">使用 SponsorBlock 跳过 YouTube Music 上由社区标记的赞助、自我推广和非音乐片段</string>

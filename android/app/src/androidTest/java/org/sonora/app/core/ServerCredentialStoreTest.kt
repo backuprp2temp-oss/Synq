@@ -14,15 +14,18 @@ import org.junit.runner.RunWith
 
 /** Pins the encrypted self-hosted account lifecycle on a real device or emulator. */
 @RunWith(AndroidJUnit4::class)
-class SubsonicCredentialStoreTest {
+class ServerCredentialStoreTest {
     @Test
     fun storesOneEncryptedAccountAndRemovesItCompletely() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val store = SubsonicCredentialStore(context)
-        val account = SubsonicStoredAccount(
+        val store = ServerCredentialStore(context, "subsonic")
+        val account = ServerStoredAccount(
+            provider = "subsonic",
             server = "https://music.example.test",
             username = "listener",
             password = "secret-server-password",
+            deviceId = "device-1",
+            device = "phone",
         )
 
         try {
@@ -31,7 +34,7 @@ class SubsonicCredentialStoreTest {
 
             val storedFile = File(
                 context.noBackupFilesDir,
-                SubsonicCredentialStore.CREDENTIAL_FILE,
+                ServerCredentialStore.credentialFile("subsonic"),
             )
             val storedBytes = storedFile.readBytes().toString(Charsets.UTF_8)
             assertFalse(storedBytes.contains(account.password))
@@ -39,33 +42,76 @@ class SubsonicCredentialStoreTest {
             assertTrue(store.clear().removed)
             assertNull(store.read())
             assertFalse(storedFile.exists())
-            val keyStore = KeyStore.getInstance(SubsonicCredentialStore.ANDROID_KEY_STORE).apply {
+            val keyStore = KeyStore.getInstance(ServerCredentialStore.ANDROID_KEY_STORE).apply {
                 load(null)
             }
-            assertFalse(keyStore.containsAlias(SubsonicCredentialStore.KEY_ALIAS))
+            assertFalse(keyStore.containsAlias(ServerCredentialStore.keyAlias("subsonic")))
         } finally {
             store.clear()
         }
     }
 
     @Test
+    fun everyProviderKeepsItsOwnAccount() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val subsonic = ServerCredentialStore(context, "subsonic")
+        val jellyfin = ServerCredentialStore(context, "jellyfin")
+
+        try {
+            subsonic.clear()
+            jellyfin.clear()
+            subsonic.write(
+                ServerStoredAccount(
+                    provider = "subsonic",
+                    server = "https://music.example.test",
+                    username = "listener",
+                    password = "subsonic-password",
+                    deviceId = "",
+                    device = "",
+                ),
+            )
+
+            assertEquals("listener", subsonic.read()?.username)
+            assertNull(jellyfin.read())
+            assertTrue(
+                File(
+                    context.noBackupFilesDir,
+                    ServerCredentialStore.credentialFile("subsonic"),
+                ).exists(),
+            )
+            assertFalse(
+                File(
+                    context.noBackupFilesDir,
+                    ServerCredentialStore.credentialFile("jellyfin"),
+                ).exists(),
+            )
+        } finally {
+            subsonic.clear()
+            jellyfin.clear()
+        }
+    }
+
+    @Test
     fun aPendingSignOutSurvivesProcessDeath() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val store = SubsonicCredentialStore(context)
+        val store = ServerCredentialStore(context, "subsonic")
 
         try {
             store.clear()
             store.write(
-                SubsonicStoredAccount(
+                ServerStoredAccount(
+                    provider = "subsonic",
                     server = "https://music.example.test",
                     username = "listener",
                     password = "pending-sign-out-password",
+                    deviceId = "",
+                    device = "",
                 ),
             )
             store.beginSignOut()
 
-            val restarted = SubsonicCredentialStore(context)
-            assertEquals(SubsonicCredentialState.SigningOut, restarted.readState())
+            val restarted = ServerCredentialStore(context, "subsonic")
+            assertEquals(ServerCredentialState.SigningOut, restarted.readState())
             val cleanup = restarted.completeSignOut()
             assertTrue(cleanup.fileRemoved)
             assertTrue(cleanup.keyRemoved)
@@ -79,10 +125,13 @@ class SubsonicCredentialStoreTest {
 
     @Test
     fun theStoredAccountKeepsThePasswordOutOfDiagnosticOutput() {
-        val account = SubsonicStoredAccount(
+        val account = ServerStoredAccount(
+            provider = "subsonic",
             server = "https://music.example.test",
             username = "listener",
             password = "secret-server-password",
+            deviceId = "",
+            device = "",
         )
 
         assertFalse(account.toString().contains("secret-server-password"))

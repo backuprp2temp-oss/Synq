@@ -8,10 +8,13 @@ use std::time::Duration;
 
 use music::escape;
 use music::{
-    Album, ArtistRef, CoverSize, Credit, Encoding, Genre, ItemId, LyricsLine, LyricsWord, Playlist,
-    ReleaseType, SavedArtist, Track, TrackId, TrackMeta, UserProfile, Voice, iso_8601_to_epoch,
+    Album, ArtistRef, CoverSize, Credit, Encoding, Genre, ItemId, Playlist, ReleaseType,
+    SavedArtist, Track, TrackId, TrackMeta, UserProfile, iso_8601_to_epoch,
 };
 use serde::Deserialize;
+
+#[cfg(feature = "desktop")]
+use music::{LyricsLine, LyricsWord, Voice};
 
 /// Jellyfin counts time in ticks of 100 nanoseconds.
 pub const TICKS_PER_MICRO: u64 = 10;
@@ -152,6 +155,7 @@ pub struct Created {
 }
 
 /// The answer to `GET /Audio/{itemId}/Lyrics`.
+#[cfg(feature = "desktop")]
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct LyricsAnswer {
@@ -159,6 +163,7 @@ pub struct LyricsAnswer {
     pub lyrics: Vec<LyricLine>,
 }
 
+#[cfg(feature = "desktop")]
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct LyricsMetadata {
@@ -167,6 +172,7 @@ pub struct LyricsMetadata {
 }
 
 /// One line of lyrics. A line without a start belongs to unsynced lyrics.
+#[cfg(feature = "desktop")]
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct LyricLine {
@@ -177,6 +183,7 @@ pub struct LyricLine {
 
 /// One timed word of a line. The positions count UTF-16 units into the line's text, as .NET
 /// strings do.
+#[cfg(feature = "desktop")]
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct Cue {
@@ -188,6 +195,7 @@ pub struct Cue {
 
 /// The answers of the Quick Connect sign-in, `POST /QuickConnect/Initiate` and
 /// `GET /QuickConnect/Connect`.
+#[cfg(feature = "desktop")]
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct QuickConnect {
@@ -458,6 +466,7 @@ pub fn to_ticks(duration: Duration) -> u64 {
 
 /// The synced lines of an answer, each with its words when the file timed them. `None` when
 /// the lyrics carry no times, which the caller reads as plain text.
+#[cfg(feature = "desktop")]
 pub fn synced(answer: &LyricsAnswer) -> Option<Vec<LyricsLine>> {
     let offset = answer.metadata.offset.unwrap_or(0);
     let shift = |at: u64| ticks(at.saturating_add_signed(-offset));

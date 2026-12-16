@@ -129,6 +129,10 @@
     <string name="settings_lyrics_writing_systems">Sistemas de escritura</string>
     <string name="settings_native_loading">Cargando…</string>
     <string name="settings_playback">Reproducción</string>
+    <string name="settings_server_address">Dirección del servidor</string>
+    <string name="settings_server_password">Contraseña</string>
+    <string name="settings_server_sign_out">Cerrar sesión</string>
+    <string name="settings_server_username">Nombre de usuario</string>
     <string name="settings_source_repository">Código fuente</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Usa SponsorBlock para saltar los patrocinios, la autopromoción y las partes sin música que marca la comunidad en YouTube Music</string>

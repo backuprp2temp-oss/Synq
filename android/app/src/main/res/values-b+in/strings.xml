@@ -121,6 +121,10 @@
     <string name="settings_lyrics_writing_systems">Sistem aksara</string>
     <string name="settings_native_loading">Memuat…</string>
     <string name="settings_playback">Pemutaran</string>
+    <string name="settings_server_address">Alamat server</string>
+    <string name="settings_server_password">Kata sandi</string>
+    <string name="settings_server_sign_out">Keluar</string>
+    <string name="settings_server_username">Nama pengguna</string>
     <string name="settings_source_repository">Kode sumber</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Memakai SponsorBlock untuk melewati bagian sponsor, promosi diri, dan bagian non-musik yang ditandai komunitas di YouTube Music</string>

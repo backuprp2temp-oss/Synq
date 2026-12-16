@@ -1,8 +1,9 @@
-use std::path::PathBuf;
-
-use anyhow::{Context as _, Result};
-use music::{credentials, escape};
+use anyhow::Result;
+use music::escape;
 use serde::{Deserialize, Serialize};
+
+#[cfg(feature = "desktop")]
+use anyhow::Context as _;
 
 /// What Jellyfin's dashboard lists the session under.
 const CLIENT: &str = "Sonora";
@@ -18,6 +19,10 @@ pub struct Credentials {
     /// The id this install signs in under. Jellyfin keeps one token per device id, so it is made
     /// once at sign-in and kept with the token it belongs to.
     pub device_id: String,
+    /// The name this install goes by on the server's devices page. A sign-in made without one
+    /// takes the machine's own name, which a phone does not have.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub device_name: String,
     /// The name the server goes by in its own dashboard, which tells this account apart from
     /// one on another server. A sign-in kept before it was asked for has none until the account
     /// is next opened.
@@ -30,12 +35,26 @@ pub fn device_id() -> String {
     format!("sonora-{:016x}", fastrand::u64(..))
 }
 
-/// The name this machine goes by on the server's devices page.
-pub fn device_name() -> String {
-    let name = gethostname::gethostname().to_string_lossy().into_owned();
-    match name.trim().is_empty() {
-        true => CLIENT.to_owned(),
-        false => name,
+/// The name this install goes by on the server's devices page.
+///
+/// A sign-in keeps the name it was made under, so the server shows the same device after a
+/// restart. One made without a name takes the machine's own name, which only a desktop has.
+pub fn device_name(stored: &str) -> String {
+    let trimmed = stored.trim();
+    if !trimmed.is_empty() {
+        return trimmed.to_owned();
+    }
+    #[cfg(feature = "desktop")]
+    {
+        let name = gethostname::gethostname().to_string_lossy().into_owned();
+        match name.trim().is_empty() {
+            true => CLIENT.to_owned(),
+            false => name,
+        }
+    }
+    #[cfg(not(feature = "desktop"))]
+    {
+        CLIENT.to_owned()
     }
 }
 
@@ -70,11 +89,13 @@ pub fn normalize_server(raw: &str) -> Result<String> {
 }
 
 /// Where the account with slug `slug` keeps its sign-in.
-fn path(slug: &str) -> PathBuf {
-    credentials::dir(slug).join(credentials::FILE)
+#[cfg(feature = "desktop")]
+fn path(slug: &str) -> std::path::PathBuf {
+    music::credentials::dir(slug).join(music::credentials::FILE)
 }
 
 /// The sign-in kept for the account `slug`, or `None` when there is none or it is missing a part.
+#[cfg(feature = "desktop")]
 pub fn load(slug: &str) -> Option<Credentials> {
     let bytes = std::fs::read(path(slug)).ok()?;
     let mut credentials: Credentials = serde_json::from_slice(&bytes).ok()?;
@@ -85,14 +106,17 @@ pub fn load(slug: &str) -> Option<Credentials> {
     }
 }
 
+/// Keeps the sign-in of the account `slug` on disk.
+#[cfg(feature = "desktop")]
 pub fn store(slug: &str, stored: &Credentials) -> Result<()> {
     let bytes =
         serde_json::to_vec_pretty(stored).context("cannot serialize jellyfin credentials")?;
-    credentials::write(&path(slug), &bytes).context("cannot store jellyfin credentials")
+    music::credentials::write(&path(slug), &bytes).context("cannot store jellyfin credentials")
 }
-
+/// Forgets the sign-in of the account `slug`.
+#[cfg(feature = "desktop")]
 pub fn forget(slug: &str) {
-    credentials::remove(&path(slug));
+    music::credentials::remove(&path(slug));
 }
 
 #[cfg(test)]
@@ -133,5 +157,17 @@ mod tests {
             "https://jf.example.org/jellyfin"
         );
         assert!(normalize_server("  ").is_err());
+    }
+
+    #[test]
+    fn a_device_name_is_kept_as_it_was_made() {
+        assert_eq!(device_name("Living Room Phone"), "Living Room Phone");
+        assert_eq!(device_name("  "), device_name(""));
+    }
+
+    #[cfg(not(feature = "desktop"))]
+    #[test]
+    fn a_device_without_a_name_is_called_sonora() {
+        assert_eq!(device_name(""), "Sonora");
     }
 }

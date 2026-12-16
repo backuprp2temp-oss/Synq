@@ -121,6 +121,10 @@
     <string name="settings_lyrics_writing_systems">문자 체계</string>
     <string name="settings_native_loading">불러오는 중…</string>
     <string name="settings_playback">재생</string>
+    <string name="settings_server_address">서버 주소</string>
+    <string name="settings_server_password">비밀번호</string>
+    <string name="settings_server_sign_out">로그아웃</string>
+    <string name="settings_server_username">사용자 이름</string>
     <string name="settings_source_repository">소스 코드</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">SponsorBlock을 사용하여 YouTube Music에서 커뮤니티가 표시한 스폰서, 자체 홍보 및 비음악 구간을 건너뜁니다.</string>
