@@ -67,6 +67,10 @@
     <string name="history_title">履歴</string>
     <string name="home_quick_picks">クイックピック</string>
     <string name="home_title">ホーム</string>
+    <string name="library_cover_changed">プレイリストのカバーを変更しました</string>
+    <string name="library_cover_removed">プレイリストのカバーを削除しました</string>
+    <string name="library_cover_too_large">この画像は 40 MB を超えています</string>
+    <string name="library_cover_unopenable">このファイルを開けません</string>
     <string name="library_new_playlist">新しいプレイリスト</string>
     <string name="library_tab_albums">アルバム</string>
     <string name="library_tab_artists">アーティスト</string>
@@ -90,11 +94,13 @@
     <string name="now_playing_previous">前の曲</string>
     <string name="now_playing_repeat_all">全曲リピート</string>
     <string name="now_playing_repeat_one">1曲リピート</string>
+    <string name="playlist_change_cover">画像を選択</string>
     <string name="playlist_create">プレイリストを作成</string>
     <string name="playlist_delete">プレイリストを削除</string>
     <string name="playlist_make_private">非公開にする</string>
     <string name="playlist_make_public">公開する</string>
     <string name="playlist_new_name">プレイリスト名</string>
+    <string name="playlist_remove_cover">カバーを削除</string>
     <string name="queue_empty">再生キューは空です</string>
     <string name="queue_remove">再生キューから削除</string>
     <string name="queue_title">再生キュー</string>

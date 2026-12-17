@@ -75,6 +75,10 @@
     <string name="history_title">Historial</string>
     <string name="home_quick_picks">Selección rápida</string>
     <string name="home_title">Inicio</string>
+    <string name="library_cover_changed">Portada de la lista cambiada</string>
+    <string name="library_cover_removed">Portada de la lista quitada</string>
+    <string name="library_cover_too_large">Esta imagen pesa más de 40 MB</string>
+    <string name="library_cover_unopenable">Sonora no puede abrir este archivo</string>
     <string name="library_new_playlist">Nueva lista de reproducción</string>
     <string name="library_tab_albums">Álbumes</string>
     <string name="library_tab_artists">Artistas</string>
@@ -98,11 +102,13 @@
     <string name="now_playing_previous">Pista anterior</string>
     <string name="now_playing_repeat_all">Repetir todo</string>
     <string name="now_playing_repeat_one">Repetir una</string>
+    <string name="playlist_change_cover">Elegir imagen</string>
     <string name="playlist_create">Crear lista de reproducción</string>
     <string name="playlist_delete">Eliminar lista de reproducción</string>
     <string name="playlist_make_private">Hacer privada</string>
     <string name="playlist_make_public">Hacer pública</string>
     <string name="playlist_new_name">Nombre de la lista</string>
+    <string name="playlist_remove_cover">Quitar portada</string>
     <string name="queue_empty">Tu cola está vacía</string>
     <string name="queue_remove">Quitar de la cola</string>
     <string name="queue_title">Cola</string>

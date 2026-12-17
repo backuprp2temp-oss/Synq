@@ -67,6 +67,10 @@
     <string name="history_title">Riwayat</string>
     <string name="home_quick_picks">Pilihan cepat</string>
     <string name="home_title">Beranda</string>
+    <string name="library_cover_changed">Sampul playlist diganti</string>
+    <string name="library_cover_removed">Sampul playlist dihapus</string>
+    <string name="library_cover_too_large">Gambar ini lebih besar dari 40 MB</string>
+    <string name="library_cover_unopenable">Sonora tidak bisa membuka file ini</string>
     <string name="library_new_playlist">Playlist baru</string>
     <string name="library_tab_albums">Album</string>
     <string name="library_tab_artists">Artis</string>
@@ -90,11 +94,13 @@
     <string name="now_playing_previous">Lagu sebelumnya</string>
     <string name="now_playing_repeat_all">Ulangi semua</string>
     <string name="now_playing_repeat_one">Ulangi satu lagu</string>
+    <string name="playlist_change_cover">Pilih gambar</string>
     <string name="playlist_create">Buat playlist</string>
     <string name="playlist_delete">Hapus playlist</string>
     <string name="playlist_make_private">Jadikan privat</string>
     <string name="playlist_make_public">Jadikan publik</string>
     <string name="playlist_new_name">Nama playlist</string>
+    <string name="playlist_remove_cover">Hapus sampul</string>
     <string name="queue_empty">Antrean Anda masih kosong</string>
     <string name="queue_remove">Hapus dari antrean</string>
     <string name="queue_title">Antrean</string>

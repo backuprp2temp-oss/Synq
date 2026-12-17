@@ -62,6 +62,7 @@ object AndroidOperations {
         AndroidOperation.COLLECTION_RADIO,
         AndroidOperation.PLAYLIST_ORDER,
         AndroidOperation.PLAYLIST_VISIBILITY,
+        AndroidOperation.PLAYLIST_COVERS,
     )
 
     /** Whether Android implements [operation] for the provider session. */

@@ -174,6 +174,8 @@ The current `feature/desktop-parity` branch additionally provides:
   shelves for each of them, the page of what the provider's editors picked as
   new, and the provider's home shelves shown in full, each coming from the
   provider's own capability rather than from the bridge naming it.
+- a playlist of the listener's own can take a picture of their own as its cover,
+  chosen with the platform's picker and handed to the provider as bytes.
 
 ## Target architecture
 
@@ -425,7 +427,7 @@ Status values:
 | Merged streaming and local library | Native local catalogue merged into the provider library | done |
 | Recently played and cross-device history | Provider history plus Android-local history | done |
 | Playlist create, rename, delete, and visibility | Capability-gated playlist editor | done |
-| Playlist cover editing | Capability-gated cover picker | planned |
+| Playlist cover editing | Capability-gated cover picker | done |
 | Playlist folders and nested outline | Capability-gated folder tree | planned |
 | Smart playlists | Capability-gated rule editor | planned |
 | Add to playlist, including duplicate handling | Capability-gated playlist picker | done |
@@ -1402,6 +1404,23 @@ from the feed as well as from the browse page.
 - add playlist creation, renaming, deletion, cover, visibility, and reorder;
 - add playlist folders, smart playlists, pins, and add-to-playlist flows;
 - add local metadata editing and scoped file deletion.
+
+### Phase 7.1 — the cover of a playlist
+
+A listener can give a playlist of their own a picture of their own as its
+cover, and take it off again. The picture is chosen with the platform's own
+picker, read as bytes, and handed to the provider, which squares it and sends
+it on the way the desktop does. A picture too large to hold is refused before it
+reaches the provider.
+
+The picture crosses the native boundary as bytes rather than as a word, since a
+cover is a picture and not a word. The bridge carries the cover the playlist
+shows afterwards, so the page redraws with the picture the provider kept rather
+than with the one that was picked.
+
+The change comes from the provider's own capability, so a provider that keeps
+no covers of its own refuses it, and the menu names the cover only for such a
+provider.
 
 ### Phase 8 — persistent playback and media features
 

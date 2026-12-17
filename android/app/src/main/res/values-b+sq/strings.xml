@@ -71,6 +71,10 @@
     <string name="history_title">Historiku</string>
     <string name="home_quick_picks">Zgjedhje të shpejta</string>
     <string name="home_title">Kryefaqja</string>
+    <string name="library_cover_changed">Kopertina e listës së luajtjes u ndryshua</string>
+    <string name="library_cover_removed">Kopertina e listës së luajtjes u hoq</string>
+    <string name="library_cover_too_large">Kjo figurë është më e madhe se 40 MB</string>
+    <string name="library_cover_unopenable">Sonora nuk e hap dot këtë skedar</string>
     <string name="library_new_playlist">Listë e re luajtjeje</string>
     <string name="library_tab_albums">Albume</string>
     <string name="library_tab_artists">Artistë</string>
@@ -94,11 +98,13 @@
     <string name="now_playing_previous">Kënga e mëparshme</string>
     <string name="now_playing_repeat_all">Përsërit të gjitha</string>
     <string name="now_playing_repeat_one">Përsërit një</string>
+    <string name="playlist_change_cover">Zgjidh figurë</string>
     <string name="playlist_create">Krijo listë luajtjeje</string>
     <string name="playlist_delete">Fshi listën e luajtjes</string>
     <string name="playlist_make_private">Bëje private</string>
     <string name="playlist_make_public">Bëje publike</string>
     <string name="playlist_new_name">Emri i listës së luajtjes</string>
+    <string name="playlist_remove_cover">Hiq kopertinën</string>
     <string name="queue_empty">Radha jote është bosh</string>
     <string name="queue_remove">Hiq nga radha</string>
     <string name="queue_title">Radha</string>

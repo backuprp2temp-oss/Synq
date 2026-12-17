@@ -75,6 +75,10 @@
     <string name="history_title">Historial</string>
     <string name="home_quick_picks">Selecció ràpida</string>
     <string name="home_title">Inici</string>
+    <string name="library_cover_changed">S\'ha canviat la portada de la llista de reproducció</string>
+    <string name="library_cover_removed">S\'ha tret la portada de la llista de reproducció</string>
+    <string name="library_cover_too_large">Aquesta imatge supera els 40 MB</string>
+    <string name="library_cover_unopenable">Sonora no pot obrir aquest fitxer</string>
     <string name="library_new_playlist">Llista de reproducció nova</string>
     <string name="library_tab_albums">Àlbums</string>
     <string name="library_tab_artists">Artistes</string>
@@ -98,11 +102,13 @@
     <string name="now_playing_previous">Pista anterior</string>
     <string name="now_playing_repeat_all">Repeteix-ho tot</string>
     <string name="now_playing_repeat_one">Repeteix una pista</string>
+    <string name="playlist_change_cover">Tria una imatge</string>
     <string name="playlist_create">Crea una llista de reproducció</string>
     <string name="playlist_delete">Suprimeix la llista de reproducció</string>
     <string name="playlist_make_private">Fes-la privada</string>
     <string name="playlist_make_public">Fes-la pública</string>
     <string name="playlist_new_name">Nom de la llista de reproducció</string>
+    <string name="playlist_remove_cover">Treu la portada</string>
     <string name="queue_empty">La cua és buida</string>
     <string name="queue_remove">Treu de la cua</string>
     <string name="queue_title">Cua</string>

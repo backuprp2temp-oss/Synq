@@ -243,6 +243,19 @@ object SonoraCore {
     @JvmStatic
     external fun nativeSetPlaylistPublic(playlistId: String, public: Boolean): String
 
+    /**
+     * Changes the cover of a playlist, and renames it when a name is given.
+     *
+     * The picture crosses the boundary as bytes, since a cover is a picture and not a word.
+     * A missing picture asks the provider to put its own cover back.
+     */
+    @JvmStatic
+    external fun nativeEditPlaylistAppearance(
+        playlistId: String,
+        name: String?,
+        image: ByteArray?,
+    ): String
+
     /** Reads the songs the listener played recently. */
     @JvmStatic
     external fun nativeRecentlyPlayed(): String

@@ -75,6 +75,10 @@
     <string name="history_title">Historique</string>
     <string name="home_quick_picks">Sélection rapide</string>
     <string name="home_title">Accueil</string>
+    <string name="library_cover_changed">Couverture de la playlist modifiée</string>
+    <string name="library_cover_removed">Couverture de la playlist retirée</string>
+    <string name="library_cover_too_large">Cette image dépasse 40 Mo</string>
+    <string name="library_cover_unopenable">Sonora ne peut pas ouvrir ce fichier</string>
     <string name="library_new_playlist">Nouvelle playlist</string>
     <string name="library_tab_albums">Albums</string>
     <string name="library_tab_artists">Artistes</string>
@@ -98,11 +102,13 @@
     <string name="now_playing_previous">Titre précédent</string>
     <string name="now_playing_repeat_all">Tout répéter</string>
     <string name="now_playing_repeat_one">Répéter le titre</string>
+    <string name="playlist_change_cover">Choisir une image</string>
     <string name="playlist_create">Créer une playlist</string>
     <string name="playlist_delete">Supprimer la playlist</string>
     <string name="playlist_make_private">Rendre privée</string>
     <string name="playlist_make_public">Rendre publique</string>
     <string name="playlist_new_name">Nom de la playlist</string>
+    <string name="playlist_remove_cover">Retirer la couverture</string>
     <string name="queue_empty">Votre file d\'attente est vide</string>
     <string name="queue_remove">Retirer de la file d\'attente</string>
     <string name="queue_title">File d\'attente</string>

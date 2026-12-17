@@ -67,6 +67,10 @@
     <string name="history_title">歷史紀錄</string>
     <string name="home_quick_picks">快速推薦</string>
     <string name="home_title">首頁</string>
+    <string name="library_cover_changed">播放清單封面已更換</string>
+    <string name="library_cover_removed">播放清單封面已移除</string>
+    <string name="library_cover_too_large">這張圖片超過 40 MB</string>
+    <string name="library_cover_unopenable">Sonora 無法開啟此檔案</string>
     <string name="library_new_playlist">新增播放清單</string>
     <string name="library_tab_albums">專輯</string>
     <string name="library_tab_artists">藝人</string>
@@ -90,11 +94,13 @@
     <string name="now_playing_previous">上一首</string>
     <string name="now_playing_repeat_all">全部循環</string>
     <string name="now_playing_repeat_one">單曲循環</string>
+    <string name="playlist_change_cover">選擇圖片</string>
     <string name="playlist_create">建立播放清單</string>
     <string name="playlist_delete">刪除播放清單</string>
     <string name="playlist_make_private">設為私密</string>
     <string name="playlist_make_public">設為公開</string>
     <string name="playlist_new_name">播放清單名稱</string>
+    <string name="playlist_remove_cover">移除封面</string>
     <string name="queue_empty">播放佇列為空</string>
     <string name="queue_remove">從播放佇列中移除</string>
     <string name="queue_title">播放佇列</string>

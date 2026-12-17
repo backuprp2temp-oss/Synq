@@ -67,6 +67,10 @@
     <string name="history_title">재생 기록</string>
     <string name="home_quick_picks">빠른 선곡</string>
     <string name="home_title">홈</string>
+    <string name="library_cover_changed">플레이리스트 커버가 변경되었습니다.</string>
+    <string name="library_cover_removed">플레이리스트 커버가 제거되었습니다.</string>
+    <string name="library_cover_too_large">이 사진은 40 MB보다 큽니다.</string>
+    <string name="library_cover_unopenable">Sonora에서 이 파일을 열 수 없습니다.</string>
     <string name="library_new_playlist">새 플레이리스트</string>
     <string name="library_tab_albums">앨범</string>
     <string name="library_tab_artists">아티스트</string>
@@ -90,11 +94,13 @@
     <string name="now_playing_previous">이전 트랙</string>
     <string name="now_playing_repeat_all">전체 반복</string>
     <string name="now_playing_repeat_one">한 곡 반복</string>
+    <string name="playlist_change_cover">사진 선택</string>
     <string name="playlist_create">플레이리스트 만들기</string>
     <string name="playlist_delete">플레이리스트 삭제</string>
     <string name="playlist_make_private">비공개로 전환</string>
     <string name="playlist_make_public">공개로 전환</string>
     <string name="playlist_new_name">플레이리스트 이름</string>
+    <string name="playlist_remove_cover">커버 제거</string>
     <string name="queue_empty">재생 목록이 비어 있습니다.</string>
     <string name="queue_remove">재생 목록에서 제거</string>
     <string name="queue_title">재생 목록</string>

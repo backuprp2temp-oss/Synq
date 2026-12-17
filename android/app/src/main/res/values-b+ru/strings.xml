@@ -79,6 +79,10 @@
     <string name="history_title">История</string>
     <string name="home_quick_picks">Быстрый выбор</string>
     <string name="home_title">Главная</string>
+    <string name="library_cover_changed">Обложка плейлиста изменена</string>
+    <string name="library_cover_removed">Обложка плейлиста убрана</string>
+    <string name="library_cover_too_large">Картинка больше 40 МБ</string>
+    <string name="library_cover_unopenable">Sonora не может открыть этот файл</string>
     <string name="library_new_playlist">Новый плейлист</string>
     <string name="library_tab_albums">Альбомы</string>
     <string name="library_tab_artists">Исполнители</string>
@@ -102,11 +106,13 @@
     <string name="now_playing_previous">Предыдущий трек</string>
     <string name="now_playing_repeat_all">Повторять всё</string>
     <string name="now_playing_repeat_one">Повторять трек</string>
+    <string name="playlist_change_cover">Выбрать картинку</string>
     <string name="playlist_create">Создать плейлист</string>
     <string name="playlist_delete">Удалить плейлист</string>
     <string name="playlist_make_private">Сделать приватным</string>
     <string name="playlist_make_public">Сделать публичным</string>
     <string name="playlist_new_name">Название плейлиста</string>
+    <string name="playlist_remove_cover">Убрать обложку</string>
     <string name="queue_empty">Очередь пуста</string>
     <string name="queue_remove">Убрать из очереди</string>
     <string name="queue_title">Очередь</string>

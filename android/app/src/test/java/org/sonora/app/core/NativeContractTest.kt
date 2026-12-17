@@ -3,6 +3,7 @@ package org.sonora.app.core
 import kotlinx.serialization.json.decodeFromJsonElement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +13,7 @@ import org.sonora.app.core.model.HomeFeed
 import org.sonora.app.core.model.InitializeSnapshot
 import org.sonora.app.core.model.Library
 import org.sonora.app.core.model.LibraryShape
+import org.sonora.app.core.model.PlaylistAppearance
 import org.sonora.app.core.model.SearchResults
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamSource
@@ -355,8 +357,51 @@ class NativeContractTest {
     }
 
     @Test
-    fun streamSourceMatchesTheSharedRustFixture() {
-        val raw = requireNotNull(javaClass.getResourceAsStream("/source.json"))
+    fun aChangedPlaylistCoverKeepsTheCoverTheProviderNamed() {
+        val raw =
+            """
+            {
+              "ok": true,
+              "version": 2,
+              "value": {
+                "cover": "https://example.test/cover.jpg"
+              }
+            }
+            """.trimIndent()
+
+        val value = CoreJson.envelopeValue(raw)
+        val appearance = CoreJson.json.decodeFromJsonElement(
+            PlaylistAppearance.serializer(),
+            value,
+        )
+
+        assertEquals("https://example.test/cover.jpg", appearance.cover)
+    }
+
+    @Test
+    fun aRemovedPlaylistCoverNamesNoCover() {
+        val raw =
+            """
+            {
+              "ok": true,
+              "version": 2,
+              "value": {
+                "cover": null
+              }
+            }
+            """.trimIndent()
+
+        val value = CoreJson.envelopeValue(raw)
+        val appearance = CoreJson.json.decodeFromJsonElement(
+            PlaylistAppearance.serializer(),
+            value,
+        )
+
+        assertNull(appearance.cover)
+    }
+
+    @Test
+    fun streamSourceMatchesTheSharedRustFixture() {        val raw = requireNotNull(javaClass.getResourceAsStream("/source.json"))
             .bufferedReader()
             .use { it.readText() }
 

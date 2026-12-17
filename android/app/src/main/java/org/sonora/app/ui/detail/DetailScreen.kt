@@ -82,6 +82,8 @@ fun DetailScreen(
     onRenamePlaylist: ((Playlist) -> Unit)? = null,
     onDeletePlaylist: ((Playlist) -> Unit)? = null,
     onTogglePlaylistVisibility: ((Playlist) -> Unit)? = null,
+    onChangePlaylistCover: ((Playlist) -> Unit)? = null,
+    onResetPlaylistCover: ((Playlist) -> Unit)? = null,
     onSavePlaylist: ((Playlist) -> Unit)? = null,
     onRemoveTrackFromPlaylist: ((String, Track) -> Unit)? = null,
     onAddTrackToPlaylist: ((Track) -> Unit)? = null,
@@ -189,6 +191,8 @@ fun DetailScreen(
                             onRenamePlaylist != null ||
                             onDeletePlaylist != null ||
                             onTogglePlaylistVisibility != null ||
+                            onChangePlaylistCover != null ||
+                            onResetPlaylistCover != null ||
                             onSavePlaylist != null ||
                             onStartRadio != null
                         ) {
@@ -234,6 +238,32 @@ fun DetailScreen(
                                         onClick = {
                                             dismiss()
                                             onTogglePlaylistVisibility(playlist)
+                                        },
+                                    )
+                                }
+                                if (playlist.owned && onChangePlaylistCover != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(stringResource(R.string.playlist_change_cover))
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onChangePlaylistCover(playlist)
+                                        },
+                                    )
+                                }
+                                if (
+                                    playlist.owned &&
+                                    onResetPlaylistCover != null &&
+                                    playlist.cover != null
+                                ) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(stringResource(R.string.playlist_remove_cover))
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onResetPlaylistCover(playlist)
                                         },
                                     )
                                 }

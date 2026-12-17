@@ -45,6 +45,15 @@ class AndroidOperationsTest {
         assertTrue(AndroidOperations.supports(session, AndroidOperation.COLLECTION_RADIO))
     }
 
+    @Test
+    fun `a playlist cover is only offered to a provider that keeps one`() {
+        val without = session(capabilities = emptyList())
+        val with = session(capabilities = listOf(capability("playlist_covers")))
+
+        assertFalse(AndroidOperations.supports(without, AndroidOperation.PLAYLIST_COVERS))
+        assertTrue(AndroidOperations.supports(with, AndroidOperation.PLAYLIST_COVERS))
+    }
+
     private fun session(capabilities: List<ProviderCapability>): SessionSnapshot = SessionSnapshot(
         scope = ProviderScope(
             provider = "youtube",

@@ -75,6 +75,8 @@ fun LibraryScreen(
     onUnsavedArtist: (Artist) -> Unit = {},
     onRenamePlaylist: (Playlist) -> Unit = {},
     onDeletePlaylist: (Playlist) -> Unit = {},
+    onChangePlaylistCover: ((Playlist) -> Unit)? = null,
+    onResetPlaylistCover: ((Playlist) -> Unit)? = null,
     onUnsavedPlaylist: (Playlist) -> Unit = {},
     onShowSongDetails: (Track) -> Unit = {},
     onStartRadio: ((Track) -> Unit)? = null,
@@ -113,6 +115,8 @@ fun LibraryScreen(
             onUnsavedArtist = onUnsavedArtist,
             onRenamePlaylist = onRenamePlaylist,
             onDeletePlaylist = onDeletePlaylist,
+            onChangePlaylistCover = onChangePlaylistCover,
+            onResetPlaylistCover = onResetPlaylistCover,
             onUnsavedPlaylist = onUnsavedPlaylist,
             onShowSongDetails = onShowSongDetails,
             onStartRadio = onStartRadio,
@@ -209,6 +213,8 @@ private fun SignedInLibrary(
     onUnsavedArtist: (Artist) -> Unit,
     onRenamePlaylist: (Playlist) -> Unit,
     onDeletePlaylist: (Playlist) -> Unit,
+    onChangePlaylistCover: ((Playlist) -> Unit)?,
+    onResetPlaylistCover: ((Playlist) -> Unit)?,
     onUnsavedPlaylist: (Playlist) -> Unit,
     onShowSongDetails: (Track) -> Unit,
     onStartRadio: ((Track) -> Unit)?,
@@ -307,6 +313,8 @@ private fun SignedInLibrary(
                 onOpen = onOpenPlaylist,
                 onRenamePlaylist = onRenamePlaylist,
                 onDeletePlaylist = onDeletePlaylist,
+                onChangePlaylistCover = onChangePlaylistCover,
+                onResetPlaylistCover = onResetPlaylistCover,
                 onUnsavedPlaylist = onUnsavedPlaylist,
             )
         }
@@ -499,6 +507,8 @@ private fun PlaylistLibrary(
     onOpen: (String) -> Unit,
     onRenamePlaylist: (Playlist) -> Unit,
     onDeletePlaylist: (Playlist) -> Unit,
+    onChangePlaylistCover: ((Playlist) -> Unit)?,
+    onResetPlaylistCover: ((Playlist) -> Unit)?,
     onUnsavedPlaylist: (Playlist) -> Unit,
 ) {
     if (playlists.isEmpty()) {
@@ -526,6 +536,24 @@ private fun PlaylistLibrary(
                                 onRenamePlaylist(playlist)
                             },
                         )
+                        if (onChangePlaylistCover != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.playlist_change_cover)) },
+                                onClick = {
+                                    dismiss()
+                                    onChangePlaylistCover(playlist)
+                                },
+                            )
+                        }
+                        if (onResetPlaylistCover != null && playlist.cover != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.playlist_remove_cover)) },
+                                onClick = {
+                                    dismiss()
+                                    onResetPlaylistCover(playlist)
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.playlist_delete)) },
                             onClick = {

@@ -23,7 +23,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use anyhow::{Context as _, Result};
 use jni::errors::ThrowRuntimeExAndDefault;
-use jni::objects::{JClass, JObject, JString};
+use jni::objects::{JByteArray, JClass, JObject, JString};
+use jni::refs::Reference as _;
 use jni::sys::{jboolean, jlong, jstring};
 use jni::{Env, EnvUnowned};
 use serde::Serialize;
@@ -907,6 +908,33 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetPlaylistPubl
     })
 }
 
+/// Changes the cover of a playlist, and renames it when a name is given.
+///
+/// The picture crosses the boundary as bytes, since a cover is a picture and not a word. A
+/// missing picture asks the provider to put its own cover back.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeEditPlaylistAppearance<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    playlist_id: JString<'local>,
+    name: JString<'local>,
+    image: JByteArray<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let playlist_id = read_java_string(env, &playlist_id)?;
+            let name = read_optional_java_string(env, &name)?;
+            let image = read_java_bytes(env, &image)?;
+            core::block_on(core::edit_playlist_appearance(
+                &playlist_id,
+                name.as_deref(),
+                image.as_deref(),
+            ))
+        });
+        java_string(env, body)
+    })
+}
+
 /// Reads the songs the listener played recently.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRecentlyPlayed<'local>(
@@ -1134,6 +1162,28 @@ fn read_java_string(env: &mut Env<'_>, value: &JString<'_>) -> Result<String> {
     }
 }
 
+/// Reads a Java string that the app may leave out.
+///
+/// A missing string means the app did not choose one, rather than that something went wrong.
+fn read_optional_java_string(env: &mut Env<'_>, value: &JString<'_>) -> Result<Option<String>> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    read_java_string(env, value).map(Some)
+}
+
+/// Reads the bytes of a Java byte array that the app may leave out.
+///
+/// A missing array means the app sent no picture, rather than that something went wrong.
+fn read_java_bytes(env: &mut Env<'_>, value: &JByteArray<'_>) -> Result<Option<Vec<u8>>> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    env.convert_byte_array(value)
+        .map(Some)
+        .map_err(|error| anyhow::Error::new(error).context("cannot read the Java byte array"))
+}
+
 /// Reads what the app knows of the station it is following.
 ///
 /// A blank request means the station starts from the beginning.
@@ -1323,6 +1373,26 @@ mod tests {
         .unwrap();
 
         assert!(value["sections"][0]["more"].is_null());
+    }
+
+    /// A changed playlist cover names the cover the provider showed afterwards.
+    #[test]
+    fn a_changed_playlist_cover_names_the_cover_it_shows() {
+        let value = serde_json::to_value(crate::dto::PlaylistAppearanceDto {
+            cover: Some("https://example.test/cover.jpg".to_owned()),
+        })
+        .unwrap();
+
+        assert_eq!(value["cover"], "https://example.test/cover.jpg");
+    }
+
+    /// A removed playlist cover names none, so the app shows the provider's own.
+    #[test]
+    fn a_removed_playlist_cover_names_none() {
+        let value =
+            serde_json::to_value(crate::dto::PlaylistAppearanceDto { cover: None }).unwrap();
+
+        assert!(value["cover"].is_null());
     }
 
     #[test]

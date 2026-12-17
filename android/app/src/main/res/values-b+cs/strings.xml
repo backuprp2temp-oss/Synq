@@ -79,6 +79,10 @@
     <string name="history_title">Historie</string>
     <string name="home_quick_picks">Rychlý výběr</string>
     <string name="home_title">Domů</string>
+    <string name="library_cover_changed">Obal playlistu změněn</string>
+    <string name="library_cover_removed">Obal playlistu odebrán</string>
+    <string name="library_cover_too_large">Tento obrázek je větší než 40 MB</string>
+    <string name="library_cover_unopenable">Sonora tento soubor nedokáže otevřít</string>
     <string name="library_new_playlist">Nový playlist</string>
     <string name="library_tab_albums">Alba</string>
     <string name="library_tab_artists">Interpreti</string>
@@ -102,11 +106,13 @@
     <string name="now_playing_previous">Předchozí skladba</string>
     <string name="now_playing_repeat_all">Opakovat vše</string>
     <string name="now_playing_repeat_one">Opakovat jednu</string>
+    <string name="playlist_change_cover">Vybrat obrázek</string>
     <string name="playlist_create">Vytvořit playlist</string>
     <string name="playlist_delete">Smazat playlist</string>
     <string name="playlist_make_private">Nastavit jako soukromý</string>
     <string name="playlist_make_public">Nastavit jako veřejný</string>
     <string name="playlist_new_name">Název playlistu</string>
+    <string name="playlist_remove_cover">Odebrat obal</string>
     <string name="queue_empty">Tvoje fronta je prázdná</string>
     <string name="queue_remove">Odebrat z fronty</string>
     <string name="queue_title">Fronta</string>

@@ -75,6 +75,10 @@
     <string name="history_title">Histórico</string>
     <string name="home_quick_picks">Escolhas rápidas</string>
     <string name="home_title">Início</string>
+    <string name="library_cover_changed">Capa da playlist alterada</string>
+    <string name="library_cover_removed">Capa da playlist removida</string>
+    <string name="library_cover_too_large">Esta imagem tem mais de 40 MB</string>
+    <string name="library_cover_unopenable">O Sonora não consegue abrir este arquivo</string>
     <string name="library_new_playlist">Nova playlist</string>
     <string name="library_tab_albums">Álbuns</string>
     <string name="library_tab_artists">Artistas</string>
@@ -98,11 +102,13 @@
     <string name="now_playing_previous">Faixa anterior</string>
     <string name="now_playing_repeat_all">Repetir tudo</string>
     <string name="now_playing_repeat_one">Repetir uma</string>
+    <string name="playlist_change_cover">Escolher imagem</string>
     <string name="playlist_create">Criar playlist</string>
     <string name="playlist_delete">Excluir playlist</string>
     <string name="playlist_make_private">Tornar privada</string>
     <string name="playlist_make_public">Tornar pública</string>
     <string name="playlist_new_name">Nome da playlist</string>
+    <string name="playlist_remove_cover">Remover capa</string>
     <string name="queue_empty">Sua fila está vazia</string>
     <string name="queue_remove">Remover da fila</string>
     <string name="queue_title">Fila</string>

@@ -41,6 +41,7 @@ import org.sonora.app.core.model.LyricsRequest
 import org.sonora.app.core.model.LyricsSheet
 import org.sonora.app.core.model.MusicGenre
 import org.sonora.app.core.model.PlaylistDetail
+import org.sonora.app.core.model.PlaylistAppearance
 import org.sonora.app.core.model.PlaylistOrderRequest
 import org.sonora.app.core.model.PlayedTrackRequest
 import org.sonora.app.core.model.PlexLink
@@ -1512,6 +1513,22 @@ class SonoraCoreClient(
     suspend fun setPlaylistPublic(playlistId: String, public: Boolean) = mutate {
         SonoraCore.nativeSetPlaylistPublic(playlistId, public)
     }
+
+    /**
+     * Changes the cover of a playlist, and renames it when a name is given.
+     *
+     * The picture is the bytes of a file in any format the provider reads; no picture asks
+     * the provider to put its own cover back.
+     */
+    suspend fun editPlaylistAppearance(
+        playlistId: String,
+        name: String? = null,
+        image: ByteArray? = null,
+    ): PlaylistAppearance = call(
+        nativeCall = { SonoraCore.nativeEditPlaylistAppearance(playlistId, name, image) },
+        serializer = PlaylistAppearance.serializer(),
+        fallback = null,
+    )
 
     /** Reads the songs the listener played recently. */
     suspend fun recentlyPlayed(): List<Track> = call(

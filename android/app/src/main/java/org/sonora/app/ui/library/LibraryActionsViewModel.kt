@@ -1,8 +1,10 @@
 package org.sonora.app.ui.library
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.sonora.app.R
 import org.sonora.app.SonoraApplication
 import org.sonora.app.core.model.Library
@@ -61,6 +64,12 @@ sealed interface LibraryMessage {
     /** A playlist became public or private. */
     data class PlaylistVisibilityChanged(val name: String, val isPublic: Boolean) : LibraryMessage
 
+    /** A playlist took a picture of the listener's own as its cover. */
+    data class PlaylistCoverChanged(val name: String) : LibraryMessage
+
+    /** A playlist took the provider's own cover back. */
+    data class PlaylistCoverRemoved(val name: String) : LibraryMessage
+
     /** The listener's request made no sense before it reached the provider. */
     data class Invalid(val resource: Int) : LibraryMessage
 
@@ -79,6 +88,8 @@ internal fun libraryMessageResource(message: LibraryMessage): Int = when (messag
     is LibraryMessage.Unsaved -> R.string.library_unsaved_item
     is LibraryMessage.RemovedFromPlaylist -> R.string.library_removed_from_playlist
     is LibraryMessage.PlaylistVisibilityChanged -> R.string.library_playlist_visibility
+    is LibraryMessage.PlaylistCoverChanged -> R.string.library_cover_changed
+    is LibraryMessage.PlaylistCoverRemoved -> R.string.library_cover_removed
     is LibraryMessage.Invalid -> message.resource
     is LibraryMessage.Failed -> R.string.library_failed
 }
@@ -357,6 +368,53 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
             try {
                 coreClient.setPlaylistPublic(playlistId, isPublic)
                 mutableMessages.emit(LibraryMessage.PlaylistVisibilityChanged(name, isPublic))
+                mutableChanges.tryEmit(Unit)
+            } catch (error: Exception) {
+                mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
+            }
+        }
+    }
+
+    /**
+     * Gives a playlist a picture of the listener's own as its cover.
+     *
+     * The picture is read from the place the listener chose it in, and handed to the provider
+     * as the bytes it is. A picture too large to hold, or one that cannot be opened, is
+     * refused before it reaches the provider.
+     */
+    fun setPlaylistCover(playlistId: String, name: String, picture: Uri) {
+        viewModelScope.launch {
+            val read = withContext(Dispatchers.IO) {
+                val resolver = getApplication<Application>().contentResolver
+                readCoverPicture { resolver.openInputStream(picture) }
+            }
+            val bytes = when (read) {
+                is CoverPicture.Bytes -> read.value
+                CoverPicture.TooLarge -> {
+                    mutableMessages.emit(LibraryMessage.Invalid(R.string.library_cover_too_large))
+                    return@launch
+                }
+                CoverPicture.Unopenable -> {
+                    mutableMessages.emit(LibraryMessage.Invalid(R.string.library_cover_unopenable))
+                    return@launch
+                }
+            }
+            try {
+                coreClient.editPlaylistAppearance(playlistId = playlistId, image = bytes)
+                mutableMessages.emit(LibraryMessage.PlaylistCoverChanged(name))
+                mutableChanges.tryEmit(Unit)
+            } catch (error: Exception) {
+                mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
+            }
+        }
+    }
+
+    /** Puts the provider's own cover back on a playlist. */
+    fun resetPlaylistCover(playlistId: String, name: String) {
+        viewModelScope.launch {
+            try {
+                coreClient.editPlaylistAppearance(playlistId = playlistId, image = null)
+                mutableMessages.emit(LibraryMessage.PlaylistCoverRemoved(name))
                 mutableChanges.tryEmit(Unit)
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))

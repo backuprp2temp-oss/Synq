@@ -8,10 +8,10 @@ use tokio::runtime::Runtime;
 use crate::dto::{
     AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, CommentDto, CommentsDto,
     GenreDetailDto, GenreDto, HistoryDto, HomeDto, InitializeDto, LibraryDto, LocalLibraryDto,
-    LyricsDto, LyricsHitDto, LyricsRequest, PlayedTrackRequest, PlaylistDto, PlaylistOrderRequest,
-    RadioDto, RadioRequest, SearchDto, SearchHistoryDto, SearchHitDto, SearchSuggestionsDto,
-    SessionDto, SkipSegmentDto, StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto,
-    YouTubeSignInDto,
+    LyricsDto, LyricsHitDto, LyricsRequest, PlayedTrackRequest, PlaylistAppearanceDto, PlaylistDto,
+    PlaylistOrderRequest, RadioDto, RadioRequest, SearchDto, SearchHistoryDto, SearchHitDto,
+    SearchSuggestionsDto, SessionDto, SkipSegmentDto, StreamSourceDto, TrackDetailDto, TrackDto,
+    YouTubeAccountsDto, YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -828,6 +828,30 @@ pub(crate) async fn set_playlist_public(playlist_id: &str, public: bool) -> Resu
         .set_playlist_public(playlist_id, public)
         .await
         .context("cannot change the playlist's visibility")
+}
+
+/// Changes the cover of a playlist, and renames it when a name is given.
+///
+/// The change comes from the provider's own capability, so a provider that cannot change a
+/// playlist's cover refuses it rather than the bridge naming one. The picture is the bytes of
+/// a file in any format the provider reads; no picture puts the provider's own cover back.
+pub(crate) async fn edit_playlist_appearance(
+    playlist_id: &str,
+    name: Option<&str>,
+    image: Option<&[u8]>,
+) -> Result<PlaylistAppearanceDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let covers = active
+        .catalog
+        .features
+        .get::<dyn music::features::PlaylistCovers>()
+        .context("the provider cannot change a playlist's cover")?;
+    let cover = covers
+        .edit_playlist_appearance(playlist_id, name, image)
+        .await
+        .context("cannot change the playlist's cover")?;
+    Ok(PlaylistAppearanceDto { cover })
 }
 
 /// Reads the radio of one song from the selected provider.

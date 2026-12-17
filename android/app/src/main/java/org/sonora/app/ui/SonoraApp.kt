@@ -51,6 +51,7 @@ import org.sonora.app.SonoraApplication
 import org.sonora.app.core.AndroidOperation
 import org.sonora.app.core.AndroidOperations
 import org.sonora.app.core.LocalAudioPermission
+import org.sonora.app.core.model.Playlist
 import org.sonora.app.playback.PlaybackViewModel
 import org.sonora.app.playback.QueueMoveDirection
 import org.sonora.app.ui.account.YouTubeSignInActivity
@@ -116,9 +117,35 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     // one, so the browse page names it only then.
     val hasEditorsPicks = activeSession?.providerCapabilities
         ?.any { it.key == "editors_picks" } == true
+    // A playlist's cover can only be changed by a provider that keeps one of its own.
+    val canEditPlaylistCover = activeSession != null &&
+        AndroidOperations.supports(activeSession, AndroidOperation.PLAYLIST_COVERS)
     var createPlaylistOpen by rememberSaveable { mutableStateOf(false) }
     var renamePlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     var renamePlaylistName by rememberSaveable { mutableStateOf("") }
+    // The listener picks a picture for a playlist's cover, so the playlist waits until the
+    // picture is chosen and the pick cannot land on the wrong one.
+    var coverPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
+    var coverPlaylistName by rememberSaveable { mutableStateOf("") }
+    val coverLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        val id = coverPlaylistId
+        val name = coverPlaylistName
+        coverPlaylistId = null
+        coverPlaylistName = ""
+        if (uri != null && id != null) {
+            libraryActionsViewModel.setPlaylistCover(id, name, uri)
+        }
+    }
+    val requestPlaylistCover: (Playlist) -> Unit = { playlist ->
+        val id = playlist.id
+        if (id != null) {
+            coverPlaylistId = id
+            coverPlaylistName = playlist.name
+            coverLauncher.launch("image/*")
+        }
+    }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     val route = backStackEntry?.destination?.route
     val showBottomBar = route != SonoraRoutes.NOW_PLAYING && route != SonoraRoutes.LYRICS
@@ -162,6 +189,10 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                                 },
                             ),
                         )
+                    is LibraryMessage.PlaylistCoverChanged ->
+                        context.getString(resource, message.name)
+                    is LibraryMessage.PlaylistCoverRemoved ->
+                        context.getString(resource, message.name)
                     is LibraryMessage.Invalid ->
                         context.getString(resource)
                     is LibraryMessage.Failed ->
@@ -435,6 +466,21 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         if (id != null) {
                             libraryActionsViewModel.deletePlaylist(id)
                         }
+                    },
+                    onChangePlaylistCover = if (canEditPlaylistCover) {
+                        requestPlaylistCover
+                    } else {
+                        null
+                    },
+                    onResetPlaylistCover = if (canEditPlaylistCover) {
+                        { playlist ->
+                            val id = playlist.id
+                            if (id != null) {
+                                libraryActionsViewModel.resetPlaylistCover(id, playlist.name)
+                            }
+                        }
+                    } else {
+                        null
                     },
                     onUnsavedPlaylist = { playlist ->
                         val id = playlist.id
@@ -753,6 +799,21 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                                 name = playlist.name,
                             )
                         }
+                    },
+                    onChangePlaylistCover = if (canEditPlaylistCover) {
+                        requestPlaylistCover
+                    } else {
+                        null
+                    },
+                    onResetPlaylistCover = if (canEditPlaylistCover) {
+                        { playlist ->
+                            val id = playlist.id
+                            if (id != null) {
+                                libraryActionsViewModel.resetPlaylistCover(id, playlist.name)
+                            }
+                        }
+                    } else {
+                        null
                     },
                     onMoveTrack = if (canReorderPlaylist) {
                         { from, to ->

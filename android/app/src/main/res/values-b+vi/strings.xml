@@ -67,6 +67,10 @@
     <string name="history_title">Lịch sử</string>
     <string name="home_quick_picks">Lựa chọn nhanh</string>
     <string name="home_title">Trang chủ</string>
+    <string name="library_cover_changed">Đã đổi ảnh bìa danh sách phát</string>
+    <string name="library_cover_removed">Đã xóa ảnh bìa danh sách phát</string>
+    <string name="library_cover_too_large">Ảnh này lớn hơn 40 MB</string>
+    <string name="library_cover_unopenable">Sonora không mở được tệp này</string>
     <string name="library_new_playlist">Danh sách phát mới</string>
     <string name="library_tab_albums">Album</string>
     <string name="library_tab_artists">Nghệ sĩ</string>
@@ -90,11 +94,13 @@
     <string name="now_playing_previous">Bài hát trước</string>
     <string name="now_playing_repeat_all">Lặp lại tất cả</string>
     <string name="now_playing_repeat_one">Lặp lại một bài</string>
+    <string name="playlist_change_cover">Chọn ảnh</string>
     <string name="playlist_create">Tạo danh sách phát</string>
     <string name="playlist_delete">Xóa danh sách phát</string>
     <string name="playlist_make_private">Đặt thành riêng tư</string>
     <string name="playlist_make_public">Đặt thành công khai</string>
     <string name="playlist_new_name">Tên danh sách phát</string>
+    <string name="playlist_remove_cover">Xóa ảnh bìa</string>
     <string name="queue_empty">Hàng đợi của bạn đang trống</string>
     <string name="queue_remove">Xóa khỏi hàng đợi</string>
     <string name="queue_title">Hàng đợi</string>

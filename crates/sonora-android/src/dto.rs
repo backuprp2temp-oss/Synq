@@ -1038,6 +1038,13 @@ pub(crate) struct PlaylistSummaryDto {
     pub is_public: bool,
 }
 
+/// The cover a playlist shows after its appearance changed.
+#[derive(Debug, Serialize)]
+pub(crate) struct PlaylistAppearanceDto {
+    /// The cover the playlist shows now, when the provider named one.
+    pub cover: Option<String>,
+}
+
 /// An artist as one item in a home shelf.
 #[derive(Debug, Serialize)]
 pub(crate) struct ArtistSummaryDto {

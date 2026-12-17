@@ -83,6 +83,13 @@ data class Playlist(
         get() = coverLarge ?: cover
 }
 
+/** The cover a playlist shows after its appearance changed. */
+@Serializable
+data class PlaylistAppearance(
+    /** The cover the playlist shows now, when the provider named one. */
+    val cover: String? = null,
+)
+
 /** The complete album page returned by the native bridge. */
 @Serializable
 data class AlbumDetail(

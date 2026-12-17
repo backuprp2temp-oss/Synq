@@ -75,6 +75,10 @@
     <string name="history_title">Cronologia</string>
     <string name="home_quick_picks">Scelte rapide</string>
     <string name="home_title">Home</string>
+    <string name="library_cover_changed">Copertina della playlist cambiata</string>
+    <string name="library_cover_removed">Copertina della playlist rimossa</string>
+    <string name="library_cover_too_large">Quest\'immagine supera i 40 MB</string>
+    <string name="library_cover_unopenable">Sonora non riesce ad aprire questo file</string>
     <string name="library_new_playlist">Nuova playlist</string>
     <string name="library_tab_albums">Album</string>
     <string name="library_tab_artists">Artisti</string>
@@ -98,11 +102,13 @@
     <string name="now_playing_previous">Brano precedente</string>
     <string name="now_playing_repeat_all">Ripeti tutto</string>
     <string name="now_playing_repeat_one">Ripeti uno</string>
+    <string name="playlist_change_cover">Scegli immagine</string>
     <string name="playlist_create">Crea playlist</string>
     <string name="playlist_delete">Elimina playlist</string>
     <string name="playlist_make_private">Rendi privata</string>
     <string name="playlist_make_public">Rendi pubblica</string>
     <string name="playlist_new_name">Nome playlist</string>
+    <string name="playlist_remove_cover">Rimuovi copertina</string>
     <string name="queue_empty">La tua coda è vuota</string>
     <string name="queue_remove">Rimuovi dalla coda</string>
     <string name="queue_title">Coda</string>
