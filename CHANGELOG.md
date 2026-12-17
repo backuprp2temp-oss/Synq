@@ -40,6 +40,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Android can sign in to Tidal and browse, search, and play its whole catalogue.
 - Android can sign in to SoundCloud and browse, search, and play its whole catalogue.
 - Android can sign in to Deezer and browse, search, and play its whole catalogue.
+- Android can browse a provider's own categories and the shelves of each one.
+- Android shows a provider's home shelf in full, and its editors' picks.
 - Android restores the selected YouTube profile after restarting.
 - Android can switch between the YouTube profiles in one signed-in browser session.
 - Show or hide the sidebar with Cmd+B, or Ctrl+B on Linux and Windows.

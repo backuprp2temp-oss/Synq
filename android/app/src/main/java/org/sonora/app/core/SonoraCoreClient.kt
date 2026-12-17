@@ -1326,6 +1326,22 @@ class SonoraCoreClient(
         if (detail.id == null) detail.copy(id = id) else detail
     }
 
+    /** Loads one shelf of the provider's home feed in full. */
+    suspend fun shelf(name: String): GenreDetail = call(
+        nativeCall = { SonoraCore.nativeShelf(name) },
+        serializer = GenreDetail.serializer(),
+        fallback = null,
+    ).let { detail ->
+        if (detail.id == null) detail.copy(id = name) else detail
+    }
+
+    /** Loads the page of what the provider's editors picked as new. */
+    suspend fun editorsPicks(): GenreDetail = call(
+        nativeCall = { SonoraCore.nativeEditorsPicks() },
+        serializer = GenreDetail.serializer(),
+        fallback = null,
+    )
+
     /** Loads a playlist page. */
     suspend fun playlist(id: String): PlaylistDetail = call(
         nativeCall = { SonoraCore.nativePlaylist(id) },

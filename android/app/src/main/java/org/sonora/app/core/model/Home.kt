@@ -44,10 +44,36 @@ data class HomeSection(
     val title: String = "",
     val items: List<HomeItem> = emptyList(),
     val tracks: List<Track> = emptyList(),
+    /** The page that shows more of this shelf, when the provider has one. */
+    val more: SectionLink? = null,
 ) {
     /** All playable tracks represented by this shelf. */
     val allTracks: List<Track>
         get() = tracks + items.mapNotNull { it.track }
+}
+
+/**
+ * The page a shelf's heading opens.
+ *
+ * The kind says which page it is: the new releases, the provider's editors' picks, or a shelf
+ * of the provider's own, named by its id.
+ */
+@Serializable
+data class SectionLink(
+    val kind: String = "",
+    val id: String? = null,
+) {
+    /** Whether the link names a shelf of the provider's own. */
+    val isShelf: Boolean
+        get() = kind.equals("shelf", ignoreCase = true) && !id.isNullOrBlank()
+
+    /** Whether the link opens the new releases of the followed artists. */
+    val isReleases: Boolean
+        get() = kind.equals("releases", ignoreCase = true)
+
+    /** Whether the link opens the page of what the provider's editors picked. */
+    val isPicks: Boolean
+        get() = kind.equals("picks", ignoreCase = true)
 }
 
 /** The guest home feed returned by the native bridge. */

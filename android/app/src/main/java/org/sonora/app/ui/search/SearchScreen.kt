@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -29,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +81,7 @@ fun SearchScreen(
     onShowSongDetails: ((Track) -> Unit)? = null,
     onStartRadio: ((Track) -> Unit)? = null,
     onForgetHit: ((SearchHit) -> Unit)? = null,
+    onOpenBrowse: (() -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     Column(modifier = modifier.fillMaxSize()) {
@@ -123,6 +126,21 @@ fun SearchScreen(
                 },
             ),
         )
+
+        // The provider's own categories are browsed from here, the way the desktop's search
+        // screen offers them.
+        if (state.query.isBlank() && onOpenBrowse != null) {
+            TextButton(
+                onClick = onOpenBrowse,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) {
+                Icon(imageVector = Icons.Rounded.Explore, contentDescription = null)
+                Text(
+                    text = stringResource(R.string.browse_title),
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
 
         Box(modifier = Modifier.weight(1f)) {
             when {

@@ -1,42 +1,30 @@
 package org.sonora.app.ui.home
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.core.model.HomeFeed
 import org.sonora.app.core.model.HomeItem
 import org.sonora.app.core.model.HomeItemKind
 import org.sonora.app.core.model.Track
-import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
 import org.sonora.app.ui.components.RowPosition
+import org.sonora.app.ui.components.ShelfItemCard
+import org.sonora.app.ui.components.ShelfTitle
+import org.sonora.app.ui.components.ShelfTrackCard
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.components.sonoraHeading
 
@@ -58,6 +46,8 @@ fun HomeScreen(
     onAddTrackToPlaylist: ((Track) -> Unit)? = null,
     onShowSongDetails: ((Track) -> Unit)? = null,
     onStartRadio: ((Track) -> Unit)? = null,
+    onOpenGenre: ((String) -> Unit)? = null,
+    onOpenShelf: ((String) -> Unit)? = null,
 ) {
     when {
         state.loading && state.feed == null -> LoadingState(modifier)
@@ -80,6 +70,8 @@ fun HomeScreen(
             onAddTrackToPlaylist = onAddTrackToPlaylist,
             onShowSongDetails = onShowSongDetails,
             onStartRadio = onStartRadio,
+            onOpenGenre = onOpenGenre,
+            onOpenShelf = onOpenShelf,
             modifier = modifier,
         )
     }
@@ -100,6 +92,8 @@ private fun HomeFeedContent(
     onAddTrackToPlaylist: ((Track) -> Unit)?,
     onShowSongDetails: ((Track) -> Unit)?,
     onStartRadio: ((Track) -> Unit)?,
+    onOpenGenre: ((String) -> Unit)?,
+    onOpenShelf: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val hasContent = feed.quickPicks.isNotEmpty() ||
@@ -172,7 +166,9 @@ private fun HomeFeedContent(
                     ) { item ->
                         HomeItemCard(
                             item = item,
-                            onClick = { openItem(item, onOpenAlbum, onOpenArtist, onOpenPlaylist) },
+                            onClick = {
+                                openItem(item, onOpenAlbum, onOpenArtist, onOpenPlaylist, onOpenGenre)
+                            },
                         )
                     }
                 }
@@ -182,7 +178,17 @@ private fun HomeFeedContent(
         feed.sections.forEachIndexed { sectionIndex, section ->
             item(key = "section:$sectionIndex:${section.title}") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionTitle(section.title)
+                    // The heading of a shelf opens the page of the whole shelf when the provider
+                    // has one, so the rest of it is a tap away.
+                    val shelf = section.more?.takeIf { it.isShelf }?.id
+                    ShelfTitle(
+                        title = section.title,
+                        onClick = if (shelf != null && onOpenShelf != null) {
+                            { onOpenShelf(shelf) }
+                        } else {
+                            null
+                        },
+                    )
                     val tracks = section.tracks.distinctBy { it.id ?: it.name }
                     if (tracks.isNotEmpty()) {
                         tracks.forEachIndexed { index, track ->
@@ -223,7 +229,13 @@ private fun HomeFeedContent(
                                     item = item,
                                     onClick = {
                                         item.track?.let(onPlayTrack)
-                                            ?: openItem(item, onOpenAlbum, onOpenArtist, onOpenPlaylist)
+                                            ?: openItem(
+                                                item,
+                                                onOpenAlbum,
+                                                onOpenArtist,
+                                                onOpenPlaylist,
+                                                onOpenGenre,
+                                            )
                                     },
                                 )
                             }
@@ -237,13 +249,7 @@ private fun HomeFeedContent(
 
 @Composable
 private fun SectionTitle(title: String) {
-    Text(
-        text = title,
-        modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .sonoraHeading(),
-        style = MaterialTheme.typography.titleLarge,
-    )
+    ShelfTitle(title)
 }
 
 @Composable
@@ -251,35 +257,7 @@ private fun TrackCard(
     track: Track,
     onClick: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .size(width = 160.dp, height = 196.dp)
-            .clickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Artwork(
-            url = track.cover,
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f),
-        )
-        Text(
-            text = track.name,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = track.artistNames.ifBlank {
-                stringResource(R.string.common_unknown_artist)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    ShelfTrackCard(track = track, onClick = onClick)
 }
 
 @Composable
@@ -287,60 +265,7 @@ private fun HomeItemCard(
     item: HomeItem,
     onClick: () -> Unit,
 ) {
-    val icon = when (item.kind) {
-        HomeItemKind.Track -> Icons.Rounded.MusicNote
-        HomeItemKind.Album -> Icons.Rounded.Album
-        HomeItemKind.Artist -> Icons.Rounded.Person
-        HomeItemKind.Playlist -> Icons.Rounded.LibraryMusic
-        HomeItemKind.Genre -> Icons.Rounded.MusicNote
-    }
-    Column(
-        modifier = Modifier
-            .size(width = 160.dp, height = 196.dp)
-            .clickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (item.cover != null) {
-                    Artwork(
-                        url = item.cover,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-        }
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (item.subtitle.isNotBlank()) {
-            Text(
-                text = item.subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    ShelfItemCard(item = item, onClick = onClick)
 }
 
 private fun openItem(
@@ -348,13 +273,14 @@ private fun openItem(
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    onOpenGenre: ((String) -> Unit)?,
 ) {
     val id = item.id ?: return
     when (item.kind) {
         HomeItemKind.Album -> onOpenAlbum(id)
         HomeItemKind.Artist -> onOpenArtist(id)
         HomeItemKind.Playlist -> onOpenPlaylist(id)
-        HomeItemKind.Track,
-        HomeItemKind.Genre -> Unit
+        HomeItemKind.Genre -> onOpenGenre?.invoke(id)
+        HomeItemKind.Track -> Unit
     }
 }

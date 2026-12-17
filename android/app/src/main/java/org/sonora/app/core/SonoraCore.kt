@@ -151,6 +151,14 @@ object SonoraCore {
     @JvmStatic
     external fun nativeGenre(id: String): String
 
+    /** Loads one shelf of the provider's home feed in full. */
+    @JvmStatic
+    external fun nativeShelf(name: String): String
+
+    /** Loads the page of what the provider's editors picked as new. */
+    @JvmStatic
+    external fun nativeEditorsPicks(): String
+
     /** Loads a playlist and its tracks. */
     @JvmStatic
     external fun nativePlaylist(id: String): String

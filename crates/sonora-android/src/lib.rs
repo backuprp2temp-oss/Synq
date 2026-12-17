@@ -517,6 +517,34 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeGenre<'local>(
     })
 }
 
+/// Reads one shelf of the provider's home feed in full.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeShelf<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    name: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let name = read_java_string(env, &name)?;
+            core::block_on(core::shelf(&name))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Reads the page of what the provider's editors picked as new.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeEditorsPicks<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::editors_picks()));
+        java_string(env, body)
+    })
+}
+
 /// Reads a playlist and its tracks.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePlaylist<'local>(
@@ -1250,6 +1278,51 @@ mod tests {
     fn an_unknown_stream_level_asks_for_the_best_one() {
         assert_eq!(music::Quality::default(), quality_id(""));
         assert_eq!(music::Quality::default(), quality_id("perfect"));
+    }
+
+    /// A shelf that has a page of its own names it on the wire, so the app can open it.
+    #[test]
+    fn a_shelf_names_the_page_its_heading_opens() {
+        let detail = music::GenreDetail {
+            name: "Pop".to_owned(),
+            sections: vec![music::GenreSection {
+                title: "Fresh".to_owned(),
+                items: Vec::new(),
+                more: Some(music::SectionLink::Shelf("shelf-1".to_owned())),
+            }],
+            ..Default::default()
+        };
+
+        let value = serde_json::to_value(crate::dto::GenreDetailDto::from_genre(
+            "pop".to_owned(),
+            &detail,
+        ))
+        .unwrap();
+
+        assert_eq!(value["sections"][0]["more"]["kind"], "shelf");
+        assert_eq!(value["sections"][0]["more"]["id"], "shelf-1");
+    }
+
+    /// A shelf without a page of its own names none, so the app draws it as it is.
+    #[test]
+    fn a_shelf_without_a_page_of_its_own_names_none() {
+        let detail = music::GenreDetail {
+            name: "Pop".to_owned(),
+            sections: vec![music::GenreSection {
+                title: "Fresh".to_owned(),
+                items: Vec::new(),
+                more: None,
+            }],
+            ..Default::default()
+        };
+
+        let value = serde_json::to_value(crate::dto::GenreDetailDto::from_genre(
+            "pop".to_owned(),
+            &detail,
+        ))
+        .unwrap();
+
+        assert!(value["sections"][0]["more"].is_null());
     }
 
     #[test]

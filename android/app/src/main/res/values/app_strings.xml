@@ -14,6 +14,8 @@
     <string name="home_listen_again">Listen again</string>
     <string name="home_empty">No guest recommendations are available right now.</string>
 
+    <string name="browse_empty">This provider offers no categories to browse.</string>
+
     <string name="search_empty">Search YouTube Music for something to play.</string>
     <string name="search_no_results">No results found for “%1$s”.</string>
     <string name="search_clear">Clear search</string>

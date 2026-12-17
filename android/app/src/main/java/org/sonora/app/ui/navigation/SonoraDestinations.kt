@@ -30,6 +30,18 @@ enum class DetailKind {
     Song,
 }
 
+/** The kinds of browse page the navigation graph can open. */
+enum class BrowseKind {
+    /** A category of the provider's browse page. */
+    Category,
+
+    /** A shelf of the provider's home feed in full. */
+    Shelf,
+
+    /** The page of what the provider's editors picked as new. */
+    Picks,
+}
+
 /** Route builders keep route arguments encoded in one place. */
 object SonoraRoutes {
     const val HOME = "home"
@@ -40,8 +52,19 @@ object SonoraRoutes {
     const val LYRICS = "lyrics"
     const val HISTORY = "history"
     const val DETAIL = "detail/{kind}/{id}"
+    const val BROWSE = "browse"
+    const val BROWSE_PAGE = "browse/{kind}/{id}"
+    const val BROWSE_PICKS = "browse/picks"
 
     /** Builds a detail route with a provider id that may contain URL punctuation. */
     fun detail(kind: DetailKind, id: String): String =
         "detail/${kind.name.lowercase()}/${Uri.encode(id)}"
+
+    /** Builds a browse route for a category of the provider's browse page. */
+    fun category(id: String): String =
+        "browse/${BrowseKind.Category.name.lowercase()}/${Uri.encode(id)}"
+
+    /** Builds a browse route for a shelf of the provider's home feed. */
+    fun shelf(id: String): String =
+        "browse/${BrowseKind.Shelf.name.lowercase()}/${Uri.encode(id)}"
 }

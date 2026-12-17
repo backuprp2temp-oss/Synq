@@ -1064,6 +1064,20 @@ pub(crate) enum HomeItemDto {
 pub(crate) struct HomeSectionDto {
     pub title: String,
     pub items: Vec<HomeItemDto>,
+    /// The page that shows more of this shelf, when the provider has one.
+    pub more: Option<SectionLinkDto>,
+}
+
+/// The page a shelf's heading opens, when the provider has one.
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub(crate) enum SectionLinkDto {
+    /// The new releases of the artists the listener follows.
+    Releases,
+    /// The page of what the provider's editors picked as new.
+    Picks,
+    /// The shelf itself in full, under the provider's own id of it.
+    Shelf { id: String },
 }
 
 impl TrackDto {
@@ -1329,6 +1343,28 @@ impl HomeItemDto {
     }
 }
 
+impl HomeSectionDto {
+    /// Converts one shelf of a home feed or a browse page.
+    fn from_section(section: &music::GenreSection) -> Self {
+        Self {
+            title: section.title.clone(),
+            items: section.items.iter().map(HomeItemDto::from_item).collect(),
+            more: section.more.as_ref().map(SectionLinkDto::from_link),
+        }
+    }
+}
+
+impl SectionLinkDto {
+    /// Converts the page a shelf's heading opens.
+    fn from_link(link: &music::SectionLink) -> Self {
+        match link {
+            music::SectionLink::Releases => Self::Releases,
+            music::SectionLink::Picks => Self::Picks,
+            music::SectionLink::Shelf(id) => Self::Shelf { id: id.clone() },
+        }
+    }
+}
+
 impl HomeDto {
     /// Converts the guest home feed into its stable Android shape.
     pub(crate) fn from_home(home: &HomeFeed) -> Self {
@@ -1347,10 +1383,7 @@ impl HomeDto {
             sections: home
                 .sections
                 .iter()
-                .map(|section| HomeSectionDto {
-                    title: section.title.clone(),
-                    items: section.items.iter().map(HomeItemDto::from_item).collect(),
-                })
+                .map(HomeSectionDto::from_section)
                 .collect(),
         }
     }
@@ -1382,10 +1415,7 @@ impl GenreDetailDto {
             sections: detail
                 .sections
                 .iter()
-                .map(|section| HomeSectionDto {
-                    title: section.title.clone(),
-                    items: section.items.iter().map(HomeItemDto::from_item).collect(),
-                })
+                .map(HomeSectionDto::from_section)
                 .collect(),
         }
     }

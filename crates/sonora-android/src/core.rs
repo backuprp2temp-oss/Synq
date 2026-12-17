@@ -447,6 +447,54 @@ pub(crate) async fn genre(id: &str) -> Result<GenreDetailDto> {
     ))
 }
 
+/// Reads one shelf of the provider's home feed in full.
+///
+/// The shelf comes from the provider's own capability, so a provider that shows no shelf in
+/// full refuses the page rather than the bridge naming one.
+pub(crate) async fn shelf(name: &str) -> Result<GenreDetailDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let Some(shelves) = active
+        .catalog
+        .features
+        .get::<dyn music::features::ShelfPages>()
+    else {
+        anyhow::bail!("the provider has no shelves of its own");
+    };
+    let detail = shelves
+        .shelf_page(name)
+        .await
+        .context("cannot read the provider's shelf")?;
+    Ok(crate::dto::GenreDetailDto::from_genre(
+        name.to_owned(),
+        &detail,
+    ))
+}
+
+/// Reads the page of what the provider's editors picked as new.
+///
+/// The page comes from the provider's own capability, so a provider that keeps no such page
+/// refuses it rather than the bridge naming one.
+pub(crate) async fn editors_picks() -> Result<GenreDetailDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let Some(picks) = active
+        .catalog
+        .features
+        .get::<dyn music::features::EditorsPicks>()
+    else {
+        anyhow::bail!("the provider has no editors' picks");
+    };
+    let detail = picks
+        .editors_picks()
+        .await
+        .context("cannot read the provider's editors' picks")?;
+    Ok(crate::dto::GenreDetailDto::from_genre(
+        String::new(),
+        &detail,
+    ))
+}
+
 /// Reads a playlist and its tracks from the selected provider.
 pub(crate) async fn playlist(id: &str) -> Result<PlaylistDto> {
     let _session = crate::runtime::provider_read_guard().await?;

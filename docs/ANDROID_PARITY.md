@@ -170,6 +170,10 @@ The current `feature/desktop-parity` branch additionally provides:
   of a browser session the listener signs in at deezer.com, the whole catalogue
   the account holds is browsable, searchable, and playable, and the encrypted
   stream Deezer serves is decrypted as it plays.
+- a browse page that lists the selected provider's own categories, a page of
+  shelves for each of them, the page of what the provider's editors picked as
+  new, and the provider's home shelves shown in full, each coming from the
+  provider's own capability rather than from the bridge naming it.
 
 ## Target architecture
 
@@ -397,9 +401,9 @@ Status values:
 | Artist, album, and playlist search | Typed Rust DTOs and result sections | done |
 | Search suggestions and best match | Provider-neutral suggestion contract | done |
 | Search history and forgetting history | Room/DataStore history | done |
-| Browse by genre | Genre route and provider-neutral genre DTOs | done |
+| Browse by genre | Compose browse destination and provider-neutral genre DTOs | done |
 | New releases and followed-artist releases | Provider feature capability | planned |
-| Editors' Picks and provider shelf pages | Provider feature capability | planned |
+| Editors' Picks and provider shelf pages | Provider feature capability and Compose browse pages | done |
 | Internet radio stations | Sonora-owned station records and provider capability | planned |
 | Track and collection radio | Provider radio capability | done |
 | ISRC cross-service lookup | Provider feature capability | planned |
@@ -440,7 +444,7 @@ Status values:
 | Playlist overview, tracks, and editing actions | Compose detail page | done |
 | Song page, description, credits, waveform, comments, and statistics | Compose song destination | adapted |
 | User profile and public playlists | Compose profile destination | planned |
-| Genre and shelf pages | Compose browse destination | planned |
+| Genre and shelf pages | Compose browse destination | done |
 | Cover viewer with zoom and pan | Compose dialog/screen | adapted |
 | About-artist and favourite dialogs | Compose dialogs | planned |
 
@@ -1368,6 +1372,30 @@ has no words of its own.
 - complete album, artist, playlist, song, user, genre, and shelf destinations;
 - add capability-gated covers, biography, credits, waveform, statistics,
   comments, and related content; the comments landed with Phase 3.13.
+
+### Phase 6.1 — browse, shelves, and editors' picks
+
+A listener can now browse the selected provider's catalogue by category. The
+search screen offers a Browse entry when nothing has been typed yet, the way the
+desktop's search screen offers its own, and the browse page lists the provider's
+categories as a grid. A category opens a page of shelves: what the provider
+featured, then every shelf in turn, with the songs of a shelf as rows and the
+releases, playlists, artists, and categories of a shelf as cards.
+
+The bridge now carries the page a shelf's heading opens. `music::GenreSection`
+already named it, and the home feed and the browse pages now say so on the
+wire, so a shelf that the provider can show in full is a tap away rather than
+the rest of it being out of reach. The page of what the provider's editors
+picked as new is a page of the same shape, so it is read and drawn the same
+way.
+
+Both new pages come from the provider's own capability rather than from the
+bridge naming them. `music::features::ShelfPages` serves a shelf in full and
+`music::features::EditorsPicks` serves the editors' page; a provider that
+keeps neither refuses the page, and the browse page names the editors' page
+only when the provider has one. The catalog cards of the home feed open a
+category when they hold one, so the categories a provider offers are reachable
+from the feed as well as from the browse page.
 
 ### Phase 7 — library editing parity
 

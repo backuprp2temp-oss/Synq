@@ -58,6 +58,10 @@ import org.sonora.app.ui.components.AddToPlaylistSheet
 import org.sonora.app.ui.components.NameDialog
 import org.sonora.app.ui.components.NowPlayingBar
 import org.sonora.app.ui.components.QueueSheet
+import org.sonora.app.ui.browse.BrowseScreen
+import org.sonora.app.ui.browse.BrowseViewModel
+import org.sonora.app.ui.browse.GenreScreen
+import org.sonora.app.ui.browse.GenreViewModel
 import org.sonora.app.ui.detail.DetailScreen
 import org.sonora.app.ui.detail.DetailViewModel
 import org.sonora.app.ui.home.HomeScreen
@@ -73,6 +77,7 @@ import org.sonora.app.ui.library.libraryMessageResource
 import org.sonora.app.ui.lyrics.LyricsScreen
 import org.sonora.app.ui.lyrics.LyricsViewModel
 import org.sonora.app.ui.navigation.AppDestination
+import org.sonora.app.ui.navigation.BrowseKind
 import org.sonora.app.ui.navigation.DetailKind
 import org.sonora.app.ui.navigation.SonoraRoutes
 import org.sonora.app.ui.nowplaying.NowPlayingScreen
@@ -107,6 +112,10 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         AndroidOperations.supports(activeSession, AndroidOperation.RADIO)
     val canStartCollectionRadio = activeSession != null &&
         AndroidOperations.supports(activeSession, AndroidOperation.COLLECTION_RADIO)
+    // The page of what the provider's editors picked is only there when the provider keeps
+    // one, so the browse page names it only then.
+    val hasEditorsPicks = activeSession?.providerCapabilities
+        ?.any { it.key == "editors_picks" } == true
     var createPlaylistOpen by rememberSaveable { mutableStateOf(false) }
     var renamePlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     var renamePlaylistName by rememberSaveable { mutableStateOf("") }
@@ -286,6 +295,12 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     } else {
                         null
                     },
+                    onOpenGenre = { id ->
+                        navController.navigate(SonoraRoutes.category(id))
+                    },
+                    onOpenShelf = { id ->
+                        navController.navigate(SonoraRoutes.shelf(id))
+                    },
                 )
             }
             composable(SonoraRoutes.SEARCH) {
@@ -347,6 +362,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         { track -> playbackViewModel.startRadio(track) }
                     } else {
                         null
+                    },
+                    onOpenBrowse = {
+                        navController.navigate(SonoraRoutes.BROWSE)
                     },
                 )
             }
@@ -552,6 +570,104 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onPlayLastTrack = playbackViewModel::playLast,
                     onRemove = historyViewModel::remove,
                     onClear = historyViewModel::clear,
+                )
+            }
+            composable(SonoraRoutes.BROWSE) {
+                val browseViewModel: BrowseViewModel = viewModel()
+                val browseState by browseViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) {
+                    browseViewModel.refresh()
+                }
+                BrowseScreen(
+                    state = browseState,
+                    onRetry = browseViewModel::refresh,
+                    onBack = navController::navigateUp,
+                    onOpenCategory = { id ->
+                        navController.navigate(SonoraRoutes.category(id))
+                    },
+                    onOpenEditorsPicks = {
+                        navController.navigate(SonoraRoutes.BROWSE_PICKS)
+                    },
+                    hasEditorsPicks = hasEditorsPicks,
+                )
+            }
+            composable(SonoraRoutes.BROWSE_PICKS) {
+                val genreViewModel: GenreViewModel = viewModel()
+                val genreState by genreViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) {
+                    genreViewModel.loadEditorsPicks()
+                }
+                GenreScreen(
+                    state = genreState,
+                    onRetry = genreViewModel::loadEditorsPicks,
+                    onBack = navController::navigateUp,
+                    title = stringResource(R.string.browse_editors_picks),
+                    onPlayTrack = playbackViewModel::play,
+                    onQueueTrack = playbackViewModel::queue,
+                    onPlayNextTrack = playbackViewModel::playNext,
+                    onPlayLastTrack = playbackViewModel::playLast,
+                    onOpenAlbum = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Album, id))
+                    },
+                    onOpenArtist = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Artist, id))
+                    },
+                    onOpenPlaylist = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, id))
+                    },
+                    onOpenGenre = { id ->
+                        navController.navigate(SonoraRoutes.category(id))
+                    },
+                    onOpenShelf = { id ->
+                        navController.navigate(SonoraRoutes.shelf(id))
+                    },
+                )
+            }
+            composable(
+                route = SonoraRoutes.BROWSE_PAGE,
+                arguments = listOf(
+                    navArgument("kind") { type = NavType.StringType },
+                    navArgument("id") { type = NavType.StringType },
+                ),
+            ) {
+                val genreViewModel: GenreViewModel = viewModel()
+                val genreState by genreViewModel.state.collectAsStateWithLifecycle()
+                val kind = it.arguments?.getString("kind")
+                val id = it.arguments?.getString("id").orEmpty()
+                LaunchedEffect(kind, id) {
+                    when (kind) {
+                        BrowseKind.Shelf.name.lowercase() -> genreViewModel.loadShelf(id)
+                        else -> genreViewModel.loadCategory(id)
+                    }
+                }
+                GenreScreen(
+                    state = genreState,
+                    onRetry = {
+                        when (kind) {
+                            BrowseKind.Shelf.name.lowercase() -> genreViewModel.loadShelf(id)
+                            else -> genreViewModel.loadCategory(id)
+                        }
+                    },
+                    onBack = navController::navigateUp,
+                    onPlayTrack = playbackViewModel::play,
+                    onQueueTrack = playbackViewModel::queue,
+                    onPlayNextTrack = playbackViewModel::playNext,
+                    onPlayLastTrack = playbackViewModel::playLast,
+                    onOpenAlbum = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Album, id))
+                    },
+                    onOpenArtist = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Artist, id))
+                    },
+                    onOpenPlaylist = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, id))
+                    },
+                    onOpenGenre = { id ->
+                        navController.navigate(SonoraRoutes.category(id))
+                    },
+                    onOpenShelf = { id ->
+                        navController.navigate(SonoraRoutes.shelf(id))
+                    },
                 )
             }
             composable(
