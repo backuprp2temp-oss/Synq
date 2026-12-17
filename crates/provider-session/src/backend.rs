@@ -27,6 +27,8 @@ pub enum SignInMethod {
     Secret,
     Path,
     Credentials,
+    /// The cookies of a browser session, which the listener signs in with and hands over.
+    Cookie,
 }
 
 /// The account information an application can show without opening the account.

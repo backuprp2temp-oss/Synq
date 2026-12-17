@@ -37,6 +37,13 @@ class ProviderCardTest {
         keepsSeveralAccounts = true,
     )
 
+    private val soundcloud = ProviderDescriptor(
+        id = "soundcloud",
+        name = "SoundCloud",
+        signInMethods = listOf("cookie"),
+        keepsSeveralAccounts = true,
+    )
+
     private val youtube = ProviderDescriptor(
         id = "youtube",
         name = "YouTube Music",
@@ -162,5 +169,23 @@ class ProviderCardTest {
         val actions = providerActions(tidal, storedTidal, "youtube")
         assertTrue(actions.useStored)
         assertTrue(actions.signOut)
+    }
+
+    @Test
+    fun aProviderThatSignsInWithCookiesOffersTheImport() {
+        val actions = providerActions(soundcloud, null, "youtube")
+
+        assertTrue(actions.importCookies)
+        assertFalse(actions.connect)
+        assertFalse(actions.connectBrowser)
+        assertFalse(actions.useStored)
+        assertFalse(actions.signOut)
+    }
+
+    @Test
+    fun aProviderThatDoesNotSignInWithCookiesOffersNoImport() {
+        assertFalse(providerActions(tidal, null, "youtube").importCookies)
+        assertFalse(providerActions(subsonic, null, "youtube").importCookies)
+        assertFalse(providerActions(youtube, null, "youtube").importCookies)
     }
 }

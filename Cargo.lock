@@ -7410,6 +7410,7 @@ dependencies = [
  "rustls-platform-verifier",
  "serde",
  "serde_json",
+ "soundcloud",
  "storage",
  "subsonic",
  "tempfile",

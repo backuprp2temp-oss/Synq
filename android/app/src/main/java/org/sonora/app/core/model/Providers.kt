@@ -31,13 +31,23 @@ data class ProviderDescriptor(
         get() = signInMethods.contains("default")
 
     /**
+     * Whether the provider signs in with the cookies of a browser session.
+     *
+     * The listener signs in at the provider's own site and hands the session's cookies over,
+     * which the provider validates before the account is kept.
+     */
+    val usesCookieImport: Boolean
+        get() = signInMethods.contains("cookie")
+
+    /**
      * Whether the device keeps an account of this provider.
      *
      * A provider the listener signs in to keeps its credential on the device, whichever way it
-     * is opened: with an address and a password, or with a token a browser handed out.
+     * is opened: with an address and a password, with a token a browser handed out, or with the
+     * cookies of a browser session.
      */
     val keepsDeviceAccount: Boolean
-        get() = usesCredentials || usesBrowserSignIn
+        get() = usesCredentials || usesBrowserSignIn || usesCookieImport
 }
 
 /** One account slot of a provider. */

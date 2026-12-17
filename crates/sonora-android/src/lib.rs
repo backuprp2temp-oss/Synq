@@ -14,6 +14,7 @@ mod plex;
 mod radio;
 mod runtime;
 mod search;
+mod soundcloud;
 mod subsonic;
 mod tidal;
 
@@ -1930,6 +1931,32 @@ mod tests {
             serde_json::from_str(include_str!("../protocol/v2/source.json")).unwrap();
 
         assert_eq!(value, expected["value"]);
+    }
+
+    #[test]
+    fn a_media_playlist_source_names_its_shape_on_the_wire() {
+        let value = serde_json::to_value(crate::dto::StreamSourceDto::Hls {
+            scope: crate::dto::ProviderScopeDto {
+                provider: "soundcloud".to_owned(),
+                account: "soundcloud".to_owned(),
+                profile: "42".to_owned(),
+            },
+            source_id: "source-8".to_owned(),
+            track_id: "track-10".to_owned(),
+            url: "https://example.test/playlist.m3u8".to_owned(),
+            headers: BTreeMap::new(),
+            duration_ms: Some(4321),
+            mime_type: None,
+            codec: "aac 160k".to_owned(),
+            bitrate: 160,
+        })
+        .unwrap();
+
+        assert_eq!(value["kind"], "hls");
+        assert_eq!(value["url"], "https://example.test/playlist.m3u8");
+        assert_eq!(value["scope"]["provider"], "soundcloud");
+        assert_eq!(value["duration_ms"], 4321);
+        assert_eq!(value["codec"], "aac 160k");
     }
 
     #[test]

@@ -24,6 +24,7 @@ provider-session.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+soundcloud = { workspace = true, default-features = false, features = ["android"] }
 storage.workspace = true
 subsonic = { workspace = true, default-features = false, features = ["android"] }
 tidal = { workspace = true, default-features = false, features = ["android"] }

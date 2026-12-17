@@ -433,6 +433,43 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /**
+     * Signs in one account with the cookies of a browser session and keeps its credential
+     * encrypted.
+     *
+     * The provider validates the cookies before the account is opened, so a session that was
+     * never signed in is refused rather than kept.
+     */
+    fun signInCookieAccount(provider: String, cookieHeader: String) {
+        viewModelScope.launch {
+            mutableState.update {
+                it.copy(busy = true, providerError = null, providerNotice = null)
+            }
+            try {
+                coreClient.signInCookieAccount(provider, cookieHeader)
+                val stored = coreClient.storedAccount(provider)
+                mutableState.update {
+                    it.copy(
+                        busy = false,
+                        storedAccounts = if (stored == null) {
+                            it.storedAccounts
+                        } else {
+                            it.storedAccounts + (provider to stored)
+                        },
+                        providerNotice = AccountNotice.ProviderSignedIn,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("account", "The provider account could not be signed in", error)
+                mutableState.update {
+                    it.copy(busy = false, providerError = error.accountError())
+                }
+            }
+        }
+    }
+
     /** Signs out of one provider account and returns to the guest session. */
     fun signOutAccount(provider: String) {
         viewModelScope.launch {

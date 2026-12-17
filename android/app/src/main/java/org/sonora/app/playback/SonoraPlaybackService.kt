@@ -119,6 +119,8 @@ class SonoraPlaybackService : MediaSessionService() {
         }
 
         val exoPlayer = ExoPlayer.Builder(this)
+            // The default factory reads a media playlist as one when the item says so, and the
+            // HLS module is on the classpath.
             .setMediaSourceFactory(DefaultMediaSourceFactory(resolvingFactory))
             .setHandleAudioBecomingNoisy(true)
             .build()

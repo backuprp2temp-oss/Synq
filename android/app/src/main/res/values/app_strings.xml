@@ -78,6 +78,9 @@
     <string name="settings_providers_stored_account_name">%1$s</string>
     <string name="settings_server_sign_in">Connect a server</string>
     <string name="settings_provider_sign_in_browser">Sign in in your browser</string>
+    <string name="settings_provider_import_cookies">Import browser cookies</string>
+    <string name="settings_provider_import_cookies_body">Sign in on the website of the provider, then paste the Cookie request header of that session. Sonora asks the provider before it keeps anything.</string>
+    <string name="settings_provider_sign_in">Sign in</string>
     <string name="settings_provider_use_stored">Use the stored account</string>
     <string name="settings_server_sign_in_title">Connect a music server</string>
     <string name="settings_server_sign_in_body">Enter the address of your music server with an account name and password. Sonora keeps the password encrypted on this device.</string>

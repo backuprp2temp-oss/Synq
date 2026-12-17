@@ -160,7 +160,12 @@ The current `feature/desktop-parity` branch additionally provides:
 - a fifth provider on Android: a Tidal account is signed in with a short code the
   listener approves in their own browser, the whole catalogue the account holds is
   browsable, searchable, and playable, and the credential Tidal renews while it
-  plays is written back into the app's own encrypted store.
+  plays is written back into the app's own encrypted store;
+- a sixth provider on Android: a SoundCloud account is signed in with the cookies
+  of a browser session the listener signs in at soundcloud.com, the whole
+  catalogue the account holds is browsable, searchable, and playable, and the
+  credential SoundCloud renews while it plays is written back into the app's own
+  encrypted store.
 
 ## Target architecture
 
@@ -403,7 +408,7 @@ Status values:
 | Provider catalogue and account cards | Settings provider and account cards | done |
 | Guest, signed-in, and switched YouTube profiles | Rust session manager plus encrypted Android session state | done |
 | Browser and manual-cookie YouTube sign-in | Private WebView handoff plus manual cookie-header import | done |
-| Other provider sign-in methods | Provider-specific Android flows: server accounts for Subsonic and Jellyfin, a plex.tv browser flow for Plex, a device-code browser flow for Tidal, browser flows for the commercial providers | adapted |
+| Other provider sign-in methods | Provider-specific Android flows: server accounts for Subsonic and Jellyfin, a plex.tv browser flow for Plex, a device-code browser flow for Tidal, a browser-cookie import for SoundCloud, browser flows for the commercial providers | adapted |
 | YouTube sign-out and stored-session recovery | Rust provider restore/sign-out plus Android storage | done |
 | Saved songs | Library songs tab | done |
 | Saved albums, artists, and playlists | Library tabs | done |
@@ -1188,7 +1193,7 @@ through the desktop's engine.
 ### Phase 5 — commercial provider accounts
 
 - add Spotify, Apple Music, Tidal, Deezer, and SoundCloud one provider at a
-  time; Tidal landed with Phase 5.1;
+  time; Tidal landed with Phase 5.1 and SoundCloud with Phase 5.2;
 - split each provider's desktop-only transport or playback dependencies behind
   feature flags;
 - implement each provider's Android-safe authentication flow;
@@ -1256,6 +1261,59 @@ the same name it always did.
 A Tidal song's lyrics come from the public sources, looked up by their Tidal id,
 which is the level the desktop app uses for a provider whose own catalogue has no
 words of its own.
+
+### Phase 5.2 — the SoundCloud provider
+
+A SoundCloud account now works on Android. A listener signs in at soundcloud.com
+in their own browser and hands the session's cookies over, and the account is
+ready. The catalogue the account holds is browsable, searchable, and playable.
+
+SoundCloud has no device flow and no token the listener can copy out of a page,
+so the sign-in is the session itself: the `oauth_token` cookie, the refresh
+cookie that renews it, and the anti-bot cookie the site sets. The listener signs
+in at soundcloud.com and pastes the `Cookie` header of that session into the
+app, which hands it to the native runtime. SoundCloud itself decides whether
+those cookies sign in, so a session that was never signed in is refused rather
+than kept.
+
+The import is a provider-neutral app flow rather than a SoundCloud one. A
+provider that signs in with the cookies of a browser session says so in its
+descriptor, with the `cookie` sign-in method, and the provider card then offers
+the import. The app prepares the account with the existing
+`nativePrepareAccountSession`, asks the runtime for the provider's own
+credential with `nativeAccountCredential`, keeps it in the same encrypted
+per-provider store the servers use, and makes it active with the existing
+`nativeCommitAccountSession`. Nothing above the composition root knows what a
+SoundCloud credential holds.
+
+The provider is the same crate the desktop app uses. Its desktop-only parts —
+the engine's playback path, the sound decoder, the HLS reader that seeks through
+a playlist itself, the Widevine host, the browser window, and the credential
+files the desktop keeps — are behind the crate's `desktop` feature, so the
+Android build never compiles them. What the Android build gets is the catalogue
+client, the credential it keeps, and a portable way to ask for the address of a
+stream.
+
+A SoundCloud stream is a media playlist, and Media3 reads one when the media
+item says so. The bridge therefore carries a source kind of its own, `hls`,
+beside the direct `http` one, and the player opens a source of that kind with
+the HLS module. The playlist is signed by SoundCloud and lets expire, so it is
+made afresh for every song and is never kept.
+
+A protected SoundCloud release streams only under Widevine, which the Android
+build cannot open yet; the app refuses such a track with a clear message rather
+than playing silence. Android `MediaDrm` and the licence handling it needs land
+with Phase 6, together with Apple Music.
+
+SoundCloud renews its access token and its anti-bot cookie as it goes, and only
+the owner of a credential may write it. The client hands a renewed credential to
+whoever asked for it through one renewal hook, and the Android runtime keeps the
+current credential for the account, so the app writes it back into the encrypted
+store when it changed and a rotated refresh cookie survives the next start.
+
+A SoundCloud song's lyrics come from the public sources, looked up by their
+SoundCloud id, which is the level the desktop app uses for a provider whose own
+catalogue has no words of its own.
 
 ### Phase 6 — discovery and detail parity
 

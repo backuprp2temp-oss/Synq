@@ -18,12 +18,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context as _, Result, anyhow};
-use music::{Page, Pages, SignInFailure, SignInProblem, Throttled, Track};
+use music::{Page, Pages, SignInFailure, SignInProblem, Throttled, Track, UserProfile};
 use reqwest::{Method, StatusCode, header};
 use serde_json::Value;
 use tokio::sync::{Mutex, RwLock};
 
 use crate::auth::{self, Credentials};
+use crate::wire;
 
 /// Where api-v2 lives.
 pub(crate) const API: &str = "https://api-v2.soundcloud.com";
@@ -62,6 +63,13 @@ const BRIDGE: &str = r#"(() => {
     },
   };
 })();"#;
+
+/// The hook a client hands every renewed credential to.
+///
+/// The session renews its access token and its anti-bot cookie as it goes, and the owner of the
+/// credential is the only one that may write it, so the client tells that owner what it holds
+/// now.
+pub type Renewal = Arc<dyn Fn(&Credentials) + Send + Sync>;
 
 /// How many tracks a session keeps for playlists opened again.
 const KNOWN: usize = 10_000;
@@ -107,7 +115,11 @@ struct Inner {
     /// The sign-outs that came before this client connected, which its writes of the session
     /// carry so none lands after the listener signed out. None until SoundCloud named the
     /// account, so cookies that turn out not to sign in never reach the disk.
+    #[cfg(feature = "desktop")]
     since: Option<u64>,
+    /// The hook every renewed credential is handed to, when the owner of the credential wants
+    /// to keep it.
+    renewal: std::sync::RwLock<Option<Renewal>>,
     client_id: RwLock<String>,
     /// The signed-in user's numeric id, which write paths name.
     user: String,
@@ -126,17 +138,38 @@ struct Inner {
 }
 
 impl SoundCloudClient {
+    /// Signs in with the cookies and answers the client and the account they belong to.
+    ///
+    /// The credential is not written anywhere: the desktop keeps it in its own file, while
+    /// another app keeps it in whatever store it owns, so the session only reads it.
+    pub async fn open(credentials: Credentials) -> Result<(Self, UserProfile)> {
+        let (client, me) = Self::connect(credentials, None).await?;
+        Ok((client, wire::profile(&me)))
+    }
+
+    /// Hands every renewed credential to `renewal`, so the owner of the credential can keep it.
+    pub fn on_renewal(&self, renewal: Renewal) {
+        if let Ok(mut held) = self.inner.renewal.write() {
+            *held = Some(renewal);
+        }
+    }
+
     /// Signs in with the cookies the sign-in window or the user handed over, and answers the
     /// client with the account it belongs to. `since` is the [`auth::sign_outs`] taken before the
     /// cookies were read, so a sign-out meanwhile keeps them off the disk.
-    pub(crate) async fn connect(credentials: Credentials, since: u64) -> Result<(Self, Value)> {
+    pub(crate) async fn connect(
+        credentials: Credentials,
+        #[cfg_attr(not(feature = "desktop"), allow(unused_variables))] since: Option<u64>,
+    ) -> Result<(Self, Value)> {
         let http = http()?;
         let client_id = auth::client_id(&http, false).await?;
         let mut client = Self {
             inner: Arc::new(Inner {
                 http,
                 credentials: RwLock::new(credentials),
+                #[cfg(feature = "desktop")]
                 since: None,
+                renewal: std::sync::RwLock::new(None),
                 client_id: RwLock::new(client_id),
                 user: String::new(),
                 revoked: AtomicBool::new(false),
@@ -154,15 +187,29 @@ impl SoundCloudClient {
             .to_string();
         let inner = Arc::get_mut(&mut client.inner).context("the client is already shared")?;
         inner.user = user.clone();
-        inner.since = Some(since);
         inner.credentials.get_mut().user = Some(user);
-        auth::store(&*client.inner.credentials.read().await, since)?;
+        #[cfg(feature = "desktop")]
+        {
+            inner.since = since;
+            if let Some(since) = since {
+                auth::store(&*client.inner.credentials.read().await, since)?;
+            }
+        }
         Ok((client, me))
     }
 
     /// The signed-in user's numeric id.
     pub fn user(&self) -> &str {
         &self.inner.user
+    }
+
+    /// The credential the session holds now, which the owner of it keeps.
+    ///
+    /// The session fills the credential in as it goes: the account's own id once it is known,
+    /// and every cookie the service renews. An owner that keeps the credential somewhere else
+    /// asks for it here.
+    pub async fn credentials(&self) -> Credentials {
+        self.inner.credentials.read().await.clone()
     }
 
     /// Whether SoundCloud still takes the session.
@@ -551,13 +598,24 @@ impl SoundCloudClient {
         self.persist(&credentials);
     }
 
-    /// Writes the session to disk, once SoundCloud has accepted it.
+    /// Keeps the session the way its owner keeps it.
+    ///
+    /// The owner of the credential is told what the session holds now, so it can keep the
+    /// renewed one, and the desktop writes it to its own file as well.
     fn persist(&self, credentials: &Credentials) {
-        let Some(since) = self.inner.since else {
-            return;
-        };
-        if let Err(error) = auth::store(credentials, since) {
-            log::warn!("soundcloud: {error:#}");
+        if let Ok(renewal) = self.inner.renewal.read()
+            && let Some(renewal) = renewal.as_ref()
+        {
+            renewal(credentials);
+        }
+        #[cfg(feature = "desktop")]
+        {
+            let Some(since) = self.inner.since else {
+                return;
+            };
+            if let Err(error) = auth::store(credentials, since) {
+                log::warn!("soundcloud: {error:#}");
+            }
         }
     }
 

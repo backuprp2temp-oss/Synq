@@ -11,15 +11,35 @@
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
-use music::{Encoding, Quality};
+use music::{Encoding, Offer, Quality};
 use serde_json::Value;
 
 use crate::client::SoundCloudClient;
+#[cfg(feature = "desktop")]
 use crate::hls::{self, Playlist};
-use crate::playback::QUALITIES;
 
 /// The bit rate SoundCloud's MP3 presets stream at.
 const MP3_KBPS: u32 = 128;
+
+/// What SoundCloud serves: AAC at 256 kbps to Go+ subscribers and 160 kbps to everyone else,
+/// and 96 kbps, which every track comes in and some uploads come in only.
+pub(crate) const QUALITIES: &[Offer] = &[
+    Offer {
+        quality: Quality::High,
+        encoding: Encoding::Aac { kbps: 256 },
+        up_to: true,
+    },
+    Offer {
+        quality: Quality::Normal,
+        encoding: Encoding::Aac { kbps: 160 },
+        up_to: false,
+    },
+    Offer {
+        quality: Quality::Low,
+        encoding: Encoding::Aac { kbps: 96 },
+        up_to: false,
+    },
+];
 
 /// How a transcoding's segments are protected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,6 +71,7 @@ pub(crate) struct Transcoding {
 }
 
 /// A track resolved down to what playing it takes.
+#[cfg(feature = "desktop")]
 pub(crate) struct Located {
     pub transcoding: Transcoding,
     pub playlist: Playlist,
@@ -70,6 +91,7 @@ impl Transcoding {
     }
 
     /// Whether `other` is the same encode, whatever url it is reached by today.
+    #[cfg(feature = "desktop")]
     pub fn same(&self, other: &Self) -> bool {
         self.protection == other.protection
             && self.format == other.format
@@ -79,6 +101,7 @@ impl Transcoding {
 
 /// Looks the track up, picks the transcoding that best fits `quality` and resolves it down to
 /// its media playlist.
+#[cfg(feature = "desktop")]
 pub(crate) async fn locate(
     client: &SoundCloudClient,
     media: &reqwest::Client,
@@ -96,7 +119,66 @@ pub(crate) async fn locate(
     })
 }
 
+/// One stream of a track, as a player that reads the media playlist itself needs it.
+pub struct Stream {
+    /// The url of the media playlist, which SoundCloud signs and lets expire.
+    pub url: String,
+    /// How long the track is by the catalogue.
+    pub duration: Option<Duration>,
+    /// How the stream is encoded.
+    pub encoding: Encoding,
+    /// The bit rate the stream comes at.
+    pub kbps: u32,
+}
+
+/// Resolves the stream of `id` at `quality` to the media playlist a player reads itself.
+///
+/// The playlist is signed and lets expire, so it is made afresh for every song and is never
+/// kept. A stream this build cannot open is refused here rather than handed over.
+pub async fn locate_stream(
+    client: &SoundCloudClient,
+    id: &str,
+    quality: Quality,
+) -> Result<Stream> {
+    let track = client.get(&format!("tracks/{id}"), &[]).await?;
+    let transcoding = choose(&track, quality)?;
+    let url = resolve_url(client, &track, &transcoding).await?;
+    Ok(Stream {
+        url,
+        duration: duration(&track),
+        encoding: transcoding.encoding(),
+        kbps: transcoding.kbps,
+    })
+}
+
+/// Resolves `transcoding` of `track` to the url of its media playlist.
+async fn resolve_url(
+    client: &SoundCloudClient,
+    track: &Value,
+    transcoding: &Transcoding,
+) -> Result<String> {
+    let authorization = track
+        .get("track_authorization")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let query: &[(&str, &str)] = match authorization.is_empty() {
+        true => &[],
+        false => &[("track_authorization", authorization)],
+    };
+    let answer = client
+        .get(&transcoding.url, query)
+        .await
+        .context("cannot resolve the soundcloud stream")?;
+    let url = answer
+        .get("url")
+        .and_then(Value::as_str)
+        .filter(|url| !url.is_empty())
+        .context("soundcloud resolved the stream to no url")?;
+    Ok(url.to_owned())
+}
+
 /// Resolves the same encode of track `id` again, for fresh urls once the signed ones lapse.
+#[cfg(feature = "desktop")]
 pub(crate) async fn relocate(
     client: &SoundCloudClient,
     media: &reqwest::Client,
@@ -113,43 +195,81 @@ pub(crate) async fn relocate(
 
 /// The transcoding to play at `quality`: AAC before MP3, the best at or below the level asked
 /// for before anything above it, and a clear stream before a protected one of the same encode.
-/// A protected one is only considered when this machine can open it, so a track that also
-/// streams clear plays without a CDM.
+///
+/// A protected one is only considered when this build can open it, so a track that also streams
+/// clear plays without a licence.
 fn choose(track: &Value, quality: Quality) -> Result<Transcoding> {
-    let wanted = match quality.within(QUALITIES) {
-        Quality::Low => 96,
-        Quality::Normal => 160,
-        Quality::High | Quality::Lossless | Quality::HiRes => 256,
-    };
     let every = playable(track);
+    let wanted = wanted(quality);
     let protected = every
         .iter()
         .filter(|transcoding| transcoding.protection == Protection::Widevine)
         .count();
-    // A track that only streams protected says why it cannot play when there is no CDM, the
-    // way every protected provider does, so the app can offer the module.
+    #[cfg(feature = "desktop")]
     if protected > 0 && protected == every.len() {
+        // A track that only streams protected says why it cannot play when there is no CDM, the
+        // way every protected provider does, so the app can offer the module.
         widevine::require()?;
     }
-    let opens = protected > 0 && widevine::available();
     let chosen = every
         .into_iter()
-        .filter(|transcoding| opens || transcoding.protection == Protection::Clear)
-        .min_by_key(|transcoding| {
-            let fits = transcoding.kbps <= wanted;
-            (
-                transcoding.format == Format::Mp3,
-                !fits,
-                match fits {
-                    true => wanted - transcoding.kbps,
-                    false => transcoding.kbps - wanted,
-                },
-                transcoding.protection == Protection::Widevine,
-            )
-        });
-    if let Some(chosen) = chosen {
-        return Ok(chosen);
+        .filter(opens)
+        .min_by_key(|transcoding| rank(transcoding, wanted));
+    match chosen {
+        Some(chosen) => Ok(chosen),
+        None => {
+            #[cfg(not(feature = "desktop"))]
+            if protected > 0 {
+                bail!(
+                    "soundcloud streams this track only under Widevine, which this build cannot open"
+                );
+            }
+            refused(track)
+        }
     }
+}
+
+/// Whether this build can open the stream.
+#[cfg(feature = "desktop")]
+fn opens(transcoding: &Transcoding) -> bool {
+    transcoding.protection == Protection::Clear || widevine::available()
+}
+
+/// Whether this build can open the stream.
+///
+/// A protected stream is licensed through the platform's own media stack, which asks for the
+/// licence in its own way, so only a clear one is opened here.
+#[cfg(not(feature = "desktop"))]
+fn opens(transcoding: &Transcoding) -> bool {
+    transcoding.protection == Protection::Clear
+}
+
+/// How a transcoding fits the level asked for: the encode, then the bit rate, then whether it
+/// needs a licence.
+fn rank(transcoding: &Transcoding, wanted: u32) -> (bool, bool, u32, bool) {
+    let fits = transcoding.kbps <= wanted;
+    (
+        transcoding.format == Format::Mp3,
+        !fits,
+        match fits {
+            true => wanted - transcoding.kbps,
+            false => transcoding.kbps - wanted,
+        },
+        transcoding.protection == Protection::Widevine,
+    )
+}
+
+/// The bit rate the level asked for wants.
+fn wanted(quality: Quality) -> u32 {
+    match quality.within(QUALITIES) {
+        Quality::Low => 96,
+        Quality::Normal => 160,
+        Quality::High | Quality::Lossless | Quality::HiRes => 256,
+    }
+}
+
+/// Why no transcoding of the track can be played here.
+fn refused(track: &Value) -> Result<Transcoding> {
     let listed = listed(track);
     if listed.iter().any(|(_, _, snipped)| *snipped) {
         bail!("soundcloud only previews this track to this account, it needs Go+");
@@ -250,6 +370,7 @@ fn duration(track: &Value) -> Option<Duration> {
 
 /// Resolves `transcoding` of `track` to its media playlist, read and parsed, and the license
 /// token a protected one comes with.
+#[cfg(feature = "desktop")]
 async fn resolve(
     client: &SoundCloudClient,
     media: &reqwest::Client,
@@ -297,6 +418,7 @@ async fn resolve(
 
 /// Fetches a media playlist, bounded by [`hls::CEILING`]. The url is signed, so an error never
 /// carries it.
+#[cfg(feature = "desktop")]
 async fn read_playlist(media: &reqwest::Client, url: &str) -> Result<String> {
     let mut response = media
         .get(url)

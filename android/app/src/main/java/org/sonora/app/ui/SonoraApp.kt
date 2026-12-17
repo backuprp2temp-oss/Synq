@@ -472,6 +472,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onLoadStoredAccounts = settingsViewModel::loadStoredAccounts,
                     onSignOut = settingsViewModel::signOut,
                     onSignInPasswordAccount = settingsViewModel::signInPasswordAccount,
+                    onSignInCookieAccount = settingsViewModel::signInCookieAccount,
                     onSignOutAccount = settingsViewModel::signOutAccount,
                     onUseStoredAccount = settingsViewModel::useStoredAccount,
                     plexState = plexState,

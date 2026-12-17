@@ -4,7 +4,10 @@ import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import org.sonora.app.core.model.StreamSource
+import org.sonora.app.core.model.StreamSourceKind
 
 /** Builds Media3 items from Sonora tracks and their already-resolved native sources. */
 @OptIn(UnstableApi::class)
@@ -29,7 +32,20 @@ internal object PlaybackMediaFactory {
         return MediaItem.Builder()
             .setMediaId(item.occurrenceId)
             .setUri(sourceRegistry.sourceUri(source.sourceId))
+            .setMimeType(mimeType(source))
             .setMediaMetadata(metadata)
             .build()
+    }
+
+    /**
+     * The media type the player opens the source as.
+     *
+     * The handle of a source says nothing about what it holds, so the shape the native runtime
+     * resolved is what tells the player which reader to use.
+     */
+    internal fun mimeType(source: StreamSource): String? = when (source.kind) {
+        StreamSourceKind.HLS -> MimeTypes.APPLICATION_M3U8
+        StreamSourceKind.DASH -> MimeTypes.APPLICATION_MPD
+        StreamSourceKind.HTTP, StreamSourceKind.LOCAL -> source.mimeType
     }
 }

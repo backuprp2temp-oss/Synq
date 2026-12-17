@@ -6,19 +6,20 @@
 //! the reason it is isolated here. The cookies are the account, and they are never logged.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, Result, bail};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+#[cfg(feature = "desktop")]
 use music::credentials;
 use reqwest::header::HeaderName;
 use serde::{Deserialize, Serialize};
 
 /// The cookie that proves a signed-in session. Its value is the bearer token every api-v2 call
 /// sends as `Authorization: OAuth …`.
+#[cfg(feature = "desktop")]
 pub(crate) const PROOF: &[&str] = &["oauth_token"];
 
 /// The access token's cookie.
@@ -69,12 +70,14 @@ pub(crate) static LANGUAGE: LazyLock<String> = LazyLock::new(|| {
 /// How many times the listener signed out in this process. Every write of the stored session
 /// holds it, so a client of an account signed out of, still finishing a call, never writes that
 /// session back.
+#[cfg(feature = "desktop")]
 static SIGN_OUTS: Mutex<u64> = Mutex::new(0);
 
 /// The page whose script bundles carry the web player's `client_id`.
 const SITE: &str = "https://soundcloud.com/";
 
 /// The file beside the account's that keeps the last `client_id` read off the site.
+#[cfg(feature = "desktop")]
 const KEPT: &str = "client.json";
 
 /// How long a kept `client_id` is trusted before the site is read again. SoundCloud rotates it
@@ -84,11 +87,16 @@ const KEEP_FOR: Duration = Duration::from_secs(3 * 24 * 60 * 60);
 /// How long the page or a script bundle may take to arrive.
 const PATIENCE: Duration = Duration::from_secs(30);
 
-/// A signed-in account as it is kept on disk: every cookie the sign-in window handed over, by
-/// name, and the user id the session belongs to.
+/// A signed-in account as it is kept: every cookie the sign-in brought over, by name, and the
+/// user id the session belongs to.
+///
+/// The desktop keeps this in its own credential file, while another app keeps it in whatever
+/// store it owns, so the shape is the provider's own and nothing else.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct Credentials {
+pub struct Credentials {
+    /// Every cookie the session carries, by name.
     pub cookies: BTreeMap<String, String>,
+    /// The numeric id of the account the session belongs to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user: Option<String>,
 }
@@ -183,10 +191,19 @@ pub(crate) fn expiry(token: &str) -> Option<SystemTime> {
     UNIX_EPOCH.checked_add(Duration::from_secs(claims.get("exp")?.as_u64()?))
 }
 
-fn path() -> PathBuf {
+/// Reads the credential of one account from what the app kept.
+///
+/// The payload is the provider's own json, so the account reads back the way it was written.
+pub fn credentials_from(payload: &str) -> Result<Credentials> {
+    serde_json::from_str(payload).context("the kept soundcloud credential does not read")
+}
+
+#[cfg(feature = "desktop")]
+fn path() -> std::path::PathBuf {
     credentials::dir("soundcloud").join(credentials::FILE)
 }
 
+#[cfg(feature = "desktop")]
 pub(crate) fn load() -> Option<Credentials> {
     let bytes = std::fs::read(path()).ok()?;
     let credentials: Credentials = serde_json::from_slice(&bytes).ok()?;
@@ -194,12 +211,14 @@ pub(crate) fn load() -> Option<Credentials> {
 }
 
 /// The sign-outs so far, which a client takes when it connects and hands to every [`store`].
+#[cfg(feature = "desktop")]
 pub(crate) fn sign_outs() -> u64 {
     *SIGN_OUTS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Writes the session to disk, unless the listener signed out since the client holding it
 /// connected, `since` being the [`sign_outs`] it took then.
+#[cfg(feature = "desktop")]
 pub(crate) fn store(credentials: &Credentials, since: u64) -> Result<()> {
     let sign_outs = SIGN_OUTS.lock().unwrap_or_else(PoisonError::into_inner);
     if *sign_outs != since {
@@ -211,6 +230,7 @@ pub(crate) fn store(credentials: &Credentials, since: u64) -> Result<()> {
 }
 
 /// Deletes the stored session, and keeps every client connected before from writing it back.
+#[cfg(feature = "desktop")]
 pub(crate) fn forget() {
     let mut sign_outs = SIGN_OUTS.lock().unwrap_or_else(PoisonError::into_inner);
     *sign_outs += 1;
@@ -219,11 +239,17 @@ pub(crate) fn forget() {
 }
 
 /// The `client_id` as it is kept on disk, with when it was read.
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 struct KeptClient {
     id: String,
     read_at: u64,
 }
+
+/// The `client_id` this process read, with when it was read.
+///
+/// A client that keeps its credential elsewhere has no file to keep it in, so the one it read
+/// is held in memory for as long as the process lives.
+static CACHED: LazyLock<Mutex<Option<KeptClient>>> = LazyLock::new(|| Mutex::new(None));
 
 /// The web player's `client_id`: the environment's, the one the last launch kept while it is
 /// younger than `KEEP_FOR`, or one read off the site now. `fresh` skips the kept one, for when
@@ -235,16 +261,43 @@ pub(crate) async fn client_id(http: &reqwest::Client, fresh: bool) -> Result<Str
     {
         return Ok(id);
     }
-    if !fresh && let Some(id) = kept() {
+    if !fresh && let Some(id) = kept_file().or_else(cached) {
         return Ok(id);
     }
     let id = read_client_id(http).await?;
     log::debug!("soundcloud: read a client id off the site");
+    cache(&id);
+    #[cfg(feature = "desktop")]
     keep(&id);
     Ok(id)
 }
 
-fn kept() -> Option<String> {
+/// The client id this process read, when it is still young enough to be trusted.
+fn cached() -> Option<String> {
+    let kept = CACHED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()?;
+    let read_at = UNIX_EPOCH + Duration::from_secs(kept.read_at);
+    let age = SystemTime::now().duration_since(read_at).ok()?;
+    (age < KEEP_FOR && valid_id(&kept.id)).then_some(kept.id)
+}
+
+/// Keeps the client id this process read.
+fn cache(id: &str) {
+    let read_at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |it| it.as_secs());
+    let mut cached = CACHED.lock().unwrap_or_else(PoisonError::into_inner);
+    *cached = Some(KeptClient {
+        id: id.to_owned(),
+        read_at,
+    });
+}
+
+/// The client id the last launch kept, while it is young enough to be trusted.
+#[cfg(feature = "desktop")]
+fn kept_file() -> Option<String> {
     let body = std::fs::read(credentials::dir("soundcloud").join(KEPT)).ok()?;
     let kept: KeptClient = serde_json::from_slice(&body).ok()?;
     let read_at = UNIX_EPOCH + Duration::from_secs(kept.read_at);
@@ -252,6 +305,14 @@ fn kept() -> Option<String> {
     (age < KEEP_FOR && valid_id(&kept.id)).then_some(kept.id)
 }
 
+/// The client id the last launch kept, when this build keeps one.
+#[cfg(not(feature = "desktop"))]
+fn kept_file() -> Option<String> {
+    None
+}
+
+/// Keeps the client id the desktop read, so the next launch does not read the site again.
+#[cfg(feature = "desktop")]
 fn keep(id: &str) {
     let read_at = SystemTime::now()
         .duration_since(UNIX_EPOCH)

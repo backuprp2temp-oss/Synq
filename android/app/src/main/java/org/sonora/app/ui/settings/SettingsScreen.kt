@@ -89,6 +89,7 @@ fun SettingsScreen(
     onLoadStoredAccounts: () -> Unit,
     onSignOut: () -> Unit,
     onSignInPasswordAccount: (String, String, String, String) -> Unit,
+    onSignInCookieAccount: (String, String) -> Unit,
     onSignOutAccount: (String) -> Unit,
     onUseStoredAccount: (String) -> Unit,
     plexState: PlexSignInState = PlexSignInState.Idle,
@@ -152,6 +153,7 @@ fun SettingsScreen(
                 error = accountState.providerError,
                 notice = accountState.providerNotice,
                 onSignInPasswordAccount = onSignInPasswordAccount,
+                onSignInCookieAccount = onSignInCookieAccount,
                 onSignOutAccount = onSignOutAccount,
                 onUseStoredAccount = onUseStoredAccount,
                 onSignInBrowser = onSignInBrowser,
@@ -435,11 +437,13 @@ private fun ProvidersCard(
     error: AccountError?,
     notice: AccountNotice?,
     onSignInPasswordAccount: (String, String, String, String) -> Unit,
+    onSignInCookieAccount: (String, String) -> Unit,
     onSignOutAccount: (String) -> Unit,
     onUseStoredAccount: (String) -> Unit,
     onSignInBrowser: (String) -> Unit,
 ) {
     var signingIn by remember { mutableStateOf<String?>(null) }
+    var importingCookies by remember { mutableStateOf<String?>(null) }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -491,6 +495,14 @@ private fun ProvidersCard(
                         Text(stringResource(R.string.settings_provider_sign_in_browser))
                     }
                 }
+                if (actions.importCookies) {
+                    Button(
+                        onClick = { importingCookies = provider.id },
+                        enabled = !busy,
+                    ) {
+                        Text(stringResource(R.string.settings_provider_import_cookies))
+                    }
+                }
             }
             error?.let { failure ->
                 Text(
@@ -522,6 +534,17 @@ private fun ProvidersCard(
             onSignIn = { server, username, password ->
                 signingIn = null
                 onSignInPasswordAccount(provider, server, username, password)
+            },
+        )
+    }
+
+    importingCookies?.let { provider ->
+        ProviderCookieDialog(
+            busy = busy,
+            onDismiss = { importingCookies = null },
+            onSignIn = { cookieHeader ->
+                importingCookies = null
+                onSignInCookieAccount(provider, cookieHeader)
             },
         )
     }
@@ -639,6 +662,55 @@ private fun ServerSignInDialog(
                     password.isNotBlank() && !busy,
             ) {
                 Text(stringResource(R.string.settings_server_sign_in))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        },
+    )
+}
+
+/**
+ * The dialog that asks for the cookies of a browser session.
+ *
+ * The listener signs in at the provider's own site and pastes the `Cookie` header of that
+ * session, which the provider validates before the account is kept.
+ */
+@Composable
+private fun ProviderCookieDialog(
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onSignIn: (String) -> Unit,
+) {
+    var cookieHeader by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_provider_import_cookies)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_provider_import_cookies_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    value = cookieHeader,
+                    onValueChange = { cookieHeader = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    visualTransformation = PasswordVisualTransformation(),
+                    label = { Text(stringResource(R.string.settings_account_cookie_label)) },
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSignIn(cookieHeader.trim()) },
+                enabled = cookieHeader.isNotBlank() && !busy,
+            ) {
+                Text(stringResource(R.string.settings_provider_sign_in))
             }
         },
         dismissButton = {

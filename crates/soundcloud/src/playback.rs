@@ -19,9 +19,7 @@ use anyhow::{Context as _, Result};
 use async_trait::async_trait;
 use engine::Fetch;
 use music::cenc::Media;
-use music::{
-    Ask, Encoding, Offer, PlaybackFactory, Quality, SignInFailure, SignInProblem, TrackId,
-};
+use music::{Ask, Encoding, PlaybackFactory, SignInFailure, SignInProblem, TrackId};
 use sound::decode::Decoded;
 use sound::ranged;
 use sound::stream::{Reader, Stream};
@@ -43,26 +41,6 @@ const PRIMING: Duration = Duration::from_secs(30);
 /// cut the encoder's padding off the tail. The two agree to a few milliseconds on every track
 /// looked at; a larger gap means one of them is wrong, and then nothing is cut.
 const AGREEMENT: Duration = Duration::from_secs(1);
-
-/// What SoundCloud serves: AAC at 256 kbps to Go+ subscribers and 160 kbps to everyone else,
-/// and 96 kbps, which every track comes in and some uploads come in only.
-pub(crate) const QUALITIES: &[Offer] = &[
-    Offer {
-        quality: Quality::High,
-        encoding: Encoding::Aac { kbps: 256 },
-        up_to: true,
-    },
-    Offer {
-        quality: Quality::Normal,
-        encoding: Encoding::Aac { kbps: 160 },
-        up_to: false,
-    },
-    Offer {
-        quality: Quality::Low,
-        encoding: Encoding::Aac { kbps: 96 },
-        up_to: false,
-    },
-];
 
 /// Starts the playback engine for a signed-in session.
 pub(crate) fn factory(client: SoundCloudClient) -> Arc<dyn PlaybackFactory> {

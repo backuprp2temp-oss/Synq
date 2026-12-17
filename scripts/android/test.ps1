@@ -163,6 +163,10 @@ if (-not $SkipCargo) {
             -Description "cargo check the Android Tidal client"
         Invoke-CheckedNativeCommand `
             -FilePath $cargoExe `
+            -ArgumentList @("check", "--locked", "--package", "soundcloud", "--no-default-features", "--features", "android", "--all-targets") `
+            -Description "cargo check the Android SoundCloud client"
+        Invoke-CheckedNativeCommand `
+            -FilePath $cargoExe `
             -ArgumentList @("check", "--locked", "--package", "local", "--no-default-features", "--features", "android", "--all-targets") `
             -Description "cargo check the Android local catalogue"
         Invoke-CheckedNativeCommand `
@@ -189,6 +193,10 @@ if (-not $SkipCargo) {
             -FilePath $cargoExe `
             -ArgumentList @("test", "--locked", "--package", "tidal", "--no-default-features", "--features", "android") `
             -Description "cargo test the Android Tidal client"
+        Invoke-CheckedNativeCommand `
+            -FilePath $cargoExe `
+            -ArgumentList @("test", "--locked", "--package", "soundcloud", "--no-default-features", "--features", "android") `
+            -Description "cargo test the Android SoundCloud client"
         Invoke-CheckedNativeCommand `
             -FilePath $cargoExe `
             -ArgumentList @("test", "--locked", "--package", "local", "--no-default-features", "--features", "android") `

@@ -114,6 +114,10 @@ tidal:
   - changed-files:
       - any-glob-to-any-file: crates/tidal/**
 
+soundcloud:
+  - changed-files:
+      - any-glob-to-any-file: crates/soundcloud/**
+
 local:
   - changed-files:
       - any-glob-to-any-file: crates/local/**

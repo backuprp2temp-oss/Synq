@@ -550,6 +550,68 @@ class SonoraCoreClient(
     }
 
     /**
+     * Signs in one account with the cookies of a browser session and stores its credential
+     * encrypted.
+     *
+     * The provider validates the cookies before the account is opened, so a session that was
+     * never signed in fails here rather than being kept. What the provider holds afterwards is
+     * its own credential, which is what the app keeps.
+     */
+    suspend fun signInCookieAccount(
+        provider: String,
+        cookieHeader: String,
+    ): SessionSnapshot {
+        initialize()
+        return sessionMutex.withLock {
+            val store = accountStore(provider)
+            val prepared = nativeValue(
+                nativeCall = { SonoraCore.nativePrepareAccountSession(provider, cookieHeader) },
+                serializer = SessionSnapshot.serializer(),
+            )
+            currentCoroutineContext().ensureActive()
+            withContext(NonCancellable) {
+                try {
+                    val credential = accountCredential(provider)?.credential.orEmpty()
+                    val account = StoredAccount(
+                        provider = provider,
+                        server = "",
+                        username = prepared.profile.displayName.ifBlank { providerName(provider) },
+                        password = "",
+                        deviceId = "",
+                        device = "",
+                        credential = credential,
+                    )
+                    withContext(ioDispatcher) {
+                        store.write(account)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    discardPreparedAccountSession(provider)
+                    throw SonoraCoreException(
+                        message = "The signed-in account could not be stored",
+                        cause = error,
+                        code = "storage",
+                    )
+                }
+                val outcome = nativeSessionCommitOutcome(
+                    nativeCall = { SonoraCore.nativeCommitAccountSession(provider) },
+                    expected = SessionExpectation.exact(prepared),
+                )
+                val session = when (outcome) {
+                    is SessionCommitOutcome.Committed -> outcome.session
+                    is SessionCommitOutcome.Failed -> {
+                        discardPreparedAccountSession(provider)
+                        throw outcome.error
+                    }
+                }
+                markSessionTransition()
+                publishSession(session)
+            }
+        }
+    }
+
+    /**
      * Starts a Tidal sign-in and answers with the code and the address it is approved at.
      *
      * The listener approves the code in a browser, so the app opens the address and asks the
@@ -957,6 +1019,7 @@ class SonoraCoreClient(
         "jellyfin" -> "Jellyfin"
         "plex" -> "Plex"
         "tidal" -> "Tidal"
+        "soundcloud" -> "SoundCloud"
         else -> provider
     }
 

@@ -18,6 +18,15 @@ use reqwest::Url;
 /// The `METHOD` of a key that encrypts nothing.
 const NO_KEY: &str = "NONE";
 
+/// The key format a Widevine key names, which is the one a protected stream carries beside the
+/// PlayReady one.
+const WIDEVINE_KEY_FORMAT: &str = "urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed";
+
+/// The Widevine DRM system id, as it appears in a `pssh` box.
+const WIDEVINE_SYSTEM_ID: [u8; 16] = [
+    0xed, 0xef, 0x8b, 0xa9, 0x79, 0xd6, 0x4a, 0xce, 0xa3, 0xc8, 0x27, 0xdc, 0xd5, 0x1d, 0x21, 0xed,
+];
+
 /// The most bytes a playlist may hold. A four hour mix is about fifteen hundred segments, each
 /// listed with a few hundred bytes of signed url, so this only bounds what a wrong answer can
 /// cost.
@@ -144,7 +153,7 @@ fn read_key(tag: &str, playlist: &mut Playlist) -> Result<()> {
     if value(&attributes, "METHOD").as_deref() == Some(NO_KEY) {
         return Ok(());
     }
-    if value(&attributes, "KEYFORMAT").as_deref() != Some(widevine::KEY_FORMAT) {
+    if value(&attributes, "KEYFORMAT").as_deref() != Some(WIDEVINE_KEY_FORMAT) {
         playlist.sealed = true;
         return Ok(());
     }
@@ -188,8 +197,7 @@ fn join(base: &Url, url: &str) -> Result<String> {
 /// The first key id a Widevine `pssh` box names: field 2 of the `WidevinePsshData` protobuf it
 /// carries. `None` for a box that is not Widevine's or names no key.
 fn key_id(pssh: &[u8]) -> Option<Vec<u8>> {
-    if pssh.get(4..8)? != b"pssh".as_slice() || pssh.get(12..28)? != widevine::SYSTEM_ID.as_slice()
-    {
+    if pssh.get(4..8)? != b"pssh".as_slice() || pssh.get(12..28)? != WIDEVINE_SYSTEM_ID.as_slice() {
         return None;
     }
     let version = *pssh.get(8)?;

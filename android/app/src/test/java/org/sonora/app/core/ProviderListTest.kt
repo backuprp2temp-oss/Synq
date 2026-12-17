@@ -35,6 +35,14 @@ class ProviderListTest {
                     "public_artwork": false
                   },
                   {
+                    "id": "soundcloud",
+                    "name": "SoundCloud",
+                    "sign_in_methods": ["cookie"],
+                    "keeps_several_accounts": true,
+                    "protected": false,
+                    "public_artwork": false
+                  },
+                  {
                     "id": "subsonic",
                     "name": "Subsonic",
                     "sign_in_methods": ["credentials"],
@@ -88,6 +96,15 @@ class ProviderListTest {
                     "guest": false
                   },
                   {
+                    "provider": "soundcloud",
+                    "slot": "soundcloud",
+                    "name": "SoundCloud",
+                    "detail": null,
+                    "location": null,
+                    "stored": false,
+                    "guest": false
+                  },
+                  {
                     "provider": "tidal",
                     "slot": "tidal",
                     "name": "Tidal",
@@ -114,10 +131,10 @@ class ProviderListTest {
         val providers = CoreJson.json.decodeFromJsonElement(Providers.serializer(), value)
 
         assertEquals(
-            listOf("jellyfin", "plex", "subsonic", "tidal", "youtube"),
+            listOf("jellyfin", "plex", "soundcloud", "subsonic", "tidal", "youtube"),
             providers.providers.map { it.id },
         )
-        val subsonic = providers.providers[2]
+        val subsonic = providers.providers[3]
         assertEquals("Subsonic", subsonic.name)
         assertEquals(listOf("credentials"), subsonic.signInMethods)
         assertTrue(subsonic.keepsSeveralAccounts)
@@ -136,7 +153,14 @@ class ProviderListTest {
         assertFalse(plex.usesCredentials)
         assertTrue(plex.keepsDeviceAccount)
 
-        val tidal = providers.providers[3]
+        val soundcloud = providers.providers[2]
+        assertEquals("SoundCloud", soundcloud.name)
+        assertEquals(listOf("cookie"), soundcloud.signInMethods)
+        assertTrue(soundcloud.usesCookieImport)
+        assertFalse(soundcloud.usesBrowserSignIn)
+        assertTrue(soundcloud.keepsDeviceAccount)
+
+        val tidal = providers.providers[4]
         assertEquals("Tidal", tidal.name)
         assertEquals(listOf("default"), tidal.signInMethods)
         assertTrue(tidal.usesBrowserSignIn)
@@ -146,10 +170,11 @@ class ProviderListTest {
         val youtube = providers.providers.last()
         assertFalse(youtube.usesCredentials)
         assertFalse(youtube.usesBrowserSignIn)
+        assertFalse(youtube.usesCookieImport)
         assertFalse(youtube.keepsDeviceAccount)
         assertTrue(youtube.publicArtwork)
 
-        assertEquals(5, providers.accounts.size)
+        assertEquals(6, providers.accounts.size)
         val guest = providers.accounts.last()
         assertEquals("youtube", guest.provider)
         assertEquals("youtube-guest", guest.slot)

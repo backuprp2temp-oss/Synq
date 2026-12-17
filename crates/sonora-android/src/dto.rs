@@ -878,6 +878,18 @@ pub(crate) enum StreamSourceDto {
         duration_ms: Option<u64>,
         mime_type: Option<String>,
     },
+    /// A media playlist the Android player reads itself.
+    Hls {
+        scope: ProviderScopeDto,
+        source_id: String,
+        track_id: String,
+        url: String,
+        headers: BTreeMap<String, String>,
+        duration_ms: Option<u64>,
+        mime_type: Option<String>,
+        codec: String,
+        bitrate: u32,
+    },
 }
 
 /// One song of the listener's own music, as the platform's media index knows it.

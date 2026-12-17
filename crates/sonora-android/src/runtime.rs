@@ -190,6 +190,24 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         )))
         .context("cannot register the Tidal provider")?;
     accounts.insert(crate::tidal::PROVIDER.to_owned(), tidal_account);
+    // SoundCloud signs in with the cookies of a browser session, so the app hands them over
+    // and the runtime opens the account they belong to.
+    let soundcloud_credential = Arc::new(Mutex::new(None));
+    let soundcloud_account = Arc::new(crate::account::ProviderAccount::new(
+        crate::account::key(crate::soundcloud::PROVIDER)?,
+        ProviderId::new(crate::soundcloud::PROVIDER)?,
+        crate::soundcloud::NAME.to_owned(),
+        Arc::new(crate::soundcloud::SoundCloudOpener::new(Arc::clone(
+            &soundcloud_credential,
+        ))),
+    ));
+    registry
+        .register(Arc::new(crate::account::AccountProviderBackend::new(
+            Arc::clone(&soundcloud_account),
+            SignInMethod::Cookie,
+        )))
+        .context("cannot register the SoundCloud provider")?;
+    accounts.insert(crate::soundcloud::PROVIDER.to_owned(), soundcloud_account);
     let manager = SessionManager::new(registry);
     manager
         .activate(
@@ -344,6 +362,9 @@ pub(crate) fn provider_slug() -> Result<&'static str> {
         // Tidal's own catalogue has no lyrics of its own, so its songs are looked up by their
         // Tidal id, which the sources that know Tidal understand.
         "tidal" => Ok("tidal"),
+        // SoundCloud's own catalogue has no lyrics of its own either, so its songs are looked up
+        // by their SoundCloud id.
+        "soundcloud" => Ok("soundcloud"),
         other => Err(anyhow::anyhow!(
             "the provider {other} has no lyrics source yet"
         )),
@@ -610,6 +631,7 @@ fn sign_in_method_name(method: SignInMethod) -> &'static str {
         SignInMethod::Secret => "secret",
         SignInMethod::Path => "path",
         SignInMethod::Credentials => "credentials",
+        SignInMethod::Cookie => "cookie",
     }
 }
 
@@ -1328,7 +1350,14 @@ mod tests {
         let ids: Vec<&str> = listed.providers.iter().map(|p| p.id.as_str()).collect();
         assert_eq!(
             ids,
-            vec!["jellyfin", "plex", "subsonic", "tidal", "youtube"]
+            vec![
+                "jellyfin",
+                "plex",
+                "soundcloud",
+                "subsonic",
+                "tidal",
+                "youtube"
+            ]
         );
         let subsonic = listed
             .providers
@@ -1360,6 +1389,14 @@ mod tests {
             .unwrap();
         assert_eq!(tidal.sign_in_methods, vec!["default"]);
         assert!(!tidal.protected);
+        // SoundCloud signs in with the cookies of a browser session, which the listener pastes.
+        let soundcloud = listed
+            .providers
+            .iter()
+            .find(|provider| provider.id == "soundcloud")
+            .unwrap();
+        assert_eq!(soundcloud.sign_in_methods, vec!["cookie"]);
+        assert!(!soundcloud.protected);
     }
 
     #[test]
@@ -1381,6 +1418,7 @@ mod tests {
             vec![
                 ("jellyfin".to_owned(), "jellyfin".to_owned()),
                 ("plex".to_owned(), "plex".to_owned()),
+                ("soundcloud".to_owned(), "soundcloud".to_owned()),
                 ("subsonic".to_owned(), "subsonic".to_owned()),
                 ("tidal".to_owned(), "tidal".to_owned()),
                 ("youtube".to_owned(), "youtube".to_owned()),

@@ -14,6 +14,8 @@ data class ProviderActions(
     val connect: Boolean,
     /** Whether the card offers to sign in through a page the listener opens in a browser. */
     val connectBrowser: Boolean,
+    /** Whether the card offers to import the cookies of a browser session. */
+    val importCookies: Boolean,
     /** Whether the card offers to switch to the stored account. */
     val useStored: Boolean,
     /** Whether the card offers to sign out of the account. */
@@ -23,11 +25,11 @@ data class ProviderActions(
 /**
  * Works out what the provider card offers one provider.
  *
- * A server can be connected when a provider signs in with credentials, and a provider that
- * signs in through a browser is connected that way instead. A stored account can be used
- * while another provider is active, and it can be signed out of as long as the device keeps
- * one. An account belongs to the provider that owns it, so another provider's account is never
- * offered here.
+ * A server can be connected when a provider signs in with credentials, a provider that signs
+ * in through a browser is connected that way instead, and one that signs in with the cookies
+ * of a browser session is given those. A stored account can be used while another provider is
+ * active, and it can be signed out of as long as the device keeps one. An account belongs to
+ * the provider that owns it, so another provider's account is never offered here.
  */
 fun providerActions(
     provider: ProviderDescriptor,
@@ -38,6 +40,7 @@ fun providerActions(
     return ProviderActions(
         connect = provider.usesCredentials,
         connectBrowser = provider.usesBrowserSignIn,
+        importCookies = provider.usesCookieImport,
         useStored = own != null && activeProvider != provider.id,
         signOut = own != null,
     )
