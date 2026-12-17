@@ -680,6 +680,7 @@ pub(crate) async fn track(id: &str) -> Result<TrackDetailDto> {
             album: album.as_ref().map(crate::dto::AlbumSummaryDto::from_album),
             description: None,
             label: None,
+            playcount: None,
             engagement: crate::dto::EngagementDto::from_engagement(&music::Engagement::default()),
             credits: Vec::new(),
         });
@@ -708,11 +709,33 @@ pub(crate) async fn track(id: &str) -> Result<TrackDetailDto> {
         Some(album_id) => api.song_album(album_id.as_str()).await.ok().flatten(),
         None => None,
     };
+    // A song that comes without a count of its own takes the one the release gives it, but
+    // only for a provider that counts plays at all, so the others are asked for nothing.
+    let playcount = match track.meta.playcount {
+        Some(count) => Some(count),
+        None => {
+            let counted = active.catalog.features.has::<music::features::Playcounts>();
+            match (counted, track.album_id.as_ref()) {
+                (true, Some(album_id)) => {
+                    let tracks = api
+                        .album_tracks(album_id.as_str())
+                        .await
+                        .unwrap_or_default();
+                    tracks
+                        .iter()
+                        .find(|album_track| album_track.id == track.id)
+                        .and_then(|album_track| album_track.meta.playcount)
+                }
+                _ => None,
+            }
+        }
+    };
     Ok(TrackDetailDto {
         track: crate::dto::TrackDto::from_track(&track),
         album: album.as_ref().map(crate::dto::AlbumSummaryDto::from_album),
         description: notes.description,
         label: notes.label,
+        playcount,
         engagement: crate::dto::EngagementDto::from_engagement(&notes.engagement),
         credits: credits
             .iter()

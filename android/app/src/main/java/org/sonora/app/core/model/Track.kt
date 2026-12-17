@@ -50,6 +50,9 @@ data class Track(
     val genres: List<String> = emptyList(),
     /** Whether the song is a file of the listener's own music. */
     val local: Boolean = false,
+    /** How many times the provider says the song has been played. */
+    @JsonNames("playcount")
+    val playCount: Long? = null,
 ) {
     /** The best duration available from either duration representation. */
     val durationMillis: Long

@@ -535,6 +535,7 @@ private fun DetailContent(
                         onToggleTrackPin = onToggleTrackPin,
                         onShowSongDetails = onShowSongDetails,
                         onStartRadio = onStartRadio,
+                        showPlayCounts = true,
                     )
                 }
                 item { Copyrights(album.copyrights) }
@@ -604,6 +605,7 @@ private fun DetailContent(
                         onToggleTrackPin = onToggleTrackPin,
                         onShowSongDetails = onShowSongDetails,
                         onStartRadio = onStartRadio,
+                        showPlayCounts = true,
                     )
                 }
                 state.artistCatalogue?.let { catalogue ->
@@ -720,7 +722,15 @@ private fun DetailContent(
                         }
                     }
                 }
-                item { SongFacts(song.engagement.likes, song.engagement.reposts, song.engagement.comments, song.engagement.closed) }
+                item {
+                    SongFacts(
+                        song.playCount,
+                        song.engagement.likes,
+                        song.engagement.reposts,
+                        song.engagement.comments,
+                        song.engagement.closed,
+                    )
+                }
                 if (!song.description.isNullOrBlank()) {
                     item {
                         Text(
@@ -914,12 +924,14 @@ private fun Copyrights(copyrights: List<String>) {
 /** The counts a song page states about itself. */
 @Composable
 private fun SongFacts(
+    plays: Long?,
     likes: Long?,
     reposts: Long?,
     comments: Long?,
     closed: Boolean,
 ) {
     val facts = buildList {
+        plays?.let { add(stringResource(R.string.detail_plays, formatCount(it))) }
         likes?.let { add(stringResource(R.string.detail_likes, formatCount(it))) }
         reposts?.let { add(stringResource(R.string.detail_reposts, formatCount(it))) }
         comments?.let { add(stringResource(R.string.detail_comments, formatCount(it))) }
@@ -1083,6 +1095,7 @@ private fun TrackList(
     onMoveTrack: ((Int, Int) -> Unit)? = null,
     onShowSongDetails: ((Track) -> Unit)? = null,
     onStartRadio: ((RadioSeedKind, String) -> Unit)? = null,
+    showPlayCounts: Boolean = false,
 ) {
     Column {
         Text(
@@ -1102,6 +1115,13 @@ private fun TrackList(
                     onQueue = { onQueueTrack(track) },
                     onPlayNext = { onPlayNextTrack(track) },
                     onPlayLast = { onPlayLastTrack(track) },
+                    // The desktop keeps the plays of a song in a column of its own, which a
+                    // phone has no room for, so they sit under the song instead.
+                    detail = if (showPlayCounts) {
+                        track.playCount?.let { stringResource(R.string.detail_plays, formatCount(it)) }
+                    } else {
+                        null
+                    },
                     onAddToPlaylist = if (onAddTrackToPlaylist != null) {
                         { onAddTrackToPlaylist(track) }
                     } else {

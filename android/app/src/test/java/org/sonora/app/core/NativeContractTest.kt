@@ -57,6 +57,34 @@ class NativeContractTest {
     }
 
     @Test
+    fun aTrackCarriesThePlaysTheProviderCounted() {
+        val raw =
+            """
+            {
+              "ok": true,
+              "version": 2,
+              "value": {
+                "id": "track-7",
+                "title": "A Song",
+                "artists": ["An Artist"],
+                "artist_refs": [],
+                "album": "",
+                "album_id": null,
+                "artwork": null,
+                "duration_ms": 1234,
+                "playable": true,
+                "playcount": 4321
+              }
+            }
+            """.trimIndent()
+
+        val value = CoreJson.envelopeValue(raw)
+        val track = CoreJson.json.decodeFromJsonElement(Track.serializer(), value)
+
+        assertEquals(4321L, track.playCount)
+    }
+
+    @Test
     fun homeDecodesTheTaggedShelfShape() {
         val raw =
             """

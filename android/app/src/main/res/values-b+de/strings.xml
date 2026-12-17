@@ -57,6 +57,7 @@
     <string name="detail_description">Description</string>
     <string name="detail_playlist">Playlist</string>
     <string name="detail_playlists">Playlists</string>
+    <string name="detail_plays">%1$s plays</string>
     <string name="detail_similar_artists">Similar artists</string>
     <string name="detail_song">Song</string>
     <plurals name="detail_track_count">

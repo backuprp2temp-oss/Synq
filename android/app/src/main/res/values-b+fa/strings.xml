@@ -57,6 +57,7 @@
     <string name="detail_description">Description</string>
     <string name="detail_playlist">لیست پخش</string>
     <string name="detail_playlists">لیست‌های پخش</string>
+    <string name="detail_plays">%1$s plays</string>
     <string name="detail_similar_artists">هنرمندان مشابه</string>
     <string name="detail_song">آهنگ</string>
     <plurals name="detail_track_count">

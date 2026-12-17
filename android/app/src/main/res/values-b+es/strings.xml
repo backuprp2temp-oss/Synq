@@ -60,6 +60,7 @@
     <string name="detail_description">Descripción</string>
     <string name="detail_playlist">Lista de reproducción</string>
     <string name="detail_playlists">Playlists</string>
+    <string name="detail_plays">%1$s plays</string>
     <string name="detail_similar_artists">Artistas similares</string>
     <string name="detail_song">Canción</string>
     <plurals name="detail_track_count">

@@ -15,6 +15,9 @@ data class TrackDetail(
     val description: String? = null,
     /** The record label the song names for itself, apart from the release's own. */
     val label: String? = null,
+    /** How many times the provider says the song has been played. */
+    @JsonNames("playcount")
+    val playCount: Long? = null,
     val engagement: Engagement = Engagement(),
     val credits: List<Credit> = emptyList(),
 )

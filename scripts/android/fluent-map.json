@@ -46,6 +46,7 @@
     "detail_description": "song-description",
     "detail_playlist": "kind-playlist",
     "detail_playlists": "nav-playlists",
+    "detail_plays": "song-plays",
     "detail_similar_artists": "album-similar-artists",
     "detail_song": "kind-song",
     "detail_track_count": "count-songs",

@@ -57,6 +57,7 @@
     <string name="detail_description">Description</string>
     <string name="detail_playlist">Listë luajtjeje</string>
     <string name="detail_playlists">Lista luajtjeje</string>
+    <string name="detail_plays">%1$s plays</string>
     <string name="detail_similar_artists">Similar artists</string>
     <string name="detail_song">Këngë</string>
     <plurals name="detail_track_count">

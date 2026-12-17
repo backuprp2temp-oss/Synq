@@ -57,6 +57,7 @@
     <string name="detail_description">Açıklama</string>
     <string name="detail_playlist">Çalma listesi</string>
     <string name="detail_playlists">Çalma listeleri</string>
+    <string name="detail_plays">%1$s plays</string>
     <string name="detail_similar_artists">Benzer sanatçılar</string>
     <string name="detail_song">Şarkı</string>
     <plurals name="detail_track_count">

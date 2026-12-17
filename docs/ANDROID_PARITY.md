@@ -438,7 +438,7 @@ Status values:
 | Pins | Provider feature capability plus Sonora-local pins | done |
 | Local music folders | MediaStore scan of the songs the device holds | adapted |
 | Local tag editing and file deletion | MediaStore metadata editor and scoped-delete flow | adapted |
-| Provider play counts | Provider feature capability | planned |
+| Provider play counts | Provider feature capability | done |
 
 ### Detail pages
 
@@ -1409,7 +1409,8 @@ from the feed as well as from the browse page.
 - add local metadata editing and scoped file deletion.
 
 The home page of a provider was fixed with Phase 7.3, which reads the whole home
-feed rather than its first lot, and the pinned rows arrived with Phase 7.4.
+feed rather than its first lot, the pinned rows arrived with Phase 7.4, and the plays
+a provider counted arrived with Phase 7.5.
 
 ### Phase 7.1 — the cover of a playlist
 
@@ -1485,6 +1486,17 @@ provider that refused the change outright puts the row back the way it was.
 The bridge reads the provider's own pins with `nativePinTargets` and changes one with
 `nativeSetPinned`. The kind says what is pinned, since a playlist and a release are
 told apart by the provider, and a kind that names nothing is refused by name.
+
+### Phase 7.5 — the plays a provider counted
+
+A song page says how many times the provider counted it, and the songs of a release or
+an artist say the same under their names, the way the desktop keeps them in a column
+of their own.
+
+The count comes from the provider's own track, and a song that comes without a count of
+its own takes the one the release gives it — but only for a provider that counts plays
+at all, so the others are asked for nothing. A provider that keeps no count says
+nothing on the page rather than a zero.
 
 ### Phase 8 — persistent playback and media features
 

@@ -1912,12 +1912,23 @@ mod tests {
     }
 
     #[test]
+    fn a_song_carries_the_plays_the_provider_counted() {
+        let mut track = track();
+        track.meta.edit(|meta| meta.playcount = Some(4321));
+
+        let value = serde_json::to_value(TrackDto::from_track(&track)).unwrap();
+
+        assert_eq!(value["playcount"], 4321);
+    }
+
+    #[test]
     fn a_song_page_keeps_its_counts_and_credits() {
         let value = serde_json::to_value(crate::dto::TrackDetailDto {
             track: TrackDto::from_track(&track()),
             album: None,
             description: Some("A quiet song.".to_owned()),
             label: Some("A Label".to_owned()),
+            playcount: Some(4321),
             engagement: crate::dto::EngagementDto {
                 likes: Some(12),
                 reposts: None,
@@ -1936,6 +1947,7 @@ mod tests {
         assert_eq!(value["track"]["id"], "track-1");
         assert_eq!(value["description"], "A quiet song.");
         assert_eq!(value["label"], "A Label");
+        assert_eq!(value["playcount"], 4321);
         assert_eq!(value["engagement"]["likes"], 12);
         assert_eq!(value["engagement"]["comments"], 3);
         assert_eq!(value["engagement"]["closed"], true);

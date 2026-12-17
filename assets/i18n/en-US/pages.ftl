@@ -213,6 +213,7 @@ song-streams-count = { $count ->
     [one] { $shown } stream
    *[other] { $shown } streams
 }
+song-plays = { $count } plays
 song-description = Description
 song-position = Position
 song-label = Label

@@ -54,6 +54,7 @@
     <string name="detail_description">說明</string>
     <string name="detail_playlist">播放清單</string>
     <string name="detail_playlists">播放清單</string>
+    <string name="detail_plays">%1$s plays</string>
     <string name="detail_similar_artists">相似藝人</string>
     <string name="detail_song">歌曲</string>
     <plurals name="detail_track_count">

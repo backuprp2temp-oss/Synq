@@ -605,6 +605,8 @@ pub(crate) struct TrackDetailDto {
     pub description: Option<String>,
     /// The record label the song names for itself, apart from the release's own.
     pub label: Option<String>,
+    /// How many times the provider says the song has been played.
+    pub playcount: Option<u64>,
     pub engagement: EngagementDto,
     pub credits: Vec<CreditDto>,
 }
@@ -997,6 +999,8 @@ pub(crate) struct TrackDto {
     pub playable: bool,
     /// Whether the song is a file of the listener's own music.
     pub local: bool,
+    /// How many times the provider says the song has been played.
+    pub playcount: Option<u64>,
 }
 
 /// A credited artist and the page that identifies them.
@@ -1223,6 +1227,7 @@ impl TrackDto {
             duration_ms: duration_ms(track.duration),
             playable: track.playable,
             local: track.id.as_ref().is_some_and(|id| id.is_local()),
+            playcount: track.meta.playcount,
         }
     }
 }
