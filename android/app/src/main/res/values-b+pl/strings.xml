@@ -135,7 +135,6 @@
     <string name="settings_playback">Odtwarzanie</string>
     <string name="settings_server_address">Adres serwera</string>
     <string name="settings_server_password">Hasło</string>
-    <string name="settings_server_sign_out">Wyloguj się</string>
     <string name="settings_server_username">Nazwa użytkownika</string>
     <string name="settings_source_repository">Kod źródłowy</string>
     <string name="settings_sponsor_block">SponsorBlock</string>

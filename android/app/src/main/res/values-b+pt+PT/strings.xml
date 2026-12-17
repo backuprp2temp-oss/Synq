@@ -131,7 +131,6 @@
     <string name="settings_playback">Reprodução</string>
     <string name="settings_server_address">Endereço do servidor</string>
     <string name="settings_server_password">Palavra-passe</string>
-    <string name="settings_server_sign_out">Terminar sessão</string>
     <string name="settings_server_username">Utilizador</string>
     <string name="settings_source_repository">Código-fonte</string>
     <string name="settings_sponsor_block">SponsorBlock</string>

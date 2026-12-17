@@ -51,13 +51,13 @@ object SonoraCore {
     external fun nativeProviders(): String
 
     /**
-     * Validates one self-hosted account without changing the active provider session.
+     * Validates one provider account without changing the active provider session.
      *
      * The provider names the family and the payload carries the credential the app keeps
      * encrypted, which is the provider's own.
      */
     @JvmStatic
-    external fun nativePrepareServerSession(provider: String, payload: String): String
+    external fun nativePrepareAccountSession(provider: String, payload: String): String
 
     /** Starts a Plex sign-in and answers with the pin and the address it is approved at. */
     @JvmStatic
@@ -75,17 +75,17 @@ object SonoraCore {
     @JvmStatic
     external fun nativeChoosePlexSection(key: String): String
 
-    /** Makes the prepared self-hosted account active after Android persists its credential. */
+    /** Makes the prepared account active after Android persists its credential. */
     @JvmStatic
-    external fun nativeCommitServerSession(provider: String): String
+    external fun nativeCommitAccountSession(provider: String): String
 
-    /** Drops a prepared self-hosted session without changing the active provider session. */
+    /** Drops a prepared account session without changing the active provider session. */
     @JvmStatic
-    external fun nativeDiscardPreparedServerSession(provider: String): String
+    external fun nativeDiscardPreparedAccountSession(provider: String): String
 
-    /** Signs out of the self-hosted account and returns to the guest session. */
+    /** Signs out of a provider account and returns to the guest session. */
     @JvmStatic
-    external fun nativeSignOutServer(provider: String): String
+    external fun nativeSignOutAccount(provider: String): String
 
     /** Searches the selected provider's catalog. */
     @JvmStatic

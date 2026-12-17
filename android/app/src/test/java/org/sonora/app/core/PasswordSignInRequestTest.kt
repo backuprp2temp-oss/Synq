@@ -6,13 +6,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.sonora.app.core.model.ServerSignInRequest
+import org.sonora.app.core.model.PasswordSignInRequest
 
-/** Pins the request the native runtime reads a self-hosted account from. */
-class ServerSignInRequestTest {
+/** Pins the request the native runtime reads an account with a password from. */
+class PasswordSignInRequestTest {
     @Test
     fun theRequestCarriesTheCredential() {
-        val request = ServerSignInRequest(
+        val request = PasswordSignInRequest(
             server = "https://media.example.test",
             username = "listener",
             password = "secret",
@@ -21,7 +21,7 @@ class ServerSignInRequestTest {
         )
 
         val json = CoreJson.requestJson.encodeToString(
-            ServerSignInRequest.serializer(),
+            PasswordSignInRequest.serializer(),
             request,
         )
         val body = CoreJson.json.parseToJsonElement(json) as JsonObject
@@ -38,14 +38,14 @@ class ServerSignInRequestTest {
 
     @Test
     fun aRequestWithoutADeviceStillCarriesTheKeys() {
-        val request = ServerSignInRequest(
+        val request = PasswordSignInRequest(
             server = "https://music.example.test",
             username = "listener",
             password = "secret",
         )
 
         val json = CoreJson.requestJson.encodeToString(
-            ServerSignInRequest.serializer(),
+            PasswordSignInRequest.serializer(),
             request,
         )
         val body = CoreJson.json.parseToJsonElement(json) as JsonObject

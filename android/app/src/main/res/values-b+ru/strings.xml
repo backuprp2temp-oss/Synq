@@ -135,7 +135,6 @@
     <string name="settings_playback">Проигрывание</string>
     <string name="settings_server_address">Адрес сервера</string>
     <string name="settings_server_password">Пароль</string>
-    <string name="settings_server_sign_out">Выйти</string>
     <string name="settings_server_username">Имя пользователя</string>
     <string name="settings_source_repository">Исходный код</string>
     <string name="settings_sponsor_block">SponsorBlock</string>

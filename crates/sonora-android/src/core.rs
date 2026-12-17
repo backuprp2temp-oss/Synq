@@ -73,11 +73,11 @@ pub(crate) fn providers() -> Result<crate::dto::ProvidersDto> {
     crate::runtime::providers()
 }
 
-/// Validates one server account without changing the active provider session.
+/// Validates one provider account without changing the active provider session.
 ///
 /// The payload is the provider's own credential, as the app kept it encrypted.
-pub(crate) async fn prepare_server_session(provider: &str, payload: &str) -> Result<SessionDto> {
-    crate::runtime::prepare_server_session(provider, payload).await
+pub(crate) async fn prepare_account_session(provider: &str, payload: &str) -> Result<SessionDto> {
+    crate::runtime::prepare_account_session(provider, payload).await
 }
 
 /// Starts a Plex sign-in and answers with the pin and the address it is approved at.
@@ -100,19 +100,19 @@ pub(crate) async fn choose_plex_section(key: &str) -> Result<crate::dto::PlexSig
     crate::runtime::choose_plex_section(key).await
 }
 
-/// Makes the prepared server account active after Android persists its credential.
-pub(crate) async fn commit_prepared_server_session(provider: &str) -> Result<SessionDto> {
-    crate::runtime::commit_prepared_server_session(provider).await
+/// Makes the prepared account active after Android persists its credential.
+pub(crate) async fn commit_prepared_account_session(provider: &str) -> Result<SessionDto> {
+    crate::runtime::commit_prepared_account_session(provider).await
 }
 
-/// Drops a prepared server session without changing the active provider session.
-pub(crate) async fn discard_prepared_server_session(provider: &str) -> Result<()> {
-    crate::runtime::discard_prepared_server_session(provider).await
+/// Drops a prepared account session without changing the active provider session.
+pub(crate) async fn discard_prepared_account_session(provider: &str) -> Result<()> {
+    crate::runtime::discard_prepared_account_session(provider).await
 }
 
-/// Signs out of one server account and returns to the YouTube guest session.
-pub(crate) async fn sign_out_server(provider: &str) -> Result<SessionDto> {
-    crate::runtime::sign_out_server(provider).await
+/// Signs out of one provider account and returns to the YouTube guest session.
+pub(crate) async fn sign_out_account(provider: &str) -> Result<SessionDto> {
+    crate::runtime::sign_out_account(provider).await
 }
 
 /// Searches the selected provider for every kind of result matching `query`.

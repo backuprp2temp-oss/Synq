@@ -123,7 +123,6 @@
     <string name="settings_playback">再生</string>
     <string name="settings_server_address">サーバーアドレス</string>
     <string name="settings_server_password">パスワード</string>
-    <string name="settings_server_sign_out">サインアウト</string>
     <string name="settings_server_username">ユーザー名</string>
     <string name="settings_source_repository">ソースコード</string>
     <string name="settings_sponsor_block">SponsorBlock</string>

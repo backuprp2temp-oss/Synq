@@ -12,9 +12,9 @@ use async_trait::async_trait;
 use provider_session::{CatalogSession, OpenedSession, SessionServices};
 use subsonic::SubsonicClient;
 
+use crate::account::{AccountCredential, AccountOpener};
 use crate::dto::{ProviderScopeDto, StreamSourceDto};
 use crate::runtime::{AndroidSourceResolver, SourceResolver, next_source_id};
-use crate::server::{ServerCredential, ServerOpener};
 
 /// How long the server has to answer the sign-in before it counts as unreachable.
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(30);
@@ -23,9 +23,13 @@ const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(30);
 pub(crate) struct SubsonicOpener;
 
 #[async_trait]
-impl ServerOpener for SubsonicOpener {
-    async fn open(&self, credential: &ServerCredential) -> Result<OpenedSession> {
-        let ServerCredential::Password {
+impl AccountOpener for SubsonicOpener {
+    fn read(&self, payload: &str) -> Result<AccountCredential> {
+        AccountCredential::password(payload)
+    }
+
+    async fn open(&self, credential: &AccountCredential) -> Result<OpenedSession> {
+        let AccountCredential::Password {
             server,
             username,
             password,

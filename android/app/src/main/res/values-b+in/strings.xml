@@ -123,7 +123,6 @@
     <string name="settings_playback">Pemutaran</string>
     <string name="settings_server_address">Alamat server</string>
     <string name="settings_server_password">Kata sandi</string>
-    <string name="settings_server_sign_out">Keluar</string>
     <string name="settings_server_username">Nama pengguna</string>
     <string name="settings_source_repository">Kode sumber</string>
     <string name="settings_sponsor_block">SponsorBlock</string>

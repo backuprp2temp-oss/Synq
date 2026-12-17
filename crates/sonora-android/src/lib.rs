@@ -3,6 +3,7 @@
 //! Expected failures cross the boundary as a small JSON envelope. No provider error or panic
 //! is turned into a Java exception, so the Kotlin side always receives a value it can decode.
 
+mod account;
 mod core;
 mod dto;
 mod history;
@@ -13,7 +14,6 @@ mod plex;
 mod radio;
 mod runtime;
 mod search;
-mod server;
 mod subsonic;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -170,9 +170,9 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeProviders<'loca
     })
 }
 
-/// Validates one self-hosted account without changing the active provider session.
+/// Validates one provider account without changing the active provider session.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePrepareServerSession<'local>(
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePrepareAccountSession<'local>(
     env: EnvUnowned<'local>,
     _class: JClass<'local>,
     provider: JString<'local>,
@@ -182,7 +182,7 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePrepareServerSe
         let body = json_operation(|| {
             let provider = read_java_string(env, &provider)?;
             let payload = read_java_string(env, &payload)?;
-            core::block_on(core::prepare_server_session(&provider, &payload))
+            core::block_on(core::prepare_account_session(&provider, &payload))
         });
         java_string(env, body)
     })
@@ -248,9 +248,9 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeChoosePlexSecti
     })
 }
 
-/// Makes the prepared self-hosted account active after Android persists its credential.
+/// Makes the prepared account active after Android persists its credential.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCommitServerSession<'local>(
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCommitAccountSession<'local>(
     env: EnvUnowned<'local>,
     _class: JClass<'local>,
     provider: JString<'local>,
@@ -258,15 +258,15 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCommitServerSes
     with_jni_env(env, |env| {
         let body = json_operation(|| {
             let provider = read_java_string(env, &provider)?;
-            core::block_on(core::commit_prepared_server_session(&provider))
+            core::block_on(core::commit_prepared_account_session(&provider))
         });
         java_string(env, body)
     })
 }
 
-/// Drops a prepared self-hosted session without changing the active provider session.
+/// Drops a prepared account session without changing the active provider session.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDiscardPreparedServerSession<
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDiscardPreparedAccountSession<
     'local,
 >(
     env: EnvUnowned<'local>,
@@ -276,15 +276,15 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDiscardPrepared
     with_jni_env(env, |env| {
         let body = json_operation(|| {
             let provider = read_java_string(env, &provider)?;
-            core::block_on(core::discard_prepared_server_session(&provider))
+            core::block_on(core::discard_prepared_account_session(&provider))
         });
         java_string(env, body)
     })
 }
 
-/// Signs out of a self-hosted account and returns to the guest session.
+/// Signs out of a provider account and returns to the guest session.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSignOutServer<'local>(
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSignOutAccount<'local>(
     env: EnvUnowned<'local>,
     _class: JClass<'local>,
     provider: JString<'local>,
@@ -292,7 +292,7 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSignOutServer<'
     with_jni_env(env, |env| {
         let body = json_operation(|| {
             let provider = read_java_string(env, &provider)?;
-            core::block_on(core::sign_out_server(&provider))
+            core::block_on(core::sign_out_account(&provider))
         });
         java_string(env, body)
     })
@@ -1452,7 +1452,7 @@ mod tests {
     }
 
     #[test]
-    fn a_server_credential_reads_the_account_and_the_device() {
+    fn a_password_credential_reads_the_account_and_the_device() {
         let credential: crate::dto::PasswordCredential = serde_json::from_str(
             r#"{"server":"https://media.example.test","username":"listener",
                 "password":"secret","device_id":"device-1","device":"phone"}"#,
@@ -1466,8 +1466,8 @@ mod tests {
         assert_eq!(credential.device, "phone");
 
         let payload = serde_json::to_string(&credential).unwrap();
-        let read = crate::server::ServerCredential::read("jellyfin", &payload).unwrap();
-        let crate::server::ServerCredential::Password {
+        let read = crate::account::AccountCredential::password(&payload).unwrap();
+        let crate::account::AccountCredential::Password {
             server,
             username,
             password,
@@ -1485,7 +1485,7 @@ mod tests {
     }
 
     #[test]
-    fn a_server_credential_without_a_device_still_reads() {
+    fn a_password_credential_without_a_device_still_reads() {
         let credential: crate::dto::PasswordCredential = serde_json::from_str(
             r#"{"server":"https://music.example.test","username":"listener","password":"secret"}"#,
         )

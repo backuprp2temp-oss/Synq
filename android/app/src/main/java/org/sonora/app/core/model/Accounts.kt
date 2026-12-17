@@ -5,13 +5,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonClassDiscriminator
 
 /**
- * The credential one server account is opened with.
+ * The credential one account with a password is opened with.
  *
  * The app keeps the credential encrypted and sends it here, so the native runtime never writes
  * one itself.
  */
 @Serializable
-data class ServerSignInRequest(
+data class PasswordSignInRequest(
     /** The server's address. */
     val server: String,
     /** The account's name on that server. */

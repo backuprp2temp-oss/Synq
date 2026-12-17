@@ -127,7 +127,6 @@
     <string name="settings_playback">Wiedergabe</string>
     <string name="settings_server_address">Serveradresse</string>
     <string name="settings_server_password">Passwort</string>
-    <string name="settings_server_sign_out">Abmelden</string>
     <string name="settings_server_username">Benutzername</string>
     <string name="settings_source_repository">Quellcode</string>
     <string name="settings_sponsor_block">SponsorBlock</string>

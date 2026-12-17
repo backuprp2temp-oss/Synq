@@ -1032,25 +1032,25 @@ app works out a device name from the phone and keeps a device id with the
 credential, so the server shows the same device after a restart and the token
 that belongs to it is still the one in use.
 
-The server account is opened through the same provider-neutral session contract
+The account is opened through the same provider-neutral session contract
 the Subsonic account uses. The Subsonic-specific bridge operations became
-operations about a server account rather than about one provider:
+operations about a provider account rather than about one provider:
 
-- `nativePrepareServerSession` validates an address, a name, a password, and a
+- `nativePrepareAccountSession` validates an address, a name, a password, and a
   device against the server named in the request, and keeps the opened session
   aside without changing the active provider;
-- `nativeCommitServerSession` makes the prepared session the active one, once
+- `nativeCommitAccountSession` makes the prepared session the active one, once
   the app has written the credential to its own encrypted store;
-- `nativeDiscardPreparedServerSession` drops a prepared session the app could
+- `nativeDiscardPreparedAccountSession` drops a prepared session the app could
   not commit;
-- `nativeSignOutServer` signs out of one server account and returns to the
+- `nativeSignOutAccount` signs out of one provider account and returns to the
   YouTube guest session.
 
 Every self-hosted provider now keeps its own credential: the app's encrypted
 store names one file and one Keystore key per provider, so a Jellyfin sign-out
 never touches a Subsonic account. The Settings screen draws one card per
 provider with its own connection, its own stored account, and its own sign-out,
-and the app restores the first stored server account it finds at startup.
+and the app restores the first stored account it finds at startup.
 
 A fixed catalogue is read as the whole catalogue: the library tabs show every
 song, release, artist, and playlist the server serves, which is what the
@@ -1088,8 +1088,8 @@ The pin, the code, the account token, and the choices live in the native runtime
 while the sign-in runs. Once the account is open, the runtime hands the app the
 credential Plex wrote, and the app keeps it in the same encrypted per-provider
 store the other servers use. The account is then made active with the existing
-`nativeCommitServerSession`, `nativeDiscardPreparedServerSession`, and
-`nativeSignOutServer` operations, so the browser flow needed no new commit path.
+`nativeCommitAccountSession`, `nativeDiscardPreparedAccountSession`, and
+`nativeSignOutAccount` operations, so the browser flow needed no new commit path.
 
 Plex lists every client that signed in by its identifier, so one install keeps
 one identifier for good: the runtime keeps it beside the app's private files and

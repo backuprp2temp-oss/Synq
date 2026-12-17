@@ -56,7 +56,7 @@ import org.sonora.app.core.AppSettingsState
 import org.sonora.app.core.AppTheme
 import org.sonora.app.core.CoreState
 import org.sonora.app.core.CoreStatus
-import org.sonora.app.core.ServerStoredAccount
+import org.sonora.app.core.StoredAccount
 import org.sonora.app.core.model.CapabilityEncoding
 import org.sonora.app.core.model.CapabilityValue
 import org.sonora.app.core.model.LyricsPreferences
@@ -88,9 +88,9 @@ fun SettingsScreen(
     onDismissProfiles: () -> Unit,
     onLoadStoredAccounts: () -> Unit,
     onSignOut: () -> Unit,
-    onSignInServer: (String, String, String, String) -> Unit,
-    onSignOutServer: (String) -> Unit,
-    onUseStoredServer: (String) -> Unit,
+    onSignInPasswordAccount: (String, String, String, String) -> Unit,
+    onSignOutAccount: (String) -> Unit,
+    onUseStoredAccount: (String) -> Unit,
     plexState: PlexSignInState = PlexSignInState.Idle,
     onSignInBrowser: (String) -> Unit = {},
     onChoosePlexServer: (String) -> Unit = {},
@@ -145,13 +145,13 @@ fun SettingsScreen(
             ProvidersCard(
                 providers = accountState.providers,
                 session = session,
-                storedServers = accountState.storedServers,
+                storedAccounts = accountState.storedAccounts,
                 busy = accountState.busy,
-                error = accountState.serverError,
-                notice = accountState.serverNotice,
-                onSignInServer = onSignInServer,
-                onSignOutServer = onSignOutServer,
-                onUseStoredServer = onUseStoredServer,
+                error = accountState.providerError,
+                notice = accountState.providerNotice,
+                onSignInPasswordAccount = onSignInPasswordAccount,
+                onSignOutAccount = onSignOutAccount,
+                onUseStoredAccount = onUseStoredAccount,
                 onSignInBrowser = onSignInBrowser,
             )
         }
@@ -368,8 +368,8 @@ private fun AccountCard(
                             AccountNotice.SignedIn -> R.string.settings_account_signed_in
                             AccountNotice.Switched -> R.string.settings_account_switched
                             AccountNotice.SignedOut -> R.string.settings_account_signed_out
-                            AccountNotice.ServerSignedIn -> R.string.settings_server_signed_in
-                            AccountNotice.ServerSignedOut -> R.string.settings_server_signed_out
+                            AccountNotice.ProviderSignedIn -> R.string.settings_provider_signed_in
+                            AccountNotice.ProviderSignedOut -> R.string.settings_provider_signed_out
                         },
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -416,20 +416,20 @@ private fun AccountCard(
  * The provider families the app can sign in to, and the account it keeps for each.
  *
  * The native runtime owns the list of providers, while the app owns the encrypted credential
- * of each self-hosted account, so the card shows what the runtime reports next to what the
+ * of each provider account, so the card shows what the runtime reports next to what the
  * device kept.
  */
 @Composable
 private fun ProvidersCard(
     providers: Providers,
     session: SessionSnapshot?,
-    storedServers: Map<String, ServerStoredAccount>,
+    storedAccounts: Map<String, StoredAccount>,
     busy: Boolean,
     error: AccountError?,
     notice: AccountNotice?,
-    onSignInServer: (String, String, String, String) -> Unit,
-    onSignOutServer: (String) -> Unit,
-    onUseStoredServer: (String) -> Unit,
+    onSignInPasswordAccount: (String, String, String, String) -> Unit,
+    onSignOutAccount: (String) -> Unit,
+    onUseStoredAccount: (String) -> Unit,
     onSignInBrowser: (String) -> Unit,
 ) {
     var signingIn by remember { mutableStateOf<String?>(null) }
@@ -445,7 +445,7 @@ private fun ProvidersCard(
                 modifier = Modifier.sonoraHeading(),
             )
             providers.providers.forEach { provider ->
-                val stored = storedServers[provider.id]
+                val stored = storedAccounts[provider.id]
                 val actions = providerActions(provider, stored, session?.scope?.provider)
                 ProviderRow(
                     provider = provider,
@@ -454,18 +454,18 @@ private fun ProvidersCard(
                 )
                 if (actions.useStored) {
                     Button(
-                        onClick = { onUseStoredServer(provider.id) },
+                        onClick = { onUseStoredAccount(provider.id) },
                         enabled = !busy,
                     ) {
-                        Text(stringResource(R.string.settings_server_use_stored))
+                        Text(stringResource(R.string.settings_provider_use_stored))
                     }
                 }
                 if (actions.signOut) {
                     OutlinedButton(
-                        onClick = { onSignOutServer(provider.id) },
+                        onClick = { onSignOutAccount(provider.id) },
                         enabled = !busy,
                     ) {
-                        Text(stringResource(R.string.settings_server_sign_out))
+                        Text(stringResource(R.string.settings_account_sign_out))
                     }
                 }
                 if (actions.connect) {
@@ -481,13 +481,13 @@ private fun ProvidersCard(
                         onClick = { onSignInBrowser(provider.id) },
                         enabled = !busy,
                     ) {
-                        Text(stringResource(R.string.settings_server_sign_in_browser))
+                        Text(stringResource(R.string.settings_provider_sign_in_browser))
                     }
                 }
             }
             error?.let { failure ->
                 Text(
-                    text = stringResource(serverErrorLabel(failure)),
+                    text = stringResource(providerErrorLabel(failure)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -496,9 +496,9 @@ private fun ProvidersCard(
                 Text(
                     text = stringResource(
                         when (action) {
-                            AccountNotice.ServerSignedIn -> R.string.settings_server_signed_in
-                            AccountNotice.ServerSignedOut -> R.string.settings_server_signed_out
-                            else -> R.string.settings_server_signed_in
+                            AccountNotice.ProviderSignedIn -> R.string.settings_provider_signed_in
+                            AccountNotice.ProviderSignedOut -> R.string.settings_provider_signed_out
+                            else -> R.string.settings_provider_signed_in
                         },
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -514,7 +514,7 @@ private fun ProvidersCard(
             onDismiss = { signingIn = null },
             onSignIn = { server, username, password ->
                 signingIn = null
-                onSignInServer(provider, server, username, password)
+                onSignInPasswordAccount(provider, server, username, password)
             },
         )
     }
@@ -556,23 +556,27 @@ private fun ProviderRow(
 @Composable
 private fun providerDetailLine(
     provider: ProviderDescriptor,
-    stored: ServerStoredAccount?,
+    stored: StoredAccount?,
 ): String = when (val detail = providerDetail(provider, stored)) {
-    is ProviderDetail.Stored -> stringResource(
-        R.string.settings_providers_stored_account,
-        detail.username,
-        detail.server,
-    )
+    is ProviderDetail.Stored -> if (detail.server.isBlank()) {
+        stringResource(R.string.settings_providers_stored_account_name, detail.username)
+    } else {
+        stringResource(
+            R.string.settings_providers_stored_account,
+            detail.username,
+            detail.server,
+        )
+    }
     ProviderDetail.Guest -> stringResource(R.string.settings_providers_guest_account)
     ProviderDetail.NotSignedIn -> stringResource(R.string.settings_providers_not_signed_in)
 }
 
-/** The message one self-hosted account failure is shown with. */
-private fun serverErrorLabel(error: AccountError): Int = when (error) {
-    AccountError.NETWORK -> R.string.settings_server_error_network
-    AccountError.REJECTED -> R.string.settings_server_error_rejected
-    AccountError.STORAGE -> R.string.settings_server_error_storage
-    AccountError.UNKNOWN -> R.string.settings_server_error_unknown
+/** The message one provider account failure is shown with. */
+private fun providerErrorLabel(error: AccountError): Int = when (error) {
+    AccountError.NETWORK -> R.string.settings_provider_error_network
+    AccountError.REJECTED -> R.string.settings_provider_error_rejected
+    AccountError.STORAGE -> R.string.settings_provider_error_storage
+    AccountError.UNKNOWN -> R.string.settings_provider_error_unknown
 }
 
 /** The dialog that asks for the address, the name and the password of a server account. */

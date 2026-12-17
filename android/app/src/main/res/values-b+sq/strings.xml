@@ -127,7 +127,6 @@
     <string name="settings_playback">Luajtja</string>
     <string name="settings_server_address">Adresa e serverit</string>
     <string name="settings_server_password">Fjalëkalimi</string>
-    <string name="settings_server_sign_out">Dil</string>
     <string name="settings_server_username">Emri i përdoruesit</string>
     <string name="settings_source_repository">Kodi burimor</string>
     <string name="settings_sponsor_block">SponsorBlock</string>

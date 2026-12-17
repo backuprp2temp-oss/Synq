@@ -27,12 +27,12 @@ pub(crate) struct ProviderRuntime {
     manager: SessionManager,
     guest: Arc<YouTubeGuestAccount>,
     signed_in: Arc<YouTubeSignedInAccount>,
-    /// The self-hosted server accounts, by the provider id that owns them.
-    servers: HashMap<String, Arc<crate::server::ServerAccount>>,
+    /// The provider accounts, by the provider id that owns them.
+    accounts: HashMap<String, Arc<crate::account::ProviderAccount>>,
     transition: Arc<AsyncRwLock<()>>,
     prepared: Mutex<Option<PreparedYouTubeSession>>,
-    /// The server sessions waiting for Android's durable credential commit.
-    prepared_servers: Mutex<HashMap<String, PreparedServerSession>>,
+    /// The account sessions waiting for Android's durable credential commit.
+    prepared_accounts: Mutex<HashMap<String, PreparedAccountSession>>,
     /// How this installation is known to plex.tv, which the sign-in may name better.
     plex_identity: Arc<Mutex<crate::plex::PlexIdentity>>,
     /// The Plex sign-in in progress, waiting for the listener's approval and their choices.
@@ -76,8 +76,8 @@ struct PreparedYouTubeSession {
     opened: OpenedSession,
 }
 
-/// One validated server session waiting for Android's durable credential commit.
-struct PreparedServerSession {
+/// One validated account session waiting for Android's durable credential commit.
+struct PreparedAccountSession {
     session: SessionDto,
     opened: OpenedSession,
 }
@@ -125,51 +125,51 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
             signed_in: Arc::clone(&signed_in),
         }))
         .context("cannot register the YouTube provider")?;
-    let mut servers: HashMap<String, Arc<crate::server::ServerAccount>> = HashMap::new();
+    let mut accounts: HashMap<String, Arc<crate::account::ProviderAccount>> = HashMap::new();
     for (provider, name, opener) in [
         (
             "subsonic",
             "Subsonic",
-            Arc::new(crate::subsonic::SubsonicOpener) as Arc<dyn crate::server::ServerOpener>,
+            Arc::new(crate::subsonic::SubsonicOpener) as Arc<dyn crate::account::AccountOpener>,
         ),
         (
             "jellyfin",
             "Jellyfin",
-            Arc::new(crate::jellyfin::JellyfinOpener) as Arc<dyn crate::server::ServerOpener>,
+            Arc::new(crate::jellyfin::JellyfinOpener) as Arc<dyn crate::account::AccountOpener>,
         ),
     ] {
-        let account = Arc::new(crate::server::ServerAccount::new(
-            crate::server::key(provider)?,
+        let account = Arc::new(crate::account::ProviderAccount::new(
+            crate::account::key(provider)?,
             ProviderId::new(provider)?,
             name.to_owned(),
             opener,
         ));
         registry
-            .register(Arc::new(crate::server::ServerProviderBackend::new(
+            .register(Arc::new(crate::account::AccountProviderBackend::new(
                 Arc::clone(&account),
                 SignInMethod::Credentials,
             )))
             .with_context(|| format!("cannot register the {name} provider"))?;
-        servers.insert(provider.to_owned(), account);
+        accounts.insert(provider.to_owned(), account);
     }
     // Plex signs in through plex.tv, so the app drives its own approval and the runtime only
     // opens the account the app comes back with.
     let plex_identity = Arc::new(Mutex::new(crate::plex::read_identity(Path::new(
         data_root,
     ))?));
-    let plex_account = Arc::new(crate::server::ServerAccount::new(
-        crate::server::key(crate::plex::PROVIDER)?,
+    let plex_account = Arc::new(crate::account::ProviderAccount::new(
+        crate::account::key(crate::plex::PROVIDER)?,
         ProviderId::new(crate::plex::PROVIDER)?,
         crate::plex::NAME.to_owned(),
         Arc::new(crate::plex::PlexOpener::new(Arc::clone(&plex_identity))),
     ));
     registry
-        .register(Arc::new(crate::server::ServerProviderBackend::new(
+        .register(Arc::new(crate::account::AccountProviderBackend::new(
             Arc::clone(&plex_account),
             SignInMethod::Default,
         )))
         .context("cannot register the Plex provider")?;
-    servers.insert(crate::plex::PROVIDER.to_owned(), plex_account);
+    accounts.insert(crate::plex::PROVIDER.to_owned(), plex_account);
     let manager = SessionManager::new(registry);
     manager
         .activate(
@@ -186,10 +186,10 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         manager,
         guest: guest_account,
         signed_in,
-        servers,
+        accounts,
         transition: Arc::new(AsyncRwLock::new(())),
         prepared: Mutex::new(None),
-        prepared_servers: Mutex::new(HashMap::new()),
+        prepared_accounts: Mutex::new(HashMap::new()),
         plex_identity,
         plex_link: AsyncMutex::new(None),
         data_root: PathBuf::from(data_root),
@@ -589,30 +589,30 @@ fn sign_in_method_name(method: SignInMethod) -> &'static str {
     }
 }
 
-/// Validates one server account without changing the active provider session.
+/// Validates one provider account without changing the active provider session.
 ///
 /// The credential comes from the Android application, which keeps it encrypted, so the native
-/// runtime never writes one itself. The payload is the provider's own, so a provider that signs
-/// in another way needs no change here.
-pub(crate) async fn prepare_server_session(provider: &str, payload: &str) -> Result<SessionDto> {
+/// runtime never writes one itself. Each provider reads its own credential, so a provider that
+/// signs in another way needs no change here.
+pub(crate) async fn prepare_account_session(provider: &str, payload: &str) -> Result<SessionDto> {
     let active = runtime()?;
     let _transition = active.transition.write().await;
-    let account = server_account(&active, provider)?;
+    let account = provider_account(&active, provider)?;
     active
-        .prepared_servers
+        .prepared_accounts
         .lock()
         .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
         .remove(provider);
-    let credential = crate::server::ServerCredential::read(provider, payload)?;
+    let credential = account.read(payload)?;
     let opened = account.open(&credential).await?;
     let session = session_dto(account.key(), &opened.catalog);
     active
-        .prepared_servers
+        .prepared_accounts
         .lock()
         .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
         .insert(
             provider.to_owned(),
-            PreparedServerSession {
+            PreparedAccountSession {
                 session: session.clone(),
                 opened,
             },
@@ -620,14 +620,14 @@ pub(crate) async fn prepare_server_session(provider: &str, payload: &str) -> Res
     Ok(session)
 }
 
-/// Makes the prepared server account active after Android persists its credential.
-pub(crate) async fn commit_prepared_server_session(provider: &str) -> Result<SessionDto> {
+/// Makes the prepared account active after Android persists its credential.
+pub(crate) async fn commit_prepared_account_session(provider: &str) -> Result<SessionDto> {
     let active = runtime()?;
     let _transition = active.transition.write().await;
-    let account = server_account(&active, provider)?;
+    let account = provider_account(&active, provider)?;
     let prepared = {
         let mut pending = active
-            .prepared_servers
+            .prepared_accounts
             .lock()
             .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?;
         pending.remove(provider)
@@ -652,25 +652,25 @@ pub(crate) async fn commit_prepared_server_session(provider: &str) -> Result<Ses
     Ok(session_dto(&current.account, &current.catalog))
 }
 
-/// Drops a prepared server session without changing the active provider session.
-pub(crate) async fn discard_prepared_server_session(provider: &str) -> Result<()> {
+/// Drops a prepared account session without changing the active provider session.
+pub(crate) async fn discard_prepared_account_session(provider: &str) -> Result<()> {
     let active = runtime()?;
     let _transition = active.transition.write().await;
     active
-        .prepared_servers
+        .prepared_accounts
         .lock()
         .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
         .remove(provider);
     Ok(())
 }
 
-/// Signs out of one server account and returns to the YouTube guest session.
-pub(crate) async fn sign_out_server(provider: &str) -> Result<SessionDto> {
+/// Signs out of one provider account and returns to the YouTube guest session.
+pub(crate) async fn sign_out_account(provider: &str) -> Result<SessionDto> {
     let active = runtime()?;
     let _transition = active.transition.write().await;
-    let account = server_account(&active, provider)?;
+    let account = provider_account(&active, provider)?;
     active
-        .prepared_servers
+        .prepared_accounts
         .lock()
         .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
         .remove(provider);
@@ -688,16 +688,16 @@ pub(crate) async fn sign_out_server(provider: &str) -> Result<SessionDto> {
     Ok(session)
 }
 
-/// The account slot of one server provider.
-fn server_account(
+/// The account slot of one provider.
+fn provider_account(
     active: &Arc<ProviderRuntime>,
     provider: &str,
-) -> Result<Arc<crate::server::ServerAccount>> {
+) -> Result<Arc<crate::account::ProviderAccount>> {
     active
-        .servers
+        .accounts
         .get(provider)
         .cloned()
-        .with_context(|| format!("the provider {provider} is not a server provider"))
+        .with_context(|| format!("the provider {provider} has no account"))
 }
 
 /// Starts a Plex sign-in and answers with the pin and the address it is approved at.
@@ -785,14 +785,17 @@ async fn advance_plex_link(
         crate::plex::PlexState::Ready(claimed) => {
             let opened =
                 crate::plex::opened(claimed.profile.clone(), Arc::new(claimed.client.clone()));
-            let session = session_dto(&crate::server::key(crate::plex::PROVIDER)?, &opened.catalog);
+            let session = session_dto(
+                &crate::account::key(crate::plex::PROVIDER)?,
+                &opened.catalog,
+            );
             active
-                .prepared_servers
+                .prepared_accounts
                 .lock()
                 .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
                 .insert(
                     crate::plex::PROVIDER.to_owned(),
-                    PreparedServerSession { session, opened },
+                    PreparedAccountSession { session, opened },
                 );
             let credential = serde_json::to_string(&claimed.credentials)
                 .context("cannot serialize the plex credential")?;
@@ -1290,7 +1293,7 @@ mod tests {
     async fn a_server_that_cannot_be_reached_leaves_the_guest_session_active() {
         let _root = started();
 
-        let error = match prepare_server_session("subsonic", &unreachable()).await {
+        let error = match prepare_account_session("subsonic", &unreachable()).await {
             Ok(_) => panic!("a server that cannot be reached must not open a session"),
             Err(error) => error,
         };
@@ -1309,7 +1312,7 @@ mod tests {
     async fn a_jellyfin_server_that_cannot_be_reached_leaves_the_guest_session_active() {
         let _root = started();
 
-        let error = match prepare_server_session("jellyfin", &unreachable()).await {
+        let error = match prepare_account_session("jellyfin", &unreachable()).await {
             Ok(_) => panic!("a server that cannot be reached must not open a session"),
             Err(error) => error,
         };
@@ -1324,22 +1327,22 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_provider_that_is_not_a_server_cannot_be_signed_in_to() {
+    async fn a_provider_without_an_account_cannot_be_signed_in_to() {
         let _root = started();
 
-        let error = match prepare_server_session("youtube", &unreachable()).await {
-            Ok(_) => panic!("a provider that is not a server must not open a session"),
+        let error = match prepare_account_session("youtube", &unreachable()).await {
+            Ok(_) => panic!("a provider without an account must not open a session"),
             Err(error) => error,
         };
 
-        assert!(error.to_string().contains("not a server provider"));
+        assert!(error.to_string().contains("has no account"));
     }
 
     #[tokio::test]
-    async fn committing_a_server_session_that_was_never_prepared_fails() {
+    async fn committing_an_account_session_that_was_never_prepared_fails() {
         let _root = started();
 
-        let error = match commit_prepared_server_session("subsonic").await {
+        let error = match commit_prepared_account_session("subsonic").await {
             Ok(_) => panic!("a session that was never prepared must not be committed"),
             Err(error) => error,
         };
@@ -1350,10 +1353,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn discarding_a_server_session_leaves_the_active_session_alone() {
+    async fn discarding_an_account_session_leaves_the_active_session_alone() {
         let _root = started();
 
-        discard_prepared_server_session("subsonic").await.unwrap();
+        discard_prepared_account_session("subsonic").await.unwrap();
 
         let session = session().unwrap();
         assert_eq!(session.scope.provider, "youtube");
@@ -1361,10 +1364,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn signing_out_of_the_server_account_returns_to_the_guest_session() {
+    async fn signing_out_of_the_account_returns_to_the_guest_session() {
         let _root = started();
 
-        let session = sign_out_server("subsonic").await.unwrap();
+        let session = sign_out_account("subsonic").await.unwrap();
 
         assert_eq!(session.scope.provider, "youtube");
         assert_eq!(session.scope.account, "youtube-guest");
@@ -1374,7 +1377,7 @@ mod tests {
     async fn signing_out_of_the_jellyfin_account_returns_to_the_guest_session() {
         let _root = started();
 
-        let session = sign_out_server("jellyfin").await.unwrap();
+        let session = sign_out_account("jellyfin").await.unwrap();
 
         assert_eq!(session.scope.provider, "youtube");
         assert_eq!(session.scope.account, "youtube-guest");

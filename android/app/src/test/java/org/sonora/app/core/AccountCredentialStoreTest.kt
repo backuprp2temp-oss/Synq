@@ -5,9 +5,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pins what the encrypted store keeps of one self-hosted account. */
-class ServerCredentialStoreTest {
-    private val plex = ServerStoredAccount(
+/** Pins what the encrypted store keeps of one provider account. */
+class AccountCredentialStoreTest {
+    private val plex = StoredAccount(
         provider = "plex",
         server = "Living Room",
         username = "listener",
@@ -20,8 +20,8 @@ class ServerCredentialStoreTest {
     @Test
     fun theProviderCredentialIsKeptAsItIs() {
         val payload = CoreJson.json.encodeToString(
-            ServerCredentialPayload.serializer(),
-            ServerCredentialPayload(
+            AccountCredentialPayload.serializer(),
+            AccountCredentialPayload(
                 server = plex.server,
                 username = plex.username,
                 password = plex.password,
@@ -32,7 +32,7 @@ class ServerCredentialStoreTest {
         )
 
         val read = CoreJson.json.decodeFromString(
-            ServerCredentialPayload.serializer(),
+            AccountCredentialPayload.serializer(),
             payload,
         )
 

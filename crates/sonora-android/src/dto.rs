@@ -272,7 +272,7 @@ pub(crate) struct PlaylistDto {
     pub tracks: Vec<TrackDto>,
 }
 
-/// The credential a server account that has a password is opened with.
+/// The credential an account that has a password is opened with.
 ///
 /// The app keeps it encrypted and sends it here, so the native runtime never writes one itself.
 /// The provider is named beside it, since one shape serves every server that has a password.

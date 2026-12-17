@@ -3,9 +3,9 @@ package org.sonora.app.core
 import android.content.Context
 import kotlinx.serialization.Serializable
 
-/** The one self-hosted music server account kept for this installation. */
-data class ServerStoredAccount(
-    /** The provider that owns the account, such as `subsonic` or `jellyfin`. */
+/** The one provider account kept for this installation. */
+data class StoredAccount(
+    /** The provider that owns the account, such as `subsonic` or `tidal`. */
     val provider: String,
     /** The server's address, with the scheme the listener typed or the default one. */
     val server: String,
@@ -26,36 +26,36 @@ data class ServerStoredAccount(
 ) {
     /** Keeps the password and the provider's credential out of diagnostic output. */
     override fun toString(): String =
-        "ServerStoredAccount(provider=$provider, server=$server, username=$username, " +
+        "StoredAccount(provider=$provider, server=$server, username=$username, " +
             "password=<redacted>, credential=<redacted>)"
 }
 
-/** The durable state of the one encrypted self-hosted account. */
-sealed interface ServerCredentialState {
+/** The durable state of the one encrypted account. */
+sealed interface AccountCredentialState {
     /** No encrypted credential exists. */
-    data object Absent : ServerCredentialState
+    data object Absent : AccountCredentialState
 
     /** One encrypted credential is ready to restore. */
-    data class Active(val account: ServerStoredAccount) : ServerCredentialState
+    data class Active(val account: StoredAccount) : AccountCredentialState
 
     /** A sign-out survived process death and must finish before any credential is restored. */
-    data object SigningOut : ServerCredentialState
+    data object SigningOut : AccountCredentialState
 
     /** Android could not read or clean the credential without destroying recoverable material. */
-    data class Unavailable(val cause: Exception) : ServerCredentialState
+    data class Unavailable(val cause: Exception) : AccountCredentialState
 }
 
 /**
- * Stores one self-hosted music server account encrypted by an Android Keystore key.
+ * Stores one provider account encrypted by an Android Keystore key.
  *
  * The account is kept below the app's no-backup directory, so it leaves with the app and no
  * other app can read it. A durable marker records an in-flight sign-out, so process death
  * cannot silently turn that sign-out back into a sign-in.
  *
- * Every provider owns its own file and its own key, so one server's sign-out never touches
+ * Every provider owns its own file and its own key, so one provider's sign-out never touches
  * another's account.
  */
-class ServerCredentialStore internal constructor(
+class AccountCredentialStore internal constructor(
     context: Context,
     /** The provider that owns the account, such as `subsonic` or `jellyfin`. */
     val provider: String,
@@ -69,29 +69,29 @@ class ServerCredentialStore internal constructor(
 
     /** Reads the durable credential state without destroying transient read failures. */
     @Synchronized
-    fun readState(): ServerCredentialState = when (val state = store.readState()) {
+    fun readState(): AccountCredentialState = when (val state = store.readState()) {
         is EncryptedCredentialState.Active -> readAccount(state.payload)
-        EncryptedCredentialState.Absent -> ServerCredentialState.Absent
-        EncryptedCredentialState.SigningOut -> ServerCredentialState.SigningOut
-        is EncryptedCredentialState.Unavailable -> ServerCredentialState.Unavailable(state.cause)
+        EncryptedCredentialState.Absent -> AccountCredentialState.Absent
+        EncryptedCredentialState.SigningOut -> AccountCredentialState.SigningOut
+        is EncryptedCredentialState.Unavailable -> AccountCredentialState.Unavailable(state.cause)
     }
 
     /** Reads the stored account, or null when there is none or a sign-out is pending. */
     @Synchronized
-    fun read(): ServerStoredAccount? = when (val state = readState()) {
-        is ServerCredentialState.Active -> state.account
-        ServerCredentialState.Absent,
-        ServerCredentialState.SigningOut,
+    fun read(): StoredAccount? = when (val state = readState()) {
+        is AccountCredentialState.Active -> state.account
+        AccountCredentialState.Absent,
+        AccountCredentialState.SigningOut,
         -> null
-        is ServerCredentialState.Unavailable -> throw state.cause
+        is AccountCredentialState.Unavailable -> throw state.cause
     }
 
     /** Encrypts and replaces the stored account. */
     @Synchronized
-    fun write(account: ServerStoredAccount) {
+    fun write(account: StoredAccount) {
         val payload = CoreJson.json.encodeToString(
-            ServerCredentialPayload.serializer(),
-            ServerCredentialPayload(
+            AccountCredentialPayload.serializer(),
+            AccountCredentialPayload(
                 server = account.server,
                 username = account.username,
                 password = account.password,
@@ -118,22 +118,22 @@ class ServerCredentialStore internal constructor(
     fun clear(): CredentialClearResult = store.clear()
 
     /** Reads the account the encrypted bytes hold, clearing it when it can never be read again. */
-    private fun readAccount(payload: ByteArray): ServerCredentialState {
+    private fun readAccount(payload: ByteArray): AccountCredentialState {
         val stored = try {
             CoreJson.json.decodeFromString(
-                ServerCredentialPayload.serializer(),
+                AccountCredentialPayload.serializer(),
                 payload.decodeToString(),
             )
         } catch (failure: Exception) {
             val cleanup = store.clear()
             return if (cleanup.removed) {
-                ServerCredentialState.Absent
+                AccountCredentialState.Absent
             } else {
-                ServerCredentialState.Unavailable(failure)
+                AccountCredentialState.Unavailable(failure)
             }
         }
-        return ServerCredentialState.Active(
-            ServerStoredAccount(
+        return AccountCredentialState.Active(
+            StoredAccount(
                 provider = provider,
                 server = stored.server,
                 username = stored.username,
@@ -151,7 +151,7 @@ class ServerCredentialStore internal constructor(
         /**
          * The file one provider's encrypted account lives in.
          *
-         * The provider id names the file, so each server keeps its own account. The id comes
+         * The provider id names the file, so each provider keeps its own account. The id comes
          * from the native runtime and is checked before it reaches the file system.
          */
         fun credentialFile(provider: String): String = "${safeProvider(provider)}-account.credentials"
@@ -175,7 +175,7 @@ class ServerCredentialStore internal constructor(
 
 /** The plaintext shape encrypted before it enters private app storage. */
 @Serializable
-internal data class ServerCredentialPayload(
+internal data class AccountCredentialPayload(
     val server: String,
     val username: String,
     val password: String,

@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.sonora.app.core.ServerStoredAccount
+import org.sonora.app.core.StoredAccount
 import org.sonora.app.core.model.ProviderDescriptor
 
 /** Pins what the provider card offers and what it says about each provider's account. */
@@ -36,7 +36,7 @@ class ProviderCardTest {
         signInMethods = listOf("anonymous", "secret"),
     )
 
-    private val stored = ServerStoredAccount(
+    private val stored = StoredAccount(
         provider = "subsonic",
         server = "https://music.example.test",
         username = "listener",
@@ -45,7 +45,7 @@ class ProviderCardTest {
         device = "phone",
     )
 
-    private val storedPlex = ServerStoredAccount(
+    private val storedPlex = StoredAccount(
         provider = "plex",
         server = "Living Room",
         username = "listener",

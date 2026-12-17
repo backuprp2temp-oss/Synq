@@ -12,9 +12,9 @@ use plex::PlexClient;
 use provider_session::{CatalogSession, OpenedSession, SessionServices};
 use serde::{Deserialize, Serialize};
 
+use crate::account::{AccountCredential, AccountOpener};
 use crate::dto::{PlexLinkDto, PlexSectionDto, PlexServerDto, ProviderScopeDto, StreamSourceDto};
 use crate::runtime::{AndroidSourceResolver, SourceResolver, next_source_id};
-use crate::server::{ServerCredential, ServerOpener};
 
 /// The id this provider is known by in the app and on the wire.
 pub(crate) const PROVIDER: &str = "plex";
@@ -87,9 +87,13 @@ impl PlexOpener {
 }
 
 #[async_trait]
-impl ServerOpener for PlexOpener {
-    async fn open(&self, credential: &ServerCredential) -> Result<OpenedSession> {
-        let ServerCredential::Token { json } = credential else {
+impl AccountOpener for PlexOpener {
+    fn read(&self, payload: &str) -> Result<AccountCredential> {
+        Ok(AccountCredential::token(payload))
+    }
+
+    async fn open(&self, credential: &AccountCredential) -> Result<OpenedSession> {
+        let AccountCredential::Token { json } = credential else {
             anyhow::bail!("a plex account signs in through plex.tv")
         };
         let stored: plex::auth::Credentials =
@@ -373,8 +377,8 @@ mod tests {
             "user": { "id": "42", "name": "Listener", "avatar": null }
         }"#;
 
-        let credential = ServerCredential::read(PROVIDER, payload).unwrap();
-        let ServerCredential::Token { json } = credential else {
+        let credential = AccountCredential::token(payload);
+        let AccountCredential::Token { json } = credential else {
             panic!("a plex credential is a token");
         };
         let stored: plex::auth::Credentials = serde_json::from_str(&json).unwrap();

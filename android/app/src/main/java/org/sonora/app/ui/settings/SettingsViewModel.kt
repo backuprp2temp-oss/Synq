@@ -16,7 +16,7 @@ import org.sonora.app.SonoraApplication
 import org.sonora.app.core.AppSettingsState
 import org.sonora.app.core.AppTheme
 import org.sonora.app.core.SonoraCoreException
-import org.sonora.app.core.ServerStoredAccount
+import org.sonora.app.core.StoredAccount
 import org.sonora.app.core.model.LyricsPreferences
 import org.sonora.app.core.model.LocalLibrary
 import org.sonora.app.core.model.PlexSection
@@ -73,11 +73,11 @@ enum class AccountNotice {
     /** The provider returned to guest mode. */
     SignedOut,
 
-    /** A self-hosted server account was signed in. */
-    ServerSignedIn,
+    /** A provider account was signed in. */
+    ProviderSignedIn,
 
-    /** The self-hosted server account was signed out. */
-    ServerSignedOut,
+    /** The provider account was signed out. */
+    ProviderSignedOut,
 }
 
 /** The state of account sign-in and profile switching in Settings. */
@@ -94,12 +94,12 @@ data class AccountUiState(
     val notice: AccountNotice? = null,
     /** The provider families and account slots the native runtime knows about. */
     val providers: Providers = Providers(),
-    /** The self-hosted accounts kept on this device, by the provider that owns them. */
-    val storedServers: Map<String, ServerStoredAccount> = emptyMap(),
-    /** The last failure of a self-hosted server account operation. */
-    val serverError: AccountError? = null,
-    /** The last successful self-hosted server account action. */
-    val serverNotice: AccountNotice? = null,
+    /** The accounts kept on this device, by the provider that owns them. */
+    val storedAccounts: Map<String, StoredAccount> = emptyMap(),
+    /** The last failure of a provider account operation. */
+    val providerError: AccountError? = null,
+    /** The last successful provider account action. */
+    val providerNotice: AccountNotice? = null,
 )
 
 /** Where a Plex sign-in stands in the Settings screen. */
@@ -347,7 +347,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
      * Reads the provider families and the accounts the app keeps.
      *
      * The native runtime owns the list of providers, while the app owns the encrypted
-     * credential of each self-hosted account, so both are read here.
+     * credential of each provider account, so both are read here.
      */
     fun loadProviders() {
         viewModelScope.launch {
@@ -356,95 +356,95 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 val stored = providers.providers
                     .filter { it.keepsDeviceAccount }
                     .mapNotNull { provider ->
-                        coreClient.storedServerAccount(provider.id)?.let { provider.id to it }
+                        coreClient.storedAccount(provider.id)?.let { provider.id to it }
                     }
                     .toMap()
                 mutableState.update {
-                    it.copy(providers = providers, storedServers = stored)
+                    it.copy(providers = providers, storedAccounts = stored)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                mutableState.update { it.copy(serverError = error.accountError()) }
+                mutableState.update { it.copy(providerError = error.accountError()) }
             }
         }
     }
 
-    /** Signs in one self-hosted server account and keeps its credential encrypted. */
-    fun signInServer(provider: String, server: String, username: String, password: String) {
+    /** Signs in one account with a password and keeps its credential encrypted. */
+    fun signInPasswordAccount(provider: String, server: String, username: String, password: String) {
         viewModelScope.launch {
             mutableState.update {
-                it.copy(busy = true, serverError = null, serverNotice = null)
+                it.copy(busy = true, providerError = null, providerNotice = null)
             }
             try {
-                coreClient.signInServer(provider, server, username, password)
-                val stored = coreClient.storedServerAccount(provider)
+                coreClient.signInPasswordAccount(provider, server, username, password)
+                val stored = coreClient.storedAccount(provider)
                 mutableState.update {
                     it.copy(
                         busy = false,
-                        storedServers = if (stored == null) {
-                            it.storedServers
+                        storedAccounts = if (stored == null) {
+                            it.storedAccounts
                         } else {
-                            it.storedServers + (provider to stored)
+                            it.storedAccounts + (provider to stored)
                         },
-                        serverNotice = AccountNotice.ServerSignedIn,
+                        providerNotice = AccountNotice.ProviderSignedIn,
                     )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                Log.w("account", "The server account could not be signed in", error)
+                Log.w("account", "The provider account could not be signed in", error)
                 mutableState.update {
-                    it.copy(busy = false, serverError = error.accountError())
+                    it.copy(busy = false, providerError = error.accountError())
                 }
             }
         }
     }
 
-    /** Signs out of one self-hosted server account and returns to the guest session. */
-    fun signOutServer(provider: String) {
+    /** Signs out of one provider account and returns to the guest session. */
+    fun signOutAccount(provider: String) {
         viewModelScope.launch {
             mutableState.update {
-                it.copy(busy = true, serverError = null, serverNotice = null)
+                it.copy(busy = true, providerError = null, providerNotice = null)
             }
             try {
-                coreClient.signOutServer(provider)
+                coreClient.signOutAccount(provider)
                 mutableState.update {
                     it.copy(
                         busy = false,
-                        storedServers = it.storedServers - provider,
-                        serverNotice = AccountNotice.ServerSignedOut,
+                        storedAccounts = it.storedAccounts - provider,
+                        providerNotice = AccountNotice.ProviderSignedOut,
                     )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 mutableState.update {
-                    it.copy(busy = false, serverError = error.accountError())
+                    it.copy(busy = false, providerError = error.accountError())
                 }
             }
         }
     }
 
-    /** Makes one stored self-hosted server account the active provider session. */
-    fun useStoredServer(provider: String) {
+    /** Makes one stored provider account the active provider session. */
+    fun useStoredAccount(provider: String) {
         viewModelScope.launch {
             mutableState.update {
-                it.copy(busy = true, serverError = null, serverNotice = null)
+                it.copy(busy = true, providerError = null, providerNotice = null)
             }
             try {
-                coreClient.activateStoredServer(provider)
+                coreClient.activateStoredAccount(provider)
                 mutableState.update {
                     it.copy(
                         busy = false,
-                        serverNotice = AccountNotice.ServerSignedIn,
+                        providerNotice = AccountNotice.ProviderSignedIn,
                     )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 mutableState.update {
-                    it.copy(busy = false, serverError = error.accountError())
+                    it.copy(busy = false, providerError = error.accountError())
                 }
             }
         }
@@ -484,7 +484,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
      */
     fun startPlexSignIn() {
         plexPolling?.cancel()
-        mutableState.update { it.copy(busy = true, serverError = null, serverNotice = null) }
+        mutableState.update { it.copy(busy = true, providerError = null, providerNotice = null) }
         plexPolling = viewModelScope.launch {
             try {
                 val link = coreClient.startPlexSignIn(coreClient.deviceName())
@@ -500,7 +500,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 Log.w("account", "The Plex sign-in could not be continued", error)
                 mutablePlexState.value = PlexSignInState.Idle
                 mutableState.update {
-                    it.copy(busy = false, serverError = error.accountError())
+                    it.copy(busy = false, providerError = error.accountError())
                 }
             }
         }
@@ -517,7 +517,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 Log.w("account", "The Plex server could not be chosen", error)
                 mutablePlexState.value = PlexSignInState.Idle
                 mutableState.update {
-                    it.copy(busy = false, serverError = error.accountError())
+                    it.copy(busy = false, providerError = error.accountError())
                 }
             }
         }
@@ -534,7 +534,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 Log.w("account", "The Plex library could not be chosen", error)
                 mutablePlexState.value = PlexSignInState.Idle
                 mutableState.update {
-                    it.copy(busy = false, serverError = error.accountError())
+                    it.copy(busy = false, providerError = error.accountError())
                 }
             }
         }
@@ -568,17 +568,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             }
             is PlexSignIn.Ready -> {
                 coreClient.signInPlex(state)
-                val stored = coreClient.storedServerAccount(PLEX)
+                val stored = coreClient.storedAccount(PLEX)
                 mutablePlexState.value = PlexSignInState.Idle
                 mutableState.update {
                     it.copy(
                         busy = false,
-                        storedServers = if (stored == null) {
-                            it.storedServers
+                        storedAccounts = if (stored == null) {
+                            it.storedAccounts
                         } else {
-                            it.storedServers + (PLEX to stored)
+                            it.storedAccounts + (PLEX to stored)
                         },
-                        serverNotice = AccountNotice.ServerSignedIn,
+                        providerNotice = AccountNotice.ProviderSignedIn,
                     )
                 }
             }
