@@ -16,8 +16,11 @@ use crate::dto::{
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
 
-/// How long Android waits for the first useful home page before showing a network failure.
-const HOME_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long Android waits for the whole home page before showing a network failure.
+///
+/// The whole page is read before it is shown, so this covers every lot of the feed rather
+/// than the first one, and it has to hold the provider's own pace.
+const HOME_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// How many plays the history shows at once.
 const HISTORY_LIMIT: usize = 500;
@@ -206,20 +209,42 @@ pub(crate) async fn forget_search_hit(key: &str) -> Result<bool> {
 }
 
 /// Reads the selected provider's home page.
+///
+/// The feed arrives a lot at a time and every lot is the whole feed so far, so the last lot
+/// is the whole page. A provider that fills its page only once the feed ends — YouTube's guest
+/// session does, since the shelves it opens with belong to a signed-in listener — leaves its
+/// first lot empty, so the feed is read to its end rather than to its first lot.
 pub(crate) async fn home() -> Result<HomeDto> {
     let _session = crate::runtime::provider_read_guard().await?;
     let api = crate::runtime::api()?;
     let home = tokio::time::timeout(HOME_TIMEOUT, async {
         let mut feed = api.home_paged().await?;
-        feed.recv()
-            .await
-            .transpose()?
-            .context("the provider ended its home feed before sending a page")
+        settled_home(&mut feed).await
     })
     .await
     .context("the provider's home page took too long")?
     .context("cannot read the provider's home page")?;
     Ok(HomeDto::from_home(&home))
+}
+
+/// Reads a home feed to its end, keeping the last lot that carried a page.
+///
+/// A lot that broke ends the feed, and what came before it still stands.
+async fn settled_home(feed: &mut music::Feed) -> Result<music::HomeFeed> {
+    let mut whole = None;
+    while let Some(lot) = feed.recv().await {
+        match lot {
+            Ok(found) => whole = Some(found),
+            Err(error) => {
+                if whole.is_none() {
+                    return Err(error);
+                }
+                log::warn!("home: the feed broke after it settled: {error:#}");
+                break;
+            }
+        }
+    }
+    whole.context("the provider ended its home feed before sending a page")
 }
 
 /// Reads the selected provider's library.
@@ -1400,6 +1425,59 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "song is not something that sits in a playlist folder"
+        );
+    }
+
+    /// A feed that carries an empty page first and the whole page last, as YouTube's guest
+    /// session does.
+    fn feed_with_a_lot_after_the_empty_one(lots: Vec<music::HomeFeed>) -> music::Feed {
+        let (sink, feed) = tokio::sync::mpsc::channel(lots.len().max(1));
+        for lot in lots {
+            sink.try_send(Ok(lot)).unwrap();
+        }
+        feed
+    }
+
+    /// A page with one shelf in it, so the test can tell which lot was kept.
+    fn page_with_a_shelf() -> music::HomeFeed {
+        music::HomeFeed {
+            sections: vec![music::GenreSection {
+                title: "Shelf".to_owned(),
+                items: vec![music::GenreItem::Track(named("song"))],
+                more: None,
+            }],
+            ..music::HomeFeed::default()
+        }
+    }
+
+    /// The home page is the last lot of the feed, not the first.
+    ///
+    /// A provider that opens its page with the shelves a signed-in listener has leaves the
+    /// first lot of a guest's feed empty and fills the page only at the end, so a reader that
+    /// stopped at the first lot would show nothing at all.
+    #[tokio::test]
+    async fn the_home_page_is_the_last_lot_of_the_feed() {
+        let mut feed = feed_with_a_lot_after_the_empty_one(vec![
+            music::HomeFeed::default(),
+            page_with_a_shelf(),
+        ]);
+
+        let home = settled_home(&mut feed).await.unwrap();
+
+        assert_eq!(home.sections.len(), 1);
+        assert_eq!(home.sections[0].title, "Shelf");
+    }
+
+    /// A feed that ends without a page is refused by name.
+    #[tokio::test]
+    async fn a_home_feed_that_ends_without_a_page_is_refused_by_name() {
+        let mut feed = feed_with_a_lot_after_the_empty_one(vec![]);
+
+        let error = settled_home(&mut feed).await.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "the provider ended its home feed before sending a page"
         );
     }
 }

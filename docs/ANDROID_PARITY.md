@@ -1408,6 +1408,9 @@ from the feed as well as from the browse page.
 - add playlist folders, smart playlists, pins, and add-to-playlist flows;
 - add local metadata editing and scoped file deletion.
 
+The home page of a provider was fixed with Phase 7.3, which reads the whole home
+feed rather than its first lot.
+
 ### Phase 7.1 — the cover of a playlist
 
 A listener can give a playlist of their own a picture of their own as its
@@ -1442,6 +1445,22 @@ provider knows it by, or a folder by its id, its name, and the rows inside it.
 The kind says what the row is, so the app never has to read an id to learn what
 it is looking at. The folders in the picker are named by the path that leads to
 them, so two folders of the same name are told apart.
+
+### Phase 7.3 — the home page of a provider
+
+The home page shows the shelves the provider serves. It reads the provider's
+home feed to its end and keeps the last lot, which is the whole page.
+
+Every lot of a home feed is the whole feed so far, so the last lot is the whole
+page. Reading only the first lot was wrong for a guest session in particular:
+YouTube opens its page with the shelves that belong to a signed-in listener —
+Listen again, From your library, Recaps and Quick picks — and a guest has none
+of them, so its first lot carries nothing at all and the shelves arrive only in
+the last one. The desktop reads the feed the same way, so both now show the same
+page.
+
+The wait covers the whole feed rather than its first lot, since the whole page is
+read before it is shown.
 
 ### Phase 8 — persistent playback and media features
 

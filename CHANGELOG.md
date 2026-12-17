@@ -101,6 +101,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Android home shows the shelves the provider serves, not an empty page.
 - Android sign-out stays signed out after the app restarts.
 - Android guest mode starts on devices without a WebView provider.
 - Android clears only the browser state used by its account flow.
