@@ -39,6 +39,7 @@
     <string name="common_delete">Удалить</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">Загрузка…</string>
+    <string name="common_pin">Закрепить</string>
     <string name="common_play">Играть</string>
     <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Queue</string>
@@ -52,6 +53,7 @@
     <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">Запустить радио</string>
     <string name="common_undo">Отменить</string>
+    <string name="common_unpin">Открепить</string>
     <string name="detail_album">Альбом</string>
     <string name="detail_albums">Альбомы</string>
     <string name="detail_appears_on">Появляется в</string>
@@ -111,11 +113,13 @@
     <string name="library_folder_moved">Перемещено в %1$s</string>
     <string name="library_folder_renamed">Папка переименована</string>
     <string name="library_new_playlist">Новый плейлист</string>
+    <string name="library_pin_failed">Не удалось изменить закрепление.</string>
     <string name="library_tab_albums">Альбомы</string>
     <string name="library_tab_artists">Исполнители</string>
     <string name="library_tab_playlists">Плейлисты</string>
     <string name="library_tab_tracks">Треки</string>
     <string name="library_title">Медиатека</string>
+    <string name="library_unpinned_item">Откреплено: %1$s</string>
     <string name="library_unsaved_item">Из медиатеки удалено: %1$s</string>
     <string name="lyrics_source">Текст из %1$s</string>
     <string name="lyrics_submitted_by">Submitted by %1$s</string>
@@ -133,6 +137,8 @@
     <string name="now_playing_previous">Предыдущий трек</string>
     <string name="now_playing_repeat_all">Повторять всё</string>
     <string name="now_playing_repeat_one">Повторять трек</string>
+    <string name="pins_empty">Nothing is pinned yet.</string>
+    <string name="pins_title">Pinned items</string>
     <string name="playlist_change_cover">Выбрать картинку</string>
     <string name="playlist_create">Создать плейлист</string>
     <string name="playlist_delete">Удалить плейлист</string>

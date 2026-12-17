@@ -284,6 +284,19 @@ object SonoraCore {
     @JvmStatic
     external fun nativeMoveToFolder(kind: String, entry: String, folder: String?): String
 
+    /** Reads the rows the provider keeps pins of its own for. */
+    @JvmStatic
+    external fun nativePinTargets(): String
+
+    /**
+     * Changes one pin in the provider's own list.
+     *
+     * The kind says what is pinned, since a playlist and an album are told apart by the
+     * provider.
+     */
+    @JvmStatic
+    external fun nativeSetPinned(kind: String, id: String, pinned: Boolean): String
+
     /** Reads the songs the listener played recently. */
     @JvmStatic
     external fun nativeRecentlyPlayed(): String

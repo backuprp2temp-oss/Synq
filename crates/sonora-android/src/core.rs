@@ -8,10 +8,11 @@ use tokio::runtime::Runtime;
 use crate::dto::{
     AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, CommentDto, CommentsDto,
     GenreDetailDto, GenreDto, HistoryDto, HomeDto, InitializeDto, LibraryDto, LocalLibraryDto,
-    LyricsDto, LyricsHitDto, LyricsRequest, OutlineEntryDto, PlayedTrackRequest,
-    PlaylistAppearanceDto, PlaylistDto, PlaylistOrderRequest, RadioDto, RadioRequest, SearchDto,
-    SearchHistoryDto, SearchHitDto, SearchSuggestionsDto, SessionDto, SkipSegmentDto,
-    StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto, YouTubeSignInDto,
+    LyricsDto, LyricsHitDto, LyricsRequest, OutlineEntryDto, PinOutcomeDto, PinTargetDto,
+    PlayedTrackRequest, PlaylistAppearanceDto, PlaylistDto, PlaylistOrderRequest, RadioDto,
+    RadioRequest, SearchDto, SearchHistoryDto, SearchHitDto, SearchSuggestionsDto, SessionDto,
+    SkipSegmentDto, StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto,
+    YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -981,6 +982,63 @@ fn filed_entry(kind: &str, entry: &str) -> Result<music::Filed> {
     }
 }
 
+/// Reads the rows the provider keeps pins of its own for.
+///
+/// The rows come from the provider's own capability, so a provider that keeps no pins
+/// refuses the read rather than the bridge naming one.
+pub(crate) async fn pin_targets() -> Result<Vec<PinTargetDto>> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let pins = active
+        .catalog
+        .features
+        .get::<dyn music::features::Pins>()
+        .context("the provider keeps no pins of its own")?;
+    let targets = pins
+        .pin_targets()
+        .await
+        .context("cannot read the provider's pins")?;
+    Ok(targets.iter().map(PinTargetDto::from_target).collect())
+}
+
+/// Changes one pin in the provider's own list.
+///
+/// The kind says what is pinned, since a playlist and an album are told apart by the
+/// provider. A provider that turned the change away for holding too many already, or for
+/// the row sitting outside its library, answers that, and Sonora keeps the pin itself.
+pub(crate) async fn set_pinned(kind: &str, id: &str, pinned: bool) -> Result<PinOutcomeDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let kind = pin_kind(kind)?;
+    let active = crate::runtime::active_session()?;
+    let pins = active
+        .catalog
+        .features
+        .get::<dyn music::features::Pins>()
+        .context("the provider keeps no pins of its own")?;
+    let outcome = pins
+        .set_pinned(kind, id, pinned)
+        .await
+        .context("cannot change the provider's pin")?;
+    Ok(PinOutcomeDto::from_outcome(outcome))
+}
+
+/// The kind of row a provider pins, by the name the app uses.
+///
+/// The kind is read before the provider is asked, so a kind that names nothing is told
+/// as such rather than as a provider that cannot pin.
+fn pin_kind(kind: &str) -> Result<music::PinTargetKind> {
+    match kind {
+        "playlist" => Ok(music::PinTargetKind::Playlist),
+        "album" => Ok(music::PinTargetKind::Album),
+        "artist" => Ok(music::PinTargetKind::Artist),
+        "liked_songs" => Ok(music::PinTargetKind::LikedSongs),
+        "audiobook" => Ok(music::PinTargetKind::Audiobook),
+        "show" => Ok(music::PinTargetKind::Show),
+        "folder" => Ok(music::PinTargetKind::Folder),
+        other => anyhow::bail!("{other} is not something a provider pins"),
+    }
+}
+
 /// Reads the radio of one song from the selected provider.
 pub(crate) async fn track_radio(track_id: &str, request: &RadioRequest) -> Result<RadioDto> {
     crate::radio::track_radio(track_id, request).await
@@ -1129,6 +1187,7 @@ mod tests {
     };
 
     use super::*;
+    use crate::dto::{pin_kind_name, pin_outcome_name};
 
     /// A provider whose saved library and whose whole catalogue answer differently, so the test
     /// can tell which one the library read asked for.
@@ -1426,6 +1485,56 @@ mod tests {
             error.to_string(),
             "song is not something that sits in a playlist folder"
         );
+    }
+
+    /// The kind says what a provider is asked to pin.
+    #[test]
+    fn the_kind_says_what_a_provider_is_asked_to_pin() {
+        assert_eq!(
+            pin_kind("playlist").unwrap(),
+            music::PinTargetKind::Playlist
+        );
+        assert_eq!(pin_kind("album").unwrap(), music::PinTargetKind::Album);
+        assert_eq!(pin_kind("artist").unwrap(), music::PinTargetKind::Artist);
+        assert_eq!(
+            pin_kind("liked_songs").unwrap(),
+            music::PinTargetKind::LikedSongs
+        );
+    }
+
+    /// Something a provider cannot pin is refused by name.
+    #[test]
+    fn something_a_provider_cannot_pin_is_refused_by_name() {
+        let error = pin_kind("song").unwrap_err();
+
+        assert_eq!(error.to_string(), "song is not something a provider pins");
+    }
+
+    /// Every answer a provider gives to a pin change has a name the app knows.
+    #[test]
+    fn every_answer_to_a_pin_change_has_a_name() {
+        assert_eq!(pin_outcome_name(music::PinOutcome::Updated), "updated");
+        assert_eq!(pin_outcome_name(music::PinOutcome::Accepted), "accepted");
+        assert_eq!(
+            pin_outcome_name(music::PinOutcome::LimitReached),
+            "limit_reached"
+        );
+        assert_eq!(pin_outcome_name(music::PinOutcome::Outside), "outside");
+    }
+
+    /// Every kind a provider pins has a name the app knows.
+    #[test]
+    fn every_kind_a_provider_pins_has_a_name() {
+        assert_eq!(pin_kind_name(music::PinTargetKind::Playlist), "playlist");
+        assert_eq!(pin_kind_name(music::PinTargetKind::Album), "album");
+        assert_eq!(pin_kind_name(music::PinTargetKind::Artist), "artist");
+        assert_eq!(
+            pin_kind_name(music::PinTargetKind::LikedSongs),
+            "liked_songs"
+        );
+        assert_eq!(pin_kind_name(music::PinTargetKind::Audiobook), "audiobook");
+        assert_eq!(pin_kind_name(music::PinTargetKind::Show), "show");
+        assert_eq!(pin_kind_name(music::PinTargetKind::Folder), "folder");
     }
 
     /// A feed that carries an empty page first and the whole page last, as YouTube's guest

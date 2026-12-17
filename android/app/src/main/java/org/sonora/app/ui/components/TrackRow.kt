@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LowPriority
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlaylistRemove
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -50,7 +51,9 @@ fun TrackRow(
     onPlayLast: () -> Unit,
     modifier: Modifier = Modifier,
     saved: Boolean = false,
+    pinned: Boolean = false,
     onToggleSaved: (() -> Unit)? = null,
+    onTogglePin: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null,
     onMoveUp: (() -> Unit)? = null,
@@ -64,7 +67,8 @@ fun TrackRow(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     // A file of the listener's own music is not in the provider's library, so the provider
-    // cannot save it, list it in a playlist, or grow a station from it.
+    // cannot save it, list it in a playlist, or grow a station from it. The pinned list
+    // belongs to a provider account too, so a file of the listener's own is not pinned.
     val providerTrack = !track.local
     Row(
         modifier = modifier
@@ -207,6 +211,37 @@ fun TrackRow(
                         onClick = {
                             menuExpanded = false
                             onToggleSaved()
+                        },
+                    )
+                }
+                if (onTogglePin != null && providerTrack) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (pinned) {
+                                        R.string.common_unpin
+                                    } else {
+                                        R.string.common_pin
+                                    },
+                                ),
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.PushPin,
+                                contentDescription = stringResource(
+                                    if (pinned) {
+                                        R.string.common_unpin
+                                    } else {
+                                        R.string.common_pin
+                                    },
+                                ),
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onTogglePin()
                         },
                     )
                 }

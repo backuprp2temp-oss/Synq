@@ -53,6 +53,7 @@ import org.sonora.app.SonoraApplication
 import org.sonora.app.core.AndroidOperation
 import org.sonora.app.core.AndroidOperations
 import org.sonora.app.core.LocalAudioPermission
+import org.sonora.app.core.model.Pin
 import org.sonora.app.core.model.Playlist
 import org.sonora.app.playback.PlaybackViewModel
 import org.sonora.app.playback.QueueMoveDirection
@@ -89,6 +90,9 @@ import org.sonora.app.ui.navigation.BrowseKind
 import org.sonora.app.ui.navigation.DetailKind
 import org.sonora.app.ui.navigation.SonoraRoutes
 import org.sonora.app.ui.nowplaying.NowPlayingScreen
+import org.sonora.app.ui.pins.PinActionsViewModel
+import org.sonora.app.ui.pins.PinMessage
+import org.sonora.app.ui.pins.PinsScreen
 import org.sonora.app.ui.search.SearchScreen
 import org.sonora.app.ui.search.SearchViewModel
 import org.sonora.app.ui.settings.SettingsScreen
@@ -109,11 +113,27 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val pickerTrack by libraryActionsViewModel.pickerTrack.collectAsStateWithLifecycle()
     val playlists by libraryActionsViewModel.playlists.collectAsStateWithLifecycle()
     val libraryState by libraryActionsViewModel.state.collectAsStateWithLifecycle()
+    val pinActionsViewModel: PinActionsViewModel = viewModel()
+    val pins by pinActionsViewModel.pins.collectAsStateWithLifecycle()
     val historyViewModel: HistoryViewModel = viewModel()
     val session by coreClient.session.collectAsStateWithLifecycle()
     val settings by application.appSettings.state.collectAsStateWithLifecycle()
     val savedTrackIds = remember(libraryState.library) {
         libraryState.library?.tracks?.mapNotNull { it.id }?.toSet().orEmpty()
+    }
+    // The pinned rows are told apart by their kind, since a playlist and a release may
+    // share an id.
+    val pinnedAlbumIds = remember(pins) {
+        pins.filter { it.isAlbum }.mapTo(mutableSetOf()) { it.id }
+    }
+    val pinnedArtistIds = remember(pins) {
+        pins.filter { it.isArtist }.mapTo(mutableSetOf()) { it.id }
+    }
+    val pinnedPlaylistIds = remember(pins) {
+        pins.filter { it.isPlaylist }.mapTo(mutableSetOf()) { it.id }
+    }
+    val pinnedSongIds = remember(pins) {
+        pins.filter { it.isSong }.mapTo(mutableSetOf()) { it.id }
     }
     val activeSession = session
     val canStartRadio = activeSession != null &&
@@ -251,6 +271,19 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         if (navigationRequest?.openQueue == true) queueOpen = true
     }
 
+    LaunchedEffect(pinActionsViewModel) {
+        pinActionsViewModel.messages.collect { message ->
+            when (message) {
+                is PinMessage.Unpinned -> snackbarHostState.showSnackbar(
+                    message = context.getString(R.string.library_unpinned_item, message.name),
+                )
+                PinMessage.Failed -> snackbarHostState.showSnackbar(
+                    message = context.getString(R.string.library_pin_failed),
+                )
+            }
+        }
+    }
+
     LaunchedEffect(historyViewModel) {
         historyViewModel.messages.collect { message ->
             when (message) {
@@ -346,6 +379,20 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, id))
                     },
                     savedTrackIds = savedTrackIds,
+                    pinnedTrackIds = pinnedSongIds,
+                    onToggleTrackPin = { track ->
+                        val id = track.id ?: return@HomeScreen
+                        pinActionsViewModel.setPinned(
+                            Pin(
+                                kind = Pin.KIND_SONG,
+                                id = id,
+                                name = track.name,
+                                subtitle = track.artistNames,
+                                cover = track.cover,
+                            ),
+                            id !in pinnedSongIds,
+                        )
+                    },
                     onToggleTrackSaved = { track ->
                         val id = track.id
                         if (id != null) {
@@ -414,6 +461,20 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, id))
                     },
                     savedTrackIds = savedTrackIds,
+                    pinnedTrackIds = pinnedSongIds,
+                    onToggleTrackPin = { track ->
+                        val id = track.id ?: return@SearchScreen
+                        pinActionsViewModel.setPinned(
+                            Pin(
+                                kind = Pin.KIND_SONG,
+                                id = id,
+                                name = track.name,
+                                subtitle = track.artistNames,
+                                cover = track.cover,
+                            ),
+                            id !in pinnedSongIds,
+                        )
+                    },
                     onToggleTrackSaved = { track ->
                         val id = track.id
                         if (id != null) {
@@ -478,6 +539,16 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                             launchSingleTop = true
                         }
                     },
+                    onOpenPins = {
+                        navController.navigate(SonoraRoutes.PINS) {
+                            launchSingleTop = true
+                        }
+                    },
+                    pinnedAlbumIds = pinnedAlbumIds,
+                    pinnedArtistIds = pinnedArtistIds,
+                    pinnedPlaylistIds = pinnedPlaylistIds,
+                    pinnedSongIds = pinnedSongIds,
+                    onTogglePin = pinActionsViewModel::setPinned,
                     onUnsavedTrack = { track ->
                         val id = track.id
                         if (id != null) {
@@ -681,6 +752,29 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onClear = historyViewModel::clear,
                 )
             }
+            composable(SonoraRoutes.PINS) {
+                PinsScreen(
+                    pins = pins,
+                    onBack = navController::navigateUp,
+                    onOpenPin = { pin ->
+                        when {
+                            pin.isPlaylist -> navController.navigate(
+                                SonoraRoutes.detail(DetailKind.Playlist, pin.id),
+                            )
+                            pin.isAlbum -> navController.navigate(
+                                SonoraRoutes.detail(DetailKind.Album, pin.id),
+                            )
+                            pin.isArtist -> navController.navigate(
+                                SonoraRoutes.detail(DetailKind.Artist, pin.id),
+                            )
+                            pin.isSong -> navController.navigate(
+                                SonoraRoutes.detail(DetailKind.Song, pin.id),
+                            )
+                        }
+                    },
+                    onUnpin = { pin -> pinActionsViewModel.setPinned(pin, false) },
+                )
+            }
             composable(SonoraRoutes.BROWSE) {
                 val browseViewModel: BrowseViewModel = viewModel()
                 val browseState by browseViewModel.state.collectAsStateWithLifecycle()
@@ -730,6 +824,20 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onOpenShelf = { id ->
                         navController.navigate(SonoraRoutes.shelf(id))
                     },
+                    pinnedTrackIds = pinnedSongIds,
+                    onToggleTrackPin = { track ->
+                        val id = track.id ?: return@GenreScreen
+                        pinActionsViewModel.setPinned(
+                            Pin(
+                                kind = Pin.KIND_SONG,
+                                id = id,
+                                name = track.name,
+                                subtitle = track.artistNames,
+                                cover = track.cover,
+                            ),
+                            id !in pinnedSongIds,
+                        )
+                    },
                 )
             }
             composable(
@@ -777,6 +885,20 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onOpenShelf = { id ->
                         navController.navigate(SonoraRoutes.shelf(id))
                     },
+                    pinnedTrackIds = pinnedSongIds,
+                    onToggleTrackPin = { track ->
+                        val id = track.id ?: return@GenreScreen
+                        pinActionsViewModel.setPinned(
+                            Pin(
+                                kind = Pin.KIND_SONG,
+                                id = id,
+                                name = track.name,
+                                subtitle = track.artistNames,
+                                cover = track.cover,
+                            ),
+                            id !in pinnedSongIds,
+                        )
+                    },
                 )
             }
             composable(
@@ -822,6 +944,30 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     savedArtist = savedArtist,
                     savedPlaylist = savedPlaylist,
                     savedTrackIds = savedTrackIds,
+                    pinnedAlbum = state.album?.album?.id?.let { id ->
+                        id in pinnedAlbumIds
+                    } == true,
+                    pinnedArtist = state.artist?.id?.let { id ->
+                        id in pinnedArtistIds
+                    } == true,
+                    pinnedPlaylist = state.playlist?.playlist?.id?.let { id ->
+                        id in pinnedPlaylistIds
+                    } == true,
+                    pinnedTrackIds = pinnedSongIds,
+                    onTogglePin = pinActionsViewModel::setPinned,
+                    onToggleTrackPin = { track ->
+                        val id = track.id ?: return@DetailScreen
+                        pinActionsViewModel.setPinned(
+                            Pin(
+                                kind = Pin.KIND_SONG,
+                                id = id,
+                                name = track.name,
+                                subtitle = track.artistNames,
+                                cover = track.cover,
+                            ),
+                            id !in pinnedSongIds,
+                        )
+                    },
                     onToggleTrackSaved = { track ->
                         val id = track.id
                         if (id != null) {

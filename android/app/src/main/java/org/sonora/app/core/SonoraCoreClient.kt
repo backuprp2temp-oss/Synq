@@ -41,6 +41,8 @@ import org.sonora.app.core.model.LyricsRequest
 import org.sonora.app.core.model.LyricsSheet
 import org.sonora.app.core.model.MusicGenre
 import org.sonora.app.core.model.OutlineEntry
+import org.sonora.app.core.model.PinOutcome
+import org.sonora.app.core.model.PinTarget
 import org.sonora.app.core.model.PlaylistAppearance
 import org.sonora.app.core.model.PlaylistDetail
 import org.sonora.app.core.model.PlaylistOrderRequest
@@ -1574,6 +1576,26 @@ class SonoraCoreClient(
     suspend fun moveToFolder(kind: String, entry: String, folder: String? = null) = mutate {
         SonoraCore.nativeMoveToFolder(kind, entry, folder)
     }
+
+    /** Reads the rows the provider keeps pins of its own for. */
+    suspend fun pinTargets(): List<PinTarget> = call(
+        nativeCall = { SonoraCore.nativePinTargets() },
+        serializer = ListSerializer(PinTarget.serializer()),
+        fallback = null,
+    )
+
+    /**
+     * Changes one pin in the provider's own list.
+     *
+     * The kind says what is pinned, since a playlist and an album are told apart by the
+     * provider. A provider that turned the change away answers how, and Sonora's own
+     * list keeps the pin either way.
+     */
+    suspend fun setPinned(kind: String, id: String, pinned: Boolean): PinOutcome = call(
+        nativeCall = { SonoraCore.nativeSetPinned(kind, id, pinned) },
+        serializer = PinOutcome.serializer(),
+        fallback = null,
+    )
 
     /** Reads the listening history: the plays made here and the provider's own plays. */
     suspend fun history(): History = call(

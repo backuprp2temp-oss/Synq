@@ -7,6 +7,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.sonora.app.core.AppSettings
 import org.sonora.app.core.LocalLibraryReader
+import org.sonora.app.core.PinStore
 import org.sonora.app.core.SonoraCoreClient
 
 /** Owns the process-wide native client and starts native initialization early. */
@@ -16,6 +17,9 @@ class SonoraApplication : Application() {
 
     /** The app's own settings, kept below the app's private directory. */
     val appSettings: AppSettings by lazy { AppSettings(this) }
+
+    /** The listener's own list of pinned rows. */
+    val pinStore: PinStore by lazy { PinStore(this) }
 
     /** The listener's own music, read from the platform's media index. */
     val localLibrary: LocalLibraryReader by lazy { LocalLibraryReader(this, coreClient) }

@@ -55,6 +55,8 @@ fun GenreScreen(
     onOpenPlaylist: (String) -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
+    pinnedTrackIds: Set<String> = emptySet(),
+    onToggleTrackPin: ((Track) -> Unit)? = null,
     onOpenGenre: ((String) -> Unit)? = null,
     onOpenShelf: ((String) -> Unit)? = null,
 ) {
@@ -102,6 +104,8 @@ fun GenreScreen(
                 onOpenPlaylist = onOpenPlaylist,
                 onOpenGenre = onOpenGenre,
                 onOpenShelf = onOpenShelf,
+                pinnedTrackIds = pinnedTrackIds,
+                onToggleTrackPin = onToggleTrackPin,
             )
         }
     }
@@ -120,6 +124,8 @@ private fun Shelves(
     onOpenPlaylist: (String) -> Unit,
     onOpenGenre: ((String) -> Unit)?,
     onOpenShelf: ((String) -> Unit)?,
+    pinnedTrackIds: Set<String>,
+    onToggleTrackPin: ((Track) -> Unit)?,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -178,6 +184,10 @@ private fun Shelves(
                                 onQueue = { onQueueTrack(track) },
                                 onPlayNext = { onPlayNextTrack(track) },
                                 onPlayLast = { onPlayLastTrack(track) },
+                                pinned = track.id in pinnedTrackIds,
+                                onTogglePin = onToggleTrackPin?.let { action ->
+                                    { action(track) }
+                                },
                                 position = RowPosition(position, tracks.size),
                             )
                         }

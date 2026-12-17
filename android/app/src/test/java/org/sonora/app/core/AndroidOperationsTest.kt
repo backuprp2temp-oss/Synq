@@ -72,6 +72,15 @@ class AndroidOperationsTest {
         assertTrue(AndroidOperations.supports(with, AndroidOperation.FOLDER_EDITS))
     }
 
+    @Test
+    fun `the provider's own pins are only followed by a provider that keeps them`() {
+        val without = session(capabilities = emptyList())
+        val with = session(capabilities = listOf(capability("pins")))
+
+        assertFalse(AndroidOperations.supports(without, AndroidOperation.PROVIDER_PINS))
+        assertTrue(AndroidOperations.supports(with, AndroidOperation.PROVIDER_PINS))
+    }
+
     private fun session(capabilities: List<ProviderCapability>): SessionSnapshot = SessionSnapshot(
         scope = ProviderScope(
             provider = "youtube",

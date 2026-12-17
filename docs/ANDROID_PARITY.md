@@ -435,7 +435,7 @@ Status values:
 | Smart playlists | Capability-gated rule editor | planned |
 | Add to playlist, including duplicate handling | Capability-gated playlist picker | done |
 | Playlist reorder | Capability-gated move actions in the playlist page | done |
-| Pins | Provider feature capability plus Sonora-local pins | planned |
+| Pins | Provider feature capability plus Sonora-local pins | done |
 | Local music folders | MediaStore scan of the songs the device holds | adapted |
 | Local tag editing and file deletion | MediaStore metadata editor and scoped-delete flow | adapted |
 | Provider play counts | Provider feature capability | planned |
@@ -1409,7 +1409,7 @@ from the feed as well as from the browse page.
 - add local metadata editing and scoped file deletion.
 
 The home page of a provider was fixed with Phase 7.3, which reads the whole home
-feed rather than its first lot.
+feed rather than its first lot, and the pinned rows arrived with Phase 7.4.
 
 ### Phase 7.1 — the cover of a playlist
 
@@ -1461,6 +1461,30 @@ page.
 
 The wait covers the whole feed rather than its first lot, since the whole page is
 read before it is shown.
+
+### Phase 7.4 — the pinned rows
+
+A listener can pin a release, an artist, a playlist, or a song, and the pins are
+listed on a page of their own, which the library opens.
+
+The pins live in the app's own store, below the app's private directory, and every
+provider account keeps a list of its own, so switching accounts shows the pins of the
+account in use. The list has no limit of its own, so a row joins it at once.
+
+The desktop keeps the pins in its sidebar, so Android puts them on a page of their
+own that the library opens. The files the device holds are not pinned, since the
+pinned list belongs to a provider account and a file of the listener's own belongs
+to no account.
+
+A provider that keeps pins of its own is told about every change through the
+`pins` capability, and the rows it pinned elsewhere join the list. A provider that
+turned a change away — for holding too many already, or for the row sitting outside
+its library — keeps the pin in Sonora's own list, which is what the desktop does. A
+provider that refused the change outright puts the row back the way it was.
+
+The bridge reads the provider's own pins with `nativePinTargets` and changes one with
+`nativeSetPinned`. The kind says what is pinned, since a playlist and a release are
+told apart by the provider, and a kind that names nothing is refused by name.
 
 ### Phase 8 — persistent playback and media features
 

@@ -45,6 +45,7 @@ import org.sonora.app.core.model.ArtistDetail
 import org.sonora.app.core.model.ArtistRef
 import org.sonora.app.core.model.Credit
 import org.sonora.app.core.model.CreditSection
+import org.sonora.app.core.model.Pin
 import org.sonora.app.core.model.Playlist
 import org.sonora.app.core.model.Track
 import org.sonora.app.playback.RadioSeedKind
@@ -75,6 +76,12 @@ fun DetailScreen(
     savedArtist: Boolean = false,
     savedPlaylist: Boolean = false,
     savedTrackIds: Set<String> = emptySet(),
+    pinnedTrackIds: Set<String> = emptySet(),
+    pinnedAlbum: Boolean = false,
+    pinnedArtist: Boolean = false,
+    pinnedPlaylist: Boolean = false,
+    onTogglePin: ((Pin, Boolean) -> Unit)? = null,
+    onToggleTrackPin: ((Track) -> Unit)? = null,
     onToggleTrackSaved: ((Track) -> Unit)? = null,
     onMoveTrack: ((Int, Int) -> Unit)? = null,
     onToggleAlbumSaved: ((Album) -> Unit)? = null,
@@ -100,7 +107,8 @@ fun DetailScreen(
                     DetailKind.Album -> state.album?.album?.let { album ->
                         if (
                             (onToggleAlbumSaved != null && !album.local) ||
-                            (onStartRadio != null && !album.local)
+                            (onStartRadio != null && !album.local) ||
+                            (onTogglePin != null && !album.local)
                         ) {
                             MoreActionsMenu(
                                 contentDescription = stringResource(
@@ -116,6 +124,34 @@ fun DetailScreen(
                                         onClick = {
                                             dismiss()
                                             onStartRadio(RadioSeedKind.ALBUM, album.id)
+                                        },
+                                    )
+                                }
+                                if (onTogglePin != null && album.id != null && !album.local) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    if (pinnedAlbum) {
+                                                        R.string.common_unpin
+                                                    } else {
+                                                        R.string.common_pin
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onTogglePin(
+                                                Pin(
+                                                    kind = Pin.KIND_ALBUM,
+                                                    id = album.id,
+                                                    name = album.name,
+                                                    subtitle = album.artistNames,
+                                                    cover = album.cover,
+                                                ),
+                                                !pinnedAlbum,
+                                            )
                                         },
                                     )
                                 }
@@ -145,7 +181,8 @@ fun DetailScreen(
                         val artist = detail.artist
                         if (
                             (onToggleArtistSaved != null && !artist.local) ||
-                            (onStartRadio != null && !artist.local)
+                            (onStartRadio != null && !artist.local) ||
+                            (onTogglePin != null && !artist.local)
                         ) {
                             MoreActionsMenu(
                                 contentDescription = stringResource(
@@ -161,6 +198,33 @@ fun DetailScreen(
                                         onClick = {
                                             dismiss()
                                             onStartRadio(RadioSeedKind.ARTIST, artist.id)
+                                        },
+                                    )
+                                }
+                                if (onTogglePin != null && artist.id != null && !artist.local) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    if (pinnedArtist) {
+                                                        R.string.common_unpin
+                                                    } else {
+                                                        R.string.common_pin
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onTogglePin(
+                                                Pin(
+                                                    kind = Pin.KIND_ARTIST,
+                                                    id = artist.id,
+                                                    name = artist.name,
+                                                    cover = artist.artworkUrl,
+                                                ),
+                                                !pinnedArtist,
+                                            )
                                         },
                                     )
                                 }
@@ -194,7 +258,8 @@ fun DetailScreen(
                             onChangePlaylistCover != null ||
                             onResetPlaylistCover != null ||
                             onSavePlaylist != null ||
-                            onStartRadio != null
+                            onStartRadio != null ||
+                            onTogglePin != null
                         ) {
                             MoreActionsMenu(
                                 contentDescription = stringResource(
@@ -210,6 +275,34 @@ fun DetailScreen(
                                         onClick = {
                                             dismiss()
                                             onStartRadio(RadioSeedKind.PLAYLIST, playlist.id)
+                                        },
+                                    )
+                                }
+                                if (onTogglePin != null && playlist.id != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    if (pinnedPlaylist) {
+                                                        R.string.common_unpin
+                                                    } else {
+                                                        R.string.common_pin
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onTogglePin(
+                                                Pin(
+                                                    kind = Pin.KIND_PLAYLIST,
+                                                    id = playlist.id,
+                                                    name = playlist.name,
+                                                    subtitle = playlist.owner,
+                                                    cover = playlist.artworkUrl,
+                                                ),
+                                                !pinnedPlaylist,
+                                            )
                                         },
                                     )
                                 }
@@ -347,7 +440,9 @@ fun DetailScreen(
                 onAddTrackToPlaylist = onAddTrackToPlaylist,
                 onRemoveTrackFromPlaylist = onRemoveTrackFromPlaylist,
                 savedTrackIds = savedTrackIds,
+                pinnedTrackIds = pinnedTrackIds,
                 onToggleTrackSaved = onToggleTrackSaved,
+                onToggleTrackPin = onToggleTrackPin,
                 onMoveTrack = onMoveTrack,
                 onShowSongDetails = onShowSongDetails,
                 onStartRadio = onStartRadio,
@@ -404,7 +499,9 @@ private fun DetailContent(
     onAddTrackToPlaylist: ((Track) -> Unit)?,
     onRemoveTrackFromPlaylist: ((String, Track) -> Unit)?,
     savedTrackIds: Set<String>,
+    pinnedTrackIds: Set<String>,
     onToggleTrackSaved: ((Track) -> Unit)?,
+    onToggleTrackPin: ((Track) -> Unit)?,
     onMoveTrack: ((Int, Int) -> Unit)?,
     onShowSongDetails: ((Track) -> Unit)?,
     onStartRadio: ((RadioSeedKind, String) -> Unit)?,
@@ -433,7 +530,9 @@ private fun DetailContent(
                         onPlayLastTrack = onPlayLastTrack,
                         onAddTrackToPlaylist = onAddTrackToPlaylist,
                         savedTrackIds = savedTrackIds,
+                        pinnedTrackIds = pinnedTrackIds,
                         onToggleTrackSaved = onToggleTrackSaved,
+                        onToggleTrackPin = onToggleTrackPin,
                         onShowSongDetails = onShowSongDetails,
                         onStartRadio = onStartRadio,
                     )
@@ -500,7 +599,9 @@ private fun DetailContent(
                         onPlayLastTrack = onPlayLastTrack,
                         onAddTrackToPlaylist = onAddTrackToPlaylist,
                         savedTrackIds = savedTrackIds,
+                        pinnedTrackIds = pinnedTrackIds,
                         onToggleTrackSaved = onToggleTrackSaved,
+                        onToggleTrackPin = onToggleTrackPin,
                         onShowSongDetails = onShowSongDetails,
                         onStartRadio = onStartRadio,
                     )
@@ -546,7 +647,9 @@ private fun DetailContent(
                         onRemoveTrackFromPlaylist = onRemoveTrackFromPlaylist,
                         playlistId = playlist.playlist.id,
                         savedTrackIds = savedTrackIds,
+                        pinnedTrackIds = pinnedTrackIds,
                         onToggleTrackSaved = onToggleTrackSaved,
+                        onToggleTrackPin = onToggleTrackPin,
                         onMoveTrack = onMoveTrack,
                         onShowSongDetails = onShowSongDetails,
                         onStartRadio = onStartRadio,
@@ -974,7 +1077,9 @@ private fun TrackList(
     onRemoveTrackFromPlaylist: ((String, Track) -> Unit)? = null,
     playlistId: String? = null,
     savedTrackIds: Set<String> = emptySet(),
+    pinnedTrackIds: Set<String> = emptySet(),
     onToggleTrackSaved: ((Track) -> Unit)? = null,
+    onToggleTrackPin: ((Track) -> Unit)? = null,
     onMoveTrack: ((Int, Int) -> Unit)? = null,
     onShowSongDetails: ((Track) -> Unit)? = null,
     onStartRadio: ((RadioSeedKind, String) -> Unit)? = null,
@@ -1010,6 +1115,12 @@ private fun TrackList(
                     saved = track.id in savedTrackIds,
                     onToggleSaved = if (onToggleTrackSaved != null) {
                         { onToggleTrackSaved(track) }
+                    } else {
+                        null
+                    },
+                    pinned = track.id in pinnedTrackIds,
+                    onTogglePin = if (onToggleTrackPin != null) {
+                        { onToggleTrackPin(track) }
                     } else {
                         null
                     },

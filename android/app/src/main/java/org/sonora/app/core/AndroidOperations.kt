@@ -50,6 +50,9 @@ enum class AndroidOperation(
 
     /** Make, rename, delete and move the folders a listener files playlists into. */
     FOLDER_EDITS(setOf("folder_edits")),
+
+    /** Keep the provider's own list of pinned rows in step with Sonora's. */
+    PROVIDER_PINS(setOf("pins")),
 }
 
 /**
@@ -71,6 +74,7 @@ object AndroidOperations {
         AndroidOperation.PLAYLIST_COVERS,
         AndroidOperation.PLAYLIST_FOLDERS,
         AndroidOperation.FOLDER_EDITS,
+        AndroidOperation.PROVIDER_PINS,
     )
 
     /** Whether Android implements [operation] for the provider session. */

@@ -1023,6 +1023,40 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeMoveToFolder<'l
     })
 }
 
+/// Reads the rows the provider keeps pins of its own for.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePinTargets<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::pin_targets()));
+        java_string(env, body)
+    })
+}
+
+/// Changes one pin in the provider's own list.
+///
+/// The kind says what is pinned, since a playlist and an album are told apart by the
+/// provider.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetPinned<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    kind: JString<'local>,
+    id: JString<'local>,
+    pinned: jboolean,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let kind = read_java_string(env, &kind)?;
+            let id = read_java_string(env, &id)?;
+            core::block_on(core::set_pinned(&kind, &id, pinned))
+        });
+        java_string(env, body)
+    })
+}
+
 /// Reads the songs the listener played recently.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRecentlyPlayed<'local>(

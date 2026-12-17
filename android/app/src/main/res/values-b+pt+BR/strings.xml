@@ -36,6 +36,7 @@
     <string name="common_delete">Excluir</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">Carregando…</string>
+    <string name="common_pin">Fixar</string>
     <string name="common_play">Tocar</string>
     <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Queue</string>
@@ -49,6 +50,7 @@
     <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">Iniciar rádio</string>
     <string name="common_undo">Desfazer</string>
+    <string name="common_unpin">Desafixar</string>
     <string name="detail_album">Álbum</string>
     <string name="detail_albums">Álbuns</string>
     <string name="detail_appears_on">Aparece em</string>
@@ -105,11 +107,13 @@
     <string name="library_folder_moved">Movida para %1$s</string>
     <string name="library_folder_renamed">Folder renamed</string>
     <string name="library_new_playlist">Nova playlist</string>
+    <string name="library_pin_failed">Não foi possível atualizar o item fixado.</string>
     <string name="library_tab_albums">Álbuns</string>
     <string name="library_tab_artists">Artistas</string>
     <string name="library_tab_playlists">Playlists</string>
     <string name="library_tab_tracks">Músicas</string>
     <string name="library_title">Biblioteca</string>
+    <string name="library_unpinned_item">%1$s desafixado</string>
     <string name="library_unsaved_item">%1$s removido da sua biblioteca</string>
     <string name="lyrics_source">Letras de %1$s</string>
     <string name="lyrics_submitted_by">Submitted by %1$s</string>
@@ -127,6 +131,8 @@
     <string name="now_playing_previous">Faixa anterior</string>
     <string name="now_playing_repeat_all">Repetir tudo</string>
     <string name="now_playing_repeat_one">Repetir uma</string>
+    <string name="pins_empty">Nothing is pinned yet.</string>
+    <string name="pins_title">Pinned items</string>
     <string name="playlist_change_cover">Escolher imagem</string>
     <string name="playlist_create">Criar playlist</string>
     <string name="playlist_delete">Excluir playlist</string>

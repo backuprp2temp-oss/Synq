@@ -42,7 +42,9 @@ fun HomeScreen(
     onOpenPlaylist: (String) -> Unit,
     modifier: Modifier = Modifier,
     savedTrackIds: Set<String> = emptySet(),
+    pinnedTrackIds: Set<String> = emptySet(),
     onToggleTrackSaved: ((Track) -> Unit)? = null,
+    onToggleTrackPin: ((Track) -> Unit)? = null,
     onAddTrackToPlaylist: ((Track) -> Unit)? = null,
     onShowSongDetails: ((Track) -> Unit)? = null,
     onStartRadio: ((Track) -> Unit)? = null,
@@ -66,7 +68,9 @@ fun HomeScreen(
             onOpenArtist = onOpenArtist,
             onOpenPlaylist = onOpenPlaylist,
             savedTrackIds = savedTrackIds,
+            pinnedTrackIds = pinnedTrackIds,
             onToggleTrackSaved = onToggleTrackSaved,
+            onToggleTrackPin = onToggleTrackPin,
             onAddTrackToPlaylist = onAddTrackToPlaylist,
             onShowSongDetails = onShowSongDetails,
             onStartRadio = onStartRadio,
@@ -88,7 +92,9 @@ private fun HomeFeedContent(
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
     savedTrackIds: Set<String>,
+    pinnedTrackIds: Set<String>,
     onToggleTrackSaved: ((Track) -> Unit)?,
+    onToggleTrackPin: ((Track) -> Unit)?,
     onAddTrackToPlaylist: ((Track) -> Unit)?,
     onShowSongDetails: ((Track) -> Unit)?,
     onStartRadio: ((Track) -> Unit)?,
@@ -200,6 +206,10 @@ private fun HomeFeedContent(
                                 onPlayLast = { onPlayLastTrack(track) },
                                 saved = track.id in savedTrackIds,
                                 onToggleSaved = onToggleTrackSaved?.let { action ->
+                                    { action(track) }
+                                },
+                                pinned = track.id in pinnedTrackIds,
+                                onTogglePin = onToggleTrackPin?.let { action ->
                                     { action(track) }
                                 },
                                 onAddToPlaylist = onAddTrackToPlaylist?.let { action ->

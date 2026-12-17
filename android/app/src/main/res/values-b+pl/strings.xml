@@ -39,6 +39,7 @@
     <string name="common_delete">Usuń</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">Ładowanie…</string>
+    <string name="common_pin">Przypnij</string>
     <string name="common_play">Odtwórz</string>
     <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Queue</string>
@@ -52,6 +53,7 @@
     <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">Uruchom radio</string>
     <string name="common_undo">Cofnij</string>
+    <string name="common_unpin">Odepnij</string>
     <string name="detail_album">Album</string>
     <string name="detail_albums">Albumy</string>
     <string name="detail_appears_on">Występuje w</string>
@@ -111,11 +113,13 @@
     <string name="library_folder_moved">Przeniesiono do %1$s</string>
     <string name="library_folder_renamed">Folder renamed</string>
     <string name="library_new_playlist">Nowa playlista</string>
+    <string name="library_pin_failed">Nie udało się zmienić przypięcia.</string>
     <string name="library_tab_albums">Albumy</string>
     <string name="library_tab_artists">Wykonawcy</string>
     <string name="library_tab_playlists">Playlisty</string>
     <string name="library_tab_tracks">Utwory</string>
     <string name="library_title">Biblioteka</string>
+    <string name="library_unpinned_item">Odpięto %1$s</string>
     <string name="library_unsaved_item">Usunięto %1$s z biblioteki</string>
     <string name="lyrics_source">Tekst z %1$s</string>
     <string name="lyrics_submitted_by">Submitted by %1$s</string>
@@ -133,6 +137,8 @@
     <string name="now_playing_previous">Poprzedni utwór</string>
     <string name="now_playing_repeat_all">Powtarzaj wszystko</string>
     <string name="now_playing_repeat_one">Powtarzaj utwór</string>
+    <string name="pins_empty">Nothing is pinned yet.</string>
+    <string name="pins_title">Pinned items</string>
     <string name="playlist_change_cover">Wybierz obraz</string>
     <string name="playlist_create">Utwórz playlistę</string>
     <string name="playlist_delete">Usuń playlistę</string>

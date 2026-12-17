@@ -33,6 +33,7 @@
     <string name="common_delete">Sil</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">Yükleniyor…</string>
+    <string name="common_pin">Sabitle</string>
     <string name="common_play">Çal</string>
     <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Sıraya ekle</string>
@@ -46,6 +47,7 @@
     <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">Radyo başlat</string>
     <string name="common_undo">Geri al</string>
+    <string name="common_unpin">Sabitlemeyi kaldır</string>
     <string name="detail_album">Albüm</string>
     <string name="detail_albums">Albümler</string>
     <string name="detail_appears_on">Yer aldığı yayınlar</string>
@@ -99,11 +101,13 @@
     <string name="library_folder_moved">%1$s konumuna taşındı</string>
     <string name="library_folder_renamed">Klasör yeniden adlandırıldı</string>
     <string name="library_new_playlist">Yeni çalma listesi</string>
+    <string name="library_pin_failed">Sabitleme güncellenemedi.</string>
     <string name="library_tab_albums">Albümler</string>
     <string name="library_tab_artists">Sanatçılar</string>
     <string name="library_tab_playlists">Çalma listeleri</string>
     <string name="library_tab_tracks">Şarkılar</string>
     <string name="library_title">Kitaplık</string>
+    <string name="library_unpinned_item">Sabitleme kaldırıldı: %1$s</string>
     <string name="library_unsaved_item">%1$s kitaplığından çıkarıldı</string>
     <string name="lyrics_source">Şarkı sözleri kaynağı: %1$s</string>
     <string name="lyrics_submitted_by">%1$s gönderdi</string>
@@ -121,6 +125,8 @@
     <string name="now_playing_previous">Önceki parça</string>
     <string name="now_playing_repeat_all">Tümünü tekrarla</string>
     <string name="now_playing_repeat_one">Birini tekrarla</string>
+    <string name="pins_empty">Nothing is pinned yet.</string>
+    <string name="pins_title">Pinned items</string>
     <string name="playlist_change_cover">Resim seç</string>
     <string name="playlist_create">Çalma listesi oluştur</string>
     <string name="playlist_delete">Çalma listesini sil</string>

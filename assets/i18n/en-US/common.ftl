@@ -290,6 +290,8 @@ month-11 = Nov
 month-12 = Dec
 
 nav-pin = Pin
+nav-pins-title = Pinned items
+nav-no-pins = Nothing is pinned yet.
 nav-nothing-pinned = Nothing here
 nav-pins-alphabetical = Alphabetical
 nav-pins-kind = By type

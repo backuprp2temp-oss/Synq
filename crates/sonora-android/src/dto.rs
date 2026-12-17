@@ -1081,6 +1081,76 @@ impl OutlineEntryDto {
     }
 }
 
+/// Something the provider keeps a pin for, with whether it is pinned now.
+#[derive(Debug, Serialize)]
+pub(crate) struct PinTargetDto {
+    /// The id the provider knows the row by.
+    pub id: String,
+    /// The name the provider gives the row.
+    pub name: String,
+    /// What else the provider knows about the row.
+    pub subtitle: String,
+    /// The picture the row shows.
+    pub cover: Option<String>,
+    /// The kind of row it is, as the app names it.
+    pub kind: String,
+    /// Whether the provider holds the pin now.
+    pub pinned: bool,
+}
+
+impl PinTargetDto {
+    /// Reads one row the provider can pin as the app sees it.
+    pub(crate) fn from_target(target: &music::PinTarget) -> Self {
+        Self {
+            id: target.id.as_str().to_owned(),
+            name: target.name.clone(),
+            subtitle: target.subtitle.clone(),
+            cover: target.cover.clone(),
+            kind: pin_kind_name(target.kind).to_owned(),
+            pinned: target.pinned,
+        }
+    }
+}
+
+/// How the provider answered a pin change.
+#[derive(Debug, Serialize)]
+pub(crate) struct PinOutcomeDto {
+    /// The answer, as the app names it.
+    pub outcome: String,
+}
+
+impl PinOutcomeDto {
+    /// Reads the provider's answer as the app sees it.
+    pub(crate) fn from_outcome(outcome: music::PinOutcome) -> Self {
+        Self {
+            outcome: pin_outcome_name(outcome).to_owned(),
+        }
+    }
+}
+
+/// The name the app knows a kind of pinnable row by.
+pub(crate) fn pin_kind_name(kind: music::PinTargetKind) -> &'static str {
+    match kind {
+        music::PinTargetKind::Playlist => "playlist",
+        music::PinTargetKind::Album => "album",
+        music::PinTargetKind::Artist => "artist",
+        music::PinTargetKind::LikedSongs => "liked_songs",
+        music::PinTargetKind::Audiobook => "audiobook",
+        music::PinTargetKind::Show => "show",
+        music::PinTargetKind::Folder => "folder",
+    }
+}
+
+/// The name the app knows the answer to a pin change by.
+pub(crate) fn pin_outcome_name(outcome: music::PinOutcome) -> &'static str {
+    match outcome {
+        music::PinOutcome::Updated => "updated",
+        music::PinOutcome::Accepted => "accepted",
+        music::PinOutcome::LimitReached => "limit_reached",
+        music::PinOutcome::Outside => "outside",
+    }
+}
+
 /// An artist as one item in a home shelf.
 #[derive(Debug, Serialize)]
 pub(crate) struct ArtistSummaryDto {

@@ -30,6 +30,7 @@
     <string name="common_delete">Hapus</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">Memuat…</string>
+    <string name="common_pin">Sematkan</string>
     <string name="common_play">Putar</string>
     <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Antrekan</string>
@@ -43,6 +44,7 @@
     <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">Mulai radio</string>
     <string name="common_undo">Urungkan</string>
+    <string name="common_unpin">Lepas sematan</string>
     <string name="detail_album">Album</string>
     <string name="detail_albums">Album</string>
     <string name="detail_appears_on">Muncul di</string>
@@ -93,11 +95,13 @@
     <string name="library_folder_moved">Dipindahkan ke %1$s</string>
     <string name="library_folder_renamed">Nama folder diubah</string>
     <string name="library_new_playlist">Playlist baru</string>
+    <string name="library_pin_failed">Gagal memperbarui sematan.</string>
     <string name="library_tab_albums">Album</string>
     <string name="library_tab_artists">Artis</string>
     <string name="library_tab_playlists">Playlist</string>
     <string name="library_tab_tracks">Lagu</string>
     <string name="library_title">Perpustakaan</string>
+    <string name="library_unpinned_item">Sematan %1$s dilepas</string>
     <string name="library_unsaved_item">%1$s dihapus dari koleksi Anda</string>
     <string name="lyrics_source">Lirik dari %1$s</string>
     <string name="lyrics_submitted_by">Submitted by %1$s</string>
@@ -115,6 +119,8 @@
     <string name="now_playing_previous">Lagu sebelumnya</string>
     <string name="now_playing_repeat_all">Ulangi semua</string>
     <string name="now_playing_repeat_one">Ulangi satu lagu</string>
+    <string name="pins_empty">Nothing is pinned yet.</string>
+    <string name="pins_title">Pinned items</string>
     <string name="playlist_change_cover">Pilih gambar</string>
     <string name="playlist_create">Buat playlist</string>
     <string name="playlist_delete">Hapus playlist</string>

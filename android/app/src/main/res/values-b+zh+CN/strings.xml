@@ -30,6 +30,7 @@
     <string name="common_delete">删除</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">加载中…</string>
+    <string name="common_pin">固定</string>
     <string name="common_play">播放</string>
     <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Queue</string>
@@ -43,6 +44,7 @@
     <string name="common_shuffle_on">Shuffle on</string>
     <string name="common_start_radio">开启电台</string>
     <string name="common_undo">撤销</string>
+    <string name="common_unpin">取消固定</string>
     <string name="detail_album">专辑</string>
     <string name="detail_albums">专辑</string>
     <string name="detail_appears_on">收录于</string>
@@ -93,11 +95,13 @@
     <string name="library_folder_moved">已移至 %1$s</string>
     <string name="library_folder_renamed">Folder renamed</string>
     <string name="library_new_playlist">新建播放列表</string>
+    <string name="library_pin_failed">无法更新固定状态。</string>
     <string name="library_tab_albums">专辑</string>
     <string name="library_tab_artists">歌手</string>
     <string name="library_tab_playlists">播放列表</string>
     <string name="library_tab_tracks">歌曲</string>
     <string name="library_title">音乐库</string>
+    <string name="library_unpinned_item">已取消固定 %1$s</string>
     <string name="library_unsaved_item">已从你的音乐库中移除 %1$s</string>
     <string name="lyrics_source">歌词来自 %1$s</string>
     <string name="lyrics_submitted_by">Submitted by %1$s</string>
@@ -115,6 +119,8 @@
     <string name="now_playing_previous">上一首</string>
     <string name="now_playing_repeat_all">全部循环</string>
     <string name="now_playing_repeat_one">单曲循环</string>
+    <string name="pins_empty">Nothing is pinned yet.</string>
+    <string name="pins_title">Pinned items</string>
     <string name="playlist_change_cover">选择图片</string>
     <string name="playlist_create">创建播放列表</string>
     <string name="playlist_delete">删除播放列表</string>

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenuItem
@@ -39,6 +40,7 @@ import org.sonora.app.R
 import org.sonora.app.core.model.Album
 import org.sonora.app.core.model.Artist
 import org.sonora.app.core.model.OutlineEntry
+import org.sonora.app.core.model.Pin
 import org.sonora.app.core.model.Playlist
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.Track
@@ -69,6 +71,7 @@ fun LibraryScreen(
     modifier: Modifier = Modifier,
     onCreatePlaylist: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
+    onOpenPins: () -> Unit = {},
     onUnsavedTrack: (Track) -> Unit = {},
     onUnsavedAlbum: (Album) -> Unit = {},
     onUnsavedArtist: (Artist) -> Unit = {},
@@ -82,12 +85,18 @@ fun LibraryScreen(
     onOpenFolder: (String) -> Unit = {},
     onMoveToFolder: ((String, String) -> Unit)? = null,
     onCreateFolder: (() -> Unit)? = null,
+    pinnedAlbumIds: Set<String> = emptySet(),
+    pinnedArtistIds: Set<String> = emptySet(),
+    pinnedPlaylistIds: Set<String> = emptySet(),
+    pinnedSongIds: Set<String> = emptySet(),
+    onTogglePin: ((Pin, Boolean) -> Unit)? = null,
 ) {
     if (session == null) {
         GuestLibrary(
             onBrowseHome = onBrowseHome,
             onBrowseSearch = onBrowseSearch,
             onOpenHistory = onOpenHistory,
+            onOpenPins = onOpenPins,
             modifier = modifier,
         )
         return
@@ -112,6 +121,7 @@ fun LibraryScreen(
             onOpenPlaylist = onOpenPlaylist,
             onCreatePlaylist = onCreatePlaylist,
             onOpenHistory = onOpenHistory,
+            onOpenPins = onOpenPins,
             onUnsavedTrack = onUnsavedTrack,
             onUnsavedAlbum = onUnsavedAlbum,
             onUnsavedArtist = onUnsavedArtist,
@@ -125,6 +135,11 @@ fun LibraryScreen(
             onOpenFolder = onOpenFolder,
             onMoveToFolder = onMoveToFolder,
             onCreateFolder = onCreateFolder,
+            pinnedAlbumIds = pinnedAlbumIds,
+            pinnedArtistIds = pinnedArtistIds,
+            pinnedPlaylistIds = pinnedPlaylistIds,
+            pinnedSongIds = pinnedSongIds,
+            onTogglePin = onTogglePin,
             modifier = modifier,
         )
     }
@@ -135,6 +150,7 @@ private fun GuestLibrary(
     onBrowseHome: () -> Unit,
     onBrowseSearch: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenPins: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -154,6 +170,12 @@ private fun GuestLibrary(
                     .weight(1f)
                     .sonoraHeading(),
             )
+            IconButton(onClick = onOpenPins) {
+                Icon(
+                    imageVector = Icons.Rounded.PushPin,
+                    contentDescription = stringResource(R.string.pins_title),
+                )
+            }
             IconButton(onClick = onOpenHistory) {
                 Icon(
                     imageVector = Icons.Rounded.History,
@@ -213,6 +235,7 @@ private fun SignedInLibrary(
     onOpenPlaylist: (String) -> Unit,
     onCreatePlaylist: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenPins: () -> Unit,
     onUnsavedTrack: (Track) -> Unit,
     onUnsavedAlbum: (Album) -> Unit,
     onUnsavedArtist: (Artist) -> Unit,
@@ -226,6 +249,11 @@ private fun SignedInLibrary(
     onOpenFolder: (String) -> Unit = {},
     onMoveToFolder: ((String, String) -> Unit)? = null,
     onCreateFolder: (() -> Unit)? = null,
+    pinnedAlbumIds: Set<String> = emptySet(),
+    pinnedArtistIds: Set<String> = emptySet(),
+    pinnedPlaylistIds: Set<String> = emptySet(),
+    pinnedSongIds: Set<String> = emptySet(),
+    onTogglePin: ((Pin, Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val library = state.library
@@ -255,6 +283,12 @@ private fun SignedInLibrary(
                     text = session.profile.displayName,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            IconButton(onClick = onOpenPins) {
+                Icon(
+                    imageVector = Icons.Rounded.PushPin,
+                    contentDescription = stringResource(R.string.pins_title),
                 )
             }
             IconButton(onClick = onOpenHistory) {
@@ -311,6 +345,8 @@ private fun SignedInLibrary(
                 onUnsavedTrack = onUnsavedTrack,
                 onShowSongDetails = onShowSongDetails,
                 onStartRadio = onStartRadio,
+                pinnedIds = pinnedSongIds,
+                onTogglePin = onTogglePin,
             )
             1 -> AlbumLibrary(
                 albums = libraryRows(
@@ -319,6 +355,8 @@ private fun SignedInLibrary(
                 ) { it.local },
                 onOpen = onOpenAlbum,
                 onUnsavedAlbum = onUnsavedAlbum,
+                pinnedIds = pinnedAlbumIds,
+                onTogglePin = onTogglePin,
             )
             2 -> ArtistLibrary(
                 artists = libraryRows(
@@ -327,6 +365,8 @@ private fun SignedInLibrary(
                 ) { it.local },
                 onOpen = onOpenArtist,
                 onUnsavedArtist = onUnsavedArtist,
+                pinnedIds = pinnedArtistIds,
+                onTogglePin = onTogglePin,
             )
             else -> PlaylistLibrary(
                 playlists = library?.playlists.orEmpty(),
@@ -339,6 +379,8 @@ private fun SignedInLibrary(
                 onResetPlaylistCover = onResetPlaylistCover,
                 onUnsavedPlaylist = onUnsavedPlaylist,
                 onMoveToFolder = onMoveToFolder,
+                pinnedIds = pinnedPlaylistIds,
+                onTogglePin = onTogglePin,
             )
         }
     }
@@ -412,6 +454,8 @@ private fun TrackLibrary(
     onUnsavedTrack: (Track) -> Unit,
     onShowSongDetails: (Track) -> Unit,
     onStartRadio: ((Track) -> Unit)?,
+    pinnedIds: Set<String>,
+    onTogglePin: ((Pin, Boolean) -> Unit)?,
 ) {
     if (tracks.isEmpty()) {
         EmptyState(message = stringResource(R.string.library_empty_tab))
@@ -430,6 +474,24 @@ private fun TrackLibrary(
                 onPlayLast = { onPlayLastTrack(track) },
                 saved = true,
                 onToggleSaved = { onUnsavedTrack(track) },
+                pinned = track.id in pinnedIds,
+                onTogglePin = onTogglePin?.let { action ->
+                    {
+                        val id = track.id
+                        if (id != null) {
+                            action(
+                                Pin(
+                                    kind = Pin.KIND_SONG,
+                                    id = id,
+                                    name = track.name,
+                                    subtitle = track.artistNames,
+                                    cover = track.cover,
+                                ),
+                                id !in pinnedIds,
+                            )
+                        }
+                    }
+                },
                 onShowDetails = { onShowSongDetails(track) },
                 onStartRadio = onStartRadio?.let { action ->
                     { action(track) }
@@ -445,6 +507,8 @@ private fun AlbumLibrary(
     albums: List<Album>,
     onOpen: (String) -> Unit,
     onUnsavedAlbum: (Album) -> Unit,
+    pinnedIds: Set<String>,
+    onTogglePin: ((Pin, Boolean) -> Unit)?,
 ) {
     if (albums.isEmpty()) {
         EmptyState(message = stringResource(R.string.library_empty_tab))
@@ -468,6 +532,34 @@ private fun AlbumLibrary(
                     null
                 } else {
                     { dismiss ->
+                        if (onTogglePin != null && album.id != null) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (album.id in pinnedIds) {
+                                                R.string.common_unpin
+                                            } else {
+                                                R.string.common_pin
+                                            },
+                                        ),
+                                    )
+                                },
+                                onClick = {
+                                    dismiss()
+                                    onTogglePin(
+                                        Pin(
+                                            kind = Pin.KIND_ALBUM,
+                                            id = album.id,
+                                            name = album.name,
+                                            subtitle = album.artistNames,
+                                            cover = album.cover,
+                                        ),
+                                        album.id !in pinnedIds,
+                                    )
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.common_remove_saved)) },
                             onClick = {
@@ -487,6 +579,8 @@ private fun ArtistLibrary(
     artists: List<Artist>,
     onOpen: (String) -> Unit,
     onUnsavedArtist: (Artist) -> Unit,
+    pinnedIds: Set<String>,
+    onTogglePin: ((Pin, Boolean) -> Unit)?,
 ) {
     if (artists.isEmpty()) {
         EmptyState(message = stringResource(R.string.library_empty_tab))
@@ -510,6 +604,33 @@ private fun ArtistLibrary(
                     null
                 } else {
                     { dismiss ->
+                        if (onTogglePin != null && artist.id != null) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (artist.id in pinnedIds) {
+                                                R.string.common_unpin
+                                            } else {
+                                                R.string.common_pin
+                                            },
+                                        ),
+                                    )
+                                },
+                                onClick = {
+                                    dismiss()
+                                    onTogglePin(
+                                        Pin(
+                                            kind = Pin.KIND_ARTIST,
+                                            id = artist.id,
+                                            name = artist.name,
+                                            cover = artist.artworkUrl,
+                                        ),
+                                        artist.id !in pinnedIds,
+                                    )
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.common_remove_saved)) },
                             onClick = {
@@ -536,6 +657,8 @@ private fun PlaylistLibrary(
     onResetPlaylistCover: ((Playlist) -> Unit)?,
     onUnsavedPlaylist: (Playlist) -> Unit,
     onMoveToFolder: ((String, String) -> Unit)? = null,
+    pinnedIds: Set<String> = emptySet(),
+    onTogglePin: ((Pin, Boolean) -> Unit)? = null,
 ) {
     if (playlists.isEmpty() && folders.isEmpty()) {
         EmptyState(message = stringResource(R.string.library_empty_tab))
@@ -595,6 +718,34 @@ private fun PlaylistLibrary(
                             onClick = {
                                 dismiss()
                                 playlist.id?.let { id -> onMoveToFolder("playlist", id) }
+                            },
+                        )
+                    }
+                    if (onTogglePin != null && playlist.id != null) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (playlist.id in pinnedIds) {
+                                            R.string.common_unpin
+                                        } else {
+                                            R.string.common_pin
+                                        },
+                                    ),
+                                )
+                            },
+                            onClick = {
+                                dismiss()
+                                onTogglePin(
+                                    Pin(
+                                        kind = Pin.KIND_PLAYLIST,
+                                        id = playlist.id,
+                                        name = playlist.name,
+                                        subtitle = playlist.owner,
+                                        cover = playlist.artworkUrl,
+                                    ),
+                                    playlist.id !in pinnedIds,
+                                )
                             },
                         )
                     }
