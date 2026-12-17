@@ -19,6 +19,14 @@ class ProviderListTest {
               "value": {
                 "providers": [
                   {
+                    "id": "deezer",
+                    "name": "Deezer",
+                    "sign_in_methods": ["cookie"],
+                    "keeps_several_accounts": true,
+                    "protected": false,
+                    "public_artwork": false
+                  },
+                  {
                     "id": "jellyfin",
                     "name": "Jellyfin",
                     "sign_in_methods": ["credentials"],
@@ -68,6 +76,15 @@ class ProviderListTest {
                   }
                 ],
                 "accounts": [
+                  {
+                    "provider": "deezer",
+                    "slot": "deezer",
+                    "name": "Deezer",
+                    "detail": null,
+                    "location": null,
+                    "stored": false,
+                    "guest": false
+                  },
                   {
                     "provider": "jellyfin",
                     "slot": "jellyfin",
@@ -131,10 +148,10 @@ class ProviderListTest {
         val providers = CoreJson.json.decodeFromJsonElement(Providers.serializer(), value)
 
         assertEquals(
-            listOf("jellyfin", "plex", "soundcloud", "subsonic", "tidal", "youtube"),
+            listOf("deezer", "jellyfin", "plex", "soundcloud", "subsonic", "tidal", "youtube"),
             providers.providers.map { it.id },
         )
-        val subsonic = providers.providers[3]
+        val subsonic = providers.providers[4]
         assertEquals("Subsonic", subsonic.name)
         assertEquals(listOf("credentials"), subsonic.signInMethods)
         assertTrue(subsonic.keepsSeveralAccounts)
@@ -142,25 +159,32 @@ class ProviderListTest {
         assertFalse(subsonic.publicArtwork)
         assertTrue(subsonic.usesCredentials)
 
-        val jellyfin = providers.providers.first()
+        val jellyfin = providers.providers[1]
         assertEquals("Jellyfin", jellyfin.name)
         assertTrue(jellyfin.usesCredentials)
 
-        val plex = providers.providers[1]
+        val plex = providers.providers[2]
         assertEquals("Plex", plex.name)
         assertEquals(listOf("default"), plex.signInMethods)
         assertTrue(plex.usesBrowserSignIn)
         assertFalse(plex.usesCredentials)
         assertTrue(plex.keepsDeviceAccount)
 
-        val soundcloud = providers.providers[2]
+        val soundcloud = providers.providers[3]
         assertEquals("SoundCloud", soundcloud.name)
         assertEquals(listOf("cookie"), soundcloud.signInMethods)
         assertTrue(soundcloud.usesCookieImport)
         assertFalse(soundcloud.usesBrowserSignIn)
         assertTrue(soundcloud.keepsDeviceAccount)
 
-        val tidal = providers.providers[4]
+        val deezer = providers.providers.first()
+        assertEquals("Deezer", deezer.name)
+        assertEquals(listOf("cookie"), deezer.signInMethods)
+        assertTrue(deezer.usesCookieImport)
+        assertFalse(deezer.usesBrowserSignIn)
+        assertTrue(deezer.keepsDeviceAccount)
+
+        val tidal = providers.providers[5]
         assertEquals("Tidal", tidal.name)
         assertEquals(listOf("default"), tidal.signInMethods)
         assertTrue(tidal.usesBrowserSignIn)
@@ -174,7 +198,7 @@ class ProviderListTest {
         assertFalse(youtube.keepsDeviceAccount)
         assertTrue(youtube.publicArtwork)
 
-        assertEquals(6, providers.accounts.size)
+        assertEquals(7, providers.accounts.size)
         val guest = providers.accounts.last()
         assertEquals("youtube", guest.provider)
         assertEquals("youtube-guest", guest.slot)

@@ -208,6 +208,24 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         )))
         .context("cannot register the SoundCloud provider")?;
     accounts.insert(crate::soundcloud::PROVIDER.to_owned(), soundcloud_account);
+    // Deezer signs in with the cookies of a browser session too, so the app hands them over
+    // and the runtime opens the account they belong to.
+    let deezer_credential = Arc::new(Mutex::new(None));
+    let deezer_account = Arc::new(crate::account::ProviderAccount::new(
+        crate::account::key(crate::deezer::PROVIDER)?,
+        ProviderId::new(crate::deezer::PROVIDER)?,
+        crate::deezer::NAME.to_owned(),
+        Arc::new(crate::deezer::DeezerOpener::new(Arc::clone(
+            &deezer_credential,
+        ))),
+    ));
+    registry
+        .register(Arc::new(crate::account::AccountProviderBackend::new(
+            Arc::clone(&deezer_account),
+            SignInMethod::Cookie,
+        )))
+        .context("cannot register the Deezer provider")?;
+    accounts.insert(crate::deezer::PROVIDER.to_owned(), deezer_account);
     let manager = SessionManager::new(registry);
     manager
         .activate(
@@ -365,6 +383,9 @@ pub(crate) fn provider_slug() -> Result<&'static str> {
         // SoundCloud's own catalogue has no lyrics of its own either, so its songs are looked up
         // by their SoundCloud id.
         "soundcloud" => Ok("soundcloud"),
+        // Deezer's own catalogue has no lyrics of its own, so its songs are looked up by their
+        // Deezer id.
+        "deezer" => Ok("deezer"),
         other => Err(anyhow::anyhow!(
             "the provider {other} has no lyrics source yet"
         )),
@@ -1351,6 +1372,7 @@ mod tests {
         assert_eq!(
             ids,
             vec![
+                "deezer",
                 "jellyfin",
                 "plex",
                 "soundcloud",
@@ -1397,6 +1419,14 @@ mod tests {
             .unwrap();
         assert_eq!(soundcloud.sign_in_methods, vec!["cookie"]);
         assert!(!soundcloud.protected);
+        // Deezer signs in with the cookies of a browser session too, which the listener pastes.
+        let deezer = listed
+            .providers
+            .iter()
+            .find(|provider| provider.id == "deezer")
+            .unwrap();
+        assert_eq!(deezer.sign_in_methods, vec!["cookie"]);
+        assert!(!deezer.protected);
     }
 
     #[test]
@@ -1416,6 +1446,7 @@ mod tests {
         assert_eq!(
             slots,
             vec![
+                ("deezer".to_owned(), "deezer".to_owned()),
                 ("jellyfin".to_owned(), "jellyfin".to_owned()),
                 ("plex".to_owned(), "plex".to_owned()),
                 ("soundcloud".to_owned(), "soundcloud".to_owned()),

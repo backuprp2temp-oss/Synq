@@ -1020,6 +1020,7 @@ class SonoraCoreClient(
         "plex" -> "Plex"
         "tidal" -> "Tidal"
         "soundcloud" -> "SoundCloud"
+        "deezer" -> "Deezer"
         else -> provider
     }
 

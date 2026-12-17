@@ -78,7 +78,7 @@ impl Cipher {
 /// A partial block is kept back until the rest of it arrives, because only whole blocks are
 /// encrypted, and whatever is left at the end of the track is appended as it is. Stripes count
 /// from the start of the file, so a body fed a download that starts part way has to know where.
-pub struct Striped {
+pub struct Stripes {
     cipher: Cipher,
     /// The tail of the last chunk, short of a whole block.
     pending: Vec<u8>,
@@ -87,7 +87,8 @@ pub struct Striped {
     blocks: u64,
 }
 
-impl Striped {
+impl Stripes {
+    /// A body for a download that starts at the beginning of the file.
     pub fn new(key: &Secret) -> Self {
         Self::at(key, 0)
     }
@@ -105,26 +106,62 @@ impl Striped {
             blocks: start / BLOCK as u64,
         }
     }
-}
 
-impl sound::stream::Body for Striped {
-    /// Decrypts every whole block in place where it sits in `pending`, then moves them out in
-    /// one go, so a chunk costs no buffer of its own however many blocks it holds.
-    fn feed(&mut self, chunk: &[u8], out: &mut Vec<u8>) {
+    /// Decrypts every whole block of `chunk` and answers with what is in the clear.
+    ///
+    /// What is left of a partial block waits for the rest of it, so the answer may be shorter
+    /// than the chunk that went in.
+    pub fn feed(&mut self, chunk: &[u8]) -> Vec<u8> {
         self.pending.extend_from_slice(chunk);
         let whole = self.pending.len() - self.pending.len() % BLOCK;
+        let mut out = Vec::with_capacity(whole);
         for block in self.pending[..whole].as_chunks_mut::<BLOCK>().0 {
             self.cipher.decrypt_block(block, self.blocks);
             self.blocks += 1;
         }
         out.extend_from_slice(&self.pending[..whole]);
         self.pending.drain(..whole);
+        out
+    }
+
+    /// The tail of the file, which is a partial block and never encrypted.
+    pub fn flush(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.pending)
+    }
+}
+
+/// The body of a Deezer track, as the desktop's own downloader reads it.
+#[cfg(feature = "desktop")]
+pub struct Striped {
+    stripes: Stripes,
+}
+
+#[cfg(feature = "desktop")]
+impl Striped {
+    pub fn new(key: &Secret) -> Self {
+        Self {
+            stripes: Stripes::new(key),
+        }
+    }
+
+    pub fn at(key: &Secret, start: u64) -> Self {
+        Self {
+            stripes: Stripes::at(key, start),
+        }
+    }
+}
+
+#[cfg(feature = "desktop")]
+impl sound::stream::Body for Striped {
+    /// Decrypts every whole block in place where it sits in `pending`, then moves them out in
+    /// one go, so a chunk costs no buffer of its own however many blocks it holds.
+    fn feed(&mut self, chunk: &[u8], out: &mut Vec<u8>) {
+        out.extend_from_slice(&self.stripes.feed(chunk));
     }
 
     fn flush(&mut self, out: &mut Vec<u8>) {
         // The tail is a partial block, and partial blocks are never encrypted.
-        out.extend_from_slice(&self.pending);
-        self.pending.clear();
+        out.extend_from_slice(&self.stripes.flush());
     }
 
     fn confidential(&self) -> bool {
@@ -250,7 +287,6 @@ fn parse_half(candidate: &str, terminator: &str) -> Option<[u8; 8]> {
 #[cfg(test)]
 mod tests {
     use blowfish::cipher::BlockModeEncrypt;
-    use sound::stream::Body as _;
 
     use super::*;
 
@@ -278,12 +314,12 @@ mod tests {
     }
 
     /// Feeds `bytes` to `body` in uneven chunks, as a download hands them over.
-    fn decrypt(mut body: Striped, bytes: &[u8]) -> Vec<u8> {
+    fn decrypt(mut body: Stripes, bytes: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
         for chunk in bytes.chunks(1500) {
-            body.feed(chunk, &mut out);
+            out.extend_from_slice(&body.feed(chunk));
         }
-        body.flush(&mut out);
+        out.extend_from_slice(&body.flush());
         out
     }
 
@@ -293,7 +329,7 @@ mod tests {
         let file = striped(&plain);
         for block in 0..=7 {
             let start = block * BLOCK;
-            let body = Striped::at(&KEY, start as u64);
+            let body = Stripes::at(&KEY, start as u64);
             assert_eq!(
                 decrypt(body, &file[start..]),
                 plain[start..],

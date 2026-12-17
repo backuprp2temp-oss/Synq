@@ -5,12 +5,12 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
 use async_trait::async_trait;
-use engine::Loudness;
+use music::Loudness;
 use music::cover::{self, CoverLimits};
 use music::features::{CollectionRadio, IsrcLookup, PlaylistCovers, PlaylistOrder, Radio};
 use music::{
@@ -24,6 +24,7 @@ use serde_json::{Value, json};
 use tokio::sync::RwLock;
 use tokio::time::Instant;
 
+use crate::auth::Credentials;
 use crate::{auth, decrypt, wire};
 
 const GATEWAY: &str = "https://www.deezer.com/ajax/gw-light.php";
@@ -233,6 +234,12 @@ pub struct DeezerClient {
     inner: Arc<Inner>,
 }
 
+/// The hook a client hands every renewed credential to.
+///
+/// Deezer renews the `arl` cookie as the session goes, and the owner of the credential is the
+/// only one that may write it, so the client tells that owner what it holds now.
+pub type Renewal = Arc<dyn Fn(&Credentials) + Send + Sync>;
+
 struct Inner {
     http: reqwest::Client,
     session: RwLock<Session>,
@@ -247,10 +254,16 @@ struct Inner {
     /// The Flow cards a page has shown, by playlist id. No call describes a Flow on its own, so
     /// its page takes the name and picture from here.
     flows: Mutex<HashMap<String, Playlist>>,
+    /// The hook a renewed credential is handed to, when the owner of the credential asked for
+    /// one.
+    renewal: std::sync::RwLock<Option<Renewal>>,
+    /// The family profile the session goes on as, which a renewed credential keeps.
+    member: Mutex<Option<String>>,
 }
 
 /// A track's audio as it starts to arrive, with the key that decrypts it and what the gateway
 /// said about its length and loudness.
+#[cfg(feature = "desktop")]
 pub struct Opened {
     pub response: reqwest::Response,
     /// The signed url the response came from, which a ranged download of the same file reuses
@@ -266,6 +279,26 @@ pub struct Opened {
     /// The gateway's `GAIN`. Despite the name it is the track's integrated loudness rather than
     /// an adjustment, and it lands within about a decibel of Apple's LUFS for the same
     /// recording.
+    pub loudness: Option<Loudness>,
+}
+
+/// The stream of a track, as a player that reads the body itself needs it.
+///
+/// The url is signed and lets expire, so it is made afresh for every song. The body arrives
+/// encrypted, and `key` is what decrypts it.
+pub struct Stream {
+    /// The signed url the body comes from.
+    pub url: String,
+    /// The `get_url` format the stream was served in, such as `FLAC` or `MP3_320`.
+    pub format: &'static str,
+    /// The key the body is decrypted with.
+    pub key: decrypt::Secret,
+    /// The id the stream belongs to, which differs from the one asked for when Deezer
+    /// substitutes another release of the same recording. The key is derived from it.
+    pub effective_id: String,
+    /// How long the track is by the catalogue.
+    pub duration: Option<Duration>,
+    /// The gateway's `GAIN`, which is the track's integrated loudness.
     pub loudness: Option<Loudness>,
 }
 
@@ -300,6 +333,26 @@ impl DeezerClient {
         Ok(client)
     }
 
+    /// Hands every renewed credential to `renewal`, so the owner of the credential can keep it.
+    pub fn on_renewal(&self, renewal: Renewal) {
+        if let Ok(mut held) = self.inner.renewal.write() {
+            *held = Some(renewal);
+        }
+    }
+
+    /// The credential the session runs on now: the `arl` it holds and the family profile it
+    /// goes on as.
+    pub async fn credentials(&self) -> Credentials {
+        let arl = self.arl().await;
+        let profile = self
+            .inner
+            .member
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        Credentials { arl, profile }
+    }
+
     fn unopened(arl: &str) -> Result<Self> {
         let http = reqwest::Client::builder()
             .user_agent("Mozilla/5.0 (X11; Linux x86_64; rv:142.0) Gecko/20100101 Firefox/142.0")
@@ -327,6 +380,8 @@ impl DeezerClient {
                 slot: Mutex::new(Instant::now()),
                 portraits: Mutex::new(HashMap::new()),
                 flows: Mutex::new(HashMap::new()),
+                renewal: std::sync::RwLock::new(None),
+                member: Mutex::new(None),
             }),
         };
         Ok(client)
@@ -474,6 +529,9 @@ impl DeezerClient {
     /// gateway reads it when it logs a session in from the `arl`, which would otherwise answer
     /// as the account owner.
     async fn remember_member(&self, id: &str) {
+        if let Ok(mut member) = self.inner.member.lock() {
+            *member = Some(id.to_owned());
+        }
         self.inner
             .session
             .write()
@@ -726,6 +784,20 @@ impl DeezerClient {
         if arl.is_none() && sid.is_none() && others.is_empty() {
             return;
         }
+        // The renewed credential is read and the hook is taken before the session is locked, so
+        // the owner of the credential is never called while the session is held.
+        let renewal = self
+            .inner
+            .renewal
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let profile = self
+            .inner
+            .member
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
         let mut session = self.inner.session.write().await;
         for (name, value) in others {
             match value {
@@ -733,10 +805,12 @@ impl DeezerClient {
                 None => session.jar.remove(&name),
             };
         }
+        let mut renewed = None;
         if let Some(arl) = arl
             && arl != session.arl
         {
             log::debug!("deezer: the gateway handed out a new arl");
+            #[cfg(feature = "desktop")]
             if let Some(stored) = auth::load()
                 && stored.arl == session.arl
                 && let Err(error) = auth::store(&auth::Credentials {
@@ -746,10 +820,19 @@ impl DeezerClient {
             {
                 log::warn!("deezer: cannot store the renewed session: {error:#}");
             }
-            session.arl = arl;
+            session.arl = arl.clone();
+            renewed = Some(Credentials { arl, profile });
         }
         if let Some(sid) = sid {
             session.sid = sid;
+        }
+        // The session is free again before the owner of the credential is told about it, so the
+        // hook may ask the client what it holds without waiting on itself.
+        drop(session);
+        // The owner of the credential is the only one that may write it, so the renewed one is
+        // handed to the hook it asked for.
+        if let (Some(renewal), Some(credentials)) = (renewal, renewed) {
+            renewal(&credentials);
         }
     }
 
@@ -1113,7 +1196,35 @@ impl DeezerClient {
 
     /// Opens the audio of a track at `quality`, or the best below it the license covers: track
     /// token, then a stream url from `get_url`, then the GET itself.
+    #[cfg(feature = "desktop")]
     pub async fn open_stream(&self, track_id: &str, quality: Quality) -> Result<Opened> {
+        let stream = self.stream(track_id, quality).await?;
+        let response = self
+            .inner
+            .http
+            .get(&stream.url)
+            .send()
+            .await
+            .context("cannot stream the deezer track")?
+            .error_for_status()
+            .context("the deezer cdn refused the stream")?;
+        Ok(Opened {
+            response,
+            url: stream.url,
+            format: stream.format,
+            key: stream.key,
+            effective_id: stream.effective_id,
+            duration: stream.duration,
+            loudness: stream.loudness,
+        })
+    }
+
+    /// The stream of a track at `quality`, or the best below it the license covers: track
+    /// token, then a stream url from `get_url`.
+    ///
+    /// The url is signed and lets expire, so it is made afresh for every song. The body it
+    /// points at arrives encrypted, and `key` is what decrypts it.
+    pub async fn stream(&self, track_id: &str, quality: Quality) -> Result<Stream> {
         let data = self.track_data(track_id).await?;
         let (effective_id, token) = playable(track_id, &data)?;
         let duration = wire::number(&data, &["DURATION"]).map(Duration::from_secs);
@@ -1134,18 +1245,8 @@ impl DeezerClient {
             match self.stream_url(&license, token, format).await {
                 Ok(Some(url)) => {
                     log::debug!("deezer: {effective_id} streams as {format}");
-                    let response = self
-                        .inner
-                        .http
-                        .get(&url)
-                        .send()
-                        .await
-                        .context("cannot stream the deezer track")?
-                        .error_for_status()
-                        .context("the deezer cdn refused the stream")?;
                     let key = self.track_key(&effective_id);
-                    return Ok(Opened {
-                        response,
+                    return Ok(Stream {
                         url,
                         format,
                         key,
@@ -1182,6 +1283,7 @@ impl DeezerClient {
     }
 
     /// The client the gateway is called through, for a caller that has no better one.
+    #[cfg(feature = "desktop")]
     pub(crate) fn http(&self) -> &reqwest::Client {
         &self.inner.http
     }

@@ -118,6 +118,10 @@ soundcloud:
   - changed-files:
       - any-glob-to-any-file: crates/soundcloud/**
 
+deezer:
+  - changed-files:
+      - any-glob-to-any-file: crates/deezer/**
+
 local:
   - changed-files:
       - any-glob-to-any-file: crates/local/**

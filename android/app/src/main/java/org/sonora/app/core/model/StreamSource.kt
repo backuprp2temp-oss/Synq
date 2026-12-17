@@ -24,6 +24,7 @@ enum class StreamSourceKind(val wireName: String) {
     HLS("hls"),
     DASH("dash"),
     LOCAL("local"),
+    ENCRYPTED("encrypted"),
     ;
 
     companion object {
@@ -61,6 +62,10 @@ data class StreamSource(
     val codec: String = "",
     /** The source bitrate when the provider reports one. */
     val bitrate: Int = 0,
+    /** The name of the cipher the body is encrypted in, for an encrypted source. */
+    val cipher: String? = null,
+    /** The key the body is decrypted with, as hex, for an encrypted source. */
+    val key: String? = null,
 )
 
 /** Reads the tagged playback-source shape from the native bridge. */
@@ -104,6 +109,8 @@ internal object StreamSourceSerializer : KSerializer<StreamSource> {
         val durationMs = long(value, "duration_ms", "durationMs")
         val codec = string(value, "codec").orEmpty()
         val bitrate = int(value, "bitrate") ?: 0
+        val cipher = string(value, "cipher")
+        val key = string(value, "key")
 
         return StreamSource(
             scope = scope,
@@ -118,6 +125,8 @@ internal object StreamSourceSerializer : KSerializer<StreamSource> {
             durationMs = durationMs,
             codec = codec,
             bitrate = bitrate,
+            cipher = cipher,
+            key = key,
         )
     }
 

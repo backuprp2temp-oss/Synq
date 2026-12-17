@@ -39,4 +39,12 @@ class PlaybackMediaFactoryTest {
     fun `a stream with no type of its own is opened as it is`() {
         assertNull(PlaybackMediaFactory.mimeType(source(StreamSourceKind.HTTP)))
     }
+
+    @Test
+    fun `an encrypted stream keeps the type the provider gave`() {
+        assertEquals(
+            "audio/mpeg",
+            PlaybackMediaFactory.mimeType(source(StreamSourceKind.ENCRYPTED, "audio/mpeg")),
+        )
+    }
 }

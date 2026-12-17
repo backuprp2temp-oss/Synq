@@ -121,6 +121,7 @@ pub fn image(kind: &str, md5: Option<&str>, size: u32) -> Option<String> {
 
 /// Chooses a smaller square size that still covers `edge` for a supported Deezer image URL.
 /// Returns `None` if no smaller size applies.
+#[cfg(feature = "desktop")]
 pub fn thumbnail_at(url: &str, edge: u32) -> Option<String> {
     let (host, path) = url.strip_prefix("https://")?.split_once('/')?;
     if !matches!(host, "cdn-images.dzcdn.net" | "e-cdns-images.dzcdn.net") {

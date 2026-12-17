@@ -2,7 +2,6 @@ package org.sonora.app.playback
 
 import android.app.PendingIntent
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -13,9 +12,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CommandButton
@@ -104,24 +101,14 @@ class SonoraPlaybackService : MediaSessionService() {
         sourceRegistry = registry
         val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
-        // The default data source opens the files the platform keeps as well as the network
-        // streams, so a song of the listener's own music plays from its media-store uri.
-        val dataFactory = DefaultDataSource.Factory(this, httpFactory)
-        val resolvingFactory = ResolvingDataSource.Factory(dataFactory) { dataSpec ->
-            val source = registry.sourceFor(dataSpec.uri)
-            if (source == null) {
-                dataSpec
-            } else {
-                val resolved = dataSpec.withUri(Uri.parse(source.url))
-                val headers = registry.headersFor(source)
-                if (headers.isEmpty()) resolved else resolved.withAdditionalHeaders(headers)
-            }
-        }
+        // The reader of a source is chosen once its handle is resolved, so a body that arrives
+        // encrypted is opened through the adapter that decrypts it.
+        val dataFactory = NativeDataSourceFactory(this, registry, httpFactory)
 
         val exoPlayer = ExoPlayer.Builder(this)
             // The default factory reads a media playlist as one when the item says so, and the
             // HLS module is on the classpath.
-            .setMediaSourceFactory(DefaultMediaSourceFactory(resolvingFactory))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataFactory))
             .setHandleAudioBecomingNoisy(true)
             .build()
         exoPlayer.setAudioAttributes(

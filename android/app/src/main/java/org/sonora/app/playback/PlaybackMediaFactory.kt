@@ -46,6 +46,9 @@ internal object PlaybackMediaFactory {
     internal fun mimeType(source: StreamSource): String? = when (source.kind) {
         StreamSourceKind.HLS -> MimeTypes.APPLICATION_M3U8
         StreamSourceKind.DASH -> MimeTypes.APPLICATION_MPD
-        StreamSourceKind.HTTP, StreamSourceKind.LOCAL -> source.mimeType
+        StreamSourceKind.HTTP,
+        StreamSourceKind.LOCAL,
+        StreamSourceKind.ENCRYPTED,
+        -> source.mimeType
     }
 }

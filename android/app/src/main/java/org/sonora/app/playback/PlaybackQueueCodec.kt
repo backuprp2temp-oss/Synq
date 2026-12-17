@@ -23,6 +23,8 @@ internal data class PlaybackSourcePayload(
     val durationMs: Long? = null,
     val codec: String = "",
     val bitrate: Int = 0,
+    val cipher: String? = null,
+    val key: String? = null,
 )
 
 /** One song of a radio station and the source it plays from. */
@@ -130,6 +132,8 @@ internal object PlaybackQueueCodec {
         durationMs = source.durationMs,
         codec = source.codec,
         bitrate = source.bitrate,
+        cipher = source.cipher,
+        key = source.key,
     )
 
     /** Reads a resolved source from its transport shape. */
@@ -146,5 +150,7 @@ internal object PlaybackQueueCodec {
         durationMs = payload.durationMs,
         codec = payload.codec,
         bitrate = payload.bitrate,
+        cipher = payload.cipher,
+        key = payload.key,
     )
 }

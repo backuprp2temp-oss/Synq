@@ -5,6 +5,7 @@
 
 mod account;
 mod core;
+mod deezer;
 mod dto;
 mod history;
 mod jellyfin;
@@ -1957,6 +1958,34 @@ mod tests {
         assert_eq!(value["scope"]["provider"], "soundcloud");
         assert_eq!(value["duration_ms"], 4321);
         assert_eq!(value["codec"], "aac 160k");
+    }
+
+    #[test]
+    fn an_encrypted_source_names_the_cipher_it_is_read_with() {
+        let value = serde_json::to_value(crate::dto::StreamSourceDto::Encrypted {
+            scope: crate::dto::ProviderScopeDto {
+                provider: "deezer".to_owned(),
+                account: "deezer".to_owned(),
+                profile: "42".to_owned(),
+            },
+            source_id: "source-9".to_owned(),
+            track_id: "track-11".to_owned(),
+            url: "https://example.test/stream.mp3".to_owned(),
+            headers: BTreeMap::new(),
+            cipher: "bf_cbc_stripe".to_owned(),
+            key: "30313233343536373839616263646566".to_owned(),
+            duration_ms: Some(4321),
+            mime_type: Some("audio/mpeg".to_owned()),
+            codec: "mp3 320k".to_owned(),
+            bitrate: 320,
+        })
+        .unwrap();
+
+        assert_eq!(value["kind"], "encrypted");
+        assert_eq!(value["cipher"], "bf_cbc_stripe");
+        assert_eq!(value["key"], "30313233343536373839616263646566");
+        assert_eq!(value["scope"]["provider"], "deezer");
+        assert_eq!(value["mime_type"], "audio/mpeg");
     }
 
     #[test]

@@ -165,7 +165,11 @@ The current `feature/desktop-parity` branch additionally provides:
   of a browser session the listener signs in at soundcloud.com, the whole
   catalogue the account holds is browsable, searchable, and playable, and the
   credential SoundCloud renews while it plays is written back into the app's own
-  encrypted store.
+  encrypted store;
+- a seventh provider on Android: a Deezer account is signed in with the cookies
+  of a browser session the listener signs in at deezer.com, the whole catalogue
+  the account holds is browsable, searchable, and playable, and the encrypted
+  stream Deezer serves is decrypted as it plays.
 
 ## Target architecture
 
@@ -253,7 +257,8 @@ on:
 2. Subsonic, Jellyfin, and Plex, whose servers expose direct HTTP streams;
 3. local files through MediaStore or the Storage Access Framework;
 4. Tidal and clear SoundCloud streams;
-5. Deezer and Spotify, which need provider-specific decrypting sources;
+5. Deezer and Spotify, which need provider-specific decrypting sources; Deezer
+   landed with Phase 5.3;
 6. Apple Music and protected SoundCloud, which need Android `MediaDrm` and
    license handling.
 
@@ -408,7 +413,7 @@ Status values:
 | Provider catalogue and account cards | Settings provider and account cards | done |
 | Guest, signed-in, and switched YouTube profiles | Rust session manager plus encrypted Android session state | done |
 | Browser and manual-cookie YouTube sign-in | Private WebView handoff plus manual cookie-header import | done |
-| Other provider sign-in methods | Provider-specific Android flows: server accounts for Subsonic and Jellyfin, a plex.tv browser flow for Plex, a device-code browser flow for Tidal, a browser-cookie import for SoundCloud, browser flows for the commercial providers | adapted |
+| Other provider sign-in methods | Provider-specific Android flows: server accounts for Subsonic and Jellyfin, a plex.tv browser flow for Plex, a device-code browser flow for Tidal, browser-cookie imports for SoundCloud and Deezer, browser flows for the commercial providers | adapted |
 | YouTube sign-out and stored-session recovery | Rust provider restore/sign-out plus Android storage | done |
 | Saved songs | Library songs tab | done |
 | Saved albums, artists, and playlists | Library tabs | done |
@@ -1193,7 +1198,8 @@ through the desktop's engine.
 ### Phase 5 — commercial provider accounts
 
 - add Spotify, Apple Music, Tidal, Deezer, and SoundCloud one provider at a
-  time; Tidal landed with Phase 5.1 and SoundCloud with Phase 5.2;
+  time; Tidal landed with Phase 5.1, SoundCloud with Phase 5.2, and Deezer with
+  Phase 5.3;
 - split each provider's desktop-only transport or playback dependencies behind
   feature flags;
 - implement each provider's Android-safe authentication flow;
@@ -1314,6 +1320,45 @@ store when it changed and a rotated refresh cookie survives the next start.
 A SoundCloud song's lyrics come from the public sources, looked up by their
 SoundCloud id, which is the level the desktop app uses for a provider whose own
 catalogue has no words of its own.
+
+### Phase 5.3 — the Deezer provider
+
+A Deezer account now works on Android. A listener signs in at deezer.com in
+their own browser and hands the session's cookies to the app, and the account is
+ready. The catalogue the account holds is browsable, searchable, and playable.
+
+Deezer has no device flow and no token the listener can copy out of a page, so
+the app offers the same provider-neutral import it offers SoundCloud: the
+listener pastes the `Cookie` request header of the browser session, the app
+hands it to the native runtime, and Deezer itself decides whether the session is
+good. Nothing about the flow is Deezer-specific above the composition root.
+
+The provider is the same crate the desktop app uses. Its desktop-only parts —
+the engine's playback path, the sound decoder, the vault, and the credential
+files the desktop keeps — are behind the crate's `desktop` feature, so the
+Android build never compiles them. What the Android build gets is the catalogue
+client, the credential it keeps, the stream address it asks for, and the
+decryptor of the body that address serves.
+
+A Deezer stream is a file the account's plan licenses, and the body arrives
+encrypted in Deezer's stripes: every third block of two thousand and forty-eight
+bytes is encrypted, each block starting its own cipher chain from the same
+initialization vector. Media3 reads a plain body, so the bridge carries a
+source kind of its own, `encrypted`, beside `http`, `hls`, and `local`, with the
+name of the cipher and the key the body is decrypted with. The Android player
+opens a source of that kind through a source adapter that decrypts the stripes
+as the body lands, and the player itself only ever sees audio. The key lives as
+long as the source does and is never persisted.
+
+Deezer renews its `arl` cookie as the session goes, and only the owner of a
+credential may write it. The client hands a renewed credential to whoever asked
+for it through one renewal hook, and the Android runtime keeps the current
+credential for the account, so the app writes it back into the encrypted store
+when it changed and a rotated cookie survives the next start.
+
+A Deezer song's lyrics come from the public sources, looked up by their Deezer
+id, which is the level the desktop app uses for a provider whose own catalogue
+has no words of its own.
 
 ### Phase 6 — discovery and detail parity
 

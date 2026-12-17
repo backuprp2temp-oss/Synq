@@ -890,6 +890,26 @@ pub(crate) enum StreamSourceDto {
         codec: String,
         bitrate: u32,
     },
+    /// A direct HTTP media resource whose body arrives encrypted.
+    ///
+    /// The cipher names the scheme the body is encrypted in, so the Android side picks the
+    /// source adapter that opens it. The key is what decrypts it, and it lives as long as the
+    /// source does.
+    Encrypted {
+        scope: ProviderScopeDto,
+        source_id: String,
+        track_id: String,
+        url: String,
+        headers: BTreeMap<String, String>,
+        /// The name of the cipher the body is encrypted in.
+        cipher: String,
+        /// The key the body is decrypted with, as hex.
+        key: String,
+        duration_ms: Option<u64>,
+        mime_type: Option<String>,
+        codec: String,
+        bitrate: u32,
+    },
 }
 
 /// One song of the listener's own music, as the platform's media index knows it.
