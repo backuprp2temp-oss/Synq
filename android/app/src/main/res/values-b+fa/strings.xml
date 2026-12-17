@@ -30,6 +30,7 @@
     <string name="common_back">بازگشت</string>
     <string name="common_cancel">لغو</string>
     <string name="common_collapsed">collapsed</string>
+    <string name="common_delete">حذف</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">در حال بارگذاری…</string>
     <string name="common_play">پخش</string>
@@ -61,6 +62,23 @@
         <item quantity="other">%1$d آهنگ</item>
     </plurals>
     <string name="detail_tracks">قطعه‌ها</string>
+    <plurals name="folder_count">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <string name="folder_create">Create folder</string>
+    <string name="folder_delete">Delete folder</string>
+    <string name="folder_delete_confirm">Delete “%1$s”? The playlists in it stay in your library.</string>
+    <string name="folder_empty">This folder is empty</string>
+    <string name="folder_move_to">Move to folder</string>
+    <string name="folder_name">Folder name</string>
+    <string name="folder_new">New folder</string>
+    <plurals name="folder_playlist_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <string name="folder_rename">Rename folder</string>
+    <string name="folder_top">No folder</string>
     <string name="genre_empty">هنوز چیزی اینجا نیست</string>
     <string name="genre_featured">Featured</string>
     <string name="history_clear">پاک کردن تاریخچه</string>
@@ -75,6 +93,11 @@
     <string name="library_cover_removed">جلد لیست پخش حذف شد</string>
     <string name="library_cover_too_large">این تصویر بزرگ‌تر از ۴۰ مگابایت است</string>
     <string name="library_cover_unopenable">Sonora نمی‌تواند این فایل را باز کند</string>
+    <string name="library_folder_created">Folder created</string>
+    <string name="library_folder_deleted">Folder deleted</string>
+    <string name="library_folder_left">Moved out of the folder</string>
+    <string name="library_folder_moved">به %1$s منتقل شد</string>
+    <string name="library_folder_renamed">Folder renamed</string>
     <string name="library_new_playlist">لیست پخش جدید</string>
     <string name="library_tab_albums">آلبوم‌ها</string>
     <string name="library_tab_artists">هنرمندان</string>

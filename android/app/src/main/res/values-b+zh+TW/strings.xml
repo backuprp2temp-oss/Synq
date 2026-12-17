@@ -27,6 +27,7 @@
     <string name="common_back">返回</string>
     <string name="common_cancel">取消</string>
     <string name="common_collapsed">collapsed</string>
+    <string name="common_delete">刪除</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">載入中…</string>
     <string name="common_play">播放</string>
@@ -57,6 +58,21 @@
         <item quantity="other">%1$d 首歌曲</item>
     </plurals>
     <string name="detail_tracks">歌曲總數</string>
+    <plurals name="folder_count">
+        <item quantity="other">%1$d 個資料夾</item>
+    </plurals>
+    <string name="folder_create">建立資料夾</string>
+    <string name="folder_delete">刪除資料夾</string>
+    <string name="folder_delete_confirm">要刪除「%1$s」嗎？其中的播放清單會保留在你的音樂庫中。</string>
+    <string name="folder_empty">這個資料夾是空的</string>
+    <string name="folder_move_to">移至資料夾</string>
+    <string name="folder_name">資料夾名稱</string>
+    <string name="folder_new">新增資料夾</string>
+    <plurals name="folder_playlist_count">
+        <item quantity="other">%1$d 個播放清單</item>
+    </plurals>
+    <string name="folder_rename">重新命名資料夾</string>
+    <string name="folder_top">不放入資料夾</string>
     <string name="genre_empty">這裡暫時沒有可顯示的內容</string>
     <string name="genre_featured">精選</string>
     <string name="history_clear">清空歷史紀錄</string>
@@ -71,6 +87,11 @@
     <string name="library_cover_removed">播放清單封面已移除</string>
     <string name="library_cover_too_large">這張圖片超過 40 MB</string>
     <string name="library_cover_unopenable">Sonora 無法開啟此檔案</string>
+    <string name="library_folder_created">已建立資料夾</string>
+    <string name="library_folder_deleted">已刪除資料夾</string>
+    <string name="library_folder_left">已移出資料夾</string>
+    <string name="library_folder_moved">已移至 %1$s</string>
+    <string name="library_folder_renamed">已重新命名資料夾</string>
     <string name="library_new_playlist">新增播放清單</string>
     <string name="library_tab_albums">專輯</string>
     <string name="library_tab_artists">藝人</string>

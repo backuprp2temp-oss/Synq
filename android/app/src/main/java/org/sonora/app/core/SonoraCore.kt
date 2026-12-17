@@ -256,6 +256,34 @@ object SonoraCore {
         image: ByteArray?,
     ): String
 
+    /** Reads the folders the listener files playlists into, and the playlists in them. */
+    @JvmStatic
+    external fun nativePlaylistOutline(): String
+
+    /**
+     * Makes an empty playlist folder, and answers its id.
+     *
+     * The folder goes inside the parent the app names, or at the top level when there is none.
+     */
+    @JvmStatic
+    external fun nativeCreatePlaylistFolder(name: String, parent: String?): String
+
+    /** Renames a playlist folder. */
+    @JvmStatic
+    external fun nativeRenamePlaylistFolder(folder: String, name: String): String
+
+    /** Deletes a playlist folder. */
+    @JvmStatic
+    external fun nativeDeletePlaylistFolder(folder: String): String
+
+    /**
+     * Moves a playlist or a folder into a folder, or back to the top level.
+     *
+     * The kind says what moves, since a playlist and a folder are told apart by the provider.
+     */
+    @JvmStatic
+    external fun nativeMoveToFolder(kind: String, entry: String, folder: String?): String
+
     /** Reads the songs the listener played recently. */
     @JvmStatic
     external fun nativeRecentlyPlayed(): String

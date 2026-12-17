@@ -33,6 +33,7 @@
     <string name="common_back">Enrere</string>
     <string name="common_cancel">Cancel·la</string>
     <string name="common_collapsed">collapsed</string>
+    <string name="common_delete">Suprimeix</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">S\'està carregant…</string>
     <string name="common_play">Reprodueix</string>
@@ -65,6 +66,25 @@
         <item quantity="other">%1$d cançons</item>
     </plurals>
     <string name="detail_tracks">Pistes</string>
+    <plurals name="folder_count">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="many">%1$d folders</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <string name="folder_create">Create folder</string>
+    <string name="folder_delete">Delete folder</string>
+    <string name="folder_delete_confirm">Delete “%1$s”? The playlists in it stay in your library.</string>
+    <string name="folder_empty">This folder is empty</string>
+    <string name="folder_move_to">Move to folder</string>
+    <string name="folder_name">Folder name</string>
+    <string name="folder_new">New folder</string>
+    <plurals name="folder_playlist_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="many">%1$d playlists</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <string name="folder_rename">Rename folder</string>
+    <string name="folder_top">No folder</string>
     <string name="genre_empty">Encara no hi ha res per mostrar aquí</string>
     <string name="genre_featured">Featured</string>
     <string name="history_clear">Esborra l\'historial</string>
@@ -79,6 +99,11 @@
     <string name="library_cover_removed">S\'ha tret la portada de la llista de reproducció</string>
     <string name="library_cover_too_large">Aquesta imatge supera els 40 MB</string>
     <string name="library_cover_unopenable">Sonora no pot obrir aquest fitxer</string>
+    <string name="library_folder_created">Folder created</string>
+    <string name="library_folder_deleted">Folder deleted</string>
+    <string name="library_folder_left">Moved out of the folder</string>
+    <string name="library_folder_moved">S\'ha mogut a %1$s</string>
+    <string name="library_folder_renamed">Folder renamed</string>
     <string name="library_new_playlist">Llista de reproducció nova</string>
     <string name="library_tab_albums">Àlbums</string>
     <string name="library_tab_artists">Artistes</string>

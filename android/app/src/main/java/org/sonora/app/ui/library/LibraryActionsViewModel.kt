@@ -2,6 +2,7 @@ package org.sonora.app.ui.library
 
 import android.app.Application
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import kotlinx.coroutines.withContext
 import org.sonora.app.R
 import org.sonora.app.SonoraApplication
 import org.sonora.app.core.model.Library
+import org.sonora.app.core.model.OutlineEntry
 import org.sonora.app.core.model.Playlist
 import org.sonora.app.core.model.PlaylistOrderRequest
 import org.sonora.app.core.model.Track
@@ -31,6 +33,8 @@ data class LibraryUiState(
     val loading: Boolean = false,
     /** The library last read from the provider. */
     val library: Library? = null,
+    /** The folders the provider files playlists into, and the playlists in them. */
+    val outline: List<OutlineEntry> = emptyList(),
     /** The last library failure, when one happened. */
     val error: String? = null,
 )
@@ -70,6 +74,21 @@ sealed interface LibraryMessage {
     /** A playlist took the provider's own cover back. */
     data class PlaylistCoverRemoved(val name: String) : LibraryMessage
 
+    /** A folder was made. */
+    data class FolderCreated(val name: String) : LibraryMessage
+
+    /** A folder took a new name. */
+    data class FolderRenamed(val name: String) : LibraryMessage
+
+    /** A folder was deleted. */
+    data object FolderDeleted : LibraryMessage
+
+    /** A playlist or a folder moved into a folder. */
+    data class MovedToFolder(val folder: String) : LibraryMessage
+
+    /** A playlist or a folder moved back to the top level. */
+    data object FolderLeft : LibraryMessage
+
     /** The listener's request made no sense before it reached the provider. */
     data class Invalid(val resource: Int) : LibraryMessage
 
@@ -90,6 +109,11 @@ internal fun libraryMessageResource(message: LibraryMessage): Int = when (messag
     is LibraryMessage.PlaylistVisibilityChanged -> R.string.library_playlist_visibility
     is LibraryMessage.PlaylistCoverChanged -> R.string.library_cover_changed
     is LibraryMessage.PlaylistCoverRemoved -> R.string.library_cover_removed
+    is LibraryMessage.FolderCreated -> R.string.library_folder_created
+    is LibraryMessage.FolderRenamed -> R.string.library_folder_renamed
+    LibraryMessage.FolderDeleted -> R.string.library_folder_deleted
+    is LibraryMessage.MovedToFolder -> R.string.library_folder_moved
+    LibraryMessage.FolderLeft -> R.string.library_folder_left
     is LibraryMessage.Invalid -> message.resource
     is LibraryMessage.Failed -> R.string.library_failed
 }
@@ -186,15 +210,39 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
             mutableState.value = mutableState.value.copy(loading = true, error = null)
             try {
                 val library = coreClient.library()
-                mutableState.value = LibraryUiState(loading = false, library = library)
+                val outline = readOutline()
+                mutableState.value = LibraryUiState(
+                    loading = false,
+                    library = library,
+                    outline = outline,
+                )
                 mutablePlaylists.value = library.playlists
             } catch (error: Exception) {
                 mutableState.value = LibraryUiState(
                     loading = false,
                     library = mutableState.value.library,
+                    outline = mutableState.value.outline,
                     error = error.message ?: error::class.java.simpleName,
                 )
             }
+        }
+    }
+
+    /**
+     * Reads the folders the provider files playlists into.
+     *
+     * A provider without folders is never asked, and a failed read keeps the folders already
+     * there, so a provider that cannot list them leaves the library as it is.
+     */
+    private suspend fun readOutline(): List<OutlineEntry> {
+        val session = coreClient.session.value ?: return emptyList()
+        val files = session.providerCapabilities.any { it.key == "playlist_folders" }
+        if (!files) return emptyList()
+        return try {
+            coreClient.playlistOutline()
+        } catch (error: Exception) {
+            Log.w("library", "Cannot read the playlist folders", error)
+            mutableState.value.outline
         }
     }
 
@@ -416,6 +464,86 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 coreClient.editPlaylistAppearance(playlistId = playlistId, image = null)
                 mutableMessages.emit(LibraryMessage.PlaylistCoverRemoved(name))
                 mutableChanges.tryEmit(Unit)
+            } catch (error: Exception) {
+                mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
+            }
+        }
+    }
+
+    /**
+     * Makes an empty playlist folder, and answers its id.
+     *
+     * The folder goes inside the parent the listener named, or at the top level when there is
+     * none.
+     */
+    fun createFolder(name: String, parent: String? = null) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) {
+            mutableMessages.tryEmit(LibraryMessage.Invalid(R.string.library_failed_folder_name))
+            return
+        }
+        viewModelScope.launch {
+            try {
+                coreClient.createPlaylistFolder(trimmed, parent)
+                mutableMessages.emit(LibraryMessage.FolderCreated(trimmed))
+                mutableChanges.tryEmit(Unit)
+                refresh()
+            } catch (error: Exception) {
+                mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
+            }
+        }
+    }
+
+    /** Renames a playlist folder. */
+    fun renameFolder(folder: String, name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) {
+            mutableMessages.tryEmit(LibraryMessage.Invalid(R.string.library_failed_folder_name))
+            return
+        }
+        viewModelScope.launch {
+            try {
+                coreClient.renamePlaylistFolder(folder, trimmed)
+                mutableMessages.emit(LibraryMessage.FolderRenamed(trimmed))
+                mutableChanges.tryEmit(Unit)
+                refresh()
+            } catch (error: Exception) {
+                mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
+            }
+        }
+    }
+
+    /** Deletes a playlist folder, leaving the playlists in it in the library. */
+    fun deleteFolder(folder: String) {
+        viewModelScope.launch {
+            try {
+                coreClient.deletePlaylistFolder(folder)
+                mutableMessages.emit(LibraryMessage.FolderDeleted)
+                mutableChanges.tryEmit(Unit)
+                refresh()
+            } catch (error: Exception) {
+                mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
+            }
+        }
+    }
+
+    /**
+     * Moves a playlist or a folder into a folder, or back to the top level.
+     *
+     * The kind says what moves, since a playlist and a folder are told apart by the provider.
+     * The folder's name is what the listener is told, so it names the folder it went into.
+     */
+    fun moveToFolder(kind: String, entry: String, folder: String?, folderName: String?) {
+        viewModelScope.launch {
+            try {
+                coreClient.moveToFolder(kind, entry, folder)
+                if (folderName == null) {
+                    mutableMessages.emit(LibraryMessage.FolderLeft)
+                } else {
+                    mutableMessages.emit(LibraryMessage.MovedToFolder(folderName))
+                }
+                mutableChanges.tryEmit(Unit)
+                refresh()
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }

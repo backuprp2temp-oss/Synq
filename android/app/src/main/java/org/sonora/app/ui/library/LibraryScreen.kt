@@ -1,6 +1,5 @@
 package org.sonora.app.ui.library
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Search
@@ -34,19 +34,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.core.model.Album
 import org.sonora.app.core.model.Artist
+import org.sonora.app.core.model.OutlineEntry
 import org.sonora.app.core.model.Playlist
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.Track
-import org.sonora.app.ui.components.Artwork
+import org.sonora.app.ui.components.CatalogRow
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
-import org.sonora.app.ui.components.MoreActionsMenu
 import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.components.sonoraHeading
@@ -80,6 +79,9 @@ fun LibraryScreen(
     onUnsavedPlaylist: (Playlist) -> Unit = {},
     onShowSongDetails: (Track) -> Unit = {},
     onStartRadio: ((Track) -> Unit)? = null,
+    onOpenFolder: (String) -> Unit = {},
+    onMoveToFolder: ((String, String) -> Unit)? = null,
+    onCreateFolder: (() -> Unit)? = null,
 ) {
     if (session == null) {
         GuestLibrary(
@@ -120,6 +122,9 @@ fun LibraryScreen(
             onUnsavedPlaylist = onUnsavedPlaylist,
             onShowSongDetails = onShowSongDetails,
             onStartRadio = onStartRadio,
+            onOpenFolder = onOpenFolder,
+            onMoveToFolder = onMoveToFolder,
+            onCreateFolder = onCreateFolder,
             modifier = modifier,
         )
     }
@@ -218,6 +223,9 @@ private fun SignedInLibrary(
     onUnsavedPlaylist: (Playlist) -> Unit,
     onShowSongDetails: (Track) -> Unit,
     onStartRadio: ((Track) -> Unit)?,
+    onOpenFolder: (String) -> Unit = {},
+    onMoveToFolder: ((String, String) -> Unit)? = null,
+    onCreateFolder: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val library = state.library
@@ -254,6 +262,18 @@ private fun SignedInLibrary(
                     imageVector = Icons.Rounded.History,
                     contentDescription = stringResource(R.string.history_title),
                 )
+            }
+            if (onCreateFolder != null) {
+                FilledTonalButton(onClick = onCreateFolder) {
+                    Icon(
+                        imageVector = Icons.Rounded.CreateNewFolder,
+                        contentDescription = null,
+                    )
+                    Text(
+                        text = stringResource(R.string.folder_new),
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
             }
             FilledTonalButton(onClick = onCreatePlaylist) {
                 Icon(imageVector = Icons.Rounded.Add, contentDescription = null)
@@ -310,12 +330,15 @@ private fun SignedInLibrary(
             )
             else -> PlaylistLibrary(
                 playlists = library?.playlists.orEmpty(),
+                folders = state.outline.filter { it.isFolder },
                 onOpen = onOpenPlaylist,
+                onOpenFolder = onOpenFolder,
                 onRenamePlaylist = onRenamePlaylist,
                 onDeletePlaylist = onDeletePlaylist,
                 onChangePlaylistCover = onChangePlaylistCover,
                 onResetPlaylistCover = onResetPlaylistCover,
                 onUnsavedPlaylist = onUnsavedPlaylist,
+                onMoveToFolder = onMoveToFolder,
             )
         }
     }
@@ -504,17 +527,21 @@ private fun ArtistLibrary(
 @Composable
 private fun PlaylistLibrary(
     playlists: List<Playlist>,
+    folders: List<OutlineEntry>,
     onOpen: (String) -> Unit,
+    onOpenFolder: (String) -> Unit,
     onRenamePlaylist: (Playlist) -> Unit,
     onDeletePlaylist: (Playlist) -> Unit,
     onChangePlaylistCover: ((Playlist) -> Unit)?,
     onResetPlaylistCover: ((Playlist) -> Unit)?,
     onUnsavedPlaylist: (Playlist) -> Unit,
+    onMoveToFolder: ((String, String) -> Unit)? = null,
 ) {
-    if (playlists.isEmpty()) {
+    if (playlists.isEmpty() && folders.isEmpty()) {
         EmptyState(message = stringResource(R.string.library_empty_tab))
         return
     }
+    val rows = playlists.size + folders.size
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         itemsIndexed(
             items = playlists,
@@ -525,7 +552,7 @@ private fun PlaylistLibrary(
                 detail = playlist.owner,
                 cover = playlist.artworkUrl,
                 tag = "playlist:${playlist.id ?: playlist.name}",
-                position = RowPosition(index, playlists.size),
+                position = RowPosition(index, rows),
                 onClick = { playlist.id?.let(onOpen) },
                 actions = { dismiss ->
                     if (playlist.owned) {
@@ -562,6 +589,15 @@ private fun PlaylistLibrary(
                             },
                         )
                     }
+                    if (onMoveToFolder != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.folder_move_to)) },
+                            onClick = {
+                                dismiss()
+                                playlist.id?.let { id -> onMoveToFolder("playlist", id) }
+                            },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.common_remove_saved)) },
                         onClick = {
@@ -572,54 +608,30 @@ private fun PlaylistLibrary(
                 },
             )
         }
-    }
-}
-
-@Composable
-private fun CatalogRow(
-    name: String,
-    detail: String,
-    cover: String?,
-    tag: String,
-    position: RowPosition,
-    onClick: () -> Unit,
-    actions: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .sonoraRow(position, tag)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Artwork(
-            url = cover,
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (detail.isNotBlank()) {
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (actions != null) {
-            MoreActionsMenu(
-                contentDescription = stringResource(R.string.common_row_options, name),
-                actions = actions,
+        itemsIndexed(
+            items = folders,
+            key = { _, folder -> folder.id },
+        ) { index, folder ->
+            CatalogRow(
+                name = folder.name,
+                detail = folderDetail(folder),
+                cover = null,
+                tag = "folder:${folder.id}",
+                position = RowPosition(playlists.size + index, rows),
+                onClick = { onOpenFolder(folder.id) },
+                actions = if (onMoveToFolder != null) {
+                    { dismiss ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.folder_move_to)) },
+                            onClick = {
+                                dismiss()
+                                onMoveToFolder("folder", folder.id)
+                            },
+                        )
+                    }
+                } else {
+                    null
+                },
             )
         }
     }

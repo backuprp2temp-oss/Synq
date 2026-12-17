@@ -43,6 +43,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Android can browse a provider's own categories and the shelves of each one.
 - Android shows a provider's home shelf in full, and its editors' picks.
 - Android can give a playlist of your own a picture of your own as its cover.
+- Android shows the folders you file your playlists into, and can move them.
 - Android restores the selected YouTube profile after restarting.
 - Android can switch between the YouTube profiles in one signed-in browser session.
 - Show or hide the sidebar with Cmd+B, or Ctrl+B on Linux and Windows.

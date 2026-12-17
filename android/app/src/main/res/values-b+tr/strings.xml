@@ -30,6 +30,7 @@
     <string name="common_back">Geri</string>
     <string name="common_cancel">Vazgeç</string>
     <string name="common_collapsed">collapsed</string>
+    <string name="common_delete">Sil</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">Yükleniyor…</string>
     <string name="common_play">Çal</string>
@@ -61,6 +62,23 @@
         <item quantity="other">%1$d şarkı</item>
     </plurals>
     <string name="detail_tracks">Parçalar</string>
+    <plurals name="folder_count">
+        <item quantity="one">%1$d klasör</item>
+        <item quantity="other">%1$d klasör</item>
+    </plurals>
+    <string name="folder_create">Klasör oluştur</string>
+    <string name="folder_delete">Klasörü sil</string>
+    <string name="folder_delete_confirm">“%1$s” silinsin mi? İçindeki çalma listeleri kitaplığında kalır.</string>
+    <string name="folder_empty">Bu klasör boş</string>
+    <string name="folder_move_to">Klasöre taşı</string>
+    <string name="folder_name">Klasör adı</string>
+    <string name="folder_new">Yeni klasör</string>
+    <plurals name="folder_playlist_count">
+        <item quantity="one">%1$d çalma listesi</item>
+        <item quantity="other">%1$d çalma listesi</item>
+    </plurals>
+    <string name="folder_rename">Klasörü yeniden adlandır</string>
+    <string name="folder_top">Klasör yok</string>
     <string name="genre_empty">Burada henüz gösterilecek bir şey yok</string>
     <string name="genre_featured">Öne çıkanlar</string>
     <string name="history_clear">Geçmişi temizle</string>
@@ -75,6 +93,11 @@
     <string name="library_cover_removed">Çalma listesinin kapağı kaldırıldı</string>
     <string name="library_cover_too_large">Bu resim 40 MB’tan büyük</string>
     <string name="library_cover_unopenable">Sonora bu dosyayı açamıyor</string>
+    <string name="library_folder_created">Klasör oluşturuldu</string>
+    <string name="library_folder_deleted">Klasör silindi</string>
+    <string name="library_folder_left">Klasörden çıkarıldı</string>
+    <string name="library_folder_moved">%1$s konumuna taşındı</string>
+    <string name="library_folder_renamed">Klasör yeniden adlandırıldı</string>
     <string name="library_new_playlist">Yeni çalma listesi</string>
     <string name="library_tab_albums">Albümler</string>
     <string name="library_tab_artists">Sanatçılar</string>

@@ -36,6 +36,7 @@
     <string name="common_back">Назад</string>
     <string name="common_cancel">Отмена</string>
     <string name="common_collapsed">collapsed</string>
+    <string name="common_delete">Удалить</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">Загрузка…</string>
     <string name="common_play">Играть</string>
@@ -69,6 +70,27 @@
         <item quantity="other">%1$d треков</item>
     </plurals>
     <string name="detail_tracks">Треки</string>
+    <plurals name="folder_count">
+        <item quantity="one">%1$d папка</item>
+        <item quantity="few">%1$d папки</item>
+        <item quantity="many">%1$d папок</item>
+        <item quantity="other">%1$d папок</item>
+    </plurals>
+    <string name="folder_create">Создать папку</string>
+    <string name="folder_delete">Удалить папку</string>
+    <string name="folder_delete_confirm">Удалить «%1$s»? Плейлисты из неё останутся в медиатеке.</string>
+    <string name="folder_empty">Эта папка пуста</string>
+    <string name="folder_move_to">Переместить в папку</string>
+    <string name="folder_name">Название папки</string>
+    <string name="folder_new">Новая папка</string>
+    <plurals name="folder_playlist_count">
+        <item quantity="one">%1$d плейлист</item>
+        <item quantity="few">%1$d плейлиста</item>
+        <item quantity="many">%1$d плейлистов</item>
+        <item quantity="other">%1$d плейлистов</item>
+    </plurals>
+    <string name="folder_rename">Переименовать папку</string>
+    <string name="folder_top">Без папки</string>
     <string name="genre_empty">Здесь пока пусто</string>
     <string name="genre_featured">Featured</string>
     <string name="history_clear">Очистить историю</string>
@@ -83,6 +105,11 @@
     <string name="library_cover_removed">Обложка плейлиста убрана</string>
     <string name="library_cover_too_large">Картинка больше 40 МБ</string>
     <string name="library_cover_unopenable">Sonora не может открыть этот файл</string>
+    <string name="library_folder_created">Папка создана</string>
+    <string name="library_folder_deleted">Папка удалена</string>
+    <string name="library_folder_left">Убрано из папки</string>
+    <string name="library_folder_moved">Перемещено в %1$s</string>
+    <string name="library_folder_renamed">Папка переименована</string>
     <string name="library_new_playlist">Новый плейлист</string>
     <string name="library_tab_albums">Альбомы</string>
     <string name="library_tab_artists">Исполнители</string>

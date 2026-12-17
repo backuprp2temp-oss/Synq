@@ -8,10 +8,10 @@ use tokio::runtime::Runtime;
 use crate::dto::{
     AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, CommentDto, CommentsDto,
     GenreDetailDto, GenreDto, HistoryDto, HomeDto, InitializeDto, LibraryDto, LocalLibraryDto,
-    LyricsDto, LyricsHitDto, LyricsRequest, PlayedTrackRequest, PlaylistAppearanceDto, PlaylistDto,
-    PlaylistOrderRequest, RadioDto, RadioRequest, SearchDto, SearchHistoryDto, SearchHitDto,
-    SearchSuggestionsDto, SessionDto, SkipSegmentDto, StreamSourceDto, TrackDetailDto, TrackDto,
-    YouTubeAccountsDto, YouTubeSignInDto,
+    LyricsDto, LyricsHitDto, LyricsRequest, OutlineEntryDto, PlayedTrackRequest,
+    PlaylistAppearanceDto, PlaylistDto, PlaylistOrderRequest, RadioDto, RadioRequest, SearchDto,
+    SearchHistoryDto, SearchHitDto, SearchSuggestionsDto, SessionDto, SkipSegmentDto,
+    StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto, YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -854,6 +854,108 @@ pub(crate) async fn edit_playlist_appearance(
     Ok(PlaylistAppearanceDto { cover })
 }
 
+/// Reads the folders the listener files playlists into, and the playlists in them.
+///
+/// The outline comes from the provider's own capability, so a provider that keeps no folders
+/// refuses it rather than the bridge naming one.
+pub(crate) async fn playlist_outline() -> Result<Vec<OutlineEntryDto>> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let folders = active
+        .catalog
+        .features
+        .get::<dyn music::features::PlaylistFolders>()
+        .context("the provider cannot file playlists into folders")?;
+    let entries = folders
+        .playlist_outline()
+        .await
+        .context("cannot read the playlist folders")?;
+    Ok(entries
+        .into_iter()
+        .map(OutlineEntryDto::from_entry)
+        .collect())
+}
+
+/// Makes an empty playlist folder, and answers its id.
+///
+/// The folder goes inside `parent`, or at the top level when there is no parent.
+pub(crate) async fn create_playlist_folder(name: &str, parent: Option<&str>) -> Result<String> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let edits = active
+        .catalog
+        .features
+        .get::<dyn music::features::FolderEdits>()
+        .context("the provider cannot make playlist folders")?;
+    let parent = parent.map(music::ItemId::provider);
+    let id = edits
+        .create_folder(name, parent.as_ref())
+        .await
+        .context("cannot make the playlist folder")?;
+    Ok(id.as_str().to_owned())
+}
+
+/// Renames a playlist folder.
+pub(crate) async fn rename_playlist_folder(folder: &str, name: &str) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let edits = active
+        .catalog
+        .features
+        .get::<dyn music::features::FolderEdits>()
+        .context("the provider cannot change playlist folders")?;
+    edits
+        .rename_folder(&music::ItemId::provider(folder), name)
+        .await
+        .context("cannot rename the playlist folder")
+}
+
+/// Deletes a playlist folder.
+pub(crate) async fn delete_playlist_folder(folder: &str) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let edits = active
+        .catalog
+        .features
+        .get::<dyn music::features::FolderEdits>()
+        .context("the provider cannot change playlist folders")?;
+    edits
+        .delete_folder(&music::ItemId::provider(folder))
+        .await
+        .context("cannot delete the playlist folder")
+}
+
+/// Moves a playlist or a folder into a folder, or back to the top level.
+///
+/// The kind says what moves, since a playlist and a folder are told apart by the provider.
+pub(crate) async fn move_to_folder(kind: &str, entry: &str, folder: Option<&str>) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let filed = filed_entry(kind, entry)?;
+    let active = crate::runtime::active_session()?;
+    let edits = active
+        .catalog
+        .features
+        .get::<dyn music::features::FolderEdits>()
+        .context("the provider cannot file playlists into folders")?;
+    let folder = folder.map(music::ItemId::provider);
+    edits
+        .move_to_folder(&filed, folder.as_ref())
+        .await
+        .context("cannot move it into the folder")
+}
+
+/// The thing that moves into a folder, by the kind the app names it with.
+///
+/// The kind says what moves, since a playlist and a folder are told apart by the provider.
+fn filed_entry(kind: &str, entry: &str) -> Result<music::Filed> {
+    let id = music::ItemId::provider(entry);
+    match kind {
+        "playlist" => Ok(music::Filed::Playlist(id)),
+        "folder" => Ok(music::Filed::Folder(id)),
+        other => anyhow::bail!("{other} is not something that sits in a playlist folder"),
+    }
+}
+
 /// Reads the radio of one song from the selected provider.
 pub(crate) async fn track_radio(track_id: &str, request: &RadioRequest) -> Result<RadioDto> {
     crate::radio::track_radio(track_id, request).await
@@ -1278,5 +1380,26 @@ mod tests {
         assert_eq!(comment.body, "The chorus gets me every time");
         assert_eq!(comment.at_ms, Some(42_000));
         assert_eq!(comment.likes, Some(3));
+    }
+
+    /// A playlist and a folder are told apart by the kind the app names them with.
+    #[test]
+    fn the_kind_says_whether_a_playlist_or_a_folder_moves() {
+        let playlist = filed_entry("playlist", "playlist-1").unwrap();
+        let folder = filed_entry("folder", "folder-1").unwrap();
+
+        assert_eq!(playlist.id().as_str(), "playlist-1");
+        assert_eq!(folder.id().as_str(), "folder-1");
+    }
+
+    /// Something that does not sit in a playlist folder is refused by name.
+    #[test]
+    fn something_that_does_not_sit_in_a_folder_is_refused_by_name() {
+        let error = filed_entry("song", "track-1").unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "song is not something that sits in a playlist folder"
+        );
     }
 }

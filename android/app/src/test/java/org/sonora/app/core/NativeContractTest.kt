@@ -1,5 +1,6 @@
 package org.sonora.app.core
 
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.decodeFromJsonElement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,6 +14,7 @@ import org.sonora.app.core.model.HomeFeed
 import org.sonora.app.core.model.InitializeSnapshot
 import org.sonora.app.core.model.Library
 import org.sonora.app.core.model.LibraryShape
+import org.sonora.app.core.model.OutlineEntry
 import org.sonora.app.core.model.PlaylistAppearance
 import org.sonora.app.core.model.SearchResults
 import org.sonora.app.core.model.SessionSnapshot
@@ -398,6 +400,49 @@ class NativeContractTest {
         )
 
         assertNull(appearance.cover)
+    }
+
+    @Test
+    fun aPlaylistOutlineNamesWhatSitsInsideAFolder() {
+        val raw =
+            """
+            {
+              "ok": true,
+              "version": 2,
+              "value": [
+                {"kind": "playlist", "id": "playlist-5"},
+                {
+                  "kind": "folder",
+                  "id": "folder-2",
+                  "name": "Road Trip",
+                  "entries": [
+                    {"kind": "playlist", "id": "playlist-7"},
+                    {
+                      "kind": "folder",
+                      "id": "folder-3",
+                      "name": "Night",
+                      "entries": [{"kind": "playlist", "id": "playlist-9"}]
+                    }
+                  ]
+                }
+              ]
+            }
+            """.trimIndent()
+
+        val value = CoreJson.envelopeValue(raw)
+        val outline = CoreJson.json.decodeFromJsonElement(
+            ListSerializer(OutlineEntry.serializer()),
+            value,
+        )
+
+        assertTrue(outline[0].isPlaylist)
+        assertEquals("playlist-5", outline[0].id)
+        assertTrue(outline[1].isFolder)
+        assertEquals("Road Trip", outline[1].name)
+        assertEquals(2, outline[1].entries.size)
+        assertTrue(outline[1].entries[0].isPlaylist)
+        assertTrue(outline[1].entries[1].isFolder)
+        assertEquals("playlist-9", outline[1].entries[1].entries.single().id)
     }
 
     @Test

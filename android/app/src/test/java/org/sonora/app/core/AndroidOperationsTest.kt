@@ -54,6 +54,24 @@ class AndroidOperationsTest {
         assertTrue(AndroidOperations.supports(with, AndroidOperation.PLAYLIST_COVERS))
     }
 
+    @Test
+    fun `folders are only offered to a provider that files playlists into them`() {
+        val without = session(capabilities = emptyList())
+        val with = session(capabilities = listOf(capability("playlist_folders")))
+
+        assertFalse(AndroidOperations.supports(without, AndroidOperation.PLAYLIST_FOLDERS))
+        assertTrue(AndroidOperations.supports(with, AndroidOperation.PLAYLIST_FOLDERS))
+    }
+
+    @Test
+    fun `folders can only be changed by a provider that lets the listener file them`() {
+        val without = session(capabilities = emptyList())
+        val with = session(capabilities = listOf(capability("folder_edits")))
+
+        assertFalse(AndroidOperations.supports(without, AndroidOperation.FOLDER_EDITS))
+        assertTrue(AndroidOperations.supports(with, AndroidOperation.FOLDER_EDITS))
+    }
+
     private fun session(capabilities: List<ProviderCapability>): SessionSnapshot = SessionSnapshot(
         scope = ProviderScope(
             provider = "youtube",

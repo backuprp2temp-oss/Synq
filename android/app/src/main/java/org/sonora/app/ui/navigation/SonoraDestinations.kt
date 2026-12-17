@@ -55,10 +55,14 @@ object SonoraRoutes {
     const val BROWSE = "browse"
     const val BROWSE_PAGE = "browse/{kind}/{id}"
     const val BROWSE_PICKS = "browse/picks"
+    const val FOLDER = "folder/{id}"
 
     /** Builds a detail route with a provider id that may contain URL punctuation. */
     fun detail(kind: DetailKind, id: String): String =
         "detail/${kind.name.lowercase()}/${Uri.encode(id)}"
+
+    /** Builds a route for one folder of the listener's playlists. */
+    fun folder(id: String): String = "folder/${Uri.encode(id)}"
 
     /** Builds a browse route for a category of the provider's browse page. */
     fun category(id: String): String =

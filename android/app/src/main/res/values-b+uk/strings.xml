@@ -36,6 +36,7 @@
     <string name="common_back">Назад</string>
     <string name="common_cancel">Скасувати</string>
     <string name="common_collapsed">collapsed</string>
+    <string name="common_delete">Видалити</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">Завантаження…</string>
     <string name="common_play">Відтворити</string>
@@ -69,6 +70,27 @@
         <item quantity="other">%1$d треків</item>
     </plurals>
     <string name="detail_tracks">Треки</string>
+    <plurals name="folder_count">
+        <item quantity="one">%1$d папка</item>
+        <item quantity="few">%1$d папки</item>
+        <item quantity="many">%1$d папок</item>
+        <item quantity="other">%1$d папок</item>
+    </plurals>
+    <string name="folder_create">Створити папку</string>
+    <string name="folder_delete">Видалити папку</string>
+    <string name="folder_delete_confirm">Видалити «%1$s»? Плейлисти з неї залишаться в медіатеці.</string>
+    <string name="folder_empty">Ця папка порожня</string>
+    <string name="folder_move_to">Перемістити в папку</string>
+    <string name="folder_name">Назва папки</string>
+    <string name="folder_new">Нова папка</string>
+    <plurals name="folder_playlist_count">
+        <item quantity="one">%1$d плейлист</item>
+        <item quantity="few">%1$d плейлисти</item>
+        <item quantity="many">%1$d плейлистів</item>
+        <item quantity="other">%1$d плейлистів</item>
+    </plurals>
+    <string name="folder_rename">Перейменувати папку</string>
+    <string name="folder_top">Без папки</string>
     <string name="genre_empty">Тут поки що порожньо</string>
     <string name="genre_featured">Featured</string>
     <string name="history_clear">Очистити історію</string>
@@ -83,6 +105,11 @@
     <string name="library_cover_removed">Обкладинку плейлиста прибрано</string>
     <string name="library_cover_too_large">Зображення більше за 40 МБ</string>
     <string name="library_cover_unopenable">Sonora не може відкрити цей файл</string>
+    <string name="library_folder_created">Папку створено</string>
+    <string name="library_folder_deleted">Папку видалено</string>
+    <string name="library_folder_left">Прибрано з папки</string>
+    <string name="library_folder_moved">Переміщено до %1$s</string>
+    <string name="library_folder_renamed">Папку перейменовано</string>
     <string name="library_new_playlist">Новий плейлист</string>
     <string name="library_tab_albums">Альбоми</string>
     <string name="library_tab_artists">Виконавці</string>

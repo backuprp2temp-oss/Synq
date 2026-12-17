@@ -935,6 +935,94 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeEditPlaylistApp
     })
 }
 
+/// Reads the folders the listener files playlists into, and the playlists in them.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePlaylistOutline<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::playlist_outline()));
+        java_string(env, body)
+    })
+}
+
+/// Makes an empty playlist folder, and answers its id.
+///
+/// The folder goes inside the parent the app names, or at the top level when there is none.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCreatePlaylistFolder<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    name: JString<'local>,
+    parent: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let name = read_java_string(env, &name)?;
+            let parent = read_optional_java_string(env, &parent)?;
+            core::block_on(core::create_playlist_folder(&name, parent.as_deref()))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Renames a playlist folder.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRenamePlaylistFolder<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    folder: JString<'local>,
+    name: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let folder = read_java_string(env, &folder)?;
+            let name = read_java_string(env, &name)?;
+            core::block_on(core::rename_playlist_folder(&folder, &name))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Deletes a playlist folder.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDeletePlaylistFolder<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    folder: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let folder = read_java_string(env, &folder)?;
+            core::block_on(core::delete_playlist_folder(&folder))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Moves a playlist or a folder into a folder, or back to the top level.
+///
+/// The kind says what moves, since a playlist and a folder are told apart by the provider.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeMoveToFolder<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    kind: JString<'local>,
+    entry: JString<'local>,
+    folder: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let kind = read_java_string(env, &kind)?;
+            let entry = read_java_string(env, &entry)?;
+            let folder = read_optional_java_string(env, &folder)?;
+            core::block_on(core::move_to_folder(&kind, &entry, folder.as_deref()))
+        });
+        java_string(env, body)
+    })
+}
+
 /// Reads the songs the listener played recently.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRecentlyPlayed<'local>(
@@ -1393,6 +1481,41 @@ mod tests {
             serde_json::to_value(crate::dto::PlaylistAppearanceDto { cover: None }).unwrap();
 
         assert!(value["cover"].is_null());
+    }
+
+    /// A playlist outline names a playlist by its id alone.
+    #[test]
+    fn a_playlist_outline_names_a_playlist_by_its_id() {
+        let entry = crate::dto::OutlineEntryDto::from_entry(music::OutlineEntry::Playlist(
+            music::ItemId::provider("playlist-1"),
+        ));
+
+        let value = serde_json::to_value(entry).unwrap();
+
+        assert_eq!(value["kind"], "playlist");
+        assert_eq!(value["id"], "playlist-1");
+    }
+
+    /// A folder in an outline names what sits inside it.
+    #[test]
+    fn a_playlist_outline_names_what_sits_inside_a_folder() {
+        let entry = crate::dto::OutlineEntryDto::from_entry(music::OutlineEntry::Folder(
+            music::PlaylistFolder {
+                id: music::ItemId::provider("folder-1"),
+                name: "Favourites".to_owned(),
+                entries: vec![music::OutlineEntry::Playlist(music::ItemId::provider(
+                    "playlist-1",
+                ))],
+            },
+        ));
+
+        let value = serde_json::to_value(entry).unwrap();
+
+        assert_eq!(value["kind"], "folder");
+        assert_eq!(value["id"], "folder-1");
+        assert_eq!(value["name"], "Favourites");
+        assert_eq!(value["entries"][0]["kind"], "playlist");
+        assert_eq!(value["entries"][0]["id"], "playlist-1");
     }
 
     #[test]

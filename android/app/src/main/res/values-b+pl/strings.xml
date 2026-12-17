@@ -36,6 +36,7 @@
     <string name="common_back">Wstecz</string>
     <string name="common_cancel">Anuluj</string>
     <string name="common_collapsed">collapsed</string>
+    <string name="common_delete">Usuń</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">Ładowanie…</string>
     <string name="common_play">Odtwórz</string>
@@ -69,6 +70,27 @@
         <item quantity="other">%1$d utworów</item>
     </plurals>
     <string name="detail_tracks">Utwory</string>
+    <plurals name="folder_count">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="few">%1$d folders</item>
+        <item quantity="many">%1$d folders</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <string name="folder_create">Create folder</string>
+    <string name="folder_delete">Delete folder</string>
+    <string name="folder_delete_confirm">Delete “%1$s”? The playlists in it stay in your library.</string>
+    <string name="folder_empty">This folder is empty</string>
+    <string name="folder_move_to">Move to folder</string>
+    <string name="folder_name">Folder name</string>
+    <string name="folder_new">New folder</string>
+    <plurals name="folder_playlist_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="few">%1$d playlists</item>
+        <item quantity="many">%1$d playlists</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <string name="folder_rename">Rename folder</string>
+    <string name="folder_top">No folder</string>
     <string name="genre_empty">Nie ma tu jeszcze nic</string>
     <string name="genre_featured">Featured</string>
     <string name="history_clear">Wyczyść historię</string>
@@ -83,6 +105,11 @@
     <string name="library_cover_removed">Usunięto okładkę playlisty</string>
     <string name="library_cover_too_large">Ten obraz ma ponad 40 MB</string>
     <string name="library_cover_unopenable">Sonora nie może otworzyć tego pliku</string>
+    <string name="library_folder_created">Folder created</string>
+    <string name="library_folder_deleted">Folder deleted</string>
+    <string name="library_folder_left">Moved out of the folder</string>
+    <string name="library_folder_moved">Przeniesiono do %1$s</string>
+    <string name="library_folder_renamed">Folder renamed</string>
     <string name="library_new_playlist">Nowa playlista</string>
     <string name="library_tab_albums">Albumy</string>
     <string name="library_tab_artists">Wykonawcy</string>

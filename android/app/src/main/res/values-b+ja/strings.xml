@@ -27,6 +27,7 @@
     <string name="common_back">戻る</string>
     <string name="common_cancel">キャンセル</string>
     <string name="common_collapsed">collapsed</string>
+    <string name="common_delete">削除</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">読み込み中…</string>
     <string name="common_play">再生</string>
@@ -57,6 +58,21 @@
         <item quantity="other">%1$d曲</item>
     </plurals>
     <string name="detail_tracks">曲数</string>
+    <plurals name="folder_count">
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <string name="folder_create">Create folder</string>
+    <string name="folder_delete">Delete folder</string>
+    <string name="folder_delete_confirm">Delete “%1$s”? The playlists in it stay in your library.</string>
+    <string name="folder_empty">This folder is empty</string>
+    <string name="folder_move_to">Move to folder</string>
+    <string name="folder_name">Folder name</string>
+    <string name="folder_new">New folder</string>
+    <plurals name="folder_playlist_count">
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <string name="folder_rename">Rename folder</string>
+    <string name="folder_top">No folder</string>
     <string name="genre_empty">ここにはまだ何もありません</string>
     <string name="genre_featured">Featured</string>
     <string name="history_clear">履歴をクリア</string>
@@ -71,6 +87,11 @@
     <string name="library_cover_removed">プレイリストのカバーを削除しました</string>
     <string name="library_cover_too_large">この画像は 40 MB を超えています</string>
     <string name="library_cover_unopenable">このファイルを開けません</string>
+    <string name="library_folder_created">Folder created</string>
+    <string name="library_folder_deleted">Folder deleted</string>
+    <string name="library_folder_left">Moved out of the folder</string>
+    <string name="library_folder_moved">%1$s に移動しました</string>
+    <string name="library_folder_renamed">Folder renamed</string>
     <string name="library_new_playlist">新しいプレイリスト</string>
     <string name="library_tab_albums">アルバム</string>
     <string name="library_tab_artists">アーティスト</string>

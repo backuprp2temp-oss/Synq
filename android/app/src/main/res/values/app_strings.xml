@@ -41,6 +41,7 @@
     <string name="library_failed">%1$s</string>
     <string name="library_failed_unknown">The library could not be changed</string>
     <string name="library_failed_playlist_name">A playlist needs a name</string>
+    <string name="library_failed_folder_name">A folder needs a name</string>
     <string name="library_failed_track_id">That song cannot be added to a playlist</string>
     <string name="library_failed_track_order">That song cannot be moved in this playlist</string>
 

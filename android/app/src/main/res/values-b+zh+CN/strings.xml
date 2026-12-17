@@ -27,6 +27,7 @@
     <string name="common_back">返回</string>
     <string name="common_cancel">取消</string>
     <string name="common_collapsed">collapsed</string>
+    <string name="common_delete">删除</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">加载中…</string>
     <string name="common_play">播放</string>
@@ -57,6 +58,21 @@
         <item quantity="other">%1$d 首歌曲</item>
     </plurals>
     <string name="detail_tracks">歌曲总数</string>
+    <plurals name="folder_count">
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <string name="folder_create">Create folder</string>
+    <string name="folder_delete">Delete folder</string>
+    <string name="folder_delete_confirm">Delete “%1$s”? The playlists in it stay in your library.</string>
+    <string name="folder_empty">This folder is empty</string>
+    <string name="folder_move_to">Move to folder</string>
+    <string name="folder_name">Folder name</string>
+    <string name="folder_new">New folder</string>
+    <plurals name="folder_playlist_count">
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <string name="folder_rename">Rename folder</string>
+    <string name="folder_top">No folder</string>
     <string name="genre_empty">这里暂时没有可显示的内容</string>
     <string name="genre_featured">Featured</string>
     <string name="history_clear">清空历史记录</string>
@@ -71,6 +87,11 @@
     <string name="library_cover_removed">播放列表封面已移除</string>
     <string name="library_cover_too_large">这张图片超过 40 MB</string>
     <string name="library_cover_unopenable">Sonora 无法打开此文件</string>
+    <string name="library_folder_created">Folder created</string>
+    <string name="library_folder_deleted">Folder deleted</string>
+    <string name="library_folder_left">Moved out of the folder</string>
+    <string name="library_folder_moved">已移至 %1$s</string>
+    <string name="library_folder_renamed">Folder renamed</string>
     <string name="library_new_playlist">新建播放列表</string>
     <string name="library_tab_albums">专辑</string>
     <string name="library_tab_artists">歌手</string>

@@ -27,6 +27,7 @@
     <string name="common_back">Kembali</string>
     <string name="common_cancel">Batal</string>
     <string name="common_collapsed">collapsed</string>
+    <string name="common_delete">Hapus</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">Memuat…</string>
     <string name="common_play">Putar</string>
@@ -57,6 +58,21 @@
         <item quantity="other">%1$d lagu</item>
     </plurals>
     <string name="detail_tracks">Trek</string>
+    <plurals name="folder_count">
+        <item quantity="other">%1$d folder</item>
+    </plurals>
+    <string name="folder_create">Buat folder</string>
+    <string name="folder_delete">Hapus folder</string>
+    <string name="folder_delete_confirm">Hapus “%1$s”? Daftar putar di dalamnya tetap berada di koleksi Anda.</string>
+    <string name="folder_empty">Folder ini kosong</string>
+    <string name="folder_move_to">Pindahkan ke folder</string>
+    <string name="folder_name">Nama folder</string>
+    <string name="folder_new">Folder baru</string>
+    <plurals name="folder_playlist_count">
+        <item quantity="other">%1$d daftar putar</item>
+    </plurals>
+    <string name="folder_rename">Ubah nama folder</string>
+    <string name="folder_top">Tanpa folder</string>
     <string name="genre_empty">Belum ada yang bisa ditampilkan di sini</string>
     <string name="genre_featured">Unggulan</string>
     <string name="history_clear">Hapus riwayat</string>
@@ -71,6 +87,11 @@
     <string name="library_cover_removed">Sampul playlist dihapus</string>
     <string name="library_cover_too_large">Gambar ini lebih besar dari 40 MB</string>
     <string name="library_cover_unopenable">Sonora tidak bisa membuka file ini</string>
+    <string name="library_folder_created">Folder dibuat</string>
+    <string name="library_folder_deleted">Folder dihapus</string>
+    <string name="library_folder_left">Dipindahkan keluar dari folder</string>
+    <string name="library_folder_moved">Dipindahkan ke %1$s</string>
+    <string name="library_folder_renamed">Nama folder diubah</string>
     <string name="library_new_playlist">Playlist baru</string>
     <string name="library_tab_albums">Album</string>
     <string name="library_tab_artists">Artis</string>

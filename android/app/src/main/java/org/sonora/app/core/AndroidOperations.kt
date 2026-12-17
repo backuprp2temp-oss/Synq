@@ -44,6 +44,12 @@ enum class AndroidOperation(
 
     /** Change a playlist's cover. */
     PLAYLIST_COVERS(setOf("playlist_covers")),
+
+    /** Read the folders a listener files playlists into. */
+    PLAYLIST_FOLDERS(setOf("playlist_folders")),
+
+    /** Make, rename, delete and move the folders a listener files playlists into. */
+    FOLDER_EDITS(setOf("folder_edits")),
 }
 
 /**
@@ -63,6 +69,8 @@ object AndroidOperations {
         AndroidOperation.PLAYLIST_ORDER,
         AndroidOperation.PLAYLIST_VISIBILITY,
         AndroidOperation.PLAYLIST_COVERS,
+        AndroidOperation.PLAYLIST_FOLDERS,
+        AndroidOperation.FOLDER_EDITS,
     )
 
     /** Whether Android implements [operation] for the provider session. */

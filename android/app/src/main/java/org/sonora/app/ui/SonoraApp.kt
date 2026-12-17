@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -23,6 +24,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,10 +73,15 @@ import org.sonora.app.ui.history.HistoryMessage
 import org.sonora.app.ui.history.HistoryScreen
 import org.sonora.app.ui.history.HistoryViewModel
 import org.sonora.app.ui.history.historyMessageResource
+import org.sonora.app.ui.library.FolderScreen
 import org.sonora.app.ui.library.LibraryActionsViewModel
 import org.sonora.app.ui.library.LibraryMessage
 import org.sonora.app.ui.library.LibraryScreen
+import org.sonora.app.ui.library.MoveToFolderSheet
+import org.sonora.app.ui.library.findFolder
+import org.sonora.app.ui.library.folderPaths
 import org.sonora.app.ui.library.libraryMessageResource
+import org.sonora.app.ui.library.moveTargets
 import org.sonora.app.ui.lyrics.LyricsScreen
 import org.sonora.app.ui.lyrics.LyricsViewModel
 import org.sonora.app.ui.navigation.AppDestination
@@ -120,9 +127,33 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     // A playlist's cover can only be changed by a provider that keeps one of its own.
     val canEditPlaylistCover = activeSession != null &&
         AndroidOperations.supports(activeSession, AndroidOperation.PLAYLIST_COVERS)
+    // The folders a listener files playlists into are only there when the provider keeps any.
+    val canFilePlaylists = activeSession != null &&
+        AndroidOperations.supports(activeSession, AndroidOperation.PLAYLIST_FOLDERS)
+    // The folders can only be made and changed by a provider that lets the listener file them.
+    val canEditFolders = activeSession != null &&
+        AndroidOperations.supports(activeSession, AndroidOperation.FOLDER_EDITS)
     var createPlaylistOpen by rememberSaveable { mutableStateOf(false) }
     var renamePlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     var renamePlaylistName by rememberSaveable { mutableStateOf("") }
+    // The listener names a folder, so the folder waits until the name is given.
+    var createFolderParent by rememberSaveable { mutableStateOf<String?>(null) }
+    var createFolderOpen by rememberSaveable { mutableStateOf(false) }
+    var renameFolderId by rememberSaveable { mutableStateOf<String?>(null) }
+    var renameFolderName by rememberSaveable { mutableStateOf("") }
+    var deleteFolderId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deleteFolderName by rememberSaveable { mutableStateOf("") }
+    // The listener puts a playlist or a folder into a folder, so the move waits until the
+    // folder is chosen and the move cannot land on the wrong one.
+    var moveKind by rememberSaveable { mutableStateOf<String?>(null) }
+    var moveEntry by rememberSaveable { mutableStateOf<String?>(null) }
+    var moveFrom by rememberSaveable { mutableStateOf<String?>(null) }
+    val folderPaths = remember(libraryState.outline) { folderPaths(libraryState.outline) }
+    // A folder cannot sit inside itself or inside one of the folders inside it, so those
+    // are not offered as choices.
+    val moveTargets = remember(folderPaths, moveKind, moveEntry, moveFrom) {
+        moveTargets(folderPaths, moveKind.orEmpty(), moveEntry.orEmpty(), moveFrom)
+    }
     // The listener picks a picture for a playlist's cover, so the playlist waits until the
     // picture is chosen and the pick cannot land on the wrong one.
     var coverPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -193,11 +224,19 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         context.getString(resource, message.name)
                     is LibraryMessage.PlaylistCoverRemoved ->
                         context.getString(resource, message.name)
+                    is LibraryMessage.FolderCreated ->
+                        context.getString(resource, message.name)
+                    is LibraryMessage.FolderRenamed ->
+                        context.getString(resource, message.name)
+                    is LibraryMessage.MovedToFolder ->
+                        context.getString(resource, message.folder)
                     is LibraryMessage.Invalid ->
                         context.getString(resource)
                     is LibraryMessage.Failed ->
                         context.getString(resource, message.detail)
                     LibraryMessage.DeletedPlaylist -> context.getString(resource)
+                    LibraryMessage.FolderDeleted -> context.getString(resource)
+                    LibraryMessage.FolderLeft -> context.getString(resource)
                 },
             )
         }
@@ -496,6 +535,30 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     },
                     onStartRadio = if (canStartRadio) {
                         { track -> playbackViewModel.startRadio(track) }
+                    } else {
+                        null
+                    },
+                    onOpenFolder = if (canFilePlaylists) {
+                        { id ->
+                            navController.navigate(SonoraRoutes.folder(id))
+                        }
+                    } else {
+                        {}
+                    },
+                    onMoveToFolder = if (canEditFolders) {
+                        { kind, id ->
+                            moveKind = kind
+                            moveEntry = id
+                            moveFrom = null
+                        }
+                    } else {
+                        null
+                    },
+                    onCreateFolder = if (canEditFolders) {
+                        {
+                            createFolderParent = null
+                            createFolderOpen = true
+                        }
                     } else {
                         null
                     },
@@ -867,6 +930,61 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     },
                 )
             }
+            composable(
+                route = SonoraRoutes.FOLDER,
+                arguments = listOf(
+                    navArgument("id") { type = NavType.StringType },
+                ),
+            ) {
+                val id = it.arguments?.getString("id").orEmpty()
+                val folder = remember(libraryState.outline, id) {
+                    findFolder(libraryState.outline, id)
+                }
+                FolderScreen(
+                    folder = folder,
+                    playlists = libraryState.library?.playlists.orEmpty(),
+                    onBack = navController::navigateUp,
+                    onOpenPlaylist = { playlistId ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, playlistId))
+                    },
+                    onOpenFolder = { folderId ->
+                        navController.navigate(SonoraRoutes.folder(folderId))
+                    },
+                    onRenameFolder = if (canEditFolders) {
+                        { entry ->
+                            renameFolderId = entry.id
+                            renameFolderName = entry.name
+                        }
+                    } else {
+                        null
+                    },
+                    onDeleteFolder = if (canEditFolders) {
+                        { entry ->
+                            deleteFolderId = entry.id
+                            deleteFolderName = entry.name
+                        }
+                    } else {
+                        null
+                    },
+                    onCreateFolder = if (canEditFolders) {
+                        {
+                            createFolderParent = id
+                            createFolderOpen = true
+                        }
+                    } else {
+                        null
+                    },
+                    onMoveToFolder = if (canEditFolders) {
+                        { kind, entryId ->
+                            moveKind = kind
+                            moveEntry = entryId
+                            moveFrom = id
+                        }
+                    } else {
+                        null
+                    },
+                )
+            }
         }
     }
 
@@ -923,6 +1041,76 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 libraryActionsViewModel.renamePlaylist(playlistId, name)
             },
             onDismiss = { renamePlaylistId = null },
+        )
+    }
+
+    if (createFolderOpen) {
+        NameDialog(
+            title = stringResource(R.string.folder_create),
+            label = stringResource(R.string.folder_name),
+            confirmLabel = stringResource(R.string.folder_create),
+            onConfirm = { name ->
+                createFolderOpen = false
+                libraryActionsViewModel.createFolder(name, createFolderParent)
+            },
+            onDismiss = { createFolderOpen = false },
+        )
+    }
+
+    renameFolderId?.let { folderId ->
+        NameDialog(
+            title = stringResource(R.string.folder_rename),
+            label = stringResource(R.string.folder_name),
+            confirmLabel = stringResource(R.string.folder_rename),
+            initialValue = renameFolderName,
+            onConfirm = { name ->
+                renameFolderId = null
+                libraryActionsViewModel.renameFolder(folderId, name)
+            },
+            onDismiss = { renameFolderId = null },
+        )
+    }
+
+    deleteFolderId?.let { folderId ->
+        AlertDialog(
+            onDismissRequest = { deleteFolderId = null },
+            title = { Text(stringResource(R.string.folder_delete)) },
+            text = { Text(stringResource(R.string.folder_delete_confirm, deleteFolderName)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleteFolderId = null
+                        libraryActionsViewModel.deleteFolder(folderId)
+                    },
+                ) {
+                    Text(stringResource(R.string.common_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteFolderId = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+        )
+    }
+
+    moveEntry?.let { entry ->
+        MoveToFolderSheet(
+            folders = moveTargets,
+            onMove = { folder, folderName ->
+                val kind = moveKind
+                moveKind = null
+                moveEntry = null
+                moveFrom = null
+                if (kind != null) {
+                    libraryActionsViewModel.moveToFolder(kind, entry, folder, folderName)
+                }
+            },
+            onDismiss = {
+                moveKind = null
+                moveEntry = null
+                moveFrom = null
+            },
         )
     }
 }

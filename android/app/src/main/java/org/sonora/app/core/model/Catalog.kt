@@ -90,6 +90,28 @@ data class PlaylistAppearance(
     val cover: String? = null,
 )
 
+/**
+ * One row of a library's playlist outline.
+ *
+ * The kind says what the row is: a playlist by the id the provider knows it by, or a folder
+ * with the rows inside it.
+ */
+@Serializable
+data class OutlineEntry(
+    val kind: String = "",
+    val id: String = "",
+    val name: String = "",
+    val entries: List<OutlineEntry> = emptyList(),
+) {
+    /** Whether the row is a playlist. */
+    val isPlaylist: Boolean
+        get() = kind.equals("playlist", ignoreCase = true)
+
+    /** Whether the row is a folder. */
+    val isFolder: Boolean
+        get() = kind.equals("folder", ignoreCase = true)
+}
+
 /** The complete album page returned by the native bridge. */
 @Serializable
 data class AlbumDetail(

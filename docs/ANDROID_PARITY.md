@@ -176,6 +176,9 @@ The current `feature/desktop-parity` branch additionally provides:
   provider's own capability rather than from the bridge naming it.
 - a playlist of the listener's own can take a picture of their own as its cover,
   chosen with the platform's picker and handed to the provider as bytes.
+- the folders a listener files their playlists into are shown as a tree beside
+  the playlists of the library, and a playlist or a folder can be moved into a
+  folder, renamed, and deleted, each coming from the provider's own capability.
 
 ## Target architecture
 
@@ -428,7 +431,7 @@ Status values:
 | Recently played and cross-device history | Provider history plus Android-local history | done |
 | Playlist create, rename, delete, and visibility | Capability-gated playlist editor | done |
 | Playlist cover editing | Capability-gated cover picker | done |
-| Playlist folders and nested outline | Capability-gated folder tree | planned |
+| Playlist folders and nested outline | Capability-gated folder tree | done |
 | Smart playlists | Capability-gated rule editor | planned |
 | Add to playlist, including duplicate handling | Capability-gated playlist picker | done |
 | Playlist reorder | Capability-gated move actions in the playlist page | done |
@@ -1421,6 +1424,24 @@ than with the one that was picked.
 The change comes from the provider's own capability, so a provider that keeps
 no covers of its own refuses it, and the menu names the cover only for such a
 provider.
+
+### Phase 7.2 — the folders of a library
+
+A listener who files playlists into folders sees the same tree on Android as on
+the desktop: the playlists of the library first, then the folders that sit beside
+them, each folder opening onto the playlists and the folders inside it.
+
+The tree comes from the provider's own `PlaylistFolders` capability, and the
+changes come from its `FolderEdits` capability, so a provider that keeps no
+folders is never asked for them and the library reads as it always did. A folder
+can be made, renamed, and deleted, and a playlist or a folder can be moved into
+a folder or taken back out to the top level.
+
+The outline crosses the native boundary as a tagged row: a playlist by the id the
+provider knows it by, or a folder by its id, its name, and the rows inside it.
+The kind says what the row is, so the app never has to read an id to learn what
+it is looking at. The folders in the picker are named by the path that leads to
+them, so two folders of the same name are told apart.
 
 ### Phase 8 — persistent playback and media features
 

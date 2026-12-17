@@ -1045,6 +1045,42 @@ pub(crate) struct PlaylistAppearanceDto {
     pub cover: Option<String>,
 }
 
+/// One row of a library's playlist outline: a playlist by id, or a folder with what is inside it.
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub(crate) enum OutlineEntryDto {
+    /// A playlist by the id the provider knows it by.
+    Playlist {
+        /// The id the provider knows the playlist by.
+        id: String,
+    },
+    /// A folder with the rows inside it.
+    Folder {
+        /// The id the provider knows the folder by.
+        id: String,
+        /// The name the listener gave the folder.
+        name: String,
+        /// What sits directly inside, in the provider's order.
+        entries: Vec<OutlineEntryDto>,
+    },
+}
+
+impl OutlineEntryDto {
+    /// Reads one row of a provider's outline as the app sees it.
+    pub(crate) fn from_entry(entry: music::OutlineEntry) -> Self {
+        match entry {
+            music::OutlineEntry::Playlist(id) => Self::Playlist {
+                id: id.as_str().to_owned(),
+            },
+            music::OutlineEntry::Folder(folder) => Self::Folder {
+                id: folder.id.as_str().to_owned(),
+                name: folder.name,
+                entries: folder.entries.into_iter().map(Self::from_entry).collect(),
+            },
+        }
+    }
+}
+
 /// An artist as one item in a home shelf.
 #[derive(Debug, Serialize)]
 pub(crate) struct ArtistSummaryDto {

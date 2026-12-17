@@ -22,6 +22,7 @@ import org.junit.runner.RunWith
 import org.sonora.app.core.model.Track
 import org.sonora.app.playback.PlaybackRepeatMode
 import org.sonora.app.playback.PlaybackUiState
+import org.sonora.app.ui.components.CatalogRow
 import org.sonora.app.ui.components.NowPlayingBar
 import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
@@ -221,6 +222,42 @@ class AccessibilityTest {
         assertTrue(
             "the place of a song row is not in the tree: $spoken",
             spoken.any { it.contains("1 of 1") },
+        )
+    }
+
+    @Test
+    fun a_folder_row_says_where_it_sits_in_its_list() {
+        compose.setContent {
+            MaterialTheme {
+                Column {
+                    CatalogRow(
+                        name = "Road Trip",
+                        detail = "2 playlists",
+                        cover = null,
+                        tag = "folder:2",
+                        position = RowPosition(1, 3),
+                        onClick = {},
+                    )
+                }
+            }
+        }
+
+        val row = compose.onNodeWithTag("folder:2").fetchSemanticsNode()
+        if (carriesStateDescription) {
+            assertEquals(
+                "a folder row does not say where it sits in its list: " + describe(row),
+                "2 of 3",
+                row.config.value(SemanticsProperties.StateDescription),
+            )
+        } else {
+            assertTrue(
+                "a folder row does not say where it sits in its list: " + describe(row),
+                row.texts().any { it == "2 of 3" },
+            )
+        }
+        assertTrue(
+            "a folder row does not say its name: " + describe(row),
+            row.texts().any { it == "Road Trip" },
         )
     }
 

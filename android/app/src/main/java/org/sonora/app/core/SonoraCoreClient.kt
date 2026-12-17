@@ -40,8 +40,9 @@ import org.sonora.app.core.model.LocalSong
 import org.sonora.app.core.model.LyricsRequest
 import org.sonora.app.core.model.LyricsSheet
 import org.sonora.app.core.model.MusicGenre
-import org.sonora.app.core.model.PlaylistDetail
+import org.sonora.app.core.model.OutlineEntry
 import org.sonora.app.core.model.PlaylistAppearance
+import org.sonora.app.core.model.PlaylistDetail
 import org.sonora.app.core.model.PlaylistOrderRequest
 import org.sonora.app.core.model.PlayedTrackRequest
 import org.sonora.app.core.model.PlexLink
@@ -1536,6 +1537,43 @@ class SonoraCoreClient(
         serializer = ListSerializer(Track.serializer()),
         fallback = null,
     )
+
+    /** Reads the folders the listener files playlists into, and the playlists in them. */
+    suspend fun playlistOutline(): List<OutlineEntry> = call(
+        nativeCall = { SonoraCore.nativePlaylistOutline() },
+        serializer = ListSerializer(OutlineEntry.serializer()),
+        fallback = null,
+    )
+
+    /**
+     * Makes an empty playlist folder, and answers its id.
+     *
+     * The folder goes inside the parent the app names, or at the top level when there is none.
+     */
+    suspend fun createPlaylistFolder(name: String, parent: String? = null): String = call(
+        nativeCall = { SonoraCore.nativeCreatePlaylistFolder(name, parent) },
+        serializer = String.serializer(),
+        fallback = null,
+    )
+
+    /** Renames a playlist folder. */
+    suspend fun renamePlaylistFolder(folder: String, name: String) = mutate {
+        SonoraCore.nativeRenamePlaylistFolder(folder, name)
+    }
+
+    /** Deletes a playlist folder. */
+    suspend fun deletePlaylistFolder(folder: String) = mutate {
+        SonoraCore.nativeDeletePlaylistFolder(folder)
+    }
+
+    /**
+     * Moves a playlist or a folder into a folder, or back to the top level.
+     *
+     * The kind says what moves, since a playlist and a folder are told apart by the provider.
+     */
+    suspend fun moveToFolder(kind: String, entry: String, folder: String? = null) = mutate {
+        SonoraCore.nativeMoveToFolder(kind, entry, folder)
+    }
 
     /** Reads the listening history: the plays made here and the provider's own plays. */
     suspend fun history(): History = call(
