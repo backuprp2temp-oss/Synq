@@ -15,6 +15,7 @@ mod radio;
 mod runtime;
 mod search;
 mod subsonic;
+mod tidal;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -243,6 +244,58 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeChoosePlexSecti
         let body = json_operation(|| {
             let key = read_java_string(env, &key)?;
             core::block_on(core::choose_plex_section(&key))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Starts a Tidal sign-in and answers with the code and the address it is approved at.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeStartTidalSignIn<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::start_tidal_sign_in()));
+        java_string(env, body)
+    })
+}
+
+/// Where the Tidal sign-in stands.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeTidalSignInStatus<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::tidal_sign_in_status()));
+        java_string(env, body)
+    })
+}
+
+/// Leaves the Tidal sign-in, which lets the code the listener never approved expire.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDiscardTidalSignIn<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::discard_tidal_sign_in()));
+        java_string(env, body)
+    })
+}
+
+/// The credential one provider's session holds now.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeAccountCredential<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    provider: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let provider = read_java_string(env, &provider)?;
+            core::account_credential(&provider)
         });
         java_string(env, body)
     })
@@ -1391,6 +1444,55 @@ mod tests {
         );
         assert_eq!(ready["server"], serde_json::json!("Living Room"));
         assert_eq!(ready["account"], serde_json::json!("listener"));
+    }
+
+    /// The Tidal sign-in answers with the state it stands in, which the app reads by name.
+    #[test]
+    fn a_tidal_sign_in_says_which_state_it_stands_in() {
+        let idle = serde_json::to_value(crate::dto::TidalSignInDto::Idle).unwrap();
+        assert_eq!(idle["state"], serde_json::json!("idle"));
+
+        let pending = serde_json::to_value(crate::dto::TidalSignInDto::Pending {
+            code: "ABCD".to_owned(),
+            url: "https://link.tidal.com/ABCD".to_owned(),
+        })
+        .unwrap();
+        assert_eq!(pending["state"], serde_json::json!("pending"));
+        assert_eq!(pending["code"], serde_json::json!("ABCD"));
+        assert_eq!(
+            pending["url"],
+            serde_json::json!("https://link.tidal.com/ABCD")
+        );
+
+        let ready = serde_json::to_value(crate::dto::TidalSignInDto::Ready(Box::new(
+            crate::dto::TidalReadyDto {
+                credential: "{\"refresh_token\":\"refresh\"}".to_owned(),
+                account: "listener".to_owned(),
+            },
+        )))
+        .unwrap();
+        assert_eq!(ready["state"], serde_json::json!("ready"));
+        assert_eq!(
+            ready["credential"],
+            serde_json::json!("{\"refresh_token\":\"refresh\"}")
+        );
+        assert_eq!(ready["account"], serde_json::json!("listener"));
+    }
+
+    /// The code a Tidal sign-in waits for is the one the app shows the listener.
+    #[test]
+    fn a_tidal_sign_in_carries_the_code_and_the_address() {
+        let link = serde_json::to_value(crate::dto::TidalLinkDto {
+            code: "ABCD".to_owned(),
+            url: "https://link.tidal.com/ABCD".to_owned(),
+        })
+        .unwrap();
+
+        assert_eq!(link["code"], serde_json::json!("ABCD"));
+        assert_eq!(
+            link["url"],
+            serde_json::json!("https://link.tidal.com/ABCD")
+        );
     }
 
     #[test]

@@ -10,16 +10,26 @@
 //! FLAC at every tier, so the first thing a new sign-in does is exactly that, the way tidalapi's
 //! `client_enable_hires` does. If Tidal stops allowing it, the sign-in stays with the device
 //! client and plays what that client is given.
+//!
+//! The desktop keeps the sign-in in the provider's own cache folder. The Android port keeps it
+//! in the application's own encrypted store, so the flow itself is the same on both.
 
-use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, Result, bail};
-use music::{PromptSink, SignInFailure, SignInProblem, SignInPrompt, credentials};
+use music::{SignInFailure, SignInProblem};
 use serde::{Deserialize, Serialize};
 
+use crate::client;
 use crate::lock;
+
+#[cfg(feature = "desktop")]
+use music::credentials;
+#[cfg(feature = "desktop")]
+use music::{PromptSink, SignInPrompt};
+#[cfg(feature = "desktop")]
+use std::path::PathBuf;
 
 const DEVICE: &str = "https://auth.tidal.com/v1/oauth2/device_authorization";
 const TOKEN: &str = "https://auth.tidal.com/v1/oauth2/token";
@@ -54,6 +64,7 @@ const MARGIN: Duration = Duration::from_secs(300);
 
 /// Bumped by every sign-out, and held while credentials are written or removed, so a renewal
 /// that finishes after a sign-out cannot write the sign-in back.
+#[cfg(feature = "desktop")]
 static SIGN_OUTS: Mutex<u64> = Mutex::new(0);
 
 /// Tidal answering that it is down, busy or slow, rather than refusing anything.
@@ -71,7 +82,7 @@ struct Client {
 /// Which client a session renews as, which decides whether it is served FLAC.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum Lane {
+pub enum Lane {
     /// The device client, moved to the app client at the next renewal that manages it.
     #[default]
     Device,
@@ -81,10 +92,14 @@ pub(crate) enum Lane {
     Refused,
 }
 
-/// A signed-in session as it is kept on disk: the tokens, who they belong to, and which client
+/// A signed-in session as it is kept: the tokens, who they belong to, and which client
 /// renews them. Renewing replaces the whole thing, so a caller never edits one in place.
+///
+/// The desktop keeps one in the provider's own cache folder. The Android port keeps one in the
+/// application's own encrypted store and hands it back unchanged, so it is read and written as
+/// the provider's own json.
 #[derive(Clone, Serialize, Deserialize)]
-pub(crate) struct Credentials {
+pub struct Credentials {
     pub access_token: String,
     pub refresh_token: String,
     /// Seconds since the epoch at which `access_token` stops working.
@@ -162,57 +177,107 @@ impl Credentials {
     }
 }
 
-/// Runs the device flow: shows the code, opens the approval page, and polls until the
-/// listener approves, refuses or lets the code expire. It answers with the device client's own
-/// credentials, which [`upgrade`] moves to the app client. Cancelling is the caller's to watch
-/// for, by dropping this future.
-pub(crate) async fn device(http: &reqwest::Client, prompt: &PromptSink) -> Result<Credentials> {
-    let device: Device = http
-        .post(DEVICE)
-        .form(&[("client_id", DEVICE_CLIENT.id), ("scope", SCOPE)])
-        .send()
-        .await
-        .context("cannot reach tidal to start the sign-in")?
-        .error_for_status()
-        .context("tidal refused to start the sign-in")?
-        .json()
-        .await
-        .context("cannot read the tidal sign-in code")?;
-    // Tidal answers both links without a scheme, and may leave either out.
-    let shown = device
-        .verification_uri
-        .as_deref()
-        .map_or(LINK, |uri| uri.trim_start_matches("https://"));
-    let approve = device
-        .verification_uri_complete
-        .as_deref()
-        .map_or_else(|| format!("{LINK}/{}", device.user_code), str::to_owned);
-    prompt(SignInPrompt::Code {
-        code: device.user_code.clone(),
-        url: shown.to_owned(),
-    });
-    open::that_in_background(match approve.starts_with("http") {
-        true => approve,
-        false => format!("https://{approve}"),
-    });
+/// A sign-in waiting for the listener to approve the code.
+///
+/// The code and the address to approve it at are what the listener sees, and the poll carries
+/// the secret the device authorization handed out. A caller asks whether the code has been
+/// approved yet, and the sign-in answers with the credentials once it has.
+pub struct DeviceSignIn {
+    /// The code the listener approves.
+    pub code: String,
+    /// The address the code is approved at, as Tidal wrote it.
+    pub url: String,
+    /// The site the listener visits, which Tidal names without its scheme.
+    pub site: String,
+    /// How long the code stays valid.
+    pub expires_in: Duration,
+    /// The secret the poll carries, which never leaves the app.
+    device_code: String,
+    /// How long to wait between polls, which Tidal may ask to be made longer.
+    interval: Mutex<Duration>,
+    /// When the last poll went out, so a caller may ask as often as it likes.
+    last_poll: Mutex<Option<tokio::time::Instant>>,
+    /// When the sign-in began, which is when the code starts running out.
+    started: tokio::time::Instant,
+}
 
-    let mut interval = device
-        .interval
-        .map_or(POLL, Duration::from_secs)
-        .max(POLL_FLOOR);
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(device.expires_in);
-    loop {
-        tokio::time::sleep(interval).await;
-        if tokio::time::Instant::now() >= deadline {
-            return Err(SignInFailure(SignInProblem::Cancelled))
-                .context("the tidal sign-in code expired");
+impl DeviceSignIn {
+    /// Starts the device flow and answers with the code and the address to approve it at.
+    ///
+    /// The approval is the listener's own browser, so the caller opens [`Self::url`] there.
+    pub async fn start() -> Result<Self> {
+        let http = client::http()?;
+        let device: Device = http
+            .post(DEVICE)
+            .form(&[("client_id", DEVICE_CLIENT.id), ("scope", SCOPE)])
+            .send()
+            .await
+            .context("cannot reach tidal to start the sign-in")?
+            .error_for_status()
+            .context("tidal refused to start the sign-in")?
+            .json()
+            .await
+            .context("cannot read the tidal sign-in code")?;
+        // Tidal answers both links without a scheme, and may leave either out.
+        let site = device
+            .verification_uri
+            .as_deref()
+            .map_or(LINK, |uri| uri.trim_start_matches("https://"))
+            .to_owned();
+        let approve = device
+            .verification_uri_complete
+            .as_deref()
+            .map_or_else(|| format!("{LINK}/{}", device.user_code), str::to_owned);
+        Ok(Self {
+            code: device.user_code,
+            url: match approve.starts_with("http") {
+                true => approve,
+                false => format!("https://{approve}"),
+            },
+            site,
+            expires_in: Duration::from_secs(device.expires_in),
+            device_code: device.device_code,
+            interval: Mutex::new(
+                device
+                    .interval
+                    .map_or(POLL, Duration::from_secs)
+                    .max(POLL_FLOOR),
+            ),
+            last_poll: Mutex::new(None),
+            started: tokio::time::Instant::now(),
+        })
+    }
+
+    /// Whether the code has run out of time.
+    pub fn expired(&self) -> bool {
+        self.started.elapsed() >= self.expires_in
+    }
+
+    /// Asks Tidal whether the listener has approved the code yet.
+    ///
+    /// It answers with the credentials once the code is approved, and with `None` while it is
+    /// still waiting. A poll that is not due yet is not sent, so a caller may ask as often as
+    /// it likes.
+    pub async fn approved(&self) -> Result<Option<Credentials>> {
+        let due = {
+            let mut last = lock(&self.last_poll);
+            let now = tokio::time::Instant::now();
+            let due = last.is_none_or(|last| now.duration_since(last) >= *lock(&self.interval));
+            if due {
+                *last = Some(now);
+            }
+            due
+        };
+        if !due {
+            return Ok(None);
         }
+        let http = client::http()?;
         let sent = http
             .post(TOKEN)
             .form(&[
                 ("client_id", DEVICE_CLIENT.id),
                 ("client_secret", DEVICE_CLIENT.secret),
-                ("device_code", device.device_code.as_str()),
+                ("device_code", self.device_code.as_str()),
                 ("grant_type", DEVICE_GRANT),
                 ("scope", SCOPE),
             ])
@@ -224,7 +289,7 @@ pub(crate) async fn device(http: &reqwest::Client, prompt: &PromptSink) -> Resul
             Ok(response) => response,
             Err(error) => {
                 log::debug!("tidal: cannot poll the sign-in, trying again: {error}");
-                continue;
+                return Ok(None);
             }
         };
         // Tidal hands an approval out once, so an answer that cannot be read means approving
@@ -233,31 +298,56 @@ pub(crate) async fn device(http: &reqwest::Client, prompt: &PromptSink) -> Resul
             let token: Token = response.json().await.context(
                 "cannot read the tidal sign-in approval, so the code has to be approved again",
             )?;
-            return credentials_from(token, None);
+            return Ok(Some(credentials_from(token, None)?));
         }
         let status = response.status();
         let refusal: Refusal = response.json().await.unwrap_or_default();
         match refusal.error.as_str() {
-            "authorization_pending" => {}
+            "authorization_pending" => Ok(None),
             // A busy or failing Tidal names no OAuth error, and is given more room the way a
             // request to slow down is.
             "" => {
                 log::debug!("tidal: the sign-in poll answered {status}, trying again later");
-                interval += POLL;
+                *lock(&self.interval) += POLL;
+                Ok(None)
             }
-            "slow_down" => interval += POLL,
-            "expired_token" => {
-                return Err(SignInFailure(SignInProblem::Cancelled))
-                    .context("the tidal sign-in code expired");
+            "slow_down" => {
+                *lock(&self.interval) += POLL;
+                Ok(None)
             }
-            "access_denied" => {
-                return Err(SignInFailure(SignInProblem::Cancelled))
-                    .context("the tidal sign-in was refused");
-            }
+            "expired_token" => Err(SignInFailure(SignInProblem::Cancelled))
+                .context("the tidal sign-in code expired"),
+            "access_denied" => Err(SignInFailure(SignInProblem::Cancelled))
+                .context("the tidal sign-in was refused"),
             other => bail!(
                 "tidal refused the sign-in: {other} ({})",
                 refusal.sub_status.unwrap_or_default()
             ),
+        }
+    }
+}
+
+/// Runs the device flow: shows the code, opens the approval page, and polls until the
+/// listener approves, refuses or lets the code expire. It answers with the device client's own
+/// credentials, which [`upgrade`] moves to the app client. Cancelling is the caller's to watch
+/// for, by dropping this future.
+#[cfg(feature = "desktop")]
+pub(crate) async fn device(prompt: &PromptSink) -> Result<Credentials> {
+    let sign_in = DeviceSignIn::start().await?;
+    prompt(SignInPrompt::Code {
+        code: sign_in.code.clone(),
+        url: sign_in.site.clone(),
+    });
+    open::that_in_background(&sign_in.url);
+
+    loop {
+        tokio::time::sleep(POLL_FLOOR).await;
+        if sign_in.expired() {
+            return Err(SignInFailure(SignInProblem::Cancelled))
+                .context("the tidal sign-in code expired");
+        }
+        if let Some(credentials) = sign_in.approved().await? {
+            return Ok(credentials);
         }
     }
 }
@@ -433,10 +523,12 @@ fn credentials_from(token: Token, previous: Option<&Credentials>) -> Result<Cred
     })
 }
 
+#[cfg(feature = "desktop")]
 fn path() -> PathBuf {
     credentials::dir("tidal").join(credentials::FILE)
 }
 
+#[cfg(feature = "desktop")]
 pub(crate) fn load() -> Option<Credentials> {
     let bytes = std::fs::read(path()).ok()?;
     let credentials: Credentials = serde_json::from_slice(&bytes)
@@ -447,13 +539,14 @@ pub(crate) fn load() -> Option<Credentials> {
 
 /// The stored sign-in and the sign-out count it was read at, read together so a sign-out cannot
 /// fall between them and leave the old sign-in counted as current.
+#[cfg(feature = "desktop")]
 pub(crate) fn restore() -> Option<(Credentials, u64)> {
     let held = lock(&SIGN_OUTS);
     Some((load()?, *held))
 }
-
 /// Stores a sign-in that has just been made, and answers with the sign-out count it was stored
 /// at, which its session keeps its renewals under.
+#[cfg(feature = "desktop")]
 pub(crate) fn store(credentials: &Credentials) -> Result<u64> {
     let held = lock(&SIGN_OUTS);
     write(credentials)?;
@@ -464,6 +557,7 @@ pub(crate) fn store(credentials: &Credentials) -> Result<u64> {
 /// began, which would otherwise bring back the sign-in they just removed. A failed write is
 /// tried once more. If that fails too the session carries on from memory and the next renewal
 /// writes again, so what is lost is at most a refresh token Tidal rotated before the app quit.
+#[cfg(feature = "desktop")]
 pub(crate) fn keep(generation: u64, credentials: &Credentials) -> Result<()> {
     let held = lock(&SIGN_OUTS);
     if *held != generation {
@@ -476,9 +570,19 @@ pub(crate) fn keep(generation: u64, credentials: &Credentials) -> Result<()> {
     })
 }
 
+/// Keeps a renewed sign-in where the application keeps it.
+///
+/// The Android port owns the credential, so the renewal is handed to it through the session's
+/// own renewal hook instead of being written here.
+#[cfg(not(feature = "desktop"))]
+pub(crate) fn keep(_generation: u64, _credentials: &Credentials) -> Result<()> {
+    Ok(())
+}
+
 /// The stored sign-in, when another session of the same generation has renewed it since
 /// `current` was read. A renewal starts from it so it never spends a refresh token that was
 /// already swapped for a newer one.
+#[cfg(feature = "desktop")]
 pub(crate) fn newer(generation: u64, current: &Credentials) -> Option<Credentials> {
     let held = lock(&SIGN_OUTS);
     if *held != generation {
@@ -489,9 +593,19 @@ pub(crate) fn newer(generation: u64, current: &Credentials) -> Option<Credential
     })
 }
 
+/// The sign-in another session of the same generation renewed, when there is one.
+///
+/// The Android port keeps the credential in the application's own store, so there is no shared
+/// sign-in to read another session's renewal from.
+#[cfg(not(feature = "desktop"))]
+pub(crate) fn newer(_generation: u64, _current: &Credentials) -> Option<Credentials> {
+    None
+}
+
 /// Removes a stored sign-in Tidal has refused, so the app stops restoring it. It goes only when
 /// it still holds one of the `refused` refresh tokens and no sign-out came since `generation`,
 /// so a sign-in made in the meantime stays.
+#[cfg(feature = "desktop")]
 pub(crate) fn abandon(generation: u64, refused: &[&str]) {
     let held = lock(&SIGN_OUTS);
     if *held != generation {
@@ -503,12 +617,14 @@ pub(crate) fn abandon(generation: u64, refused: &[&str]) {
     }
 }
 
+#[cfg(feature = "desktop")]
 pub(crate) fn forget() {
     let mut held = lock(&SIGN_OUTS);
     *held += 1;
     credentials::remove(&path());
 }
 
+#[cfg(feature = "desktop")]
 fn write(credentials: &Credentials) -> Result<()> {
     let bytes =
         serde_json::to_vec_pretty(credentials).context("cannot serialize tidal credentials")?;

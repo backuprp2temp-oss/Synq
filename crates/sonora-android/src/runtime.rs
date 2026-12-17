@@ -37,6 +37,8 @@ pub(crate) struct ProviderRuntime {
     plex_identity: Arc<Mutex<crate::plex::PlexIdentity>>,
     /// The Plex sign-in in progress, waiting for the listener's approval and their choices.
     plex_link: AsyncMutex<Option<crate::plex::PlexLink>>,
+    /// The Tidal sign-in in progress, waiting for the listener to approve the code.
+    tidal_sign_in: AsyncMutex<Option<crate::tidal::TidalSignIn>>,
     /// The app's private data directory, where the runtime keeps what it owns.
     data_root: PathBuf,
     /// The listener's own music, as the platform's media index knows it.
@@ -170,6 +172,24 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         )))
         .context("cannot register the Plex provider")?;
     accounts.insert(crate::plex::PROVIDER.to_owned(), plex_account);
+    // Tidal signs in with a device code, so the app drives its own approval and the runtime
+    // opens the account the app comes back with.
+    let tidal_credential = Arc::new(Mutex::new(None));
+    let tidal_account = Arc::new(crate::account::ProviderAccount::new(
+        crate::account::key(crate::tidal::PROVIDER)?,
+        ProviderId::new(crate::tidal::PROVIDER)?,
+        crate::tidal::NAME.to_owned(),
+        Arc::new(crate::tidal::TidalOpener::new(Arc::clone(
+            &tidal_credential,
+        ))),
+    ));
+    registry
+        .register(Arc::new(crate::account::AccountProviderBackend::new(
+            Arc::clone(&tidal_account),
+            SignInMethod::Default,
+        )))
+        .context("cannot register the Tidal provider")?;
+    accounts.insert(crate::tidal::PROVIDER.to_owned(), tidal_account);
     let manager = SessionManager::new(registry);
     manager
         .activate(
@@ -192,6 +212,7 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         prepared_accounts: Mutex::new(HashMap::new()),
         plex_identity,
         plex_link: AsyncMutex::new(None),
+        tidal_sign_in: AsyncMutex::new(None),
         data_root: PathBuf::from(data_root),
         local: Mutex::new(Arc::new(local::catalogue::LocalCatalogue::default())),
         artist_pages: Mutex::new(HashMap::new()),
@@ -320,6 +341,9 @@ pub(crate) fn provider_slug() -> Result<&'static str> {
         // Plex keeps its own words beside the files, but the Android build has no source for
         // them, so a Plex song's lyrics come from the public sources like any other.
         "plex" => Ok("plex"),
+        // Tidal's own catalogue has no lyrics of its own, so its songs are looked up by their
+        // Tidal id, which the sources that know Tidal understand.
+        "tidal" => Ok("tidal"),
         other => Err(anyhow::anyhow!(
             "the provider {other} has no lyrics source yet"
         )),
@@ -810,6 +834,96 @@ async fn advance_plex_link(
     }
 }
 
+/// Starts a Tidal sign-in and answers with the code and the address it is approved at.
+///
+/// The sign-in is the listener's own browser, so the app opens the address and asks the runtime
+/// again until the code is approved.
+pub(crate) async fn start_tidal_sign_in() -> Result<crate::dto::TidalLinkDto> {
+    let active = runtime()?;
+    let _transition = active.transition.write().await;
+    let (sign_in, dto) = crate::tidal::TidalSignIn::start().await?;
+    *active.tidal_sign_in.lock().await = Some(sign_in);
+    Ok(dto)
+}
+
+/// Where the Tidal sign-in stands.
+///
+/// The listener leaves the app to approve the code, so the sign-in outlives the screen that
+/// started it. A sign-in that is no longer running answers with nothing to wait for, and the
+/// app asks again whenever it comes back.
+pub(crate) async fn tidal_sign_in_status() -> Result<crate::dto::TidalSignInDto> {
+    let active = runtime()?;
+    let _transition = active.transition.write().await;
+    let mut pending = active.tidal_sign_in.lock().await;
+    let Some(sign_in) = pending.as_mut() else {
+        return Ok(crate::dto::TidalSignInDto::Idle);
+    };
+    let state = advance_tidal_sign_in(&active, sign_in).await?;
+    // A sign-in that is ready is kept until the app makes the account active, so the
+    // credential it holds is not lost while the app is away.
+    Ok(state)
+}
+
+/// Leaves the Tidal sign-in, which lets the code the listener never approved expire.
+pub(crate) async fn discard_tidal_sign_in() -> Result<()> {
+    let active = runtime()?;
+    let _transition = active.transition.write().await;
+    *active.tidal_sign_in.lock().await = None;
+    Ok(())
+}
+
+/// Moves the Tidal sign-in on and answers where it stands.
+///
+/// An account that is open waits for the app to keep its credential before it is made active,
+/// which is the same two-step the other providers go through.
+async fn advance_tidal_sign_in(
+    active: &Arc<ProviderRuntime>,
+    sign_in: &mut crate::tidal::TidalSignIn,
+) -> Result<crate::dto::TidalSignInDto> {
+    let Some(credentials) = sign_in.approved().await? else {
+        return Ok(crate::dto::TidalSignInDto::Pending {
+            code: sign_in.code().to_owned(),
+            url: sign_in.url().to_owned(),
+        });
+    };
+    let json =
+        serde_json::to_string(&credentials).context("cannot serialize the tidal credential")?;
+    let account = provider_account(active, crate::tidal::PROVIDER)?;
+    let opened = account
+        .open(&crate::account::AccountCredential::token(&json))
+        .await?;
+    let name = opened.catalog.profile.display_name.clone();
+    let session = session_dto(account.key(), &opened.catalog);
+    active
+        .prepared_accounts
+        .lock()
+        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
+        .insert(
+            crate::tidal::PROVIDER.to_owned(),
+            PreparedAccountSession { session, opened },
+        );
+    Ok(crate::dto::TidalSignInDto::Ready(Box::new(
+        crate::dto::TidalReadyDto {
+            credential: json,
+            account: name,
+        },
+    )))
+}
+
+/// The credential one provider's session holds now.
+///
+/// A provider whose credential never changes has none to report, and the application keeps
+/// what it stored. A provider that renews its session replaces the credential, and the
+/// application asks for it here so it can keep the new one.
+pub(crate) fn account_credential(provider: &str) -> Result<crate::dto::AccountCredentialDto> {
+    let active = runtime()?;
+    let account = provider_account(&active, provider)?;
+    let credential = account
+        .credential()
+        .with_context(|| format!("the provider {provider} holds no credential"))?;
+    Ok(crate::dto::AccountCredentialDto { credential })
+}
+
 /// The initialized provider runtime.
 fn runtime() -> Result<Arc<ProviderRuntime>> {
     let slot = RUNTIME.get_or_init(|| RwLock::new(None));
@@ -1212,7 +1326,10 @@ mod tests {
         let listed = providers().unwrap();
 
         let ids: Vec<&str> = listed.providers.iter().map(|p| p.id.as_str()).collect();
-        assert_eq!(ids, vec!["jellyfin", "plex", "subsonic", "youtube"]);
+        assert_eq!(
+            ids,
+            vec!["jellyfin", "plex", "subsonic", "tidal", "youtube"]
+        );
         let subsonic = listed
             .providers
             .iter()
@@ -1235,6 +1352,14 @@ mod tests {
             .unwrap();
         assert_eq!(plex.sign_in_methods, vec!["default"]);
         assert!(!plex.protected);
+        // Tidal signs in with a device code, so the app opens a browser for it too.
+        let tidal = listed
+            .providers
+            .iter()
+            .find(|provider| provider.id == "tidal")
+            .unwrap();
+        assert_eq!(tidal.sign_in_methods, vec!["default"]);
+        assert!(!tidal.protected);
     }
 
     #[test]
@@ -1257,6 +1382,7 @@ mod tests {
                 ("jellyfin".to_owned(), "jellyfin".to_owned()),
                 ("plex".to_owned(), "plex".to_owned()),
                 ("subsonic".to_owned(), "subsonic".to_owned()),
+                ("tidal".to_owned(), "tidal".to_owned()),
                 ("youtube".to_owned(), "youtube".to_owned()),
                 ("youtube".to_owned(), "youtube-guest".to_owned()),
             ]

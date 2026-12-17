@@ -24,6 +24,7 @@ import kotlinx.serialization.json.JsonElement
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantReadWriteLock
+import org.sonora.app.core.model.AccountCredential
 import org.sonora.app.core.model.AlbumCatalogue
 import org.sonora.app.core.model.AlbumDetail
 import org.sonora.app.core.model.ArtistCatalogue
@@ -58,6 +59,8 @@ import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.SongComments
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.StreamSource
+import org.sonora.app.core.model.TidalLink
+import org.sonora.app.core.model.TidalSignIn
 import org.sonora.app.core.model.Track
 import org.sonora.app.core.model.TrackDetail
 import org.sonora.app.core.model.YouTubeAccount
@@ -67,6 +70,9 @@ import org.sonora.app.core.model.asSearchHitRequest
 
 /** The provider id of the Plex provider, which signs in through plex.tv. */
 private const val PLEX = "plex"
+
+/** The provider id of the Tidal provider, which signs in with a device code. */
+private const val TIDAL = "tidal"
 
 /** The lifecycle of the native Rust core. */
 sealed interface CoreState {
@@ -544,6 +550,121 @@ class SonoraCoreClient(
     }
 
     /**
+     * Starts a Tidal sign-in and answers with the code and the address it is approved at.
+     *
+     * The listener approves the code in a browser, so the app opens the address and asks the
+     * native runtime again until the account is claimed.
+     */
+    suspend fun startTidalSignIn(): TidalLink = call(
+        nativeCall = { SonoraCore.nativeStartTidalSignIn() },
+        serializer = TidalLink.serializer(),
+        fallback = null,
+    )
+
+    /** Answers where the Tidal sign-in stands. */
+    suspend fun tidalSignInStatus(): TidalSignIn = call(
+        nativeCall = { SonoraCore.nativeTidalSignInStatus() },
+        serializer = TidalSignIn.serializer(),
+        fallback = null,
+    )
+
+    /**
+     * Leaves the Tidal sign-in, which lets the code the listener never approved expire.
+     *
+     * The listener may close the sign-in without approving the code, and the runtime keeps the
+     * sign-in so the app can come back to it. Closing it says the listener is done with it.
+     */
+    suspend fun discardTidalSignIn() {
+        try {
+            withContext(ioDispatcher) {
+                CoreJson.envelopeValue(SonoraCore.nativeDiscardTidalSignIn())
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.w("account", "The Tidal sign-in could not be left", failure)
+        }
+    }
+
+    /**
+     * Keeps the Tidal credential encrypted and makes the account the active session.
+     *
+     * The native runtime has already opened the account, so the credential only has to be kept
+     * before the session is made active.
+     */
+    suspend fun signInTidal(ready: TidalSignIn.Ready): SessionSnapshot {
+        initialize()
+        return sessionMutex.withLock {
+            val store = accountStore(TIDAL)
+            val account = StoredAccount(
+                provider = TIDAL,
+                server = "",
+                username = ready.account,
+                password = "",
+                deviceId = "",
+                device = "",
+                credential = ready.credential,
+            )
+            withContext(NonCancellable) {
+                try {
+                    withContext(ioDispatcher) {
+                        store.write(account)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    discardPreparedAccountSession(TIDAL)
+                    throw SonoraCoreException(
+                        message = "The signed-in Tidal account could not be stored",
+                        cause = error,
+                        code = "storage",
+                    )
+                }
+                val outcome = nativeSessionCommitOutcome(
+                    nativeCall = { SonoraCore.nativeCommitAccountSession(TIDAL) },
+                    expected = SessionExpectation(
+                        provider = TIDAL,
+                        account = TIDAL,
+                        authenticated = true,
+                    ),
+                )
+                val session = when (outcome) {
+                    is SessionCommitOutcome.Committed -> outcome.session
+                    is SessionCommitOutcome.Failed -> {
+                        discardPreparedAccountSession(TIDAL)
+                        throw outcome.error
+                    }
+                }
+                markSessionTransition()
+                publishSession(session)
+            }
+        }
+    }
+
+    /**
+     * The credential one provider's session holds now.
+     *
+     * A provider whose credential never changes has none to report, and the app keeps what it
+     * stored. A provider that renews its session replaces the credential, and the app writes
+     * the new one here.
+     */
+    suspend fun accountCredential(provider: String): AccountCredential? {
+        initialize()
+        return try {
+            val raw = withContext(ioDispatcher) { SonoraCore.nativeAccountCredential(provider) }
+            val value = CoreJson.envelopeValue(raw)
+            CoreJson.json.decodeFromJsonElement(AccountCredential.serializer(), value)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            // A provider that holds no credential is not a failure: the app simply keeps what
+            // it stored.
+            Log.d("account", "The provider $provider holds no credential")
+            null
+        }
+    }
+
+    /**
      * Starts a Plex sign-in and answers with the pin and the address it is approved at.
      *
      * The listener approves the pin in a browser, so the app opens the address and asks the
@@ -629,6 +750,22 @@ class SonoraCoreClient(
                 publishSession(session)
             }
         }
+    }
+
+    /**
+     * Keeps the credential one provider's session holds now.
+     *
+     * A provider that renews its session replaces the credential, so the app writes the new one
+     * here. A provider that holds no credential, or one whose credential has not changed,
+     * leaves the stored one alone.
+     */
+    suspend fun keepAccountCredential(provider: String): StoredAccount? {
+        val stored = withContext(ioDispatcher) { accountStore(provider).read() } ?: return null
+        val current = accountCredential(provider) ?: return stored
+        if (stored.credential == current.credential) return stored
+        val account = stored.copy(credential = current.credential)
+        withContext(ioDispatcher) { accountStore(provider).write(account) }
+        return account
     }
 
     /** The account kept for one provider, when there is one. */
@@ -819,6 +956,7 @@ class SonoraCoreClient(
         "subsonic" -> "Subsonic"
         "jellyfin" -> "Jellyfin"
         "plex" -> "Plex"
+        "tidal" -> "Tidal"
         else -> provider
     }
 

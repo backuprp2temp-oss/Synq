@@ -30,6 +30,13 @@ class ProviderCardTest {
         keepsSeveralAccounts = true,
     )
 
+    private val tidal = ProviderDescriptor(
+        id = "tidal",
+        name = "Tidal",
+        signInMethods = listOf("default"),
+        keepsSeveralAccounts = true,
+    )
+
     private val youtube = ProviderDescriptor(
         id = "youtube",
         name = "YouTube Music",
@@ -53,6 +60,16 @@ class ProviderCardTest {
         deviceId = "",
         device = "",
         credential = "{\"token\":\"plex-token\"}",
+    )
+
+    private val storedTidal = StoredAccount(
+        provider = "tidal",
+        server = "",
+        username = "listener",
+        password = "",
+        deviceId = "",
+        device = "",
+        credential = "{\"refresh_token\":\"refresh\"}",
     )
 
     @Test
@@ -125,5 +142,25 @@ class ProviderCardTest {
     fun aProviderWithNoAccountSaysSo() {
         assertEquals(ProviderDetail.NotSignedIn, providerDetail(subsonic, null))
         assertEquals(ProviderDetail.Guest, providerDetail(youtube, null))
+    }
+
+    @Test
+    fun aCommercialAccountIsSignedInToInItsBrowser() {
+        val actions = providerActions(tidal, null, "youtube")
+
+        assertTrue(actions.connectBrowser)
+        assertFalse(actions.connect)
+        assertFalse(actions.useStored)
+        assertFalse(actions.signOut)
+    }
+
+    @Test
+    fun aStoredCommercialAccountIsNamedByTheListenerAlone() {
+        val detail = providerDetail(tidal, storedTidal)
+
+        assertEquals(ProviderDetail.Stored("listener", ""), detail)
+        val actions = providerActions(tidal, storedTidal, "youtube")
+        assertTrue(actions.useStored)
+        assertTrue(actions.signOut)
     }
 }

@@ -59,10 +59,25 @@ object SonoraCore {
     @JvmStatic
     external fun nativePrepareAccountSession(provider: String, payload: String): String
 
+    /** Starts a Tidal sign-in and answers with the code and the address it is approved at. */
+    @JvmStatic
+    external fun nativeStartTidalSignIn(): String
+
+    /** Answers where the Tidal sign-in stands. */
+    @JvmStatic
+    external fun nativeTidalSignInStatus(): String
+
+    /** Leaves the Tidal sign-in, which lets the code the listener never approved expire. */
+    @JvmStatic
+    external fun nativeDiscardTidalSignIn(): String
+
+    /** Returns the credential one provider's session holds now. */
+    @JvmStatic
+    external fun nativeAccountCredential(provider: String): String
+
     /** Starts a Plex sign-in and answers with the pin and the address it is approved at. */
     @JvmStatic
     external fun nativeStartPlexSignIn(device: String): String
-
     /** Answers where the Plex sign-in stands. */
     @JvmStatic
     external fun nativePlexSignInStatus(): String

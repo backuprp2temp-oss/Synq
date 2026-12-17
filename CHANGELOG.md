@@ -37,6 +37,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Android can connect a Jellyfin server and browse, search, and play its whole library.
 - Android can sign in to Plex and browse, search, and play its whole music library.
 - Android plays the songs you keep on the device, beside your streaming library.
+- Android can sign in to Tidal and browse, search, and play its whole catalogue.
 - Android restores the selected YouTube profile after restarting.
 - Android can switch between the YouTube profiles in one signed-in browser session.
 - Show or hide the sidebar with Cmd+B, or Ctrl+B on Linux and Windows.

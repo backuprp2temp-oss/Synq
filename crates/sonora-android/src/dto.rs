@@ -355,6 +355,48 @@ pub(crate) struct PlexReadyDto {
     pub account: String,
 }
 
+/// The code a Tidal sign-in waits for.
+#[derive(Debug, Serialize)]
+pub(crate) struct TidalLinkDto {
+    /// The code the listener approves.
+    pub code: String,
+    /// The address the listener approves the code at.
+    pub url: String,
+}
+
+/// Where a Tidal sign-in stands.
+#[derive(Debug, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub(crate) enum TidalSignInDto {
+    /// No sign-in is running.
+    Idle,
+    /// The listener has not approved the code yet.
+    Pending {
+        /// The code the listener approves.
+        code: String,
+        /// The address the listener approves the code at.
+        url: String,
+    },
+    /// The account is open, and the credential is ready to keep.
+    Ready(Box<TidalReadyDto>),
+}
+
+/// The Tidal account a sign-in opened.
+#[derive(Debug, Serialize)]
+pub(crate) struct TidalReadyDto {
+    /// The credential the app keeps encrypted, as Tidal wrote it.
+    pub credential: String,
+    /// The name of the account on Tidal.
+    pub account: String,
+}
+
+/// The credential one provider's session holds now.
+#[derive(Debug, Serialize)]
+pub(crate) struct AccountCredentialDto {
+    /// The credential, as the provider wrote it.
+    pub credential: String,
+}
+
 /// The order the listener chose for one playlist's songs.
 ///
 /// `seen` holds every song the playlist held before the move, in order, and `wanted` the

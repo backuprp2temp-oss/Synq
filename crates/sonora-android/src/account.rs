@@ -101,6 +101,15 @@ pub(crate) trait AccountOpener: Send + Sync {
 
     /// Opens the account the credential names.
     async fn open(&self, credential: &AccountCredential) -> Result<OpenedSession>;
+
+    /// The credential the open session holds now, when the provider renews one.
+    ///
+    /// A provider whose credential never changes has none to report, and the application keeps
+    /// what it stored. A provider that renews its session replaces the credential, and the
+    /// application asks for it here so it can keep the new one.
+    fn credential(&self) -> Option<String> {
+        None
+    }
 }
 
 /// One account slot of a provider.
@@ -144,6 +153,11 @@ impl ProviderAccount {
     /// Opens the account the credential names.
     pub(crate) async fn open(&self, credential: &AccountCredential) -> Result<OpenedSession> {
         self.opener.open(credential).await
+    }
+
+    /// The credential the open session holds now, when the provider renews one.
+    pub(crate) fn credential(&self) -> Option<String> {
+        self.opener.credential()
     }
 }
 

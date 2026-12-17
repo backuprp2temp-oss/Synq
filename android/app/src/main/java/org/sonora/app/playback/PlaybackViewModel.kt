@@ -620,10 +620,25 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
         PoTokenHelper.start(getApplication())
         return try {
-            coreClient.streamSource(id, streamQuality())
+            val source = coreClient.streamSource(id, streamQuality())
+            // A provider that renews its session while it plays has a new credential, which the
+            // app keeps so the next start finds it.
+            keepAccountCredential()
+            source
         } finally {
             PoTokenHelper.stop()
         }
+    }
+
+    /**
+     * Keeps the credential of the provider that is playing, when it renewed one.
+     *
+     * The credential is kept encrypted by the app, so the native runtime hands the renewed one
+     * back and the app writes it.
+     */
+    private suspend fun keepAccountCredential() {
+        val provider = coreClient.withCurrentSession { it?.scope?.provider } ?: return
+        runCatching { coreClient.keepAccountCredential(provider) }
     }
 
     /**

@@ -43,6 +43,14 @@ class ProviderListTest {
                     "public_artwork": false
                   },
                   {
+                    "id": "tidal",
+                    "name": "Tidal",
+                    "sign_in_methods": ["default"],
+                    "keeps_several_accounts": true,
+                    "protected": false,
+                    "public_artwork": false
+                  },
+                  {
                     "id": "youtube",
                     "name": "YouTube Music",
                     "sign_in_methods": ["anonymous", "secret"],
@@ -80,6 +88,15 @@ class ProviderListTest {
                     "guest": false
                   },
                   {
+                    "provider": "tidal",
+                    "slot": "tidal",
+                    "name": "Tidal",
+                    "detail": null,
+                    "location": null,
+                    "stored": false,
+                    "guest": false
+                  },
+                  {
                     "provider": "youtube",
                     "slot": "youtube-guest",
                     "name": "Guest",
@@ -97,7 +114,7 @@ class ProviderListTest {
         val providers = CoreJson.json.decodeFromJsonElement(Providers.serializer(), value)
 
         assertEquals(
-            listOf("jellyfin", "plex", "subsonic", "youtube"),
+            listOf("jellyfin", "plex", "subsonic", "tidal", "youtube"),
             providers.providers.map { it.id },
         )
         val subsonic = providers.providers[2]
@@ -119,13 +136,20 @@ class ProviderListTest {
         assertFalse(plex.usesCredentials)
         assertTrue(plex.keepsDeviceAccount)
 
+        val tidal = providers.providers[3]
+        assertEquals("Tidal", tidal.name)
+        assertEquals(listOf("default"), tidal.signInMethods)
+        assertTrue(tidal.usesBrowserSignIn)
+        assertFalse(tidal.usesCredentials)
+        assertTrue(tidal.keepsDeviceAccount)
+
         val youtube = providers.providers.last()
         assertFalse(youtube.usesCredentials)
         assertFalse(youtube.usesBrowserSignIn)
         assertFalse(youtube.keepsDeviceAccount)
         assertTrue(youtube.publicArtwork)
 
-        assertEquals(4, providers.accounts.size)
+        assertEquals(5, providers.accounts.size)
         val guest = providers.accounts.last()
         assertEquals("youtube", guest.provider)
         assertEquals("youtube-guest", guest.slot)

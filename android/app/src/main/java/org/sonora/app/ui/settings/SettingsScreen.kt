@@ -92,10 +92,12 @@ fun SettingsScreen(
     onSignOutAccount: (String) -> Unit,
     onUseStoredAccount: (String) -> Unit,
     plexState: PlexSignInState = PlexSignInState.Idle,
+    tidalState: TidalSignInState = TidalSignInState.Idle,
     onSignInBrowser: (String) -> Unit = {},
     onChoosePlexServer: (String) -> Unit = {},
     onChoosePlexSection: (String) -> Unit = {},
     onCancelPlexSignIn: () -> Unit = {},
+    onCancelTidalSignIn: () -> Unit = {},
     localState: LocalUiState = LocalUiState(),
     localPermissionRequired: Boolean = false,
     localPermissionAllowed: Boolean = false,
@@ -312,6 +314,11 @@ fun SettingsScreen(
         onChooseServer = onChoosePlexServer,
         onChooseSection = onChoosePlexSection,
         onDismiss = onCancelPlexSignIn,
+    )
+
+    TidalSignInDialog(
+        state = tidalState,
+        onDismiss = onCancelTidalSignIn,
     )
 }
 
@@ -737,6 +744,56 @@ private fun PlexSignInDialog(
                     }
                 },
                 confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                },
+            )
+        }
+    }
+}
+
+/**
+ * The dialog that walks the listener through a Tidal sign-in.
+ *
+ * The listener approves the code in a browser, so the dialog opens the approval page and waits
+ * until the account is claimed.
+ */
+@Composable
+private fun TidalSignInDialog(
+    state: TidalSignInState,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    when (state) {
+        TidalSignInState.Idle -> Unit
+        is TidalSignInState.Waiting -> {
+            LaunchedEffect(state.url) {
+                if (state.url.isNotEmpty() && !state.opened) openLink(context, state.url)
+            }
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(stringResource(R.string.settings_tidal_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.settings_tidal_body),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_tidal_code, state.code),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = { if (state.url.isNotEmpty()) openLink(context, state.url) },
+                    ) {
+                        Text(stringResource(R.string.settings_tidal_open_again))
+                    }
+                },
                 dismissButton = {
                     TextButton(onClick = onDismiss) {
                         Text(stringResource(R.string.common_cancel))

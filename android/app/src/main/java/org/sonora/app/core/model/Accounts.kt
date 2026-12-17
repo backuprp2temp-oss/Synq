@@ -25,6 +25,64 @@ data class PasswordSignInRequest(
 )
 
 /**
+ * The code a Tidal sign-in waits for.
+ *
+ * The listener approves the code in a browser, which is where the account's tokens come from.
+ */
+@Serializable
+data class TidalLink(
+    /** The code the listener approves. */
+    val code: String,
+    /** The address the listener approves the code at. */
+    val url: String,
+)
+
+/**
+ * Where a Tidal sign-in stands.
+ *
+ * The sign-in waits for the listener in a browser and is ready once the code has been approved.
+ */
+@Serializable
+@JsonClassDiscriminator("state")
+sealed interface TidalSignIn {
+    /** No Tidal sign-in is running. */
+    @Serializable
+    @SerialName("idle")
+    data object Idle : TidalSignIn
+
+    /** The listener has not approved the code yet. */
+    @Serializable
+    @SerialName("pending")
+    data class Pending(
+        /** The code the listener approves. */
+        val code: String,
+        /** The address the listener approves the code at. */
+        val url: String,
+    ) : TidalSignIn
+
+    /** The account is open, and the credential is ready to keep. */
+    @Serializable
+    @SerialName("ready")
+    data class Ready(
+        /** The credential the app keeps encrypted, as Tidal wrote it. */
+        val credential: String,
+        /** The name of the account on Tidal. */
+        val account: String,
+    ) : TidalSignIn
+}
+
+/**
+ * The credential one provider's session holds now.
+ *
+ * A provider that renews its session replaces the credential, and the app keeps the new one.
+ */
+@Serializable
+data class AccountCredential(
+    /** The credential, as the provider wrote it. */
+    val credential: String,
+)
+
+/**
  * The pin a Plex sign-in waits for.
  *
  * The listener approves the code in a browser, which is where the account's token comes from.

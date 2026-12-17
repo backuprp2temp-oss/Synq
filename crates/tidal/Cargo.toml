@@ -4,23 +4,36 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+default = ["desktop"]
+# The Android port plays through Media3, so the desktop sound path and the browser that opens
+# the approval page stay out of its build.
+desktop = [
+    "dep:engine",
+    "dep:open",
+    "dep:rodio",
+    "dep:sound",
+    "music/desktop",
+]
+android = []
+
 [dependencies]
 anyhow.workspace = true
 async-trait.workspace = true
 base64.workspace = true
 bytes.workspace = true
-engine.workspace = true
+engine = { workspace = true, optional = true }
 futures.workspace = true
 log.workspace = true
 md-5.workspace = true
-music.workspace = true
-open.workspace = true
+music = { workspace = true, default-features = false }
+open = { workspace = true, optional = true }
 reqwest.workspace = true
-rodio.workspace = true
+rodio = { workspace = true, optional = true }
 roxmltree.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sound.workspace = true
+sound = { workspace = true, optional = true }
 tokio.workspace = true
 
 [lints]

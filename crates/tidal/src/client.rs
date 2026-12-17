@@ -6,14 +6,13 @@
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
 use async_trait::async_trait;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use engine::Loudness;
 use futures::stream::{self, StreamExt as _};
 use md5::{Digest as _, Md5};
 use music::cover::{self, CoverLimits};
@@ -23,10 +22,10 @@ use music::features::{
 };
 use music::{
     Album, AlbumCatalogue, AlbumDetail, Artist, ArtistCatalogue, ArtistProfile, Encoding, Filed,
-    Genre, GenreDetail, GenreItem, GenreSection, HomeFeed, Isrc, ItemId, MediaKind, MusicApi,
-    Offer, OutlineEntry, Page, Pages, Playlist, PlaylistDetail, PlaylistFolder, Quality, RadioSeed,
-    SUGGESTIONS, SavedArtist, SignInFailure, SignInProblem, Track, UserProfile, distinct_covers,
-    escape,
+    Genre, GenreDetail, GenreItem, GenreSection, HomeFeed, Isrc, ItemId, Loudness, MediaKind,
+    MusicApi, Offer, OutlineEntry, Page, Pages, Playlist, PlaylistDetail, PlaylistFolder, Quality,
+    RadioSeed, SUGGESTIONS, SavedArtist, SignInFailure, SignInProblem, Track, UserProfile,
+    distinct_covers, escape,
 };
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -166,12 +165,21 @@ pub struct TidalClient {
     inner: Arc<Inner>,
 }
 
+/// Where a renewed session goes, so the owner of the credential can keep it.
+///
+/// The desktop keeps the credential in the provider's own store, so it names none. A client
+/// that plays through its own player asks for the renewed credential instead, since only the
+/// owner of the credential may write it.
+pub type Renewal = Arc<dyn Fn(&Credentials) + Send + Sync>;
+
 struct Inner {
     http: reqwest::Client,
     credentials: RwLock<Credentials>,
     /// The sign-out count the session began at, so its renewals stop being kept once the
     /// listener signs out. A new sign-in holds [`UNSTORED`] until it is stored.
     generation: AtomicU64,
+    /// Where a renewed session goes, when the owner of the credential wants to know.
+    renewal: OnceLock<Renewal>,
     /// Artist portraits already looked up, so a search that ranks the same artists on every
     /// keystroke does not ask for them again.
     portraits: Mutex<HashMap<String, String>>,
@@ -236,10 +244,20 @@ impl TidalClient {
                 http,
                 credentials: RwLock::new(credentials),
                 generation: AtomicU64::new(generation.unwrap_or(UNSTORED)),
+                renewal: OnceLock::new(),
                 portraits: Mutex::new(HashMap::new()),
                 revoked: AtomicBool::new(false),
             }),
         }
+    }
+
+    /// Names where a renewed session goes, so the owner of the credential can keep it.
+    ///
+    /// The desktop keeps the credential in the provider's own store, so it names none. A client
+    /// that plays through its own player asks for the renewed credential instead, since only the
+    /// owner of the credential may write it.
+    pub fn on_renewal(&self, renewal: Renewal) {
+        let _ = self.inner.renewal.set(renewal);
     }
 
     /// Checks the session with Tidal, renewing the token first when it is about to run out,
@@ -267,11 +285,12 @@ impl TidalClient {
     }
 
     /// The credentials the session holds now, renewals included.
-    pub(crate) async fn credentials(&self) -> Credentials {
+    pub async fn credentials(&self) -> Credentials {
         self.inner.credentials.read().await.clone()
     }
 
     /// Starts keeping the renewals of a new sign-in, once it is stored at `generation`.
+    #[cfg(feature = "desktop")]
     pub(crate) fn stored_at(&self, generation: u64) {
         self.inner.generation.store(generation, Ordering::Relaxed);
     }
@@ -280,6 +299,8 @@ impl TidalClient {
         self.inner.generation.load(Ordering::Relaxed)
     }
 
+    /// The client the session's calls go out with.
+    #[cfg(feature = "desktop")]
     pub(crate) fn http(&self) -> &reqwest::Client {
         &self.inner.http
     }
@@ -329,6 +350,9 @@ impl TidalClient {
             && let Err(error) = auth::keep(self.generation(), &renewed)
         {
             log::warn!("tidal: cannot keep the renewed session: {error:#}");
+        }
+        if let Some(renewal) = self.inner.renewal.get() {
+            renewal(&renewed);
         }
         let token = renewed.access_token.clone();
         *self.inner.credentials.write().await = renewed;

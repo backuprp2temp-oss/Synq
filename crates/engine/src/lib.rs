@@ -44,32 +44,12 @@ const CHUNK: usize = 4096;
 /// The level normalisation brings every track to, in LUFS. Spotify and YouTube both play at
 /// about this level, so a track sounds as loud here whichever service it came from.
 const TARGET_LUFS: f32 = -14.0;
-/// The level ReplayGain 2.0 measures its gain against, in LUFS.
-const REPLAYGAIN_LUFS: f32 = -18.0;
 /// The most normalisation may raise a track, about 12 dB, whatever headroom its peak claims.
 const BOOST_CAP: f32 = 4.0;
 
 /// How loud a track is, as its source measured it. The engine compares this with
 /// `TARGET_LUFS` to decide the track's gain.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Loudness {
-    /// Integrated loudness in LUFS.
-    pub lufs: f32,
-    /// The peak as a fraction of full scale, sample or true peak. Without one a quiet track is
-    /// never raised, since nothing says how far it can go before it clips.
-    pub peak: Option<f32>,
-}
-
-impl Loudness {
-    /// Reads a ReplayGain gain in dB and its peak, the form that file tags and Subsonic servers
-    /// carry.
-    pub fn replay_gain(gain_db: f32, peak: Option<f32>) -> Self {
-        Self {
-            lufs: REPLAYGAIN_LUFS - gain_db,
-            peak: peak.filter(|peak| *peak > 0.0),
-        }
-    }
-}
+pub use music::Loudness;
 
 /// What the engine needs from a provider, and all it needs.
 ///

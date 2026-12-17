@@ -24,13 +24,20 @@ import org.sonora.app.core.model.PlexServer
 import org.sonora.app.core.model.PlexSignIn
 import org.sonora.app.core.model.Providers
 import org.sonora.app.core.model.StreamQuality
+import org.sonora.app.core.model.TidalSignIn
 import org.sonora.app.core.model.YouTubeAccount
 
 /** The provider id of the Plex provider, which signs in through plex.tv. */
 private const val PLEX = "plex"
 
+/** The provider id of the Tidal provider, which signs in with a device code. */
+private const val TIDAL = "tidal"
+
 /** How often the Plex sign-in asks whether the listener has approved the code yet. */
 private const val PLEX_POLL_MILLIS = 2_000L
+
+/** How often the Tidal sign-in asks whether the listener has approved the code yet. */
+private const val TIDAL_POLL_MILLIS = 3_000L
 
 /** Where the profiles currently shown in Settings came from. */
 enum class AccountProfileSource {
@@ -117,6 +124,22 @@ sealed interface PlexSignInState {
     data class ChooseSection(val sections: List<PlexSection>) : PlexSignInState
 }
 
+/** Where a Tidal sign-in stands in the Settings screen. */
+sealed interface TidalSignInState {
+    /** No Tidal sign-in is running. */
+    data object Idle : TidalSignInState
+
+    /**
+     * The listener is asked to approve the code in a browser.
+     *
+     * The browser is opened once, when the sign-in starts. A sign-in that was picked up again
+     * after the app came back is already open in the listener's browser, so it is not opened
+     * a second time.
+     */
+    data class Waiting(val code: String, val url: String, val opened: Boolean = false) :
+        TidalSignInState
+}
+
 /** The state of the listener's own music in the Settings screen. */
 data class LocalUiState(
     /** The songs the device holds, as the native core keeps them. */
@@ -143,10 +166,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val mutableState = MutableStateFlow(AccountUiState())
     private val mutablePendingCookie = MutableStateFlow("")
     private val mutablePlexState = MutableStateFlow<PlexSignInState>(PlexSignInState.Idle)
+    private val mutableTidalState = MutableStateFlow<TidalSignInState>(TidalSignInState.Idle)
     private val mutableLocalState = MutableStateFlow(
         LocalUiState(library = localLibrary.state.value),
     )
     private var plexPolling: Job? = null
+    private var tidalPolling: Job? = null
 
     /** The current account operation state. */
     val state: StateFlow<AccountUiState> = mutableState.asStateFlow()
@@ -156,6 +181,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     /** Where the Plex sign-in stands. */
     val plexState: StateFlow<PlexSignInState> = mutablePlexState.asStateFlow()
+
+    /** Where the Tidal sign-in stands. */
+    val tidalState: StateFlow<TidalSignInState> = mutableTidalState.asStateFlow()
 
     /** The listener's own music, as the Settings screen shows it. */
     val localState: StateFlow<LocalUiState> = mutableLocalState.asStateFlow()
@@ -356,7 +384,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 val stored = providers.providers
                     .filter { it.keepsDeviceAccount }
                     .mapNotNull { provider ->
-                        coreClient.storedAccount(provider.id)?.let { provider.id to it }
+                        coreClient.keepAccountCredential(provider.id)
+                            ?.let { provider.id to it }
                     }
                     .toMap()
                 mutableState.update {
@@ -368,6 +397,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 mutableState.update { it.copy(providerError = error.accountError()) }
             }
         }
+        // The listener leaves the app to approve the code, so the sign-in is picked up again
+        // when the screen comes back.
+        resumeTidalSignIn()
     }
 
     /** Signs in one account with a password and keeps its credential encrypted. */
@@ -472,7 +504,122 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun startBrowserSignIn(provider: String) {
         when (provider) {
             PLEX -> startPlexSignIn()
+            TIDAL -> startTidalSignIn()
             else -> Log.w("account", "The provider $provider has no browser sign-in yet")
+        }
+    }
+
+    /**
+     * Starts a Tidal sign-in and asks the listener to approve the code in a browser.
+     *
+     * The sign-in waits in the browser, so the screen keeps asking the native runtime where it
+     * stands until the listener has approved it.
+     */
+    fun startTidalSignIn() {
+        tidalPolling?.cancel()
+        mutableState.update { it.copy(busy = true, providerError = null, providerNotice = null) }
+        tidalPolling = viewModelScope.launch {
+            try {
+                val link = coreClient.startTidalSignIn()
+                mutableTidalState.value = TidalSignInState.Waiting(link.code, link.url)
+                pollTidalSignIn()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("account", "The Tidal sign-in could not be continued", error)
+                mutableTidalState.value = TidalSignInState.Idle
+                mutableState.update {
+                    it.copy(busy = false, providerError = error.accountError())
+                }
+            }
+        }
+    }
+
+    /**
+     * Picks a Tidal sign-in up again after the app came back from the browser.
+     *
+     * The listener leaves the app to approve the code, and the platform may take the screen
+     * away while they are gone, so the sign-in is kept by the native runtime and asked for
+     * again when the Settings screen comes back.
+     */
+    fun resumeTidalSignIn() {
+        viewModelScope.launch {
+            try {
+                when (val state = coreClient.tidalSignInStatus()) {
+                    is TidalSignIn.Idle -> return@launch
+                    is TidalSignIn.Pending -> {
+                        mutableTidalState.value =
+                            TidalSignInState.Waiting(state.code, state.url, opened = true)
+                        tidalPolling?.cancel()
+                        tidalPolling = viewModelScope.launch { pollTidalSignIn() }
+                    }
+                    is TidalSignIn.Ready -> applyTidalSignIn(state)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("account", "The Tidal sign-in could not be picked up again", error)
+            }
+        }
+    }
+
+    /** Leaves the Tidal sign-in, which lets the code the listener never approved expire. */
+    fun cancelTidalSignIn() {
+        tidalPolling?.cancel()
+        tidalPolling = null
+        mutableTidalState.value = TidalSignInState.Idle
+        mutableState.update { it.copy(busy = false) }
+        viewModelScope.launch { coreClient.discardTidalSignIn() }
+    }
+
+    /**
+     * Asks the native runtime where the Tidal sign-in stands until it is done.
+     *
+     * The poll ends when the sign-in is no longer waiting, which is when the account is open
+     * or when the code has run out.
+     */
+    private suspend fun pollTidalSignIn() {
+        while (true) {
+            delay(TIDAL_POLL_MILLIS)
+            applyTidalSignIn(coreClient.tidalSignInStatus())
+            if (mutableTidalState.value !is TidalSignInState.Waiting) return
+        }
+    }
+
+    /**
+     * Moves the Tidal sign-in on and answers where it stands.
+     *
+     * An account that is open is kept encrypted before it is made the active session, so the
+     * device and the native runtime never disagree about the account.
+     */
+    private suspend fun applyTidalSignIn(state: TidalSignIn) {
+        when (state) {
+            is TidalSignIn.Idle -> {
+                mutableTidalState.value = TidalSignInState.Idle
+                mutableState.update { it.copy(busy = false) }
+            }
+            is TidalSignIn.Pending -> {
+                val opened =
+                    (mutableTidalState.value as? TidalSignInState.Waiting)?.opened ?: false
+                mutableTidalState.value =
+                    TidalSignInState.Waiting(state.code, state.url, opened = opened)
+            }
+            is TidalSignIn.Ready -> {
+                coreClient.signInTidal(state)
+                val stored = coreClient.storedAccount(TIDAL)
+                mutableTidalState.value = TidalSignInState.Idle
+                mutableState.update {
+                    it.copy(
+                        busy = false,
+                        storedAccounts = if (stored == null) {
+                            it.storedAccounts
+                        } else {
+                            it.storedAccounts + (TIDAL to stored)
+                        },
+                        providerNotice = AccountNotice.ProviderSignedIn,
+                    )
+                }
+            }
         }
     }
 

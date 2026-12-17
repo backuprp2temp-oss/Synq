@@ -93,6 +93,10 @@
     <string name="settings_plex_open_again">Open Plex again</string>
     <string name="settings_plex_choose_server">Choose a Plex server</string>
     <string name="settings_plex_choose_section">Choose a music library</string>
+    <string name="settings_tidal_title">Sign in to Tidal</string>
+    <string name="settings_tidal_body">Sonora opens Tidal in your browser. Approve the code there to sign in. The account is kept encrypted on this device.</string>
+    <string name="settings_tidal_code">Your Tidal code is %1$s</string>
+    <string name="settings_tidal_open_again">Open Tidal again</string>
     <string name="settings_native_status">Native bridge</string>
     <string name="settings_notifications">Playback notifications</string>
     <string name="settings_notifications_allowed">Allowed</string>

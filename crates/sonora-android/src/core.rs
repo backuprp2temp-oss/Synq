@@ -115,6 +115,26 @@ pub(crate) async fn sign_out_account(provider: &str) -> Result<SessionDto> {
     crate::runtime::sign_out_account(provider).await
 }
 
+/// Starts a Tidal sign-in and answers with the code and the address it is approved at.
+pub(crate) async fn start_tidal_sign_in() -> Result<crate::dto::TidalLinkDto> {
+    crate::runtime::start_tidal_sign_in().await
+}
+
+/// Where the Tidal sign-in stands.
+pub(crate) async fn tidal_sign_in_status() -> Result<crate::dto::TidalSignInDto> {
+    crate::runtime::tidal_sign_in_status().await
+}
+
+/// Leaves the Tidal sign-in, which lets the code the listener never approved expire.
+pub(crate) async fn discard_tidal_sign_in() -> Result<()> {
+    crate::runtime::discard_tidal_sign_in().await
+}
+
+/// The credential one provider's session holds now.
+pub(crate) fn account_credential(provider: &str) -> Result<crate::dto::AccountCredentialDto> {
+    crate::runtime::account_credential(provider)
+}
+
 /// Searches the selected provider for every kind of result matching `query`.
 ///
 /// The files on the device are searched beside the provider's own answers, so one search

@@ -7413,6 +7413,7 @@ dependencies = [
  "storage",
  "subsonic",
  "tempfile",
+ "tidal",
  "tokio",
  "youtube",
 ]

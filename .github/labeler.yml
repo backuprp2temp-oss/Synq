@@ -110,6 +110,10 @@ subsonic:
   - changed-files:
       - any-glob-to-any-file: crates/subsonic/**
 
+tidal:
+  - changed-files:
+      - any-glob-to-any-file: crates/tidal/**
+
 local:
   - changed-files:
       - any-glob-to-any-file: crates/local/**

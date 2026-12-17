@@ -156,7 +156,11 @@ The current `feature/desktop-parity` branch additionally provides:
 - the files the listener keeps on the device, read from the platform's media index
   after they grant the permission, shaped into songs, releases, and artists by the
   native runtime, held beside the streaming rows in one library, and played
-  through the same queue and the same player.
+  through the same queue and the same player;
+- a fifth provider on Android: a Tidal account is signed in with a short code the
+  listener approves in their own browser, the whole catalogue the account holds is
+  browsable, searchable, and playable, and the credential Tidal renews while it
+  plays is written back into the app's own encrypted store.
 
 ## Target architecture
 
@@ -399,7 +403,7 @@ Status values:
 | Provider catalogue and account cards | Settings provider and account cards | done |
 | Guest, signed-in, and switched YouTube profiles | Rust session manager plus encrypted Android session state | done |
 | Browser and manual-cookie YouTube sign-in | Private WebView handoff plus manual cookie-header import | done |
-| Other provider sign-in methods | Provider-specific Android flows: server accounts for Subsonic and Jellyfin, a plex.tv browser flow for Plex, browser flows for the commercial providers | adapted |
+| Other provider sign-in methods | Provider-specific Android flows: server accounts for Subsonic and Jellyfin, a plex.tv browser flow for Plex, a device-code browser flow for Tidal, browser flows for the commercial providers | adapted |
 | YouTube sign-out and stored-session recovery | Rust provider restore/sign-out plus Android storage | done |
 | Saved songs | Library songs tab | done |
 | Saved albums, artists, and playlists | Library tabs | done |
@@ -1184,7 +1188,7 @@ through the desktop's engine.
 ### Phase 5 — commercial provider accounts
 
 - add Spotify, Apple Music, Tidal, Deezer, and SoundCloud one provider at a
-  time;
+  time; Tidal landed with Phase 5.1;
 - split each provider's desktop-only transport or playback dependencies behind
   feature flags;
 - implement each provider's Android-safe authentication flow;
@@ -1192,6 +1196,66 @@ through the desktop's engine.
 
 A provider is complete only when its account, library, detail, playback, and
 sign-out paths work on Android, not merely when its catalogue opens.
+
+### Phase 5.1 — the Tidal provider
+
+A Tidal account now works on Android. A listener signs in at Tidal in their own
+browser, approves the short code Sonora shows, and the account is ready. The
+catalogue the account holds is browsable, searchable, and playable.
+
+Tidal's device flow is the cleanest of the commercial providers: the app asks
+Tidal for a code, shows it, and waits while the listener approves it in a
+browser. Nothing about the flow needs a WebView or a cookie, so the app opens
+the approval page in the browser the listener already trusts.
+
+Two bridge operations carry the sign-in:
+
+- `nativeStartTidalSignIn` asks Tidal for a code and answers with the code and
+  the address the code is approved at;
+- `nativeTidalSignInStatus` answers where the sign-in stands: waiting for the
+  approval, or ready with the credential Tidal wrote.
+
+The code, the poll, and the device secret live in the native runtime while the
+sign-in runs. Once the account is open, the runtime hands the app the credential
+Tidal wrote, and the app keeps it in the same encrypted per-provider store the
+servers use. The account is then made active with the existing
+`nativeCommitAccountSession`, `nativeDiscardPreparedAccountSession`, and
+`nativeSignOutAccount` operations, so the browser flow needed no new commit path.
+
+The listener has to leave the app to approve the code, and the platform may take
+the screen away while they are gone, so the sign-in is kept by the native
+runtime rather than by the screen that started it. The Settings screen asks the
+runtime where the sign-in stands when it comes back, and picks the same code up
+again without opening the browser a second time. A sign-in the listener closes
+is left behind for good, so it does not come back on its own.
+
+Tidal renews its own session while it plays, and only the owner of a credential
+may write it. The client now hands a renewed credential to whoever asked for it
+through one renewal hook, and the Android runtime keeps the current credential
+for the account. The app asks for it after every source it resolves and after
+every sign-in, and writes it back into the encrypted store when it changed, so
+a rotated refresh token survives the next start.
+
+The provider is the same crate the desktop app uses. Its desktop-only parts —
+the engine's playback path, the sound decoder, the browser that opens the
+approval page, and the credential files the desktop keeps — are behind the
+crate's `desktop` feature, so the Android build never compiles them. What the
+Android build gets is the catalogue client and a portable device flow that both
+the desktop provider and the Android runtime share.
+
+A Tidal stream address is signed by Tidal itself and asks for no header, so the
+player needs nothing but the address. Hi-res arrives as DASH segments rather
+than one file, which Media3 does not read as a single stream, so a hi-res track
+is asked for again as the lossless file behind it.
+
+The loudness a track is normalised to moved out of the engine crate and into the
+shared `music` crate, so a provider can report a track's level without dragging
+in the desktop sound path. The engine re-exports it, so the desktop code reads
+the same name it always did.
+
+A Tidal song's lyrics come from the public sources, looked up by their Tidal id,
+which is the level the desktop app uses for a provider whose own catalogue has no
+words of its own.
 
 ### Phase 6 — discovery and detail parity
 
