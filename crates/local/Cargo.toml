@@ -4,33 +4,64 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+default = ["desktop"]
+# The Android port reads the device's music from the platform's media index and plays it
+# through Media3, so the folder scan, the scan index, the tag editor and playback straight
+# from disk stay out of its build.
+desktop = [
+    "dep:anyhow",
+    "dep:async-trait",
+    "dep:dirs",
+    "dep:engine",
+    "dep:fastrand",
+    "dep:lofty",
+    "dep:log",
+    "dep:lyrics",
+    "dep:percent-encoding",
+    "dep:ring",
+    "dep:rodio",
+    "dep:rusqlite",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:sound",
+    "dep:storage",
+    "dep:symphonia",
+    "dep:tempfile",
+    "dep:tokio",
+    "dep:libc",
+    "dep:windows",
+]
+# The Android build keeps the rules that shape the device's own music into Sonora tracks.
+android = ["dep:serde"]
+
 [dependencies]
-anyhow.workspace = true
-async-trait.workspace = true
-dirs.workspace = true
-engine.workspace = true
-fastrand.workspace = true
-lofty.workspace = true
-log.workspace = true
-lyrics.workspace = true
-music.workspace = true
-percent-encoding.workspace = true
-ring.workspace = true
-rodio.workspace = true
-rusqlite.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-sound.workspace = true
-storage.workspace = true
-symphonia.workspace = true
-tempfile.workspace = true
-tokio.workspace = true
+anyhow = { workspace = true, optional = true }
+async-trait = { workspace = true, optional = true }
+dirs = { workspace = true, optional = true }
+engine = { workspace = true, optional = true }
+fastrand = { workspace = true, optional = true }
+lofty = { workspace = true, optional = true }
+log = { workspace = true, optional = true }
+lyrics = { workspace = true, optional = true }
+music = { workspace = true, default-features = false }
+percent-encoding = { workspace = true, optional = true }
+ring = { workspace = true, optional = true }
+rodio = { workspace = true, optional = true }
+rusqlite = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+sound = { workspace = true, optional = true }
+storage = { workspace = true, optional = true }
+symphonia = { workspace = true, optional = true }
+tempfile = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-libc.workspace = true
+libc = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
-windows.workspace = true
+windows = { workspace = true, optional = true }
 
 [lints]
 workspace = true

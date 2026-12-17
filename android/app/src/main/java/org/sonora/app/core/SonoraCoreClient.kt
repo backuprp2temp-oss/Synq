@@ -34,6 +34,8 @@ import org.sonora.app.core.model.HomeFeed
 import org.sonora.app.core.model.HomeSection
 import org.sonora.app.core.model.InitializeSnapshot
 import org.sonora.app.core.model.Library
+import org.sonora.app.core.model.LocalLibrary
+import org.sonora.app.core.model.LocalSong
 import org.sonora.app.core.model.LyricsRequest
 import org.sonora.app.core.model.LyricsSheet
 import org.sonora.app.core.model.MusicGenre
@@ -1087,6 +1089,22 @@ class SonoraCoreClient(
     suspend fun library(): Library = call(
         nativeCall = { SonoraCore.nativeLibrary() },
         serializer = Library.serializer(),
+        fallback = null,
+    )
+
+    /**
+     * Takes the listener's own music from the platform's media index.
+     *
+     * The songs are shaped into Sonora tracks, releases and artists, and kept beside the
+     * provider session, so the library, the search and the player all read the same rows.
+     */
+    suspend fun setLocalLibrary(songs: List<LocalSong>): LocalLibrary = call(
+        nativeCall = {
+            SonoraCore.nativeSetLocalLibrary(
+                CoreJson.requestJson.encodeToString(ListSerializer(LocalSong.serializer()), songs),
+            )
+        },
+        serializer = LocalLibrary.serializer(),
         fallback = null,
     )
 

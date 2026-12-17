@@ -7398,6 +7398,7 @@ dependencies = [
  "async-trait",
  "jellyfin",
  "jni",
+ "local",
  "log",
  "logic",
  "lyric-sources",

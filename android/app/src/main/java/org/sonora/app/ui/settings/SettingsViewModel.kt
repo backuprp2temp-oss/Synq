@@ -18,6 +18,7 @@ import org.sonora.app.core.AppTheme
 import org.sonora.app.core.SonoraCoreException
 import org.sonora.app.core.ServerStoredAccount
 import org.sonora.app.core.model.LyricsPreferences
+import org.sonora.app.core.model.LocalLibrary
 import org.sonora.app.core.model.PlexSection
 import org.sonora.app.core.model.PlexServer
 import org.sonora.app.core.model.PlexSignIn
@@ -116,6 +117,16 @@ sealed interface PlexSignInState {
     data class ChooseSection(val sections: List<PlexSection>) : PlexSignInState
 }
 
+/** The state of the listener's own music in the Settings screen. */
+data class LocalUiState(
+    /** The songs the device holds, as the native core keeps them. */
+    val library: LocalLibrary = LocalLibrary(),
+    /** Whether a scan of the device is running. */
+    val busy: Boolean = false,
+    /** The last failure of a scan. */
+    val error: String? = null,
+)
+
 /** The app's own settings, as the Settings screen shows them. */
 data class AppearanceUiState(
     /** The theme the app draws itself in. */
@@ -128,9 +139,13 @@ data class AppearanceUiState(
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val coreClient = (application as SonoraApplication).coreClient
     private val appSettings = (application as SonoraApplication).appSettings
+    private val localLibrary = (application as SonoraApplication).localLibrary
     private val mutableState = MutableStateFlow(AccountUiState())
     private val mutablePendingCookie = MutableStateFlow("")
     private val mutablePlexState = MutableStateFlow<PlexSignInState>(PlexSignInState.Idle)
+    private val mutableLocalState = MutableStateFlow(
+        LocalUiState(library = localLibrary.state.value),
+    )
     private var plexPolling: Job? = null
 
     /** The current account operation state. */
@@ -142,6 +157,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** Where the Plex sign-in stands. */
     val plexState: StateFlow<PlexSignInState> = mutablePlexState.asStateFlow()
 
+    /** The listener's own music, as the Settings screen shows it. */
+    val localState: StateFlow<LocalUiState> = mutableLocalState.asStateFlow()
+
     /**
      * The app's own settings.
      *
@@ -150,9 +168,42 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
      */
     val settings: StateFlow<AppSettingsState> = appSettings.state
 
+    init {
+        // A scan made anywhere else — the app's own start, for one — is shown here as well,
+        // so the card never counts the songs of an older scan.
+        viewModelScope.launch {
+            localLibrary.state.collect { library ->
+                mutableLocalState.update { it.copy(library = library) }
+            }
+        }
+    }
+
     /** Chooses the stream level the next source is resolved at. */
     fun setStreamQuality(quality: StreamQuality) {
         appSettings.setStreamQuality(quality)
+    }
+
+    /**
+     * Reads the songs on the device and hands them to the native core.
+     *
+     * The scan is skipped when the app may not read the songs, so the listener grants the
+     * permission first when they want their own music in the library.
+     */
+    fun scanLocalLibrary() {
+        if (mutableLocalState.value.busy) return
+        viewModelScope.launch {
+            mutableLocalState.update { it.copy(busy = true, error = null) }
+            try {
+                val library = localLibrary.scan()
+                mutableLocalState.update { it.copy(busy = false, library = library) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableLocalState.update {
+                    it.copy(busy = false, error = error.message)
+                }
+            }
+        }
     }
 
     /** Chooses whether the sections of a song that are not music are skipped. */

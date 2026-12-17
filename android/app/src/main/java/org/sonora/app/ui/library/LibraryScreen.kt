@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,7 +79,7 @@ fun LibraryScreen(
     onShowSongDetails: (Track) -> Unit = {},
     onStartRadio: ((Track) -> Unit)? = null,
 ) {
-    if (session?.authenticated != true) {
+    if (session == null) {
         GuestLibrary(
             onBrowseHome = onBrowseHome,
             onBrowseSearch = onBrowseSearch,
@@ -214,6 +216,7 @@ private fun SignedInLibrary(
 ) {
     val library = state.library
     var selectedTab by remember { mutableIntStateOf(0) }
+    var filter by remember { mutableStateOf(LibraryFilter.DEFAULT) }
     val tabs = listOf(
         R.string.library_tab_tracks,
         R.string.library_tab_albums,
@@ -254,6 +257,9 @@ private fun SignedInLibrary(
                 )
             }
         }
+        if (!session.authenticated) {
+            GuestNotice(modifier = Modifier.padding(horizontal = 16.dp))
+        }
         TabRow(selectedTabIndex = selectedTab) {
             tabs.forEachIndexed { index, label ->
                 Tab(
@@ -263,9 +269,15 @@ private fun SignedInLibrary(
                 )
             }
         }
+        if (selectedTab != 3) {
+            LibraryFilterRow(filter = filter, onFilter = { filter = it })
+        }
         when (selectedTab) {
             0 -> TrackLibrary(
-                tracks = library?.tracks.orEmpty(),
+                tracks = libraryRows(
+                    library?.tracks.orEmpty(),
+                    filter,
+                ) { it.local },
                 onPlayTrack = onPlayTrack,
                 onQueueTrack = onQueueTrack,
                 onPlayNextTrack = onPlayNextTrack,
@@ -275,12 +287,18 @@ private fun SignedInLibrary(
                 onStartRadio = onStartRadio,
             )
             1 -> AlbumLibrary(
-                albums = library?.albums.orEmpty(),
+                albums = libraryRows(
+                    library?.albums.orEmpty(),
+                    filter,
+                ) { it.local },
                 onOpen = onOpenAlbum,
                 onUnsavedAlbum = onUnsavedAlbum,
             )
             2 -> ArtistLibrary(
-                artists = library?.artists.orEmpty(),
+                artists = libraryRows(
+                    library?.artists.orEmpty(),
+                    filter,
+                ) { it.local },
                 onOpen = onOpenArtist,
                 onUnsavedArtist = onUnsavedArtist,
             )
@@ -290,6 +308,64 @@ private fun SignedInLibrary(
                 onRenamePlaylist = onRenamePlaylist,
                 onDeletePlaylist = onDeletePlaylist,
                 onUnsavedPlaylist = onUnsavedPlaylist,
+            )
+        }
+    }
+}
+
+/**
+ * The notice that tells the listener what the guest session cannot do.
+ *
+ * The files the device holds are in the library beside the provider's own rows, so the
+ * guest session still shows them while it says what it keeps for itself.
+ */
+@Composable
+private fun GuestNotice(modifier: Modifier = Modifier) {
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.library_guest_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                text = stringResource(R.string.library_guest_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * The chips that narrow the library to the files of the device or to the streaming rows.
+ *
+ * The files the device holds sit beside the provider's own rows, so the listener chooses
+ * which of the two they are looking at.
+ */
+@Composable
+private fun LibraryFilterRow(
+    filter: LibraryFilter,
+    onFilter: (LibraryFilter) -> Unit,
+) {
+    val choices = listOf(
+        LibraryFilter.ALL to R.string.library_filter_all,
+        LibraryFilter.LOCAL to R.string.library_filter_local,
+        LibraryFilter.STREAMING to R.string.library_filter_streaming,
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        choices.forEach { (choice, label) ->
+            FilterChip(
+                selected = filter == choice,
+                onClick = { onFilter(choice) },
+                label = { Text(stringResource(label)) },
             )
         }
     }
@@ -355,14 +431,20 @@ private fun AlbumLibrary(
                 tag = "album:${album.id ?: album.name}",
                 position = RowPosition(index, albums.size),
                 onClick = { album.id?.let(onOpen) },
-                actions = { dismiss ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.common_remove_saved)) },
-                        onClick = {
-                            dismiss()
-                            onUnsavedAlbum(album)
-                        },
-                    )
+                actions = if (album.local) {
+                    // A release of the listener's own files is not in the provider's library,
+                    // so the provider cannot take it back out of it.
+                    null
+                } else {
+                    { dismiss ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.common_remove_saved)) },
+                            onClick = {
+                                dismiss()
+                                onUnsavedAlbum(album)
+                            },
+                        )
+                    }
                 },
             )
         }
@@ -391,14 +473,20 @@ private fun ArtistLibrary(
                 tag = "artist:${artist.id ?: artist.name}",
                 position = RowPosition(index, artists.size),
                 onClick = { artist.id?.let(onOpen) },
-                actions = { dismiss ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.common_remove_saved)) },
-                        onClick = {
-                            dismiss()
-                            onUnsavedArtist(artist)
-                        },
-                    )
+                actions = if (artist.local) {
+                    // An artist of the listener's own files is not in the provider's library,
+                    // so the provider cannot take them back out of it.
+                    null
+                } else {
+                    { dismiss ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.common_remove_saved)) },
+                            onClick = {
+                                dismiss()
+                                onUnsavedArtist(artist)
+                            },
+                        )
+                    }
                 },
             )
         }

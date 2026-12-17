@@ -63,6 +63,9 @@ fun TrackRow(
     position: RowPosition? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    // A file of the listener's own music is not in the provider's library, so the provider
+    // cannot save it, list it in a playlist, or grow a station from it.
+    val providerTrack = !track.local
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -172,7 +175,7 @@ fun TrackRow(
                         onPlayLast()
                     },
                 )
-                if (onToggleSaved != null) {
+                if (onToggleSaved != null && providerTrack) {
                     DropdownMenuItem(
                         text = {
                             Text(
@@ -207,7 +210,7 @@ fun TrackRow(
                         },
                     )
                 }
-                if (onAddToPlaylist != null) {
+                if (onAddToPlaylist != null && providerTrack) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.common_add_to_playlist)) },
                         leadingIcon = {
@@ -294,7 +297,7 @@ fun TrackRow(
                         },
                     )
                 }
-                if (onStartRadio != null) {
+                if (onStartRadio != null && providerTrack) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.common_start_radio)) },
                         leadingIcon = {

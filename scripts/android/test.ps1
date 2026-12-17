@@ -159,6 +159,10 @@ if (-not $SkipCargo) {
             -Description "cargo check the Android Plex client"
         Invoke-CheckedNativeCommand `
             -FilePath $cargoExe `
+            -ArgumentList @("check", "--locked", "--package", "local", "--no-default-features", "--features", "android", "--all-targets") `
+            -Description "cargo check the Android local catalogue"
+        Invoke-CheckedNativeCommand `
+            -FilePath $cargoExe `
             -ArgumentList @("test", "--locked", "--package", "sonora-android") `
             -Description "cargo test the Android bridge"
         Invoke-CheckedNativeCommand `
@@ -177,6 +181,10 @@ if (-not $SkipCargo) {
             -FilePath $cargoExe `
             -ArgumentList @("test", "--locked", "--package", "plex", "--no-default-features", "--features", "android") `
             -Description "cargo test the Android Plex client"
+        Invoke-CheckedNativeCommand `
+            -FilePath $cargoExe `
+            -ArgumentList @("test", "--locked", "--package", "local", "--no-default-features", "--features", "android") `
+            -Description "cargo test the Android local catalogue"
     }
 }
 

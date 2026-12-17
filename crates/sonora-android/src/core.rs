@@ -7,10 +7,10 @@ use tokio::runtime::Runtime;
 
 use crate::dto::{
     AlbumCatalogueDto, AlbumDto, ArtistCatalogueDto, ArtistDto, CommentDto, CommentsDto,
-    GenreDetailDto, GenreDto, HistoryDto, HomeDto, InitializeDto, LibraryDto, LyricsDto,
-    LyricsHitDto, LyricsRequest, PlayedTrackRequest, PlaylistDto, PlaylistOrderRequest, RadioDto,
-    RadioRequest, SearchDto, SearchHistoryDto, SearchHitDto, SearchSuggestionsDto, SessionDto,
-    SkipSegmentDto, StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto,
+    GenreDetailDto, GenreDto, HistoryDto, HomeDto, InitializeDto, LibraryDto, LocalLibraryDto,
+    LyricsDto, LyricsHitDto, LyricsRequest, PlayedTrackRequest, PlaylistDto, PlaylistOrderRequest,
+    RadioDto, RadioRequest, SearchDto, SearchHistoryDto, SearchHitDto, SearchSuggestionsDto,
+    SessionDto, SkipSegmentDto, StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto,
     YouTubeSignInDto,
 };
 
@@ -116,6 +116,9 @@ pub(crate) async fn sign_out_server(provider: &str) -> Result<SessionDto> {
 }
 
 /// Searches the selected provider for every kind of result matching `query`.
+///
+/// The files on the device are searched beside the provider's own answers, so one search
+/// holds both.
 pub(crate) async fn search(query: &str) -> Result<SearchDto> {
     let _session = crate::runtime::provider_read_guard().await?;
     let api = crate::runtime::api()?;
@@ -123,7 +126,17 @@ pub(crate) async fn search(query: &str) -> Result<SearchDto> {
     if let Some(reason) = crate::search::failure(&found) {
         return Err(reason);
     }
-    let catalog = crate::search::catalog(found);
+    let mut catalog = crate::search::catalog(found);
+    let local = crate::runtime::local_catalogue();
+    catalog
+        .tracks
+        .extend(local.search_tracks(query).into_iter().cloned());
+    catalog
+        .albums
+        .extend(local.search_albums(query).into_iter().cloned());
+    catalog
+        .artists
+        .extend(local.search_artists(query).into_iter().cloned());
     let hits = crate::search::rank(&catalog, query);
     Ok(SearchDto {
         tracks: catalog
@@ -192,32 +205,61 @@ pub(crate) async fn home() -> Result<HomeDto> {
 /// Reads the selected provider's library.
 ///
 /// A provider with a saved library answers the songs, albums and artists the listener kept,
-/// while one with a fixed catalogue answers everything it serves.
+/// while one with a fixed catalogue answers everything it serves. The files on the device
+/// are held beside them, so one library holds both.
 pub(crate) async fn library() -> Result<LibraryDto> {
     let _session = crate::runtime::provider_read_guard().await?;
     let api = crate::runtime::api()?;
     let shape = crate::runtime::shape()?;
-    let rows = read_library(&api, shape).await?;
+    let local = crate::runtime::local_catalogue();
+    // The files on the device are the listener's own music, so they are shown even when the
+    // provider's own library cannot be read.
+    let rows = match read_library(&api, shape).await {
+        Ok(rows) => rows,
+        Err(reason) => {
+            if local.tracks().is_empty() && local.albums().is_empty() {
+                return Err(reason);
+            }
+            log::warn!("library: cannot read the provider's library: {reason:#}");
+            LibraryRows {
+                tracks: Vec::new(),
+                albums: Vec::new(),
+                artists: Vec::new(),
+                playlists: Vec::new(),
+            }
+        }
+    };
     // The search ranks its answers against the library, so the app keeps what it read.
     crate::runtime::remember_library(
-        rows.tracks.clone(),
-        rows.albums.clone(),
+        rows.tracks
+            .iter()
+            .chain(local.tracks().iter())
+            .cloned()
+            .collect(),
+        rows.albums
+            .iter()
+            .chain(local.albums().iter())
+            .cloned()
+            .collect(),
         rows.playlists.clone(),
     );
     Ok(LibraryDto {
         tracks: rows
             .tracks
             .iter()
+            .chain(local.tracks().iter())
             .map(crate::dto::TrackDto::from_track)
             .collect(),
         albums: rows
             .albums
             .iter()
+            .chain(local.albums().iter())
             .map(crate::dto::AlbumSummaryDto::from_album)
             .collect(),
         artists: rows
             .artists
             .iter()
+            .chain(local.artists().iter())
             .map(crate::dto::ArtistSummaryDto::from_saved)
             .collect(),
         playlists: rows
@@ -226,6 +268,21 @@ pub(crate) async fn library() -> Result<LibraryDto> {
             .map(crate::dto::PlaylistSummaryDto::from_playlist)
             .collect(),
     })
+}
+
+/// Takes the listener's own music from the platform's media index.
+///
+/// The songs are shaped into Sonora tracks, releases and artists, and kept beside the
+/// provider session, so the library, the search and the player all read the same rows.
+pub(crate) fn set_local_library(songs: Vec<crate::dto::LocalSongDto>) -> Result<LocalLibraryDto> {
+    let catalogue = crate::local::build(&songs);
+    let counts = LocalLibraryDto {
+        songs: catalogue.tracks().len() as u32,
+        albums: catalogue.albums().len() as u32,
+        artists: catalogue.artists().len() as u32,
+    };
+    crate::runtime::set_local_catalogue(Arc::clone(&catalogue))?;
+    Ok(counts)
 }
 
 /// The rows one library read answers.
@@ -389,8 +446,28 @@ pub(crate) async fn playlist(id: &str) -> Result<PlaylistDto> {
 }
 
 /// Reads an album and its tracks from the selected provider.
+///
+/// A release of the listener's own music is read from the files on the device instead.
 pub(crate) async fn album(id: &str) -> Result<AlbumDto> {
     let _session = crate::runtime::provider_read_guard().await?;
+    let local = crate::runtime::local_catalogue();
+    if let Some((album, tracks)) = local.album(id) {
+        return Ok(AlbumDto {
+            album: crate::dto::AlbumSummaryDto::from_album(&album),
+            tracks: tracks
+                .iter()
+                .map(crate::dto::TrackDto::from_track)
+                .collect(),
+            label: album.label_name().map(str::to_owned),
+            copyrights: album
+                .copyright_lines()
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+            release_date: album.release_date.map(|date| date.to_string()),
+            release_at: None,
+        });
+    }
     let api = crate::runtime::api()?;
     let detail = api
         .album(id)
@@ -441,8 +518,14 @@ pub(crate) async fn album_catalogue(
 }
 
 /// Reads an artist page from the selected provider.
+///
+/// An artist of the listener's own music is read from the files on the device instead.
 pub(crate) async fn artist(id: &str) -> Result<ArtistDto> {
     let _session = crate::runtime::provider_read_guard().await?;
+    let local = crate::runtime::local_catalogue();
+    if let Some(artist) = local.artist(id) {
+        return Ok(ArtistDto::from_artist(id.to_owned(), &artist));
+    }
     let api = crate::runtime::api()?;
     let artist = api
         .artist(id)
@@ -486,8 +569,27 @@ pub(crate) async fn artist_catalogue(id: &str) -> Result<ArtistCatalogueDto> {
 }
 
 /// Reads one song's page from the selected provider.
+///
+/// A song of the listener's own music is read from the files on the device instead: it has a
+/// release beside it, and no counts, no description and no credits.
 pub(crate) async fn track(id: &str) -> Result<TrackDetailDto> {
     let _session = crate::runtime::provider_read_guard().await?;
+    let local = crate::runtime::local_catalogue();
+    if let Some(track) = local.track(id) {
+        let album = track
+            .album_id
+            .as_ref()
+            .and_then(|album_id| local.album(album_id.as_str()))
+            .map(|(album, _)| album);
+        return Ok(TrackDetailDto {
+            track: crate::dto::TrackDto::from_track(track),
+            album: album.as_ref().map(crate::dto::AlbumSummaryDto::from_album),
+            description: None,
+            label: None,
+            engagement: crate::dto::EngagementDto::from_engagement(&music::Engagement::default()),
+            credits: Vec::new(),
+        });
+    }
     let api = crate::runtime::api()?;
     let active = crate::runtime::active_session()?;
     let track = match active
@@ -746,13 +848,18 @@ pub(crate) async fn clear_history() -> Result<()> {
 
 /// Resolves a track to a playable source for the selected provider.
 ///
-/// The source is the one the provider serves at `quality`, or the nearest level it has.
+/// The source is the one the provider serves at `quality`, or the nearest level it has. A
+/// song of the listener's own music plays from where the platform keeps it instead.
 pub(crate) async fn stream_source(
     track_id: &str,
     quality: music::Quality,
 ) -> Result<StreamSourceDto> {
     let _session = crate::runtime::provider_read_guard().await?;
     let (scope, resolver) = crate::runtime::source()?;
+    let local = crate::runtime::local_catalogue();
+    if let Some(source) = crate::local::resolve(&local, track_id, scope.clone()) {
+        return Ok(source);
+    }
     resolver
         .resolve(track_id, scope, quality)
         .await

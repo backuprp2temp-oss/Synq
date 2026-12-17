@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.sonora.app.core.AppSettings
+import org.sonora.app.core.LocalLibraryReader
 import org.sonora.app.core.SonoraCoreClient
 
 /** Owns the process-wide native client and starts native initialization early. */
@@ -16,12 +17,18 @@ class SonoraApplication : Application() {
     /** The app's own settings, kept below the app's private directory. */
     val appSettings: AppSettings by lazy { AppSettings(this) }
 
+    /** The listener's own music, read from the platform's media index. */
+    val localLibrary: LocalLibraryReader by lazy { LocalLibraryReader(this, coreClient) }
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
         applicationScope.launch {
             coreClient.initialize()
+            // The files on the device are read once the native core is ready, so the library
+            // holds them beside the provider's own rows from the first read.
+            localLibrary.scan()
         }
     }
 }

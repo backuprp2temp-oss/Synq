@@ -17,6 +17,7 @@ on:
       - "crates/subsonic/**"
       - "crates/jellyfin/**"
       - "crates/plex/**"
+      - "crates/local/**"
       - "crates/widevine/**"
       - "scripts/android/**"
       - "third_party/rquickjs-sys/**"
@@ -37,6 +38,7 @@ on:
       - "crates/subsonic/**"
       - "crates/jellyfin/**"
       - "crates/plex/**"
+      - "crates/local/**"
       - "crates/widevine/**"
       - "scripts/android/**"
       - "third_party/rquickjs-sys/**"
@@ -93,6 +95,7 @@ jobs:
           cargo clippy --locked --package subsonic --no-default-features --features android --all-targets -- -D warnings
           cargo clippy --locked --package jellyfin --no-default-features --features android --all-targets -- -D warnings
           cargo clippy --locked --package plex --no-default-features --features android --all-targets -- -D warnings
+          cargo clippy --locked --package local --no-default-features --features android --all-targets -- -D warnings
           cargo test --locked --package sonora-android
           cargo test --locked --package logic
           cargo test --locked --package provider-session
@@ -100,6 +103,7 @@ jobs:
           cargo test --locked --package subsonic --no-default-features --features android
           cargo test --locked --package jellyfin --no-default-features --features android
           cargo test --locked --package plex --no-default-features --features android
+          cargo test --locked --package local --no-default-features --features android
           python3 scripts/android/generate-strings.py --check
           bash android/gradlew --project-dir android testDebugUnitTest lintDebug --no-daemon --stacktrace
 

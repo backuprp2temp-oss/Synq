@@ -827,6 +827,85 @@ pub(crate) enum StreamSourceDto {
         codec: String,
         bitrate: u32,
     },
+    /// A file of the listener's own music, played from where the platform keeps it.
+    Local {
+        scope: ProviderScopeDto,
+        source_id: String,
+        track_id: String,
+        uri: String,
+        duration_ms: Option<u64>,
+        mime_type: Option<String>,
+    },
+}
+
+/// One song of the listener's own music, as the platform's media index knows it.
+///
+/// The uri is where the file plays from, and it is also the song's id, so a source can be
+/// resolved without a second lookup.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct LocalSongDto {
+    /// The platform's own id for the song.
+    pub id: String,
+    /// The song's title.
+    pub title: String,
+    /// The artist the song names.
+    pub artist: String,
+    /// The artist the release is credited to, when the platform says one.
+    pub album_artist: Option<String>,
+    /// The release the song belongs to.
+    pub album: String,
+    /// The platform's own id for the release, when it keeps one.
+    pub album_key: Option<String>,
+    /// The platform's own id for the artist, when it keeps one.
+    pub artist_key: Option<String>,
+    /// How long the song runs.
+    pub duration_ms: u64,
+    /// Where the file plays from.
+    pub uri: String,
+    /// The file's media type, when the platform reports one.
+    pub mime: Option<String>,
+    /// The year the release came out.
+    pub year: Option<i32>,
+    /// The song's place on the release.
+    pub number: Option<u32>,
+    /// The disc the song is on.
+    pub disc: Option<u32>,
+    /// The cover of the release, when the platform has one.
+    pub artwork: Option<String>,
+}
+
+impl LocalSongDto {
+    /// The song as the local provider shapes it.
+    pub(crate) fn to_song(&self) -> local::catalogue::LocalSong {
+        local::catalogue::LocalSong {
+            id: self.id.clone(),
+            title: self.title.clone(),
+            artist: self.artist.clone(),
+            album_artist: self.album_artist.clone(),
+            album: self.album.clone(),
+            album_key: self.album_key.clone(),
+            artist_key: self.artist_key.clone(),
+            duration: std::time::Duration::from_millis(self.duration_ms),
+            uri: self.uri.clone(),
+            mime: self.mime.clone(),
+            year: self.year,
+            number: self.number,
+            disc: self.disc,
+            artwork: self.artwork.clone(),
+        }
+    }
+}
+
+/// The listener's own music, as the native core now holds it.
+#[derive(Debug, Default, Serialize)]
+pub(crate) struct LocalLibraryDto {
+    /// How many songs the device holds.
+    pub songs: u32,
+    /// How many releases those songs make.
+    pub albums: u32,
+    /// How many artists those songs credit.
+    pub artists: u32,
 }
 
 /// A song as the Android app sees it.
@@ -842,6 +921,8 @@ pub(crate) struct TrackDto {
     pub artwork: Option<String>,
     pub duration_ms: u64,
     pub playable: bool,
+    /// Whether the song is a file of the listener's own music.
+    pub local: bool,
 }
 
 /// A credited artist and the page that identifies them.
@@ -865,6 +946,8 @@ pub(crate) struct AlbumSummaryDto {
     pub release_year: i32,
     pub release_type: String,
     pub track_count: u32,
+    /// Whether the release is one of the listener's own files.
+    pub local: bool,
 }
 
 /// A playlist as the Android app sees it.
@@ -887,6 +970,8 @@ pub(crate) struct ArtistSummaryDto {
     pub id: String,
     pub title: String,
     pub artwork: Option<String>,
+    /// Whether the artist is one of the listener's own files.
+    pub local: bool,
 }
 
 /// One item in a home shelf, which may be a song, release, playlist or artist.
@@ -936,6 +1021,7 @@ impl TrackDto {
             artwork: track.cover.as_ref().map(ToString::to_string),
             duration_ms: duration_ms(track.duration),
             playable: track.playable,
+            local: track.id.as_ref().is_some_and(|id| id.is_local()),
         }
     }
 }
@@ -1111,6 +1197,7 @@ impl AlbumSummaryDto {
             release_year: album.year,
             release_type: release_type(album.release_type).to_owned(),
             track_count: album.track_count,
+            local: album.id.is_local(),
         }
     }
 }
@@ -1139,6 +1226,7 @@ impl ArtistSummaryDto {
             id: item_id(&artist.id),
             title: artist.name.clone(),
             artwork: artist.cover.clone(),
+            local: artist.id.is_local(),
         }
     }
 }

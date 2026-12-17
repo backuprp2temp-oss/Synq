@@ -13,8 +13,7 @@ use lofty::prelude::Accessor;
 use lofty::probe::Probe;
 use lofty::tag::{ItemKey, Tag};
 use music::{
-    Album, ArtistRef, Credit, ItemId, LOCAL_ALBUM_PREFIX, LOCAL_ARTIST_PREFIX, LOCAL_TRACK_PREFIX,
-    ReleaseType, Track, TrackId, TrackMeta,
+    Album, ArtistRef, Credit, ItemId, LOCAL_TRACK_PREFIX, ReleaseType, Track, TrackId, TrackMeta,
 };
 use serde::{Deserialize, Serialize};
 use symphonia::core::codecs::CodecParameters;
@@ -22,6 +21,8 @@ use symphonia::core::formats::FormatOptions;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::{MetadataContainer, MetadataOptions, StandardTag};
+
+pub use super::ids::{VARIOUS_ARTISTS, album_id, artist_id, artist_ref, normalize};
 
 const COVER_NAMES: &[&str] = &[
     "cover.jpg",
@@ -61,8 +62,6 @@ const UNUSED_COVERS: Duration = Duration::from_secs(14 * 24 * 60 * 60);
 /// of one album, all taken out in one scan, do not each write to it.
 const MARKED_AGAIN: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// The credit of an album whose tracks name no album artist and share no artist either.
-const VARIOUS_ARTISTS: &str = "Various Artists";
 /// The tags that credit someone beyond the artists, with the role each credits them in.
 const CREDITED: &[(ItemKey, &str)] = &[
     (ItemKey::Composer, "Composer"),
@@ -168,32 +167,6 @@ pub fn has_lying_xing_frame_count(file: &mut (impl Read + Seek), skip: u64) -> b
                 .flatten();
             count.is_some_and(|bytes| bytes == [0, 0, 0, 0])
         })
-}
-
-pub fn normalize(value: &str) -> String {
-    value.trim().to_lowercase()
-}
-
-pub fn album_id(artist: &str, name: &str) -> String {
-    let mut hasher = DefaultHasher::new();
-    normalize(artist).hash(&mut hasher);
-    normalize(name).hash(&mut hasher);
-    format!("{LOCAL_ALBUM_PREFIX}{:016x}", hasher.finish())
-}
-
-pub fn artist_id(name: &str) -> String {
-    let mut hasher = DefaultHasher::new();
-    normalize(name).hash(&mut hasher);
-    format!("{LOCAL_ARTIST_PREFIX}{:016x}", hasher.finish())
-}
-
-/// A navigable local artist, keyed without regard to capitalization.
-pub fn artist_ref(name: &str) -> ArtistRef {
-    ArtistRef {
-        id: Some(ItemId::local(artist_id(name))),
-        name: name.to_owned(),
-        channel: false,
-    }
 }
 
 fn artist_refs(name: &str, names: Vec<String>) -> Vec<ArtistRef> {

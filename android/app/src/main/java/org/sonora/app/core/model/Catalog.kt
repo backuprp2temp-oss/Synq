@@ -28,6 +28,8 @@ data class Album(
     val year: Int = 0,
     @JsonNames("track_count")
     val trackCount: Int = 0,
+    /** Whether the release is one of the listener's own files. */
+    val local: Boolean = false,
 ) {
     val artistNames: String
         get() = artists.joinToString(", ").ifBlank {
@@ -47,6 +49,8 @@ data class Artist(
     val cover: String? = null,
     @JsonNames("cover_large")
     val coverLarge: String? = null,
+    /** Whether the artist is one of the listener's own files. */
+    val local: Boolean = false,
 ) {
     val artworkUrl: String?
         get() = coverLarge ?: cover

@@ -26,6 +26,9 @@
     <string name="library_browse_home">Browse home</string>
     <string name="library_browse_search">Search the catalog</string>
     <string name="library_empty_tab">Nothing is saved in this section yet.</string>
+    <string name="library_filter_all">All</string>
+    <string name="library_filter_local">Local files</string>
+    <string name="library_filter_streaming">Streaming</string>
     <string name="library_added_to_playlist">Added %1$s to %2$s</string>
     <string name="library_created_playlist">Created the playlist %1$s</string>
     <string name="library_renamed_playlist">Renamed the playlist to %1$s</string>
@@ -95,6 +98,24 @@
     <string name="settings_notifications_denied">Not allowed</string>
     <string name="settings_notifications_unavailable">Not required on this Android version</string>
     <string name="settings_enable_notifications">Allow notifications</string>
+    <string name="settings_local_files">Local files</string>
+    <string name="settings_local_files_permission">Allow Sonora to read the songs on this device, so they show up beside your streaming library.</string>
+    <string name="settings_local_files_count">%1$s, %2$s and %3$s on this device</string>
+    <plurals name="settings_local_files_songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <plurals name="settings_local_files_releases">
+        <item quantity="one">%1$d release</item>
+        <item quantity="other">%1$d releases</item>
+    </plurals>
+    <plurals name="settings_local_files_artists">
+        <item quantity="one">%1$d artist</item>
+        <item quantity="other">%1$d artists</item>
+    </plurals>
+    <string name="settings_local_files_empty">No songs were found on this device.</string>
+    <string name="settings_local_files_allow">Allow access to the songs</string>
+    <string name="settings_local_files_scan">Scan this device</string>
     <string name="settings_limitations">MVP limitations</string>
     <string name="settings_limitations_body">The shell supports guest and signed-in browse, search, saved libraries, detail pages, queueing, and background playback. Downloads, lyrics, and offline playback are not connected yet.</string>
     <string name="settings_po_token_body">Some YouTube streams need a proof-of-origin token. Sonora uses a one-pixel WebView helper to ask YouTube for it; Google may change that flow at any time.</string>

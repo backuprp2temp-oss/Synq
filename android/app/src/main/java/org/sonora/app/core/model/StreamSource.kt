@@ -18,11 +18,12 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** The network media shape carried by a resolved playback source. */
+/** The media shape carried by a resolved playback source. */
 enum class StreamSourceKind(val wireName: String) {
     HTTP("http"),
     HLS("hls"),
     DASH("dash"),
+    LOCAL("local"),
     ;
 
     companion object {

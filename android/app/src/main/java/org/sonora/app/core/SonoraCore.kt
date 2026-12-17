@@ -119,6 +119,15 @@ object SonoraCore {
     @JvmStatic
     external fun nativeLibrary(): String
 
+    /**
+     * Takes the listener's own music from the platform's media index.
+     *
+     * The songs are shaped into Sonora tracks, releases and artists, and kept beside the
+     * provider session, so the library, the search and the player all read the same rows.
+     */
+    @JvmStatic
+    external fun nativeSetLocalLibrary(songs: String): String
+
     /** Loads the selected provider's browse categories. */
     @JvmStatic
     external fun nativeGenres(): String

@@ -13,6 +13,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -103,7 +104,10 @@ class SonoraPlaybackService : MediaSessionService() {
         sourceRegistry = registry
         val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
-        val resolvingFactory = ResolvingDataSource.Factory(httpFactory) { dataSpec ->
+        // The default data source opens the files the platform keeps as well as the network
+        // streams, so a song of the listener's own music plays from its media-store uri.
+        val dataFactory = DefaultDataSource.Factory(this, httpFactory)
+        val resolvingFactory = ResolvingDataSource.Factory(dataFactory) { dataSpec ->
             val source = registry.sourceFor(dataSpec.uri)
             if (source == null) {
                 dataSpec

@@ -7,6 +7,7 @@ mod core;
 mod dto;
 mod history;
 mod jellyfin;
+mod local;
 mod lyrics;
 mod plex;
 mod radio;
@@ -411,6 +412,24 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeLibrary<'local>
 ) -> jstring {
     with_jni_env(env, |env| {
         let body = json_operation(|| core::block_on(core::library()));
+        java_string(env, body)
+    })
+}
+
+/// Takes the listener's own music from the platform's media index.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetLocalLibrary<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    songs: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let songs = read_java_string(env, &songs)?;
+            let songs: Vec<crate::dto::LocalSongDto> =
+                serde_json::from_str(&songs).context("cannot read the songs of the device")?;
+            core::set_local_library(songs)
+        });
         java_string(env, body)
     })
 }

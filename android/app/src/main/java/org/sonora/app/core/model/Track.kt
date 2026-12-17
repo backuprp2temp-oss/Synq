@@ -48,6 +48,8 @@ data class Track(
     @JsonNames("disc_number")
     val discNumber: Int = 0,
     val genres: List<String> = emptyList(),
+    /** Whether the song is a file of the listener's own music. */
+    val local: Boolean = false,
 ) {
     /** The best duration available from either duration representation. */
     val durationMillis: Long

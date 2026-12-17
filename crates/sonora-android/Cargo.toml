@@ -13,6 +13,7 @@ anyhow.workspace = true
 async-trait.workspace = true
 jellyfin = { workspace = true, default-features = false, features = ["android"] }
 jni.workspace = true
+local = { workspace = true, default-features = false, features = ["android"] }
 logic.workspace = true
 log.workspace = true
 lyric-sources.workspace = true

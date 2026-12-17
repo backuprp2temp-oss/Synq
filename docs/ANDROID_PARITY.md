@@ -152,7 +152,11 @@ The current `feature/desktop-parity` branch additionally provides:
   seek bar and a switch that only appears when the provider marks any;
 - the comments listeners left on a song, read from the provider's own capability
   and shown on the song page, with a comment left at a moment of the song
-  playable from that moment.
+  playable from that moment;
+- the files the listener keeps on the device, read from the platform's media index
+  after they grant the permission, shaped into songs, releases, and artists by the
+  native runtime, held beside the streaming rows in one library, and played
+  through the same queue and the same player.
 
 ## Target architecture
 
@@ -400,7 +404,7 @@ Status values:
 | Saved songs | Library songs tab | done |
 | Saved albums, artists, and playlists | Library tabs | done |
 | Save and unsave songs, albums, artists, and playlists | Track, library, and detail menus | done |
-| Merged streaming and local library | Provider adapter plus local provider | planned |
+| Merged streaming and local library | Native local catalogue merged into the provider library | done |
 | Recently played and cross-device history | Provider history plus Android-local history | done |
 | Playlist create, rename, delete, and visibility | Capability-gated playlist editor | done |
 | Playlist cover editing | Capability-gated cover picker | planned |
@@ -409,7 +413,7 @@ Status values:
 | Add to playlist, including duplicate handling | Capability-gated playlist picker | done |
 | Playlist reorder | Capability-gated move actions in the playlist page | done |
 | Pins | Provider feature capability plus Sonora-local pins | planned |
-| Local music folders | MediaStore or Storage Access Framework picker | adapted |
+| Local music folders | MediaStore scan of the songs the device holds | adapted |
 | Local tag editing and file deletion | MediaStore metadata editor and scoped-delete flow | adapted |
 | Provider play counts | Provider feature capability | planned |
 
@@ -1123,12 +1127,58 @@ The desktop app's Plex lyrics stay on the desktop: the crate's lyrics module is
 behind the `desktop` feature, so a Plex song's lyrics on Android come from the
 public sources, the same level as a Subsonic song's.
 
+### Phase 4.3b — the files on the device
+
+The songs the listener keeps on the device are in the library now, beside the rows a
+streaming provider serves, and they play through the same queue and the same player.
+
+Android owns the scan: the platform's media index already knows every song on the
+device, so the app reads that index rather than walking a folder. The app asks for
+the permission the platform wants — `READ_MEDIA_AUDIO` from Android 13 on, and
+`READ_EXTERNAL_STORAGE` before that — and the listener grants it in Settings when
+they want their own music. The Settings screen reads the index, reports how many
+songs, releases, and artists the device holds, and rescans on request.
+
+The native runtime shapes what the platform knows into Sonora tracks. The
+`local` crate gained an `android` feature beside its `desktop` one: the folder scan,
+the scan index, the tag editor, the M3U playlists, and playback straight from disk
+stay on the desktop, while the shared id rules and a portable catalogue are what
+the Android build keeps. The catalogue reads the songs the platform listed and
+groups them into releases and artists by the ids the platform gives them, falling
+back to the names beside them when it keeps none.
+
+A local song is named by where its file lives — `local:content://…` — so the same
+id says which file plays and which release it belongs to. The local rows are
+marked by that id rather than by a provider of their own: the streaming provider
+that is signed in keeps owning the session and the queue, and the files on the
+device sit beside its rows.
+
+One bridge operation carries the scan: `nativeSetLocalLibrary` takes the songs the
+platform listed and answers with the counts the catalogue now holds. The library,
+the search, the release pages, the artist pages, the song page, and the source a
+song plays from all read that one catalogue, so the library, the search, and the
+player never disagree about what the device holds.
+
+A local source is its own kind beside HTTP, HLS, and DASH: it carries the address
+the platform keeps the file at rather than a signed address, and Media3 opens it
+through the default data source, which reads both the network and the device's own
+files.
+
+The library can be narrowed to the files of the device or to the streaming rows
+with the filter chips above the tabs.
+
+The desktop's own local provider is untouched: it still scans the folder the
+listener chose, still edits the tags of the files it holds, and still plays them
+through the desktop's engine.
+
 ### Phase 4 — self-hosted and local providers
 - add Subsonic, Jellyfin, Plex, and local providers behind the same session
-  contract; Subsonic landed with Phase 4.1, Jellyfin with Phase 4.2, and Plex
-  with Phase 4.3;
-- map MediaStore/SAF local files into Sonora tracks;
-- merge local and streaming library sections;
+  contract; Subsonic landed with Phase 4.1, Jellyfin with Phase 4.2, Plex
+  with Phase 4.3, and the files on the device with Phase 4.3b;
+- map MediaStore/SAF local files into Sonora tracks; the MediaStore scan landed
+  with Phase 4.3b;
+- merge local and streaming library sections; the merged library landed with
+  Phase 4.3b;
 - support server selection, multi-library selection, and offline server mode.
 
 ### Phase 5 — commercial provider accounts

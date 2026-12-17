@@ -39,6 +39,8 @@ pub(crate) struct ProviderRuntime {
     plex_link: AsyncMutex<Option<crate::plex::PlexLink>>,
     /// The app's private data directory, where the runtime keeps what it owns.
     data_root: PathBuf,
+    /// The listener's own music, as the platform's media index knows it.
+    local: Mutex<Arc<local::catalogue::LocalCatalogue>>,
     /// The songs each artist page already showed, so the catalogue read can rank around them.
     artist_pages: Mutex<HashMap<String, Vec<music::Track>>>,
     /// The play log of the app, below its private data directory.
@@ -191,6 +193,7 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         plex_identity,
         plex_link: AsyncMutex::new(None),
         data_root: PathBuf::from(data_root),
+        local: Mutex::new(Arc::new(local::catalogue::LocalCatalogue::default())),
         artist_pages: Mutex::new(HashMap::new()),
         play_log: Arc::new(crate::history::PlayLog::at(
             PathBuf::from(data_root).join("history.sqlite"),
@@ -274,6 +277,34 @@ pub(crate) fn remember_library(
         albums,
         playlists,
     });
+}
+
+/// Replaces the catalogue of the listener's own music.
+///
+/// The catalogue lives beside the provider session rather than inside it, so the files on
+/// the device stay in the library whatever provider is signed in.
+pub(crate) fn set_local_catalogue(catalogue: crate::local::Catalogue) -> Result<()> {
+    let active = runtime()?;
+    let mut held = active
+        .local
+        .lock()
+        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?;
+    *held = catalogue;
+    Ok(())
+}
+
+/// The catalogue of the listener's own music, empty before the platform's index is read.
+pub(crate) fn local_catalogue() -> crate::local::Catalogue {
+    runtime()
+        .ok()
+        .and_then(|active| {
+            active
+                .local
+                .lock()
+                .ok()
+                .map(|catalogue| Arc::clone(&catalogue))
+        })
+        .unwrap_or_else(|| Arc::new(local::catalogue::LocalCatalogue::default()))
 }
 
 /// The static slug of the active provider, as the lyrics sources know it.

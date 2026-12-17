@@ -50,6 +50,7 @@ import org.sonora.app.R
 import org.sonora.app.SonoraApplication
 import org.sonora.app.core.AndroidOperation
 import org.sonora.app.core.AndroidOperations
+import org.sonora.app.core.LocalAudioPermission
 import org.sonora.app.playback.PlaybackViewModel
 import org.sonora.app.playback.QueueMoveDirection
 import org.sonora.app.ui.account.YouTubeSignInActivity
@@ -443,6 +444,8 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 val accountState by settingsViewModel.state.collectAsStateWithLifecycle()
                 val pendingCookie by settingsViewModel.pendingCookie.collectAsStateWithLifecycle()
                 val plexState by settingsViewModel.plexState.collectAsStateWithLifecycle()
+                val localState by settingsViewModel.localState.collectAsStateWithLifecycle()
+                val localPermission = rememberLocalAudioPermission()
                 LaunchedEffect(Unit) {
                     settingsViewModel.loadProviders()
                 }
@@ -475,6 +478,11 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onChoosePlexServer = settingsViewModel::choosePlexServer,
                     onChoosePlexSection = settingsViewModel::choosePlexSection,
                     onCancelPlexSignIn = settingsViewModel::cancelPlexSignIn,
+                    localState = localState,
+                    localPermissionRequired = localPermission.required,
+                    localPermissionAllowed = localPermission.allowed,
+                    onScanLocalLibrary = settingsViewModel::scanLocalLibrary,
+                    onRequestLocalPermission = { localPermission.request() },
                     onStreamQualityChange = settingsViewModel::setStreamQuality,
                     onSponsorBlockChange = settingsViewModel::setSponsorBlock,
                     onLyricsChange = settingsViewModel::setLyrics,
@@ -798,6 +806,40 @@ private fun rememberNotificationPermission(): NotificationPermissionState {
         required = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
         allowed = allowed,
         request = request,
+    )
+}
+
+/** The permission the app needs to read the songs on the device. */
+private data class LocalAudioPermissionState(
+    val required: Boolean,
+    val allowed: Boolean,
+    val request: () -> Unit,
+)
+
+/**
+ * The permission the app asks for before it reads the songs on the device.
+ *
+ * The permission is asked for when the listener chooses their own music in Settings, since
+ * a device that never reads its own files has no reason to ask for it.
+ */
+@Composable
+private fun rememberLocalAudioPermission(): LocalAudioPermissionState {
+    val context = LocalContext.current
+    var allowed by remember {
+        mutableStateOf(LocalAudioPermission.granted(context))
+    }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        allowed = granted
+    }
+
+    return LocalAudioPermissionState(
+        required = true,
+        allowed = allowed,
+        request = {
+            launcher.launch(LocalAudioPermission.name)
+        },
     )
 }
 

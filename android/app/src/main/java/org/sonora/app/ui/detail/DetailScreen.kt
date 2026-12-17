@@ -96,14 +96,17 @@ fun DetailScreen(
             actions = {
                 when (state.kind) {
                     DetailKind.Album -> state.album?.album?.let { album ->
-                        if (onToggleAlbumSaved != null || onStartRadio != null) {
+                        if (
+                            (onToggleAlbumSaved != null && !album.local) ||
+                            (onStartRadio != null && !album.local)
+                        ) {
                             MoreActionsMenu(
                                 contentDescription = stringResource(
                                     R.string.common_row_options,
                                     album.name,
                                 ),
                             ) { dismiss ->
-                                if (onStartRadio != null && album.id != null) {
+                                if (onStartRadio != null && album.id != null && !album.local) {
                                     DropdownMenuItem(
                                         text = {
                                             Text(stringResource(R.string.common_start_radio))
@@ -114,7 +117,7 @@ fun DetailScreen(
                                         },
                                     )
                                 }
-                                if (onToggleAlbumSaved != null) {
+                                if (onToggleAlbumSaved != null && !album.local) {
                                     DropdownMenuItem(
                                         text = {
                                             Text(
@@ -138,14 +141,17 @@ fun DetailScreen(
                     }
                     DetailKind.Artist -> state.artist?.let { detail ->
                         val artist = detail.artist
-                        if (onToggleArtistSaved != null || onStartRadio != null) {
+                        if (
+                            (onToggleArtistSaved != null && !artist.local) ||
+                            (onStartRadio != null && !artist.local)
+                        ) {
                             MoreActionsMenu(
                                 contentDescription = stringResource(
                                     R.string.common_row_options,
                                     artist.name,
                                 ),
                             ) { dismiss ->
-                                if (onStartRadio != null && artist.id != null) {
+                                if (onStartRadio != null && artist.id != null && !artist.local) {
                                     DropdownMenuItem(
                                         text = {
                                             Text(stringResource(R.string.common_start_radio))
@@ -156,7 +162,7 @@ fun DetailScreen(
                                         },
                                     )
                                 }
-                                if (onToggleArtistSaved != null) {
+                                if (onToggleArtistSaved != null && !artist.local) {
                                     DropdownMenuItem(
                                         text = {
                                             Text(
@@ -263,7 +269,9 @@ fun DetailScreen(
                         }
                     }
                     DetailKind.Song -> state.song?.track?.let { track ->
-                        if (onToggleTrackSaved != null) {
+                        // A file of the listener's own music is not in the provider's library,
+                        // so the provider cannot take it back out of it.
+                        if (onToggleTrackSaved != null && !track.local) {
                             MoreActionsMenu(
                                 contentDescription = stringResource(
                                     R.string.common_row_options,
@@ -560,7 +568,12 @@ private fun DetailContent(
                             )
                         }
                         val trackId = song.track.id
-                        if (onStartRadio != null && trackId != null && song.track.playable) {
+                        if (
+                            onStartRadio != null &&
+                            trackId != null &&
+                            song.track.playable &&
+                            !song.track.local
+                        ) {
                             Button(onClick = { onStartRadio(RadioSeedKind.TRACK, trackId) }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Radio,

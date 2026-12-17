@@ -10,8 +10,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.sonora.app.R
 import org.sonora.app.SonoraApplication
@@ -106,6 +108,7 @@ internal fun playlistOrderAfterMove(
  */
 class LibraryActionsViewModel(application: Application) : AndroidViewModel(application) {
     private val coreClient = (application as SonoraApplication).coreClient
+    private val localLibrary = (application as SonoraApplication).localLibrary
     private val mutableState = MutableStateFlow(LibraryUiState())
     private val mutablePlaylists = MutableStateFlow<List<Playlist>>(emptyList())
     private val mutablePickerTrack = MutableStateFlow<Track?>(null)
@@ -141,12 +144,25 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                     "${session.scope.provider}:${session.scope.account}:${session.profile.id}"
                 }
                 .collect { session ->
-                    if (session.authenticated) {
+                    // A guest session has no saved library of its own, but the files the
+                    // device holds are in the library beside whatever the provider serves.
+                    loadJob?.cancel()
+                    mutablePlaylists.value = emptyList()
+                    refresh()
+                }
+        }
+        viewModelScope.launch {
+            // The files on the device join the library beside the provider's own rows, so
+            // the library is read again whenever a scan has changed what the device holds.
+            var seen = false
+            localLibrary.state
+                .map { it.songs }
+                .distinctUntilChanged()
+                .collect { songs ->
+                    if (seen) {
                         refresh()
                     } else {
-                        loadJob?.cancel()
-                        mutableState.value = LibraryUiState()
-                        mutablePlaylists.value = emptyList()
+                        seen = true
                     }
                 }
         }

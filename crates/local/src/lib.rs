@@ -1,40 +1,69 @@
 //! The listener's own audio files: the folder scan and its index, tags and tag editing, M3U
 //! playlists, and playback straight from disk. `README.md` beside this file says how a file's
 //! metadata is read.
+//!
+//! The desktop build keeps all of it. The Android build keeps only the rules that shape the
+//! device's own music into Sonora tracks, since the platform's media index does the scanning
+//! there and the platform's player does the playback.
 
+#[cfg(feature = "android")]
+pub mod catalogue;
+mod ids;
+
+#[cfg(feature = "desktop")]
 mod client;
+#[cfg(feature = "desktop")]
 mod index;
+#[cfg(feature = "desktop")]
 mod lyrics;
+#[cfg(feature = "desktop")]
 mod m3u;
+#[cfg(feature = "desktop")]
 mod playback;
+#[cfg(feature = "desktop")]
 mod remote;
+#[cfg(feature = "desktop")]
 mod scan;
+#[cfg(feature = "desktop")]
 mod store;
+#[cfg(feature = "desktop")]
 mod tags;
+#[cfg(feature = "desktop")]
 mod wire;
 
+#[cfg(feature = "desktop")]
 use std::path::{Path, PathBuf};
+#[cfg(feature = "desktop")]
 use std::sync::Arc;
 
+#[cfg(feature = "desktop")]
 use anyhow::{Context as _, Result, anyhow};
+#[cfg(feature = "desktop")]
 use async_trait::async_trait;
+#[cfg(feature = "desktop")]
 use music::features::{
     FileDeletion, PlaylistArrival, PlaylistCovers, PlaylistFiles, PlaylistOrder, TagEditing,
 };
+#[cfg(feature = "desktop")]
 use music::{
     Arrival, Catalog, Features, InputSource, MusicProvider, PlaybackFactory, PromptSink,
     ProviderSession, ScanDepth, Shape, SignIn, Track, UserProfile,
 };
+#[cfg(feature = "desktop")]
 use storage::{Cache, Database};
 
+#[cfg(feature = "desktop")]
 pub use lyrics::LocalLyrics;
 
+/// The provider that reads the listener's own music.
+#[cfg(feature = "desktop")]
 pub struct LocalProvider {
     cache_dir: PathBuf,
     database: Database,
     index: index::Index,
 }
 
+#[cfg(feature = "desktop")]
 impl LocalProvider {
     pub fn new(cache_dir: PathBuf, database: Database, cache: Cache) -> Self {
         Self {
@@ -117,6 +146,7 @@ impl LocalProvider {
     }
 }
 
+#[cfg(feature = "desktop")]
 #[async_trait]
 impl MusicProvider for LocalProvider {
     fn name(&self) -> &'static str {

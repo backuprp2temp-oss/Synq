@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -38,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -94,6 +96,11 @@ fun SettingsScreen(
     onChoosePlexServer: (String) -> Unit = {},
     onChoosePlexSection: (String) -> Unit = {},
     onCancelPlexSignIn: () -> Unit = {},
+    localState: LocalUiState = LocalUiState(),
+    localPermissionRequired: Boolean = false,
+    localPermissionAllowed: Boolean = false,
+    onScanLocalLibrary: () -> Unit = {},
+    onRequestLocalPermission: () -> Unit = {},
     onStreamQualityChange: (StreamQuality) -> Unit,
     onSponsorBlockChange: (Boolean) -> Unit,
     onLyricsChange: (LyricsPreferences) -> Unit,
@@ -185,6 +192,15 @@ fun SettingsScreen(
                 sponsorBlock = settings.sponsorBlock,
                 onQualityChange = onStreamQualityChange,
                 onSponsorBlockChange = onSponsorBlockChange,
+            )
+        }
+        item {
+            LocalFilesCard(
+                state = localState,
+                permissionRequired = localPermissionRequired,
+                permissionAllowed = localPermissionAllowed,
+                onScan = onScanLocalLibrary,
+                onRequestPermission = onRequestLocalPermission,
             )
         }
         item {
@@ -809,6 +825,84 @@ private fun PlaybackCard(
 /** Whether the active provider marks the sections of its songs that are not music. */
 private fun sessionSkipsSections(session: SessionSnapshot?): Boolean =
     session?.providerCapabilities?.any { it.key == "skip_segments" } == true
+
+/**
+ * The songs on the device, and the permission they are read under.
+ *
+ * The files the device holds sit beside the provider's own rows in the library, so the
+ * listener chooses here whether they are read at all.
+ */
+@Composable
+private fun LocalFilesCard(
+    state: LocalUiState,
+    permissionRequired: Boolean,
+    permissionAllowed: Boolean,
+    onScan: () -> Unit,
+    onRequestPermission: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_local_files),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.sonoraHeading(),
+            )
+            Text(
+                text = when {
+                    permissionRequired && !permissionAllowed -> {
+                        stringResource(R.string.settings_local_files_permission)
+                    }
+                    state.library.songs > 0 -> {
+                        stringResource(
+                            R.string.settings_local_files_count,
+                            pluralStringResource(
+                                R.plurals.settings_local_files_songs,
+                                state.library.songs,
+                                state.library.songs,
+                            ),
+                            pluralStringResource(
+                                R.plurals.settings_local_files_releases,
+                                state.library.albums,
+                                state.library.albums,
+                            ),
+                            pluralStringResource(
+                                R.plurals.settings_local_files_artists,
+                                state.library.artists,
+                                state.library.artists,
+                            ),
+                        )
+                    }
+                    else -> stringResource(R.string.settings_local_files_empty)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            state.error?.let { failure ->
+                Text(
+                    text = failure,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (permissionRequired && !permissionAllowed) {
+                Button(onClick = onRequestPermission) {
+                    Text(stringResource(R.string.settings_local_files_allow))
+                }
+            } else {
+                OutlinedButton(onClick = onScan, enabled = !state.busy) {
+                    if (state.busy) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    } else {
+                        Text(stringResource(R.string.settings_local_files_scan))
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** The stream levels the active provider serves, best first. */
 private fun sessionQualities(session: SessionSnapshot?): List<QualityOffer> {
