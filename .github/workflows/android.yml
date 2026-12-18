@@ -91,6 +91,12 @@ jobs:
           key: android-aarch64-x86_64
           cache-targets: false
 
+      - name: system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config cmake libasound2-dev
+
       - name: android checks
         run: |
           cargo fmt --all --check
