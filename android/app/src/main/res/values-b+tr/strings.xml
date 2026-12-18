@@ -165,6 +165,10 @@
     <string name="settings_lyrics_writing_systems">Yazı sistemleri</string>
     <string name="settings_native_loading">Yükleniyor…</string>
     <string name="settings_playback">Çalma</string>
+    <string name="settings_release_notes">Yenilikler</string>
+    <string name="settings_search">Ayarlarda ara</string>
+    <string name="settings_search_none">Eşleşme yok</string>
+    <string name="settings_search_results">Arama sonuçları</string>
     <string name="settings_server_address">Sunucu adresi</string>
     <string name="settings_server_password">Parola</string>
     <string name="settings_server_username">Kullanıcı adı</string>

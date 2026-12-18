@@ -177,6 +177,10 @@
     <string name="settings_lyrics_writing_systems">Системи письма</string>
     <string name="settings_native_loading">Завантаження…</string>
     <string name="settings_playback">Відтворення</string>
+    <string name="settings_release_notes">Що нового</string>
+    <string name="settings_search">Пошук у налаштуваннях</string>
+    <string name="settings_search_none">Нічого не знайдено</string>
+    <string name="settings_search_results">Результати пошуку</string>
     <string name="settings_server_address">Адреса сервера</string>
     <string name="settings_server_password">Пароль</string>
     <string name="settings_server_username">Ім\'я користувача</string>

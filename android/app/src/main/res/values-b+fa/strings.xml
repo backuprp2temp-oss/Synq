@@ -165,6 +165,10 @@
     <string name="settings_lyrics_writing_systems">سیستم‌های نوشتاری</string>
     <string name="settings_native_loading">در حال بارگذاری…</string>
     <string name="settings_playback">پخش</string>
+    <string name="settings_release_notes">تازه‌ها</string>
+    <string name="settings_search">جست‌وجو در تنظیمات</string>
+    <string name="settings_search_none">نتیجه‌ای نیست</string>
+    <string name="settings_search_results">نتایج جست‌وجو</string>
     <string name="settings_server_address">آدرس سرور</string>
     <string name="settings_server_password">رمز عبور</string>
     <string name="settings_server_username">نام کاربری</string>

@@ -171,6 +171,10 @@
     <string name="settings_lyrics_writing_systems">Sistemes d\'escriptura</string>
     <string name="settings_native_loading">S\'està carregant…</string>
     <string name="settings_playback">Reproducció</string>
+    <string name="settings_release_notes">Novetats</string>
+    <string name="settings_search">Cerca a la configuració</string>
+    <string name="settings_search_none">No hi ha coincidències</string>
+    <string name="settings_search_results">Resultats de la cerca</string>
     <string name="settings_server_address">Adreça del servidor</string>
     <string name="settings_server_password">Contrasenya</string>
     <string name="settings_server_username">Nom d\'usuari</string>

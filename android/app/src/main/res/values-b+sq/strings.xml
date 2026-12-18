@@ -165,6 +165,10 @@
     <string name="settings_lyrics_writing_systems">Sistemet e shkrimit</string>
     <string name="settings_native_loading">Duke u ngarkuar…</string>
     <string name="settings_playback">Luajtja</string>
+    <string name="settings_release_notes">Çfarë ka të re</string>
+    <string name="settings_search">Kërko te cilësimet</string>
+    <string name="settings_search_none">Asnjë përputhje</string>
+    <string name="settings_search_results">Rezultatet e kërkimit</string>
     <string name="settings_server_address">Adresa e serverit</string>
     <string name="settings_server_password">Fjalëkalimi</string>
     <string name="settings_server_username">Emri i përdoruesit</string>

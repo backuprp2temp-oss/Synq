@@ -115,25 +115,19 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     var showManualImport by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var opened by remember { mutableStateOf<SettingsCard?>(null) }
     val nativeState = nativeStatus.state
 
     LaunchedEffect(accountState.accounts) {
         if (accountState.accounts.isNotEmpty()) showManualImport = false
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        item {
-            Text(
-                text = stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.sonoraHeading(),
-            )
-        }
-        item {
+    val named = SETTINGS.map { entry -> NamedSetting(entry, stringResource(entry.title)) }
+    val filter = SettingsFilter(query, named)
+    val openedCard = opened
+    val cards: List<Pair<SettingsCard, @Composable () -> Unit>> = listOf(
+        SettingsCard.ACCOUNT to {
             AccountCard(
                 session = session,
                 accountState = accountState,
@@ -145,8 +139,8 @@ fun SettingsScreen(
                 onSwitchAccount = onLoadStoredAccounts,
                 onSignOut = onSignOut,
             )
-        }
-        item {
+        },
+        SettingsCard.PROVIDERS to {
             ProvidersCard(
                 providers = accountState.providers,
                 session = session,
@@ -160,8 +154,8 @@ fun SettingsScreen(
                 onUseStoredAccount = onUseStoredAccount,
                 onSignInBrowser = onSignInBrowser,
             )
-        }
-        item {
+        },
+        SettingsCard.STATUS to {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingRow(
@@ -190,8 +184,8 @@ fun SettingsScreen(
                     )
                 }
             }
-        }
-        item {
+        },
+        SettingsCard.PLAYBACK to {
             PlaybackCard(
                 session = session,
                 quality = settings.streamQuality,
@@ -203,8 +197,8 @@ fun SettingsScreen(
                 onSkipAiMusicChange = onSkipAiMusicChange,
                 onStayAwakeChange = onStayAwakeChange,
             )
-        }
-        item {
+        },
+        SettingsCard.LOCAL_FILES to {
             LocalFilesCard(
                 state = localState,
                 permissionRequired = localPermissionRequired,
@@ -212,31 +206,31 @@ fun SettingsScreen(
                 onScan = onScanLocalLibrary,
                 onRequestPermission = onRequestLocalPermission,
             )
-        }
-        item {
+        },
+        SettingsCard.LYRICS to {
             LyricsCard(
                 lyrics = settings.lyrics,
                 onLyricsChange = onLyricsChange,
             )
-        }
-        item {
+        },
+        SettingsCard.APPEARANCE to {
             AppearanceCard(
                 theme = settings.theme,
                 dynamicColor = settings.dynamicColor,
                 onThemeChange = onThemeChange,
                 onDynamicColorChange = onDynamicColorChange,
             )
-        }
-        item {
+        },
+        SettingsCard.LANGUAGE to {
             LanguageCard(
                 language = settings.language,
                 onLanguageChange = onLanguageChange,
             )
-        }
-        item {
+        },
+        SettingsCard.ABOUT to {
             AboutCard()
-        }
-        item {
+        },
+        SettingsCard.NOTIFICATIONS to {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -267,8 +261,8 @@ fun SettingsScreen(
                     }
                 }
             }
-        }
-        item {
+        },
+        SettingsCard.LIMITATIONS to {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -290,6 +284,49 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        },
+    )
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            Text(
+                text = stringResource(R.string.settings_title),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.sonoraHeading(),
+            )
+        }
+        item {
+            SettingsSearchField(
+                query = query,
+                onQueryChange = {
+                    query = it
+                    opened = null
+                },
+            )
+        }
+        when {
+            !filter.searching -> cards.forEach { (_, content) -> item { content() } }
+            openedCard == null -> item {
+                SettingsResults(
+                    matches = filter.matches,
+                    onOpen = { card -> opened = card },
+                )
+            }
+            else -> {
+                item {
+                    SettingsCardHeader(
+                        card = openedCard,
+                        onBack = { opened = null },
+                    )
+                }
+                cards
+                    .filter { (card, _) -> card == openedCard }
+                    .forEach { (_, content) -> item { content() } }
             }
         }
     }
@@ -1476,6 +1513,9 @@ private fun AboutCard() {
             TextButton(onClick = { openLink(context, REPOSITORY_URL) }) {
                 Text(stringResource(R.string.settings_source_repository))
             }
+            TextButton(onClick = { openLink(context, RELEASES_URL) }) {
+                Text(stringResource(R.string.settings_release_notes))
+            }
             TextButton(onClick = { openLink(context, LICENSES_URL) }) {
                 Text(stringResource(R.string.settings_licenses))
             }
@@ -1491,6 +1531,9 @@ private fun openLink(context: Context, url: String) {
 
 /** Where the app's source lives. */
 private const val REPOSITORY_URL = "https://github.com/sonorahq/sonora"
+
+/** Where the notes of every build of the Android app live. */
+private const val RELEASES_URL = "https://github.com/backuprp2temp-oss/sonora-android-port/releases"
 
 /** Where the licences of the code the app uses are written down. */
 private const val LICENSES_URL = "https://github.com/sonorahq/sonora/blob/main/docs/THIRD-PARTY.md"

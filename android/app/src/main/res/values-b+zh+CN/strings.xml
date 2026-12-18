@@ -159,6 +159,10 @@
     <string name="settings_lyrics_writing_systems">书写系统</string>
     <string name="settings_native_loading">加载中…</string>
     <string name="settings_playback">播放</string>
+    <string name="settings_release_notes">新内容</string>
+    <string name="settings_search">搜索设置</string>
+    <string name="settings_search_none">无匹配结果</string>
+    <string name="settings_search_results">搜索结果</string>
     <string name="settings_server_address">服务器地址</string>
     <string name="settings_server_password">密码</string>
     <string name="settings_server_username">用户名</string>

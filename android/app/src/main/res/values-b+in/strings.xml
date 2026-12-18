@@ -159,6 +159,10 @@
     <string name="settings_lyrics_writing_systems">Sistem aksara</string>
     <string name="settings_native_loading">Memuat…</string>
     <string name="settings_playback">Pemutaran</string>
+    <string name="settings_release_notes">Yang baru</string>
+    <string name="settings_search">Cari pengaturan</string>
+    <string name="settings_search_none">Tidak ada hasil yang cocok</string>
+    <string name="settings_search_results">Hasil pencarian</string>
     <string name="settings_server_address">Alamat server</string>
     <string name="settings_server_password">Kata sandi</string>
     <string name="settings_server_username">Nama pengguna</string>

@@ -393,8 +393,8 @@ Status values:
 | Fullscreen player and immersive mode | Android fullscreen destination and system bars | planned |
 | Desktop sidebar customization | Phone navigation, tablet navigation rail, and optional drawer | adapted |
 | Quick-search/power bar | Global search sheet and app shortcut | adapted |
-| Settings search | Search field in the settings tree | planned |
-| Release notes and about pages | Settings and GitHub release link | planned |
+| Settings search | Search field in the settings tree | done |
+| Release notes and about pages | Settings and GitHub release link | done |
 
 ### Discovery and catalog
 
@@ -1611,6 +1611,18 @@ display alone: the platform's own flag is taken while the now playing screen is
 open and given back when that screen is left or the listener says otherwise.
 The music itself keeps the app alive through its foreground service, so the app
 is never suspended while it plays.
+
+### Phase 11.2 — finding a setting, and the notes of a build
+
+The settings tree can be searched by name. The field sits at the top of the
+tree, and what it answers for is the name of a setting and the card it lives
+in, the way the desktop's search names the page a setting sits on. Choosing a
+result opens that card, so the listener lands on the setting rather than on the
+list of settings that might hold it.
+
+The About card opens the release notes of every build of the Android app, so
+the notes of a new build are one tap away rather than a page of the repository
+away.
 
 ### Phase 12 — release hardening
 

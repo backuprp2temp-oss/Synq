@@ -177,6 +177,10 @@
     <string name="settings_lyrics_writing_systems">Systemy pisma</string>
     <string name="settings_native_loading">Ładowanie…</string>
     <string name="settings_playback">Odtwarzanie</string>
+    <string name="settings_release_notes">Co nowego</string>
+    <string name="settings_search">Szukaj w ustawieniach</string>
+    <string name="settings_search_none">Brak wyników</string>
+    <string name="settings_search_results">Wyniki wyszukiwania</string>
     <string name="settings_server_address">Adres serwera</string>
     <string name="settings_server_password">Hasło</string>
     <string name="settings_server_username">Nazwa użytkownika</string>
