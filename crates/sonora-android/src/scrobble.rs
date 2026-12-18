@@ -10,11 +10,12 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::{Context as _, Result, bail};
 use music::{Cause, MusicApi, Report, Stream, Track};
-use scrobble::{Account, Approval, Link, Now, Secret, Service, Threshold};
-use tokio::sync::mpsc;
+use scrobble::{Account, Link, Now, Secret, Service, Threshold};
+use tokio::sync::{mpsc, oneshot};
 
 use crate::dto::{
-    ScrobbleEventDto, ScrobbleLinkDto, ScrobbleSecretDto, ScrobbleServiceDto, TrackDto,
+    ScrobbleEventDto, ScrobbleLinkDto, ScrobbleLinkStateDto, ScrobbleSecretDto, ScrobbleServiceDto,
+    TrackDto,
 };
 
 /// How often the position is repeated to the provider, so its playhead keeps moving between
@@ -122,8 +123,12 @@ impl Row {
 struct Pending {
     /// The service that is waiting.
     service: &'static str,
-    /// The approval itself.
-    approval: Box<dyn Approval>,
+    /// The address the listener has to open.
+    url: String,
+    /// Drops the wait, which frees the port the callback came back to.
+    cancel: Option<oneshot::Sender<()>>,
+    /// What the wait ended with, once it did.
+    answer: Option<Result<Account>>,
 }
 
 /// What the scrobbling of the app holds.
@@ -265,9 +270,10 @@ impl Scrobbling {
     /// Starts the approval a browser-based link needs, and answers with the address to open.
     ///
     /// The app opens the address in its own browser, and the service waits here for the
-    /// listener to approve.
+    /// listener to approve. The wait runs in the background, so the app asks where it stands
+    /// rather than standing still until the browser comes back.
     pub(crate) async fn begin_link(
-        &self,
+        self: &Arc<Self>,
         service: &str,
         secret: ScrobbleSecretDto,
     ) -> Result<ScrobbleLinkDto> {
@@ -283,38 +289,112 @@ impl Scrobbling {
             );
         };
         let url = approval.url();
+        let id = service.id();
+        let (cancel, wait) = oneshot::channel::<()>();
+        let listener = Arc::clone(self);
+        self.handle.spawn(async move {
+            let answer = tokio::select! {
+                answer = approval.account() => answer,
+                // The listener gave the link up, so the port the callback came back to is freed.
+                _ = wait => {
+                    listener.forget_link(id);
+                    return;
+                }
+            };
+            listener.answer_link(id, answer);
+        });
         // Only one approval waits at a time, since the callback listener takes one port.
         let mut state = self.lock()?;
         state.pending = Some(Pending {
-            service: service.id(),
-            approval,
+            service: id,
+            url: url.clone(),
+            cancel: Some(cancel),
+            answer: None,
         });
         Ok(ScrobbleLinkDto { url })
     }
 
-    /// Waits for the browser to come back, and answers with the account to keep.
-    pub(crate) async fn finish_link(&self, service: &str) -> Result<String> {
-        let pending = {
+    /// Answers where a browser-based link stands, and hands over the account once it is ready.
+    ///
+    /// The account is taken out of the wait when it is handed over, so it is read once.
+    pub(crate) fn link_status(&self, service: &str) -> Result<ScrobbleLinkStateDto> {
+        /// Where the wait stands.
+        enum Step {
+            /// Nothing is waiting.
+            Idle,
+            /// The listener still has to approve in a browser.
+            Waiting(String),
+            /// The wait ended with an account or with a failure.
+            Answer(Result<Account>),
+        }
+
+        let step = {
             let mut state = self.lock()?;
-            state.pending.take()
+            match state.pending.take() {
+                None => Step::Idle,
+                Some(pending) if pending.service != service => {
+                    // The link belongs to another service, so it waits for its own listener.
+                    state.pending = Some(pending);
+                    Step::Idle
+                }
+                Some(mut pending) => match pending.answer.take() {
+                    None => {
+                        let url = pending.url.clone();
+                        state.pending = Some(pending);
+                        Step::Waiting(url)
+                    }
+                    Some(answer) => Step::Answer(answer),
+                },
+            }
         };
-        let Some(pending) = pending else {
-            bail!("no scrobbling link is waiting");
+
+        match step {
+            Step::Idle => Ok(ScrobbleLinkStateDto::idle()),
+            Step::Waiting(url) => Ok(ScrobbleLinkStateDto::waiting(url)),
+            Step::Answer(Ok(account)) => {
+                let body = scrobble::encode_account(&account)?;
+                self.keep(service, account);
+                Ok(ScrobbleLinkStateDto::ready(body))
+            }
+            Step::Answer(Err(error)) => Ok(ScrobbleLinkStateDto::failed(error.to_string())),
+        }
+    }
+
+    /// Gives up a browser-based link, so the port the callback came back to is freed.
+    pub(crate) fn cancel_link(&self, service: &str) -> Result<()> {
+        let mut state = self.lock()?;
+        if let Some(pending) = state.pending.as_mut()
+            && pending.service == service
+        {
+            pending.cancel.take();
+        }
+        Ok(())
+    }
+
+    /// Records what a browser-based link ended with, so the app can read it.
+    fn answer_link(&self, service: &'static str, answer: Result<Account>) {
+        let Ok(mut state) = self.state.lock() else {
+            return;
+        };
+        let Some(pending) = state.pending.as_mut() else {
+            return;
         };
         if pending.service != service {
-            // The link belongs to another service, so it waits for its own listener.
-            let mut state = self.lock()?;
-            state.pending = Some(pending);
-            bail!("the {} service is not the one waiting", service);
+            return;
         }
-        let account = pending
-            .approval
-            .account()
-            .await
-            .with_context(|| format!("cannot link the {} scrobbling account", service))?;
-        let body = scrobble::encode_account(&account)?;
-        self.keep(service, account);
-        Ok(body)
+        pending.answer = Some(answer);
+    }
+
+    /// Drops a browser-based link the listener gave up on.
+    fn forget_link(&self, service: &'static str) {
+        let Ok(mut state) = self.state.lock() else {
+            return;
+        };
+        if let Some(pending) = state.pending.as_ref()
+            && pending.service == service
+        {
+            state.pending = None;
+        }
     }
 
     /// Takes an account the app kept and starts serving the service with it.
@@ -363,6 +443,21 @@ impl Scrobbling {
         Ok(())
     }
 
+    /// Chooses how much of a song has to play before it counts as a listen.
+    ///
+    /// The percent is held within the range every service accepts, so a hand-made request
+    /// cannot ask for a rule no service follows.
+    pub(crate) fn set_threshold(&self, percent: i64, full_play: bool) -> Result<()> {
+        let range = scrobble::PERCENT_RANGE;
+        let percent = percent.clamp(i64::from(*range.start()), i64::from(*range.end()));
+        let mut state = self.lock()?;
+        state.threshold = Threshold {
+            percent: u8::try_from(percent).unwrap_or_else(|_| *range.start()),
+            full_play,
+        };
+        Ok(())
+    }
+
     /// Applies what the player says about the song in hand.
     pub(crate) fn event(&self, event: ScrobbleEventDto) -> Result<()> {
         match event {
@@ -370,27 +465,38 @@ impl Scrobbling {
                 track,
                 shuffle,
                 muted,
-            } => self.begin(track, shuffle, muted),
+                position_ms,
+            } => self.begin(*track, shuffle, muted, position_ms),
             ScrobbleEventDto::Moved {
                 playing,
                 position_ms,
             } => self.moved(playing, position_ms),
             ScrobbleEventDto::Tick { position_ms } => self.tick(position_ms),
-            ScrobbleEventDto::End => self.end(),
+            ScrobbleEventDto::End { skipped } => self.end(skipped),
         }
     }
 
     /// Starts a play and reports it to every live service.
-    fn begin(&self, track: TrackDto, shuffle: bool, muted: bool) -> Result<()> {
+    fn begin(&self, track: TrackDto, shuffle: bool, muted: bool, position_ms: i64) -> Result<()> {
         let track = track.to_track();
         // A station's song is only what its note says, so no service hears of it, and the song
         // it took over from stops showing as playing.
         if track.id.as_ref().is_some_and(|id| id.is_station()) {
-            self.end()?;
+            self.end(true)?;
             return Ok(());
         }
         let source = source_of(&track);
         let mut state = self.lock()?;
+        // A song that took over from another one means the listener moved on, so the play that
+        // was in hand is handed over as a skip before the new one begins.
+        let same = match (track.id.as_ref(), state.tracker.current()) {
+            (Some(id), Some(current)) => id == current,
+            _ => false,
+        };
+        if !same && state.tracker.current().is_some() {
+            state.left = Cause::Skipped;
+            self.stream(&mut state);
+        }
         let resumed = state.tracker.begin(&track, SystemTime::now(), source);
         if !resumed {
             state.shuffle = shuffle;
@@ -401,7 +507,7 @@ impl Scrobbling {
                 row.sent = false;
             }
         }
-        let position = state.tracker.position();
+        let position = Duration::from_millis(position_ms.max(0) as u64);
         state.tracker.moved(true, position);
         self.report(&mut state, Report::Playing);
         show(&mut state);
@@ -485,9 +591,15 @@ impl Scrobbling {
     }
 
     /// Ends the play and hands it to the provider as one finished stream.
-    fn end(&self) -> Result<()> {
+    ///
+    /// A play the listener moved on from is a skip, while one that ran out or was stopped is
+    /// theirs, and the provider is told which it was.
+    fn end(&self, skipped: bool) -> Result<()> {
         let mut state = self.lock()?;
         if state.tracker.current().is_some() {
+            if skipped {
+                state.left = Cause::Skipped;
+            }
             self.stream(&mut state);
         }
         self.report(&mut state, Report::Stopped);
@@ -668,12 +780,12 @@ fn reports(handle: &tokio::runtime::Handle) -> mpsc::UnboundedSender<Reported> {
                 while let Ok(next) = queued.try_recv() {
                     newer = Some(next);
                 }
-                if let Some(next) = newer {
-                    if next.2 != Report::Progress {
-                        send(&client, &id, report, position).await;
-                        send(&client, &id, next.2, next.3).await;
-                        continue;
-                    }
+                if let Some(next) = newer
+                    && next.2 != Report::Progress
+                {
+                    send(&client, &id, report, position).await;
+                    send(&client, &id, next.2, next.3).await;
+                    continue;
                 }
             }
             send(&client, &id, report, position).await;
@@ -787,16 +899,18 @@ mod tests {
 
         scrobbling
             .event(ScrobbleEventDto::Begin {
-                track: track.clone(),
+                track: Box::new(track.clone()),
                 shuffle: false,
                 muted: false,
+                position_ms: 0,
             })
             .expect("the play begins");
         scrobbling
             .event(ScrobbleEventDto::Begin {
-                track,
+                track: Box::new(track),
                 shuffle: false,
                 muted: false,
+                position_ms: 0,
             })
             .expect("the play resumes");
 
@@ -813,9 +927,10 @@ mod tests {
 
         scrobbling
             .event(ScrobbleEventDto::Begin {
-                track: song("station:test", 200),
+                track: Box::new(song("station:test", 200)),
                 shuffle: false,
                 muted: false,
+                position_ms: 0,
             })
             .expect("the station begins");
 
@@ -860,9 +975,10 @@ mod tests {
 
         scrobbling
             .event(ScrobbleEventDto::Begin {
-                track,
+                track: Box::new(track),
                 shuffle: false,
                 muted: false,
+                position_ms: 0,
             })
             .expect("the play begins");
 
@@ -890,5 +1006,80 @@ mod tests {
             scrobble::played(&track, SystemTime::now(), None).expect("the song makes a listen");
         assert_eq!(play.artist, "An artist");
         assert_eq!(play.title, "A song");
+    }
+
+    /// The rule of a listen is held within the shares every service accepts.
+    #[tokio::test]
+    async fn the_rule_of_a_listen_is_held_within_the_shares_every_service_accepts() {
+        let (_directory, scrobbling) = scrobbling();
+
+        scrobbling
+            .set_threshold(10, false)
+            .expect("the rule is set");
+
+        let state = scrobbling.lock().expect("the state is read");
+        assert_eq!(state.threshold.percent, 50);
+        assert!(!state.threshold.full_play);
+    }
+
+    /// A play that began halfway through knows where it stands.
+    #[tokio::test]
+    async fn a_play_that_began_halfway_through_knows_where_it_stands() {
+        let (_directory, scrobbling) = scrobbling();
+
+        scrobbling
+            .event(ScrobbleEventDto::Begin {
+                track: Box::new(song("track:1", 200)),
+                shuffle: false,
+                muted: false,
+                position_ms: 42_000,
+            })
+            .expect("the play begins");
+
+        let state = scrobbling.lock().expect("the state is read");
+        assert_eq!(state.tracker.position(), Duration::from_secs(42));
+    }
+
+    /// A song that takes over from another one means the listener moved on.
+    #[tokio::test]
+    async fn a_song_that_takes_over_from_another_one_means_the_listener_moved_on() {
+        let (_directory, scrobbling) = scrobbling();
+
+        scrobbling
+            .event(ScrobbleEventDto::Begin {
+                track: Box::new(song("track:1", 200)),
+                shuffle: false,
+                muted: false,
+                position_ms: 0,
+            })
+            .expect("the first play begins");
+        scrobbling
+            .event(ScrobbleEventDto::Begin {
+                track: Box::new(song("track:2", 200)),
+                shuffle: false,
+                muted: false,
+                position_ms: 0,
+            })
+            .expect("the second play begins");
+
+        let state = scrobbling.lock().expect("the state is read");
+        assert_eq!(state.left, Cause::Skipped);
+        assert_eq!(state.began, Cause::Skipped);
+        assert_eq!(
+            state.tracker.current().map(|id| id.to_string()),
+            Some("track:2".to_owned())
+        );
+    }
+
+    /// A link that is not running says so, rather than making the app wait for one.
+    #[tokio::test]
+    async fn a_link_that_is_not_running_says_so() {
+        let (_directory, scrobbling) = scrobbling();
+
+        let state = scrobbling.link_status("lastfm").expect("the link is read");
+
+        assert_eq!(state.state, "idle");
+        assert!(state.url.is_none());
+        assert!(state.account.is_none());
     }
 }

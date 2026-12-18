@@ -36,6 +36,12 @@ class AppSettings(context: Context) {
             keepTracks = preferences.getBoolean(KEY_KEEP_TRACKS, true),
             cacheSizeGb = preferences.getInt(KEY_CACHE_SIZE_GB, DEFAULT_CACHE_SIZE_GB)
                 .coerceIn(CACHE_SIZE_GB_RANGE),
+            scrobblePercent = preferences.getInt(KEY_SCROBBLE_PERCENT, DEFAULT_SCROBBLE_PERCENT)
+                .coerceIn(SCROBBLE_PERCENT_RANGE),
+            scrobbleFullPlay = preferences.getBoolean(KEY_SCROBBLE_FULL_PLAY, true),
+            scrobbleSkipProviders = preferences.getStringSet(KEY_SCROBBLE_SKIP_PROVIDERS, null)
+                ?.toSet()
+                .orEmpty(),
         ),
     )
 
@@ -164,6 +170,40 @@ class AppSettings(context: Context) {
         mutableState.value = mutableState.value.copy(language = language)
     }
 
+    /**
+     * Chooses how much of a song has to play before it counts as a listen.
+     *
+     * The percent is held within the range every scrobbling service accepts, so the rule can
+     * only be made stricter than Last.fm's own.
+     */
+    fun setScrobblePercent(percent: Int) {
+        val share = percent.coerceIn(SCROBBLE_PERCENT_RANGE)
+        preferences.edit().putInt(KEY_SCROBBLE_PERCENT, share).apply()
+        mutableState.value = mutableState.value.copy(scrobblePercent = share)
+    }
+
+    /**
+     * Chooses whether four minutes of listening count however long the song is.
+     *
+     * Every scrobbling service follows this rule, so it is on unless the listener turns it
+     * off.
+     */
+    fun setScrobbleFullPlay(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_SCROBBLE_FULL_PLAY, enabled).apply()
+        mutableState.value = mutableState.value.copy(scrobbleFullPlay = enabled)
+    }
+
+    /**
+     * Chooses the providers whose plays stay out of the linked scrobbling services.
+     *
+     * A provider that scrobbles to Last.fm on its own would count every listen twice, so its
+     * plays can be kept out of the linked services. The provider still hears about them.
+     */
+    fun setScrobbleSkipProviders(providers: Set<String>) {
+        preferences.edit().putStringSet(KEY_SCROBBLE_SKIP_PROVIDERS, providers).apply()
+        mutableState.value = mutableState.value.copy(scrobbleSkipProviders = providers)
+    }
+
     /** Reads the lyrics settings the listener chose. */
     private fun readLyrics(): LyricsPreferences {
         val storedOrder = preferences.getString(KEY_LYRICS_ORDER, null)
@@ -246,6 +286,21 @@ class AppSettings(context: Context) {
 
         /** The space the songs that are kept may take, at its smallest and its largest. */
         val CACHE_SIZE_GB_RANGE = 1..64
+
+        /** The key the percent of a song that has to play is kept under. */
+        const val KEY_SCROBBLE_PERCENT = "scrobble_percent"
+
+        /** The key that says whether four minutes of listening count. */
+        const val KEY_SCROBBLE_FULL_PLAY = "scrobble_full_play"
+
+        /** The key the providers whose plays stay out of the scrobbling services are kept under. */
+        const val KEY_SCROBBLE_SKIP_PROVIDERS = "scrobble_skip_providers"
+
+        /** The share of a song that has to play when the listener has not chosen. */
+        const val DEFAULT_SCROBBLE_PERCENT = 50
+
+        /** The shares of a song a listener may ask to hear, as every service accepts them. */
+        val SCROBBLE_PERCENT_RANGE = 50..100
     }
 }
 
@@ -271,6 +326,12 @@ data class AppSettingsState(
     val keepTracks: Boolean = true,
     /** How much space the songs that are kept may take, in gigabytes. */
     val cacheSizeGb: Int = AppSettings.DEFAULT_CACHE_SIZE_GB,
+    /** How much of a song has to play before it counts as a listen, in percent. */
+    val scrobblePercent: Int = AppSettings.DEFAULT_SCROBBLE_PERCENT,
+    /** Whether four minutes of listening count however long the song is. */
+    val scrobbleFullPlay: Boolean = true,
+    /** The providers whose plays stay out of the linked scrobbling services. */
+    val scrobbleSkipProviders: Set<String> = emptySet(),
     /** The language the app draws itself in, or null when it follows the device. */
     val language: String? = null,
 )

@@ -486,3 +486,43 @@ fn host(url: &str) -> String {
         .unwrap_or(url)
         .to_owned()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An account as a service hands it back.
+    fn account() -> Account {
+        Account {
+            key: "a-key".to_owned(),
+            secret: "a-secret".to_owned(),
+            session: "a-session".to_owned(),
+            server: "https://example.com".to_owned(),
+            name: "A Listener".to_owned(),
+        }
+    }
+
+    /// An account survives the trip through the text a platform stores beside its settings.
+    #[test]
+    fn an_account_survives_the_trip_through_the_text_a_platform_stores() {
+        let body = encode_account(&account()).expect("the account is encoded");
+        assert_eq!(
+            parse_account(&body).expect("the account is read"),
+            account()
+        );
+    }
+
+    /// An account with no session cannot submit anything, so it is not linked.
+    #[test]
+    fn an_account_with_no_session_is_not_linked() {
+        assert!(!Account::default().linked());
+        assert!(account().linked());
+    }
+
+    /// The rule of a listen only accepts the shares every service follows.
+    #[test]
+    fn the_rule_of_a_listen_only_accepts_the_shares_every_service_follows() {
+        assert_eq!(*PERCENT_RANGE.start(), 50);
+        assert_eq!(*PERCENT_RANGE.end(), 100);
+    }
+}

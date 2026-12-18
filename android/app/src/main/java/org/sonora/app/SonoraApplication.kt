@@ -1,10 +1,14 @@
 package org.sonora.app
 
 import android.app.Application
+import android.util.Log
 import androidx.media3.common.util.UnstableApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.sonora.app.core.AppSettings
 import org.sonora.app.core.CoverStore
@@ -63,7 +67,13 @@ class SonoraApplication : Application() {
      */
     internal val playbackCache: PlaybackCache by lazy { PlaybackCache(this) }
 
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /**
+     * The work that outlives every screen.
+     *
+     * The scope belongs to the app rather than to a screen, so the work that has to finish
+     * still finishes when the screen that asked for it goes away.
+     */
+    internal val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
@@ -79,6 +89,22 @@ class SonoraApplication : Application() {
             appSettings.state.collect { settings ->
                 playbackCache.apply(settings)
             }
+        }
+        // The rule of a listen reaches the native core, so a song counts as played at the
+        // same moment it does on the desktop.
+        applicationScope.launch {
+            appSettings.state
+                .map { settings -> settings.scrobblePercent to settings.scrobbleFullPlay }
+                .distinctUntilChanged()
+                .collect { (percent, fullPlay) ->
+                    try {
+                        coreClient.setScrobbleThreshold(percent, fullPlay)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Log.w("scrobble", "The rule of a listen could not be set", error)
+                    }
+                }
         }
     }
 }

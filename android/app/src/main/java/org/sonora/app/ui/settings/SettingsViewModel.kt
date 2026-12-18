@@ -23,6 +23,10 @@ import org.sonora.app.core.model.PlexSection
 import org.sonora.app.core.model.PlexServer
 import org.sonora.app.core.model.PlexSignIn
 import org.sonora.app.core.model.Providers
+import org.sonora.app.core.model.ScrobbleLinkKind
+import org.sonora.app.core.model.ScrobbleLinkStatus
+import org.sonora.app.core.model.ScrobbleSecret
+import org.sonora.app.core.model.ScrobbleService
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.TidalSignIn
 import org.sonora.app.core.model.YouTubeAccount
@@ -38,6 +42,9 @@ private const val PLEX_POLL_MILLIS = 2_000L
 
 /** How often the Tidal sign-in asks whether the listener has approved the code yet. */
 private const val TIDAL_POLL_MILLIS = 3_000L
+
+/** How often a browser-based scrobbling link asks whether the listener has approved it yet. */
+private const val SCROBBLE_POLL_MILLIS = 2_000L
 
 /** Where the profiles currently shown in Settings came from. */
 enum class AccountProfileSource {
@@ -158,6 +165,25 @@ data class AppearanceUiState(
     val dynamicColor: Boolean = true,
 )
 
+/**
+ * The scrobbling settings, as the Settings screen shows them.
+ *
+ * The accounts live in the app's own encrypted store, and the native core holds the rules of a
+ * listen, so this state only says which services are linked and where a link stands.
+ */
+data class ScrobbleUiState(
+    /** The services the app offers, in the order the settings screen lists them. */
+    val services: List<ScrobbleService> = emptyList(),
+    /** Whether a link is running. */
+    val busy: Boolean = false,
+    /** The service whose browser link is waiting for the listener. */
+    val waiting: String? = null,
+    /** The address the waiting link is approved at. */
+    val waitingUrl: String? = null,
+    /** The last failure of a link. */
+    val error: String? = null,
+)
+
 /** Coordinates the native YouTube session with Android's encrypted credential store. */
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val coreClient = (application as SonoraApplication).coreClient
@@ -170,8 +196,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val mutableLocalState = MutableStateFlow(
         LocalUiState(library = localLibrary.state.value),
     )
+    private val mutableScrobbleState = MutableStateFlow(ScrobbleUiState())
     private var plexPolling: Job? = null
     private var tidalPolling: Job? = null
+    private var scrobblePolling: Job? = null
 
     /** The current account operation state. */
     val state: StateFlow<AccountUiState> = mutableState.asStateFlow()
@@ -187,6 +215,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     /** The listener's own music, as the Settings screen shows it. */
     val localState: StateFlow<LocalUiState> = mutableLocalState.asStateFlow()
+
+    /** The scrobbling services, as the Settings screen shows them. */
+    val scrobbleState: StateFlow<ScrobbleUiState> = mutableScrobbleState.asStateFlow()
 
     /**
      * The app's own settings.
@@ -282,6 +313,250 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** Chooses the language the app draws itself in. */
     fun setLanguage(language: String?) {
         appSettings.setLanguage(language)
+    }
+
+    /**
+     * Reads the scrobbling services the app offers and where their links stand.
+     *
+     * The accounts live in the app's own encrypted store, and the native core holds the rules
+     * of a listen, so both are asked for here. A link that is still waiting for the listener is
+     * picked up again, since the platform may take the screen away while they are in the
+     * browser.
+     */
+    fun loadScrobbleServices() {
+        viewModelScope.launch {
+            try {
+                val services = coreClient.scrobbleServices()
+                mutableScrobbleState.update { it.copy(services = services, error = null) }
+                resumeScrobbleLink(services)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("scrobble", "The scrobbling services could not be read", error)
+                mutableScrobbleState.update { it.copy(error = error.message) }
+            }
+        }
+    }
+
+    /**
+     * Picks a browser-based link up again after the app came back from the browser.
+     *
+     * The listener leaves the app to approve the link, and the platform may take the screen
+     * away while they are gone, so the link is kept by the native runtime and asked for again
+     * when the app comes back.
+     */
+    fun resumeScrobbleLink() {
+        viewModelScope.launch {
+            try {
+                val services = coreClient.scrobbleServices()
+                mutableScrobbleState.update { it.copy(services = services, error = null) }
+                resumeScrobbleLink(services)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("scrobble", "The scrobbling services could not be read", error)
+            }
+        }
+    }
+
+    /**
+     * Picks a browser-based link up again after the app came back from the browser.
+     *
+     * The listener leaves the app to approve the link, and the platform may take the screen
+     * away while they are gone, so the link is kept by the native runtime and asked for again
+     * when the Settings screen comes back.
+     */
+    private suspend fun resumeScrobbleLink(services: List<ScrobbleService>) {
+        for (service in services) {
+            val state = try {
+                coreClient.scrobbleLinkStatus(service.id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("scrobble", "The $service scrobbling link could not be read", error)
+                continue
+            }
+            when (state.state) {
+                ScrobbleLinkStatus.WAITING -> {
+                    mutableScrobbleState.update {
+                        it.copy(busy = true, waiting = service.id, waitingUrl = state.url)
+                    }
+                    scrobblePolling?.cancel()
+                    scrobblePolling = viewModelScope.launch { pollScrobbleLink(service.id) }
+                    return
+                }
+                ScrobbleLinkStatus.READY -> {
+                    // The browser came back while the app was away, so the services are read
+                    // again and the account shows as linked.
+                    val read = coreClient.scrobbleServices()
+                    mutableScrobbleState.update {
+                        it.copy(services = read, busy = false, error = null)
+                    }
+                    return
+                }
+                ScrobbleLinkStatus.FAILED -> {
+                    mutableScrobbleState.update {
+                        it.copy(busy = false, waiting = null, waitingUrl = null, error = state.error)
+                    }
+                    return
+                }
+                ScrobbleLinkStatus.IDLE -> Unit
+            }
+        }
+    }
+
+    /**
+     * Links one scrobbling service with what the listener typed.
+     *
+     * A service that is approved in a browser opens the page and waits for the listener, while
+     * a service that takes a token or a key is linked at once.
+     */
+    fun connectScrobble(service: ScrobbleService, first: String, second: String) {
+        val secret = when (service.link) {
+            ScrobbleLinkKind.BROWSER -> ScrobbleSecret.None
+            ScrobbleLinkKind.KEYS -> ScrobbleSecret.Keys(first, second)
+            ScrobbleLinkKind.TOKEN -> ScrobbleSecret.Token(first, second)
+            ScrobbleLinkKind.SERVER -> ScrobbleSecret.Server(first, second)
+            ScrobbleLinkKind.PASSWORD -> ScrobbleSecret.Password(first, second)
+        }
+        scrobblePolling?.cancel()
+        scrobblePolling = viewModelScope.launch {
+            mutableScrobbleState.update { it.copy(busy = true, error = null) }
+            try {
+                if (service.link.browsed) {
+                    val link = coreClient.beginScrobbleLink(service.id, secret)
+                    mutableScrobbleState.update {
+                        it.copy(waiting = service.id, waitingUrl = link.url)
+                    }
+                    pollScrobbleLink(service.id)
+                } else {
+                    coreClient.connectScrobble(service.id, secret)
+                    mutableScrobbleState.update { it.copy(busy = false) }
+                    loadScrobbleServices()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("scrobble", "The $service scrobbling account could not be linked", error)
+                mutableScrobbleState.update {
+                    it.copy(busy = false, waiting = null, waitingUrl = null, error = error.message)
+                }
+            }
+        }
+    }
+
+    /**
+     * Asks the native runtime where a browser-based link stands until it is done.
+     *
+     * The poll ends when the link is ready, when it failed, or when the listener gave it up.
+     */
+    private suspend fun pollScrobbleLink(service: String) {
+        while (true) {
+            delay(SCROBBLE_POLL_MILLIS)
+            val state = try {
+                coreClient.scrobbleLinkStatus(service)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("scrobble", "The $service scrobbling link could not be read", error)
+                mutableScrobbleState.update {
+                    it.copy(busy = false, waiting = null, waitingUrl = null, error = error.message)
+                }
+                return
+            }
+            when (state.state) {
+                ScrobbleLinkStatus.WAITING -> Unit
+                ScrobbleLinkStatus.READY -> {
+                    mutableScrobbleState.update {
+                        it.copy(busy = false, waiting = null, waitingUrl = null, error = null)
+                    }
+                    loadScrobbleServices()
+                    return
+                }
+                ScrobbleLinkStatus.FAILED -> {
+                    mutableScrobbleState.update {
+                        it.copy(
+                            busy = false,
+                            waiting = null,
+                            waitingUrl = null,
+                            error = state.error,
+                        )
+                    }
+                    return
+                }
+                ScrobbleLinkStatus.IDLE -> {
+                    mutableScrobbleState.update {
+                        it.copy(busy = false, waiting = null, waitingUrl = null)
+                    }
+                    return
+                }
+            }
+        }
+    }
+
+    /** Gives up a browser-based scrobbling link, so the port it waits on is freed. */
+    fun cancelScrobbleLink() {
+        val service = mutableScrobbleState.value.waiting ?: return
+        scrobblePolling?.cancel()
+        scrobblePolling = null
+        mutableScrobbleState.update { it.copy(busy = false, waiting = null, waitingUrl = null) }
+        viewModelScope.launch { coreClient.cancelScrobbleLink(service) }
+    }
+
+    /** Forgets one scrobbling service's account and the listens still waiting for it. */
+    fun disconnectScrobble(service: String) {
+        viewModelScope.launch {
+            try {
+                coreClient.forgetScrobbleAccount(service)
+                loadScrobbleServices()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("scrobble", "The $service scrobbling account could not be forgotten", error)
+                mutableScrobbleState.update { it.copy(error = error.message) }
+            }
+        }
+    }
+
+    /** Turns the listens that go to one scrobbling service on or off. */
+    fun setScrobbleEnabled(service: String, enabled: Boolean) {
+        viewModelScope.launch {
+            try {
+                coreClient.setScrobblingEnabled(service, enabled)
+                loadScrobbleServices()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("scrobble", "The $service scrobbling service could not be changed", error)
+                mutableScrobbleState.update { it.copy(error = error.message) }
+            }
+        }
+    }
+
+    /** Chooses how much of a song has to play before it counts as a listen. */
+    fun setScrobblePercent(percent: Int) {
+        appSettings.setScrobblePercent(percent)
+    }
+
+    /** Chooses whether four minutes of listening count however long the song is. */
+    fun setScrobbleFullPlay(enabled: Boolean) {
+        appSettings.setScrobbleFullPlay(enabled)
+    }
+
+    /**
+     * Chooses whether the plays of the provider in use go to the linked scrobbling services.
+     *
+     * A provider that scrobbles to Last.fm on its own would count every listen twice, so its
+     * plays can be kept out of the linked services. The provider still hears about them.
+     */
+    fun setScrobbleProvider(provider: String, enabled: Boolean) {
+        val skipped = appSettings.state.value.scrobbleSkipProviders
+        val providers = if (enabled) {
+            skipped - provider
+        } else {
+            skipped + provider
+        }
+        appSettings.setScrobbleSkipProviders(providers)
     }
 
     /** Keeps the manually imported browser header while the Settings screen is open. */

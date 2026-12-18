@@ -52,6 +52,9 @@ enum class SettingsCard(val title: Int) {
     /** How the lyrics are found and shown. */
     LYRICS(R.string.settings_lyrics),
 
+    /** The services the listens are sent to. */
+    SCROBBLING(R.string.settings_scrobbling),
+
     /** How the app looks. */
     APPEARANCE(R.string.settings_appearance),
 
@@ -121,6 +124,14 @@ val SETTINGS: List<SettingEntry> = listOf(
     SettingEntry(R.string.settings_lyrics_word_synced_first, SettingsCard.LYRICS),
     SettingEntry(R.string.settings_lyrics_romanized, SettingsCard.LYRICS),
     SettingEntry(R.string.settings_lyrics_writing_systems, SettingsCard.LYRICS),
+    SettingEntry(R.string.settings_scrobbling, SettingsCard.SCROBBLING),
+    SettingEntry(R.string.settings_scrobbling_lastfm, SettingsCard.SCROBBLING),
+    SettingEntry(R.string.settings_scrobbling_librefm, SettingsCard.SCROBBLING),
+    SettingEntry(R.string.settings_scrobbling_listenbrainz, SettingsCard.SCROBBLING),
+    SettingEntry(R.string.settings_scrobbling_maloja, SettingsCard.SCROBBLING),
+    SettingEntry(R.string.settings_scrobbling_tealfm, SettingsCard.SCROBBLING),
+    SettingEntry(R.string.settings_scrobbling_threshold, SettingsCard.SCROBBLING),
+    SettingEntry(R.string.settings_scrobbling_full_play, SettingsCard.SCROBBLING),
     SettingEntry(R.string.settings_lyrics_sources, SettingsCard.LYRICS),
     SettingEntry(R.string.settings_appearance, SettingsCard.APPEARANCE),
     SettingEntry(R.string.settings_theme_system, SettingsCard.APPEARANCE),
