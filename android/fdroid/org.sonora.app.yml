@@ -1,0 +1,25 @@
+Categories:
+  - Multimedia
+License: GPL-3.0-or-later
+WebSite: https://github.com/sonorahq/sonora
+SourceCode: https://github.com/sonorahq/sonora
+IssueTracker: https://github.com/sonorahq/sonora/issues
+Changelog: https://github.com/sonorahq/sonora/blob/main/CHANGELOG.md
+
+AutoName: Sonora
+
+Builds:
+  - versionName: 0.3.0
+    versionCode: 3
+    commit: android-v0.3.0
+    subdir: android
+    gradle:
+      - yes
+    prebuild:
+      - echo "Build native libsonora_android.so for arm64-v8a and x86_64 into android/app/src/main/jniLibs/"
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+UpdateCheckData: android-v([0-9.]+)
+CurrentVersion: 0.3.0
+CurrentVersionCode: 3

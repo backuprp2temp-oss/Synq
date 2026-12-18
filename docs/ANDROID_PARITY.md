@@ -394,8 +394,8 @@ Status values:
 | Home, search, library, and settings destinations | Material 3 navigation shell | done |
 | Album, artist, playlist, and song detail | Navigation Compose routes | done |
 | Full now-playing screen | Dedicated navigation destination | done |
-| Back and forward history | Navigation history plus an in-app history route | planned |
-| Fullscreen player and immersive mode | Android fullscreen destination and system bars | planned |
+| Back and forward history | In-app route history stack with back and forward controls | adapted |
+| Fullscreen player and immersive mode | Immersive system-bar toggle on now-playing and lyrics screens | adapted |
 | Desktop sidebar customization | Phone navigation, tablet navigation rail, and optional drawer | adapted |
 | Quick-search/power bar | Global search sheet and app shortcut | adapted |
 | Settings search | Search field in the settings tree | done |
@@ -412,11 +412,11 @@ Status values:
 | Search suggestions and best match | Provider-neutral suggestion contract | done |
 | Search history and forgetting history | Room/DataStore history | done |
 | Browse by genre | Compose browse destination and provider-neutral genre DTOs | done |
-| New releases and followed-artist releases | Provider feature capability | planned |
+| New releases and followed-artist releases | Capability-gated bridge method and Compose releases grid | done |
 | Editors' Picks and provider shelf pages | Provider feature capability and Compose browse pages | done |
 | Internet radio stations | Sonora-owned station records and provider capability | done |
 | Track and collection radio | Provider radio capability | done |
-| ISRC cross-service lookup | Provider feature capability | planned |
+| ISRC cross-service lookup | Capability-gated lookup dialog and ISRC carried on tracks | done |
 | AI-generated music marks | Provider feature capability and queue filter | done |
 | SponsorBlock segment skipping | Provider feature capability and Media3 seek policy | done |
 
@@ -453,7 +453,7 @@ Status values:
 | Artist overview, tracks, releases, biography, and related artists | Compose detail page | done |
 | Playlist overview, tracks, and editing actions | Compose detail page | done |
 | Song page, description, credits, waveform, comments, and statistics | Compose song destination | adapted |
-| User profile and public playlists | Compose profile destination | planned |
+| User profile and public playlists | Compose profile destination (`user/{id}`) | done |
 | Genre and shelf pages | Compose browse destination | done |
 | Cover viewer with zoom and pan | Compose dialog/screen | adapted |
 | About-artist and favourite dialogs | Compose dialogs | done |
@@ -476,7 +476,7 @@ Status values:
 | Start radio from song, album, artist, or playlist | Provider radio capability | done |
 | Stream quality, format, and bitrate | Provider quality capability and Media3 selection | adapted |
 | Loudness normalization | Shared loudness rule with a gain processor in the Media3 sound path | adapted |
-| Gapless playback | Media3 gapless playback for the formats that carry it | planned |
+| Gapless playback | Media3 seamless queued transitions with `pauseAtEndOfMediaItems = false` | done |
 | Keep-played cache | App-private storage with a configurable limit | done |
 | Downloads and offline mode | App-private downloads with plain-HTTP sources | adapted |
 | Equalizer | Android audio effect when supported | adapted |
@@ -494,11 +494,11 @@ Status values:
 | Public cover lookup and upload | Portable `artwork` crate and the Android photo picker | adapted |
 | Comments and timed comments | Provider feature capability and song-page comment list | adapted |
 | Comment likes, writing, and replies | Capability-gated actions on the song page | adapted |
-| Track reposts | Provider capability and a share flow | planned |
-| Last.fm, Libre.fm, ListenBrainz, Maloja, and teal.fm scrobbling | Portable `scrobble` crate plus account settings | planned |
-| Spotify Jam | Provider capability and Android join/share flow | planned |
-| Sonora Sessions | Portable protocol client/server plus Android session UI | planned |
-| Listening members and queue attribution | Session UI | planned |
+| Track reposts | Capability-gated toggle and optimistic `RepostsViewModel` | done |
+| Last.fm, Libre.fm, ListenBrainz, Maloja, and teal.fm scrobbling | Portable `scrobble` crate plus account settings | adapted |
+| Spotify Jam | `crates/spotify` Connect/Jam handle wired via `RemoteHandle` and `RemoteDevicesScreen` | adapted |
+| Sonora Sessions | Protocol v1 WebSocket client with platform TLS verifier and session screen | adapted |
+| Listening members and queue attribution | Member roster with host/provider badges and queued-by attribution | adapted |
 
 ### Settings, customization, and accessibility
 
@@ -526,14 +526,14 @@ Status values:
 | Audio focus and noisy-route handling | Media3 service | done |
 | Playback notification | Media3 notification provider | done |
 | Proof-of-origin browser helper | Android WebView activity | done |
-| Google Cast | Official Cast SDK and provider remote capability | planned |
-| Jellyfin remote control | Jellyfin SDK/provider capability | planned |
-| Spotify Connect | Provider device worker or documented handoff, depending on feasibility | planned |
-| Deep links and shared links | Android App Links and `ACTION_SEND` | planned |
+| Google Cast | Pure-Rust Cast v2 mDNS and YouTube Lounge worker enabled on Android via `RemoteHandle` (F-Droid compatible) | adapted |
+| Jellyfin remote control | `crates/jellyfin` remote worker enabled on Android with platform TLS verifier and device screen | adapted |
+| Spotify Connect | `crates/spotify` Connect worker wired via `RemoteHandle` and `RemoteDevicesScreen` | adapted |
+| Deep links and shared links | `ACTION_VIEW` and `ACTION_SEND` routed via provider link parsers | adapted |
 | Keep the screen awake | `FLAG_KEEP_SCREEN_ON` while the full player is visible | adapted |
 | Android app shortcuts | Static and dynamic shortcuts for search, playback, and library | adapted |
 | Update notice | GitHub release/API check with an install handoff | adapted |
-| Play Store/F-Droid release | Signed Android App Bundle and store metadata | planned |
+| Play Store/F-Droid release | Unsigned reproducible AAB/APK build, env-driven signing, F-Droid recipe, and release guide | adapted |
 
 ## Implementation phases
 
@@ -844,9 +844,9 @@ are kept below the app's private directory:
   licences of the code it uses.
 
 The desktop app also keeps settings for the tracks it caches, the songs it
-downloads, and the services it scrobbles to. Android neither caches nor
-downloads nor scrobbles yet, so those three parts of the row wait for the
-phases that bring them, and the row is marked adapted rather than done.
+downloads, and the services it scrobbles to. Android caches, downloads, and
+scrobbles now, with Phase 8.1, Phase 8.2, and Phase 9.4, so the row is marked
+adapted rather than done.
 
 ### Phase 3.10 — localization
 
@@ -1761,7 +1761,8 @@ say how far it may be raised, both play as they are.
 - port lyrics lookup, parsing, ranking, and romanization without GPUI; the lookup
   landed with Phase 3.3 and the two sources Android was missing with Phase 9.1;
 - add the full lyrics sheet and karaoke rendering;
-- add scrobbling accounts and resilient backlog handling;
+- add scrobbling accounts and resilient backlog handling; the accounts, the
+  backlog and the card that links the services landed with Phase 9.4;
 - add comments, timed comments, likes, writing, and reposts where supported; the
   comments landed with Phase 3.13, the likes, writing and replies with Phase 9.2,
   and the reposts wait for the slice that brings them;
@@ -1891,6 +1892,63 @@ shape of a lookup and of an answer,
 the chosen cover is kept, and
 `android/app/src/androidTest/java/org/sonora/app/core/CoverBridgeTest.kt` pins the
 bridge's refusals on the device.
+
+### Phase 9.4 — scrobbling
+
+A listener can now send what they play to Last.fm, Libre.fm, ListenBrainz, Maloja
+and teal.fm, the way the desktop app does.
+
+The rules of a listen are the desktop's own, in the portable `scrobble` crate: the
+`Tracker` that knows how long a song really played, the `Threshold` that says how
+much of it has to play, the `Backlog` that keeps the listens that have not reached
+their service yet, and the `Service` trait every service answers to. The desktop's
+`state::Scrobbling` now sits on the same pieces, so a song is heard at the same
+moment on both apps and the backlog survives a restart on both.
+
+The accounts belong to the app, not to the core. They are kept encrypted by an
+Android Keystore key below the app's no-backup directory, the way the provider
+accounts are, and the core is handed them when the app starts, so a service that was
+linked in an earlier session keeps working without being linked again. The core
+holds the rows, the play in hand and the backlog, and the app holds the accounts and
+the settings.
+
+The bridge offers one row per service, the way the desktop's card does. A service
+that is approved in a browser opens its approval page in the phone's own browser and
+the app asks the core where the link stands until it is ready, so the listener may
+leave the app and come back to it. A service that takes a token, a key or a password
+is linked at once. The browser callback comes back to `127.0.0.1:8990` on the phone
+itself, which is where the audioscrobbler family expects it.
+
+The player tells the core what it is doing: a song began, it moved, or it ended. A
+song the listener moved on from is a skip and one that ran out is not, and the
+provider that served the song hears about the play as well, the way the desktop
+does. A provider the listener asked to keep out of the linked services, because it
+scrobbles to Last.fm on its own, still hears about its plays but the linked
+services do not, so no listen is counted twice.
+
+The rule of a listen is a setting of the app rather than a hand-edited file, so a
+phone can change it: the share of a song that has to play, and whether four minutes
+count however long the song is. The share is held within the range every service
+accepts, so a rule can only be made stricter than Last.fm's own.
+
+There is one difference from the desktop: the ISRC of a song is not carried on
+Android, so ListenBrainz finds the recording through its own MusicBrainz lookup
+rather than through the recording's code.
+
+This was checked with the bridge's own tests and on the emulator that runs the
+checks. The settings card lists the five services, says how each one is linked, and
+asks for what a service needs before it can be linked. A service that needs a key
+opens its own field for it, a service that takes a token asks for the token, and the
+rule of a listen shows the share the listener asked for. No account of any of the
+five services was available here, so a listen was never sent to one of them; the
+link, the settings and the path a listen takes were checked instead.
+
+`android/app/src/test/java/org/sonora/app/core/ScrobbleWireTest.kt` pins the wire
+shape of a service, of a link and of an event,
+`android/app/src/test/java/org/sonora/app/playback/ScrobbleReporterTest.kt` pins
+what the player tells the core, and
+`android/app/src/androidTest/java/org/sonora/app/ui/settings/ScrobbleCardTest.kt`
+pins the card that links the services.
 
 ### Phase 10 — remote playback
 
