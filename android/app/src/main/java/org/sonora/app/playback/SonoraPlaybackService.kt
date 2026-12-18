@@ -30,6 +30,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import org.sonora.app.MainActivity
@@ -70,6 +72,14 @@ class SonoraPlaybackService : MediaSessionService() {
     private val completedOperations = PlaybackOperationLedger()
 
     /**
+     * The gain the sound plays at.
+     *
+     * The listener can ask for every song to play at the same loudness, and the core says what
+     * gain the song in hand needs.
+     */
+    private val gainProcessor = GainAudioProcessor()
+
+    /**
      * The sections of the song that are not music, such as a sponsor read.
      *
      * The sections come from the provider, so a provider that marks none plays as it is.
@@ -96,6 +106,10 @@ class SonoraPlaybackService : MediaSessionService() {
     private val playbackCache
         get() = (application as SonoraApplication).playbackCache
 
+    /** The app's own settings, such as the loudness the listener asks for. */
+    private val appSettings
+        get() = (application as SonoraApplication).appSettings
+
     /**
      * The stream level the listener chose.
      *
@@ -121,6 +135,8 @@ class SonoraPlaybackService : MediaSessionService() {
         val dataFactory = NativeDataSourceFactory(this, registry, httpFactory, playbackCache)
 
         val exoPlayer = ExoPlayer.Builder(this)
+            // The sound path carries the gain, so the loudness of a song can be changed.
+            .setRenderersFactory(SonoraRenderersFactory(this, gainProcessor))
             // The default factory reads a media playlist as one when the item says so, and the
             // HLS module is on the classpath.
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataFactory))
@@ -167,6 +183,13 @@ class SonoraPlaybackService : MediaSessionService() {
                     if (currentOwner == owner) resetQueueFor(owner, failOnError = false)
                 }
             }
+        }
+        serviceScope.launch {
+            // The loudness the listener asks for reaches the song that is playing at once.
+            appSettings.state
+                .map { settings -> settings.normalise }
+                .distinctUntilChanged()
+                .collect { applyLoudnessGain() }
         }
 
         setMediaNotificationProvider(
@@ -270,6 +293,7 @@ class SonoraPlaybackService : MediaSessionService() {
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             queueWriter?.onCurrentItemChanged(mediaItem?.mediaId)
+            applyLoudnessGain()
             publishSessionState()
             persistQueue()
             if (PlaybackTrackBoundary.isTrackEnd(reason) && sleepTimer.trackEnded()) {
@@ -312,6 +336,30 @@ class SonoraPlaybackService : MediaSessionService() {
         override fun onRepeatModeChanged(repeatMode: Int) {
             updateMediaButtonPreferences()
         }
+    }
+
+    /**
+     * Sets the gain the sound plays at, from the loudness the provider measured.
+     *
+     * A song whose provider says nothing about its loudness plays as it is, and so does every
+     * song while normalisation is off. The core holds the rule, so the song plays at the same
+     * loudness as it does on the desktop.
+     */
+    private fun applyLoudnessGain() {
+        val loudness = queueWriter?.currentSource()?.loudness
+        val normalise = appSettings.state.value.normalise
+        val gain = if (loudness == null) {
+            1f
+        } else {
+            coreClient.loudnessGain(loudness.lufs, loudness.peak, normalise)
+        }
+        if (gain != gainProcessor.gain()) {
+            gainProcessor.setGain(gain)
+        }
+        // The gain is written down as well, so a song that plays at another loudness can be
+        // told apart from one whose provider says nothing about it.
+        val measured = loudness?.let { "${it.lufs} LUFS" } ?: "no loudness"
+        Log.d("playback", "The song plays at a gain of $gain, and the provider says $measured")
     }
 
     /**

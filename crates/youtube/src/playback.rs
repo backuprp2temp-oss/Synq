@@ -33,8 +33,6 @@ use crate::segments::Segments;
 const PATIENCE: Duration = Duration::from_secs(15);
 /// The attempts a fetch gets before the track is reported unavailable.
 const ATTEMPTS: u32 = 2;
-/// The level the stream host measures `loudnessDb` against, in LUFS.
-const REFERENCE_LUFS: f32 = -14.0;
 /// How far past the download a seek may land and still wait for it rather than start another
 /// download. The download asks for a mebibyte at a time at full speed, so a quarter of one
 /// arrives about as soon as a new request would be answered.
@@ -148,7 +146,7 @@ impl Fetch for YouTube {
 
     fn loudness(&self, loaded: &Loaded) -> Option<Loudness> {
         loaded.loudness_db.map(|db| Loudness {
-            lufs: REFERENCE_LUFS + db,
+            lufs: crate::stream::REFERENCE_LUFS + db,
             peak: None,
         })
     }

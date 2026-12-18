@@ -30,6 +30,8 @@ data class DownloadEntry(
     val sizeBytes: Long = 0L,
     /** The media type of the file. */
     val mimeType: String? = null,
+    /** How loud the song is, when the provider said so. */
+    val loudness: Loudness? = null,
 ) {
     /**
      * The song as the player takes it.

@@ -163,8 +163,26 @@ impl SourceResolver for PlexSource {
             mime_type: None,
             codec: String::new(),
             bitrate: 0,
+            loudness: loudness_of(details.loudness).map(Into::into),
         })
     }
+}
+
+/// The loudness Plex measured, as the player reads it.
+///
+/// The server says in LUFS when it has analysed the track, and in the file's own ReplayGain when
+/// it has only read the tags.
+fn loudness_of(loudness: Option<plex::Loudness>) -> Option<music::Loudness> {
+    let loudness = loudness?;
+    if let Some(lufs) = loudness.lufs {
+        return Some(music::Loudness {
+            lufs,
+            peak: loudness.peak,
+        });
+    }
+    loudness
+        .gain_db
+        .map(|gain_db| music::Loudness::replay_gain(gain_db, loudness.peak))
 }
 
 /// The Plex sign-in in progress, waiting for the listener's approval and their choices.

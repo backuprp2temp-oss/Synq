@@ -833,6 +833,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onSponsorBlockChange = settingsViewModel::setSponsorBlock,
                     onSkipAiMusicChange = settingsViewModel::setSkipAiMusic,
                     onStayAwakeChange = settingsViewModel::setStayAwake,
+                    onNormaliseChange = settingsViewModel::setNormalise,
                     onKeepTracksChange = settingsViewModel::setKeepTracks,
                     onCacheSizeChange = settingsViewModel::setCacheSizeGb,
                     downloadsUsedBytes = downloadsState.usedBytes,

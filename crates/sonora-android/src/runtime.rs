@@ -1031,6 +1031,7 @@ impl SourceResolver for YouTubeSource {
             mime_type: source.mime_type,
             codec: source.codec,
             bitrate: source.bitrate,
+            loudness: source.loudness.map(Into::into),
         })
     }
 }

@@ -166,6 +166,7 @@ impl SourceResolver for DeezerSource {
             mime_type: mime_type(stream.format),
             codec: codec(stream.format),
             bitrate: bitrate(stream.format),
+            loudness: stream.loudness.map(Into::into),
         })
     }
 }

@@ -32,6 +32,7 @@ class AppSettings(context: Context) {
             sponsorBlock = preferences.getBoolean(KEY_SPONSOR_BLOCK, false),
             skipAiMusic = preferences.getBoolean(KEY_SKIP_AI_MUSIC, false),
             stayAwake = preferences.getBoolean(KEY_STAY_AWAKE, true),
+            normalise = preferences.getBoolean(KEY_NORMALISE, false),
             keepTracks = preferences.getBoolean(KEY_KEEP_TRACKS, true),
             cacheSizeGb = preferences.getInt(KEY_CACHE_SIZE_GB, DEFAULT_CACHE_SIZE_GB)
                 .coerceIn(CACHE_SIZE_GB_RANGE),
@@ -113,6 +114,18 @@ class AppSettings(context: Context) {
     fun setStayAwake(enabled: Boolean) {
         preferences.edit().putBoolean(KEY_STAY_AWAKE, enabled).apply()
         mutableState.value = mutableState.value.copy(stayAwake = enabled)
+    }
+
+    /**
+     * Chooses whether every song plays at the same loudness.
+     *
+     * The provider says how loud a song is, and the core says what gain that takes, so a song
+     * from one service plays as loud as a song from another. A provider that says nothing about
+     * its loudness plays as it is.
+     */
+    fun setNormalise(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_NORMALISE, enabled).apply()
+        mutableState.value = mutableState.value.copy(normalise = enabled)
     }
 
     /**
@@ -219,6 +232,9 @@ class AppSettings(context: Context) {
         /** The key that says whether the display stays on while the music plays. */
         const val KEY_STAY_AWAKE = "stay_awake"
 
+        /** The key that says whether every song plays at the same loudness. */
+        const val KEY_NORMALISE = "normalise"
+
         /** The key that says whether the songs that are played are kept on the device. */
         const val KEY_KEEP_TRACKS = "keep_tracks"
 
@@ -249,6 +265,8 @@ data class AppSettingsState(
     val skipAiMusic: Boolean = false,
     /** Whether the display stays on while the music plays. */
     val stayAwake: Boolean = true,
+    /** Whether every song plays at the same loudness. */
+    val normalise: Boolean = false,
     /** Whether the songs that are played are kept on the device. */
     val keepTracks: Boolean = true,
     /** How much space the songs that are kept may take, in gigabytes. */

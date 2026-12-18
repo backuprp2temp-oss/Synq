@@ -735,8 +735,8 @@ impl Quality {
 }
 
 /// How loud a track is, as its source measured it. The engine compares this with
-/// `TARGET_LUFS` to decide the track's gain, and a client that plays through its own
-/// player may use it the same way.
+/// `NORMALISATION_TARGET_LUFS` to decide the track's gain, and a client that plays through its
+/// own player may use it the same way.
 ///
 /// A provider only reports the level it measured, so the gain itself stays with whoever
 /// plays the track.
@@ -758,10 +758,32 @@ impl Loudness {
             peak: peak.filter(|peak| *peak > 0.0),
         }
     }
+
+    /// The gain that brings this track to `target_lufs`.
+    ///
+    /// A loud track is always turned down. A quiet one is raised only as far as its peak leaves
+    /// room for, so normalising never clips a track that did not clip already. A track whose
+    /// peak is unknown is never raised, since nothing says how far it can go.
+    pub fn gain_towards(&self, target_lufs: f32) -> f32 {
+        let wanted = 10f32.powf((target_lufs - self.lufs) / 20.0);
+        let headroom = self
+            .peak
+            .map_or(1.0, |peak| (1.0 / peak).clamp(1.0, NORMALISATION_BOOST_CAP));
+        wanted.min(headroom)
+    }
 }
 
 /// The level ReplayGain 2.0 measures its gain against, in LUFS.
 const REPLAYGAIN_LUFS: f32 = -18.0;
+
+/// The loudness every track is brought to when normalisation is on, in LUFS.
+///
+/// The desktop engine and the Android player both use it, so a song plays at the same loudness
+/// in either.
+pub const NORMALISATION_TARGET_LUFS: f32 = -14.0;
+
+/// The most a quiet track is raised, since nothing else limits it.
+pub const NORMALISATION_BOOST_CAP: f32 = 4.0;
 
 /// One level a service serves and what it streams at that level, so the listener can choose by
 /// what they will hear.
@@ -1736,5 +1758,71 @@ mod tests {
             iso_8601_to_epoch(Some("2021-03-20T10:45:07-03:00")),
             Some(afternoon)
         );
+    }
+
+    #[test]
+    fn a_loud_track_is_turned_down_to_the_target() {
+        let loudness = Loudness {
+            lufs: NORMALISATION_TARGET_LUFS + 6.0,
+            peak: None,
+        };
+
+        let gain = loudness.gain_towards(NORMALISATION_TARGET_LUFS);
+
+        assert!(
+            (gain - 10f32.powf(-6.0 / 20.0)).abs() < 0.0001,
+            "gain {gain}"
+        );
+        assert!(gain < 1.0, "a loud track plays quieter, not louder");
+    }
+
+    #[test]
+    fn a_quiet_track_without_a_peak_is_never_raised() {
+        let quiet = Loudness {
+            lufs: NORMALISATION_TARGET_LUFS - 12.0,
+            peak: None,
+        };
+
+        assert_eq!(quiet.gain_towards(NORMALISATION_TARGET_LUFS), 1.0);
+    }
+
+    #[test]
+    fn a_quiet_track_is_raised_as_far_as_its_peak_leaves_room_for() {
+        let quiet = Loudness {
+            lufs: NORMALISATION_TARGET_LUFS - 12.0,
+            peak: Some(0.5),
+        };
+
+        let gain = quiet.gain_towards(NORMALISATION_TARGET_LUFS);
+
+        assert!((gain - 2.0).abs() < 0.0001, "gain {gain}");
+        assert!(gain <= NORMALISATION_BOOST_CAP, "gain {gain}");
+    }
+
+    #[test]
+    fn the_boost_of_a_quiet_track_is_capped() {
+        let quiet = Loudness {
+            lufs: NORMALISATION_TARGET_LUFS - 40.0,
+            peak: Some(0.1),
+        };
+
+        let gain = quiet.gain_towards(NORMALISATION_TARGET_LUFS);
+
+        assert!(
+            (gain - NORMALISATION_BOOST_CAP).abs() < 0.0001,
+            "gain {gain}"
+        );
+    }
+
+    #[test]
+    fn a_replay_gain_gain_reads_as_the_loudness_it_stands_for() {
+        let loudness = Loudness::replay_gain(6.0, Some(0.8));
+
+        assert!(
+            (loudness.lufs - (-24.0)).abs() < 0.0001,
+            "lufs {}",
+            loudness.lufs
+        );
+        assert_eq!(loudness.peak, Some(0.8));
     }
 }

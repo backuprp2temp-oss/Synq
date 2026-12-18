@@ -676,6 +676,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             url = Uri.fromFile(file).toString(),
             mimeType = entry.mimeType,
             durationMs = entry.durationMs,
+            loudness = entry.loudness,
         )
     }
 

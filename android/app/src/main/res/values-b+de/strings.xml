@@ -206,6 +206,8 @@
     <string name="settings_lyrics_word_synced_first_body">Wort für Wort synchronisierten Songtext zuerst zeigen, auch aus einer Quelle weiter unten in der Liste</string>
     <string name="settings_lyrics_writing_systems">Schriftsysteme</string>
     <string name="settings_native_loading">Wird geladen…</string>
+    <string name="settings_normalisation">Lautstärke angleichen</string>
+    <string name="settings_normalisation_body">Hält Titel auf einer gleichmäßigen Lautstärke</string>
     <string name="settings_playback">Wiedergabe</string>
     <string name="settings_release_notes">Neuerungen</string>
     <string name="settings_search">Einstellungen durchsuchen</string>

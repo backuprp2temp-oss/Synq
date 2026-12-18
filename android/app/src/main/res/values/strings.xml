@@ -206,6 +206,8 @@
     <string name="settings_lyrics_word_synced_first_body">Show lyrics timed word by word first, even from a source lower in the list</string>
     <string name="settings_lyrics_writing_systems">Writing systems</string>
     <string name="settings_native_loading">Loading…</string>
+    <string name="settings_normalisation">Normalize loudness</string>
+    <string name="settings_normalisation_body">Keeps tracks at a consistent volume</string>
     <string name="settings_playback">Playback</string>
     <string name="settings_release_notes">What\'s new</string>
     <string name="settings_search">Search settings</string>

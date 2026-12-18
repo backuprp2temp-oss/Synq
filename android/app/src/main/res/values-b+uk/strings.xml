@@ -224,6 +224,8 @@
     <string name="settings_lyrics_word_synced_first_body">Показувати текст із таймінгами слово за словом першим, навіть якщо його джерело нижче у списку</string>
     <string name="settings_lyrics_writing_systems">Системи письма</string>
     <string name="settings_native_loading">Завантаження…</string>
+    <string name="settings_normalisation">Нормалізація гучності</string>
+    <string name="settings_normalisation_body">Тримає треки на однаковій гучності</string>
     <string name="settings_playback">Відтворення</string>
     <string name="settings_release_notes">Що нового</string>
     <string name="settings_search">Пошук у налаштуваннях</string>

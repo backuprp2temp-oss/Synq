@@ -215,6 +215,8 @@
     <string name="settings_lyrics_word_synced_first_body">Dona preferència a les lletres sincronitzades paraula per paraula, encara que vinguin d\'una font menys prioritària</string>
     <string name="settings_lyrics_writing_systems">Sistemes d\'escriptura</string>
     <string name="settings_native_loading">S\'està carregant…</string>
+    <string name="settings_normalisation">Normalitza la sonoritat</string>
+    <string name="settings_normalisation_body">Manté un volum uniforme entre pistes</string>
     <string name="settings_playback">Reproducció</string>
     <string name="settings_release_notes">Novetats</string>
     <string name="settings_search">Cerca a la configuració</string>

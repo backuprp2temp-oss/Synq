@@ -197,6 +197,8 @@
     <string name="settings_lyrics_word_synced_first_body">목록에서 우선순위가 낮은 소스의 가사라도 단어 단위로 타이밍이 맞춰진 가사를 먼저 표시합니다.</string>
     <string name="settings_lyrics_writing_systems">문자 체계</string>
     <string name="settings_native_loading">불러오는 중…</string>
+    <string name="settings_normalisation">음량 평준화</string>
+    <string name="settings_normalisation_body">모든 트랙의 볼륨을 일정하게 유지합니다.</string>
     <string name="settings_playback">재생</string>
     <string name="settings_release_notes">새로운 기능</string>
     <string name="settings_search">설정 검색</string>

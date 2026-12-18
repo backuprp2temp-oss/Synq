@@ -39,6 +39,8 @@ pub(crate) fn resolve(
         uri: song.uri.clone(),
         duration_ms: Some(song.duration.as_millis().min(u64::MAX as u128) as u64),
         mime_type: song.mime.clone(),
+        // The platform's media index says nothing about how loud a song plays.
+        loudness: None,
     })
 }
 

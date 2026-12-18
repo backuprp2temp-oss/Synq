@@ -121,6 +121,8 @@ impl SourceResolver for JellyfinSource {
         let url = self
             .client
             .stream_url(track_id, music::Transcode::default());
+        // The server may know the track's normalisation gain, which says how loud it plays.
+        let details = self.client.details(track_id).await;
         Ok(StreamSourceDto::Http {
             scope,
             source_id: next_source_id(),
@@ -132,10 +134,14 @@ impl SourceResolver for JellyfinSource {
             )]
             .into_iter()
             .collect(),
-            duration_ms: None,
+            duration_ms: details.duration.map(|duration| duration.as_millis() as u64),
             mime_type: None,
             codec: String::new(),
             bitrate: 0,
+            loudness: details
+                .gain_db
+                .map(|gain_db| music::Loudness::replay_gain(gain_db, None))
+                .map(Into::into),
         })
     }
 }

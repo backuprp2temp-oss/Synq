@@ -470,7 +470,8 @@ Status values:
 | Similar tracks and radio continuation | Provider radio capability | done |
 | Start radio from song, album, artist, or playlist | Provider radio capability | done |
 | Stream quality, format, and bitrate | Provider quality capability and Media3 selection | adapted |
-| Loudness normalization and gapless | Android audio pipeline or provider-supported playback path | planned |
+| Loudness normalization | Shared loudness rule with a gain processor in the Media3 sound path | adapted |
+| Gapless playback | Media3 gapless playback for the formats that carry it | planned |
 | Keep-played cache | App-private storage with a configurable limit | done |
 | Downloads and offline mode | App-private downloads with plain-HTTP sources | adapted |
 | Equalizer | Android audio effect when supported | adapted |
@@ -1617,6 +1618,7 @@ means the same to the server as one made there.
   reads with Phase 3.12;
 - add downloads, offline mode, keep-played cache, and cache controls; the cache
   landed with Phase 8.1 and the downloads with Phase 8.2;
+- add loudness normalization; it landed with Phase 8.3;
 - add the Android equalizer and system route integration where supported.
 
 ### Phase 8.1 — the songs that are kept
@@ -1706,6 +1708,46 @@ both when it was started by hand and when a queue that held it was brought
 back after the app was closed. Taking every download away left the device
 without the files and the index empty, and a body that was still arriving when
 the app was taken away left nothing behind.
+
+### Phase 8.3 — the loudness of every song
+
+Every song can play at the same loudness. The switch in the Playback card
+turns the normalizing on and off, and the sound of the song that is playing
+changes at once. The desktop applies the same rule to the next song it plays,
+so a song that starts on one and stops on the other is heard at the same level
+either way.
+
+The rule is the desktop's own, and it lives in the shared `music` crate: a loud
+song is turned down to the level every song aims at, and a quiet one is raised
+only as far as its peak leaves room for, so normalizing never clips a song that
+did not clip already. A song whose peak is unknown is never raised, since
+nothing says how far it can go. The desktop engine and the Android player both
+ask the same type for the gain, so a song plays at the same loudness in either.
+
+The provider says how loud a song is, and the app does not measure it itself.
+YouTube says how loud a stream plays, Deezer and Tidal report the level of the
+track, Subsonic and Jellyfin report the gain their server measured, and Plex
+reports either the level it analysed or the gain in the file's own tags. A
+provider that says nothing about its loudness plays as it is, and so does a
+song of the listener's own music, whose platform index carries no level.
+
+The gain is made to the sound rather than to the volume of the device. The
+player carries a processor in its sound path that multiplies the samples with
+the gain, which is why a quiet song can be raised as well as a loud one turned
+down. The processor sits in the path whether the normalizing is on or off, and
+the gain is one while it is off.
+
+A song the listener downloaded keeps the level the provider gave it, so it plays
+at the same loudness with no network at all. A queue that is brought back after
+the app was closed keeps it too.
+
+The normalizing was checked on the emulator that runs the checks. A song the
+provider measured at -6.71 LUFS played at a gain of 0.432, which is the level
+the desktop's own rule gives for that measurement, and the song kept playing
+while it played at that gain. Turning the normalizing off while the song was
+playing took it back to a gain of one at once. A song the provider says nothing
+about, and a song quieter than the level every song aims at with no peak to
+say how far it may be raised, both play as they are.
 
 ### Phase 9 — lyrics, scrobbling, and social
 

@@ -20,7 +20,7 @@ use music::features::{
 };
 use music::{Catalog, Features, MusicApi as _, Shape, UserProfile};
 
-pub use client::PlexClient;
+pub use client::{Loudness, PlexClient};
 #[cfg(feature = "desktop")]
 pub use lyrics::PlexLyrics;
 

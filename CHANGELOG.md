@@ -55,6 +55,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Android says what an artist is about, and opens the songs you favorited by them.
 - Android keeps the songs you played on the device, and says how much room they may take.
 - Android can download a song to the device and play it with no network at all.
+- Android can play every song at the same loudness.
 - Android restores the selected YouTube profile after restarting.
 - Android can switch between the YouTube profiles in one signed-in browser session.
 - Show or hide the sidebar with Cmd+B, or Ctrl+B on Linux and Windows.

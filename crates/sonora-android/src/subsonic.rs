@@ -109,16 +109,19 @@ impl SourceResolver for SubsonicSource {
             .client
             .stream_url(track_id)
             .context("cannot resolve the Subsonic stream source")?;
+        // The server may know the track's ReplayGain, which says how loud it plays.
+        let details = self.client.details(track_id).await;
         Ok(StreamSourceDto::Http {
             scope,
             source_id: next_source_id(),
             track_id: track_id.to_owned(),
             url,
             headers: Default::default(),
-            duration_ms: None,
+            duration_ms: details.duration.map(|duration| duration.as_millis() as u64),
             mime_type: None,
             codec: String::new(),
             bitrate: 0,
+            loudness: details.loudness.map(Into::into),
         })
     }
 }

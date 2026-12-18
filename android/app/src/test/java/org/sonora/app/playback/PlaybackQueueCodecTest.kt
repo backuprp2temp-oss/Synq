@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.sonora.app.core.model.Loudness
 import org.sonora.app.core.model.ProviderScope
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.StreamSourceKind
@@ -79,6 +80,30 @@ class PlaybackQueueCodecTest {
     fun `malformed snapshots are rejected without replacing the last good state`() {
         assertNull(PlaybackQueueCodec.decodeSnapshot("not json"))
         assertNull(PlaybackQueueCodec.decodeTrack("not json"))
+    }
+
+    @Test
+    fun `a source payload round trips with the loudness the provider measured`() {
+        val source = StreamSource(
+            scope = ProviderScope(
+                provider = "youtube",
+                account = "youtube-guest",
+                profile = "guest",
+            ),
+            sessionEpoch = 7L,
+            sourceId = "source-1",
+            trackId = "track-1",
+            kind = StreamSourceKind.HTTP,
+            url = "https://example.test/stream",
+            loudness = Loudness(lufs = -6.71f, peak = 0.8f),
+        )
+
+        val decoded = PlaybackQueueCodec.decodeSource(
+            PlaybackQueueCodec.encodeSource(source),
+        )
+
+        assertEquals(source, decoded)
+        assertEquals(-6.71f, decoded?.loudness?.lufs)
     }
 
     @Test

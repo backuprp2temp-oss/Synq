@@ -215,6 +215,8 @@
     <string name="settings_lyrics_word_synced_first_body">Muestra primero la letra sincronizada palabra por palabra, aunque venga de una fuente más abajo en la lista</string>
     <string name="settings_lyrics_writing_systems">Sistemas de escritura</string>
     <string name="settings_native_loading">Cargando…</string>
+    <string name="settings_normalisation">Normalizar el volumen</string>
+    <string name="settings_normalisation_body">Mantiene las pistas a un volumen constante</string>
     <string name="settings_playback">Reproducción</string>
     <string name="settings_release_notes">Novedades</string>
     <string name="settings_search">Buscar en los ajustes</string>

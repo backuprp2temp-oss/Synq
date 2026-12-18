@@ -1772,6 +1772,28 @@ class SonoraCoreClient(
         return source.copy(sessionEpoch = owner.sessionEpoch)
     }
 
+    /**
+     * The gain a track of this loudness plays at.
+     *
+     * The rule is the one the desktop follows, so a song plays at the same loudness in either.
+     * A track whose loudness is unknown plays as it is, and so does every track while
+     * normalisation is off.
+     */
+    fun loudnessGain(lufs: Float, peak: Float?, normalise: Boolean): Float {
+        if (!normalise) return 1f
+        return try {
+            SonoraCore.requireNativeLibrary()
+            SonoraCore.nativeLoudnessGain(
+                lufs.toDouble(),
+                (peak ?: 0.0).toDouble(),
+                normalise,
+            ).toFloat()
+        } catch (error: Exception) {
+            Log.w("playback", "Cannot work out the gain of a track", error)
+            1f
+        }
+    }
+
     /** Takes a proof-of-origin binding, if native playback is waiting for one. */
     suspend fun takePoTokenRequest(): String? = withContext(ioDispatcher) {
         try {

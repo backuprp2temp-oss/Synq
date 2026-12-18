@@ -224,6 +224,8 @@
     <string name="settings_lyrics_word_synced_first_body">Nejdřív zobrazit text časovaný slovo po slově, i ze zdroje níže v seznamu</string>
     <string name="settings_lyrics_writing_systems">Písmové systémy</string>
     <string name="settings_native_loading">Načítá se…</string>
+    <string name="settings_normalisation">Normalizovat hlasitost</string>
+    <string name="settings_normalisation_body">Drží skladby na stejné hlasitosti</string>
     <string name="settings_playback">Přehrávání</string>
     <string name="settings_release_notes">Co je nového</string>
     <string name="settings_search">Hledat v nastavení</string>

@@ -206,6 +206,8 @@
     <string name="settings_lyrics_word_synced_first_body">Listede daha alt sıradaki bir servisten gelse bile sözcük sözcük zamanlanmış şarkı sözlerini önce göster</string>
     <string name="settings_lyrics_writing_systems">Yazı sistemleri</string>
     <string name="settings_native_loading">Yükleniyor…</string>
+    <string name="settings_normalisation">Ses düzeyini eşitle</string>
+    <string name="settings_normalisation_body">Parçaları tutarlı bir ses düzeyinde tutar</string>
     <string name="settings_playback">Çalma</string>
     <string name="settings_release_notes">Yenilikler</string>
     <string name="settings_search">Ayarlarda ara</string>

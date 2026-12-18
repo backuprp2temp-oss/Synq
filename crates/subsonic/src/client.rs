@@ -5,8 +5,6 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, Result, bail};
 use async_trait::async_trait;
-#[cfg(feature = "desktop")]
-use engine::Loudness;
 use futures::{StreamExt as _, stream};
 use music::Library;
 use music::cover::{self, CoverLimits};
@@ -19,9 +17,10 @@ use music::order;
 use music::smart::SmartPlaylistUpdate;
 use music::{
     Album, AlbumCatalogue, AlbumDetail, Artist, ArtistProfile, Codec, CoverSize, Genre,
-    GenreDetail, GenreItem, GenreSection, HomeFeed, ItemId, MediaKind, MusicApi, Playlist,
-    PlaylistDetail, RadioSeed, RadioStation, Report, SUGGESTIONS, SavedArtist, SmartPlaylist,
-    SmartRules, StationDraft, Track, Transcode, UserProfile, distinct_covers, iso_8601_to_epoch,
+    GenreDetail, GenreItem, GenreSection, HomeFeed, ItemId, Loudness, MediaKind, MusicApi,
+    Playlist, PlaylistDetail, RadioSeed, RadioStation, Report, SUGGESTIONS, SavedArtist,
+    SmartPlaylist, SmartRules, StationDraft, Track, Transcode, UserProfile, distinct_covers,
+    iso_8601_to_epoch,
 };
 use opensubsonic::api::lists::AlbumListType;
 use opensubsonic::data::{AlbumId3, AlbumWithSongsId3, Child, Genre as SourceGenre};
@@ -159,7 +158,6 @@ impl InFolder for RandomSongsOptions {
 }
 
 /// What the server records about a track that playback wants before the decoder can tell.
-#[cfg(feature = "desktop")]
 #[derive(Clone, Debug, Default)]
 pub struct Details {
     pub duration: Option<Duration>,
@@ -2292,7 +2290,6 @@ impl SubsonicClient {
 
     /// The length and ReplayGain the server records for a track, whichever it has. The track
     /// gain wins, and the album gain stands in when that is all the server knows.
-    #[cfg(feature = "desktop")]
     pub async fn details(&self, track_id: &str) -> Details {
         let Ok(song) = self.client.get_song(track_id).await else {
             return Details::default();

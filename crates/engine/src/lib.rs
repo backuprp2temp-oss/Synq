@@ -41,14 +41,9 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 /// How many frames the decoder hands over at a time. Small enough that a skip is heard at once,
 /// large enough that the queue is not rebuilt for every few samples.
 const CHUNK: usize = 4096;
-/// The level normalisation brings every track to, in LUFS. Spotify and YouTube both play at
-/// about this level, so a track sounds as loud here whichever service it came from.
-const TARGET_LUFS: f32 = -14.0;
-/// The most normalisation may raise a track, about 12 dB, whatever headroom its peak claims.
-const BOOST_CAP: f32 = 4.0;
 
 /// How loud a track is, as its source measured it. The engine compares this with
-/// `TARGET_LUFS` to decide the track's gain.
+/// `music::NORMALISATION_TARGET_LUFS` to decide the track's gain.
 pub use music::Loudness;
 
 /// What the engine needs from a provider, and all it needs.
@@ -1668,18 +1663,14 @@ fn latest_seek<F: Fetch>(
 }
 
 /// The gain a track plays at: unity with normalisation off or no loudness known, and otherwise
-/// whatever brings it to `TARGET_LUFS`. A loud track is always turned down. A quiet one is
-/// raised only as far as its peak leaves room for, so normalising never clips a track that
-/// did not clip already.
+/// whatever brings it to the level normalisation aims at. A loud track is always turned down. A
+/// quiet one is raised only as far as its peak leaves room for, so normalising never clips a
+/// track that did not clip already.
 fn normalisation(enabled: bool, loudness: Option<Loudness>) -> f32 {
     let Some(loudness) = loudness.filter(|_| enabled) else {
         return 1.0;
     };
-    let wanted = 10f32.powf((TARGET_LUFS - loudness.lufs) / 20.0);
-    let headroom = loudness
-        .peak
-        .map_or(1.0, |peak| (1.0 / peak).clamp(1.0, BOOST_CAP));
-    wanted.min(headroom)
+    loudness.gain_towards(music::NORMALISATION_TARGET_LUFS)
 }
 
 /// Fetches all of track `id` into the downloads, the way a play would fetch it, and holds on to
@@ -2057,18 +2048,16 @@ mod tests {
 
     #[test]
     fn normalisation_attenuates_loud_tracks() {
-        let factor = normalisation(true, measured(TARGET_LUFS + 6.0, None));
+        let factor = normalisation(true, measured(music::NORMALISATION_TARGET_LUFS + 6.0, None));
         assert!(factor < 0.51 && factor > 0.49);
     }
 
     #[test]
     fn normalisation_boosts_only_into_headroom() {
-        assert_eq!(normalisation(true, measured(TARGET_LUFS - 3.0, None)), 1.0);
-        assert_eq!(
-            normalisation(true, measured(TARGET_LUFS - 12.0, Some(0.5))),
-            2.0
-        );
-        assert_eq!(normalisation(false, measured(TARGET_LUFS + 6.0, None)), 1.0);
+        let target = music::NORMALISATION_TARGET_LUFS;
+        assert_eq!(normalisation(true, measured(target - 3.0, None)), 1.0);
+        assert_eq!(normalisation(true, measured(target - 12.0, Some(0.5))), 2.0);
+        assert_eq!(normalisation(false, measured(target + 6.0, None)), 1.0);
         assert_eq!(normalisation(true, None), 1.0);
     }
 

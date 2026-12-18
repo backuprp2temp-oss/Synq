@@ -25,7 +25,7 @@ use anyhow::{Context as _, Result};
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JByteArray, JClass, JObject, JString};
 use jni::refs::Reference as _;
-use jni::sys::{jboolean, jlong, jstring};
+use jni::sys::{jboolean, jdouble, jlong, jstring};
 use jni::{Env, EnvUnowned};
 use serde::Serialize;
 
@@ -1335,6 +1335,20 @@ fn quality_id(id: &str) -> music::Quality {
     music::Quality::from_id(id).unwrap_or_default()
 }
 
+/// The gain a track of this loudness plays at.
+///
+/// A peak that is not a positive number means the source did not say how loud the track peaks.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeLoudnessGain<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    lufs: jdouble,
+    peak: jdouble,
+    normalise: jboolean,
+) -> jdouble {
+    with_jni_env(env, |_env| core::loudness_gain(lufs, peak, normalise))
+}
+
 /// Takes the proof-of-origin binding the YouTube client is waiting on.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeTakePoTokenRequest<'local>(
@@ -1618,6 +1632,22 @@ mod tests {
     fn an_unknown_stream_level_asks_for_the_best_one() {
         assert_eq!(music::Quality::default(), quality_id(""));
         assert_eq!(music::Quality::default(), quality_id("perfect"));
+    }
+
+    #[test]
+    fn the_gain_of_a_track_follows_the_shared_rule() {
+        // A loud track is turned down.
+        let gain = core::loudness_gain(-8.0, 0.0, true);
+        assert!(gain < 1.0 && gain > 0.5, "gain {gain}");
+        // A quiet track with a peak is raised as far as its peak allows.
+        let gain = core::loudness_gain(-26.0, 0.5, true);
+        assert!((gain - 2.0).abs() < 0.0001, "gain {gain}");
+    }
+
+    #[test]
+    fn every_track_plays_as_it_is_while_normalisation_is_off() {
+        assert_eq!(core::loudness_gain(-8.0, 0.0, false), 1.0);
+        assert_eq!(core::loudness_gain(-26.0, 0.5, false), 1.0);
     }
 
     /// A shelf that has a page of its own names it on the wire, so the app can open it.
@@ -2436,6 +2466,10 @@ mod tests {
             mime_type: Some("audio/mp4".to_owned()),
             codec: "opus".to_owned(),
             bitrate: 96_000,
+            loudness: Some(crate::dto::LoudnessDto {
+                lufs: -12.5,
+                peak: Some(0.75),
+            }),
         })
         .unwrap();
         let expected: serde_json::Value =
@@ -2460,6 +2494,7 @@ mod tests {
             mime_type: None,
             codec: "aac 160k".to_owned(),
             bitrate: 160,
+            loudness: None,
         })
         .unwrap();
 
@@ -2488,6 +2523,7 @@ mod tests {
             mime_type: Some("audio/mpeg".to_owned()),
             codec: "mp3 320k".to_owned(),
             bitrate: 320,
+            loudness: None,
         })
         .unwrap();
 

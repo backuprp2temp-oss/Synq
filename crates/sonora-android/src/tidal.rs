@@ -217,6 +217,7 @@ impl SourceResolver for TidalSource {
             mime_type: None,
             codec,
             bitrate: 0,
+            loudness: playback.loudness.map(Into::into),
         })
     }
 }

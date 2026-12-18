@@ -249,6 +249,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         appSettings.setStayAwake(enabled)
     }
 
+    /** Chooses whether every song plays at the same loudness. */
+    fun setNormalise(enabled: Boolean) {
+        appSettings.setNormalise(enabled)
+    }
+
     /** Chooses whether the songs the listener plays are kept on the device. */
     fun setKeepTracks(enabled: Boolean) {
         appSettings.setKeepTracks(enabled)

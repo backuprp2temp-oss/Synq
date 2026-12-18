@@ -3,6 +3,7 @@ package org.sonora.app.playback
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.sonora.app.core.model.Loudness
 import org.sonora.app.core.model.ProviderScope
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.StreamSourceKind
@@ -25,6 +26,7 @@ internal data class PlaybackSourcePayload(
     val bitrate: Int = 0,
     val cipher: String? = null,
     val key: String? = null,
+    val loudness: Loudness? = null,
 )
 
 /** One song of a radio station and the source it plays from. */
@@ -134,6 +136,7 @@ internal object PlaybackQueueCodec {
         bitrate = source.bitrate,
         cipher = source.cipher,
         key = source.key,
+        loudness = source.loudness,
     )
 
     /** Reads a resolved source from its transport shape. */
@@ -152,5 +155,6 @@ internal object PlaybackQueueCodec {
         bitrate = payload.bitrate,
         cipher = payload.cipher,
         key = payload.key,
+        loudness = payload.loudness,
     )
 }

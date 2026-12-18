@@ -494,6 +494,8 @@ class NativeContractTest {
         assertEquals("audio/mp4", source.mimeType)
         assertEquals("opus", source.codec)
         assertEquals(96000, source.bitrate)
+        assertEquals(-12.5f, source.loudness?.lufs)
+        assertEquals(0.75f, source.loudness?.peak)
     }
 
     private fun decodeSession(

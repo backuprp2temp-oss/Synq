@@ -239,6 +239,11 @@ internal class PlaybackQueueStore(
         item.occurrenceId == currentOccurrenceId
     }?.track
 
+    /** Returns the source the current song plays from. */
+    fun currentSource(): StreamSource? = items.firstOrNull { item ->
+        item.occurrenceId == currentOccurrenceId
+    }?.source
+
     /** Captures the complete state needed for a deterministic rollback. */
     fun state(): PlaybackQueueState = PlaybackQueueState(
         items = items.toList(),
@@ -771,6 +776,9 @@ internal class PlaybackQueueWriter(
 
     /** Returns the track currently selected by the semantic queue. */
     fun currentTrack(): Track? = store.currentTrack()
+
+    /** Returns the source the current song plays from. */
+    fun currentSource(): StreamSource? = store.currentSource()
 
     /** Returns how many tracks are queued after the current one. */
     fun upcomingCount(): Int = store.upcomingCount()

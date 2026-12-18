@@ -197,6 +197,8 @@
     <string name="settings_lyrics_word_synced_first_body">优先显示逐字计时的歌词，即使其来源在列表中排序更低</string>
     <string name="settings_lyrics_writing_systems">书写系统</string>
     <string name="settings_native_loading">加载中…</string>
+    <string name="settings_normalisation">音量标准化</string>
+    <string name="settings_normalisation_body">保持歌曲音量一致</string>
     <string name="settings_playback">播放</string>
     <string name="settings_release_notes">新内容</string>
     <string name="settings_search">搜索设置</string>

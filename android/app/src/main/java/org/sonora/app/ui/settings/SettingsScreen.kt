@@ -113,6 +113,7 @@ fun SettingsScreen(
     onSponsorBlockChange: (Boolean) -> Unit,
     onSkipAiMusicChange: (Boolean) -> Unit,
     onStayAwakeChange: (Boolean) -> Unit,
+    onNormaliseChange: (Boolean) -> Unit,
     onKeepTracksChange: (Boolean) -> Unit,
     onCacheSizeChange: (Int) -> Unit,
     downloadsUsedBytes: Long = 0L,
@@ -202,12 +203,14 @@ fun SettingsScreen(
                 sponsorBlock = settings.sponsorBlock,
                 skipAiMusic = settings.skipAiMusic,
                 stayAwake = settings.stayAwake,
+                normalise = settings.normalise,
                 keepTracks = settings.keepTracks,
                 cacheSizeGb = settings.cacheSizeGb,
                 onQualityChange = onStreamQualityChange,
                 onSponsorBlockChange = onSponsorBlockChange,
                 onSkipAiMusicChange = onSkipAiMusicChange,
                 onStayAwakeChange = onStayAwakeChange,
+                onNormaliseChange = onNormaliseChange,
                 onKeepTracksChange = onKeepTracksChange,
                 onCacheSizeChange = onCacheSizeChange,
             )
@@ -953,12 +956,14 @@ private fun PlaybackCard(
     sponsorBlock: Boolean,
     skipAiMusic: Boolean,
     stayAwake: Boolean,
+    normalise: Boolean,
     keepTracks: Boolean,
     cacheSizeGb: Int,
     onQualityChange: (StreamQuality) -> Unit,
     onSponsorBlockChange: (Boolean) -> Unit,
     onSkipAiMusicChange: (Boolean) -> Unit,
     onStayAwakeChange: (Boolean) -> Unit,
+    onNormaliseChange: (Boolean) -> Unit,
     onKeepTracksChange: (Boolean) -> Unit,
     onCacheSizeChange: (Int) -> Unit,
 ) {
@@ -1036,6 +1041,12 @@ private fun PlaybackCard(
                 detail = stringResource(R.string.settings_stay_awake_body),
                 checked = stayAwake,
                 onCheckedChange = onStayAwakeChange,
+            )
+            ToggleRow(
+                title = stringResource(R.string.settings_normalisation),
+                detail = stringResource(R.string.settings_normalisation_body),
+                checked = normalise,
+                onCheckedChange = onNormaliseChange,
             )
             ToggleRow(
                 title = stringResource(R.string.settings_keep_tracks),

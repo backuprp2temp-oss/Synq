@@ -206,6 +206,8 @@
     <string name="settings_lyrics_word_synced_first_body">Shfaq së pari tekstet me kohë fjalë për fjalë, edhe nga një burim më poshtë në listë</string>
     <string name="settings_lyrics_writing_systems">Sistemet e shkrimit</string>
     <string name="settings_native_loading">Duke u ngarkuar…</string>
+    <string name="settings_normalisation">Normalizo volumin</string>
+    <string name="settings_normalisation_body">Mban këngët në një volum të qëndrueshëm</string>
     <string name="settings_playback">Luajtja</string>
     <string name="settings_release_notes">Çfarë ka të re</string>
     <string name="settings_search">Kërko te cilësimet</string>

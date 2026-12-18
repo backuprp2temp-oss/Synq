@@ -158,6 +158,8 @@ impl SourceResolver for SoundCloudSource {
             mime_type: None,
             codec: codec(stream.encoding),
             bitrate: stream.kbps,
+            // SoundCloud says nothing about how loud a track plays.
+            loudness: None,
         })
     }
 }

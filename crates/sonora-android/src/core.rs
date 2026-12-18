@@ -1223,6 +1223,23 @@ pub(crate) async fn stream_source(
         .context("cannot resolve the selected provider's stream source")
 }
 
+/// The gain a track of this loudness plays at.
+///
+/// The rule is the one the desktop engine follows, so a song plays at the same loudness in
+/// either. A track whose loudness is unknown plays as it is, and so does every track while
+/// normalisation is off. A peak that is not a positive number means the source did not say how
+/// loud the track peaks.
+pub(crate) fn loudness_gain(lufs: f64, peak: f64, normalise: bool) -> f64 {
+    if !normalise {
+        return 1.0;
+    }
+    let loudness = music::Loudness {
+        lufs: lufs as f32,
+        peak: (peak > 0.0).then_some(peak as f32),
+    };
+    f64::from(loudness.gain_towards(music::NORMALISATION_TARGET_LUFS))
+}
+
 /// Builds the source an internet radio station plays from.
 ///
 /// A station may name a playlist rather than the stream itself, and a playlist naming one
@@ -1266,6 +1283,8 @@ fn stream_source_of(
         mime_type: None,
         codec: String::new(),
         bitrate: 0,
+        // A station says nothing about how loud it plays.
+        loudness: None,
     }
 }
 
@@ -1285,6 +1304,8 @@ fn playlist_source_of(
         mime_type: None,
         codec: String::new(),
         bitrate: 0,
+        // A station says nothing about how loud it plays.
+        loudness: None,
     }
 }
 

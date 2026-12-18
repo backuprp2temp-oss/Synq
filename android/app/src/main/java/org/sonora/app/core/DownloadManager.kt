@@ -217,6 +217,7 @@ class DownloadManager(
                         fileName = file.name,
                         sizeBytes = bytes,
                         mimeType = source.mimeType,
+                        loudness = source.loudness,
                     ),
                 )
                 mutableEvents.emit(DownloadEvent.Completed(track.name))

@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
@@ -66,6 +67,8 @@ data class StreamSource(
     val cipher: String? = null,
     /** The key the body is decrypted with, as hex, for an encrypted source. */
     val key: String? = null,
+    /** How loud the track is, when the source says how loud it plays. */
+    val loudness: Loudness? = null,
 )
 
 /** Reads the tagged playback-source shape from the native bridge. */
@@ -111,6 +114,7 @@ internal object StreamSourceSerializer : KSerializer<StreamSource> {
         val bitrate = int(value, "bitrate") ?: 0
         val cipher = string(value, "cipher")
         val key = string(value, "key")
+        val loudness = loudnessFrom(value["loudness"])
 
         return StreamSource(
             scope = scope,
@@ -127,6 +131,7 @@ internal object StreamSourceSerializer : KSerializer<StreamSource> {
             bitrate = bitrate,
             cipher = cipher,
             key = key,
+            loudness = loudness,
         )
     }
 
@@ -144,6 +149,14 @@ internal object StreamSourceSerializer : KSerializer<StreamSource> {
 
     private fun int(value: JsonObject, vararg keys: String): Int? = keys.firstNotNullOfOrNull { key ->
         (value[key] as? JsonPrimitive)?.intOrNull
+    }
+
+    /** Reads how loud the source says the track is. */
+    private fun loudnessFrom(element: JsonElement?): Loudness? {
+        val value = element as? JsonObject ?: return null
+        val lufs = (value["lufs"] as? JsonPrimitive)?.floatOrNull ?: return null
+        val peak = (value["peak"] as? JsonPrimitive)?.floatOrNull
+        return Loudness(lufs = lufs, peak = peak)
     }
 
     private fun headersFrom(element: JsonElement?): Map<String, String> = when (element) {

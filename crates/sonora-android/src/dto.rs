@@ -999,6 +999,26 @@ pub(crate) struct SmartPlaylistUpdateDto {
     pub rules: Option<SmartRulesDto>,
 }
 
+/// How loud a track is, as its source measured it.
+///
+/// The numbers are the provider's own, so the player decides what gain they take.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub(crate) struct LoudnessDto {
+    /// The integrated loudness in LUFS.
+    pub lufs: f32,
+    /// The peak as a fraction of full scale, when the source says one.
+    pub peak: Option<f32>,
+}
+
+impl From<music::Loudness> for LoudnessDto {
+    fn from(loudness: music::Loudness) -> Self {
+        Self {
+            lufs: loudness.lufs,
+            peak: loudness.peak,
+        }
+    }
+}
+
 /// A playable source for the Android media player.
 ///
 /// The tag lets the Android side select a source adapter without adding
@@ -1019,6 +1039,8 @@ pub(crate) enum StreamSourceDto {
         mime_type: Option<String>,
         codec: String,
         bitrate: u32,
+        /// How loud the track is, when the source says how loud it plays.
+        loudness: Option<LoudnessDto>,
     },
     /// A file of the listener's own music, played from where the platform keeps it.
     Local {
@@ -1028,6 +1050,8 @@ pub(crate) enum StreamSourceDto {
         uri: String,
         duration_ms: Option<u64>,
         mime_type: Option<String>,
+        /// How loud the track is, when the source says how loud it plays.
+        loudness: Option<LoudnessDto>,
     },
     /// A media playlist the Android player reads itself.
     Hls {
@@ -1040,6 +1064,8 @@ pub(crate) enum StreamSourceDto {
         mime_type: Option<String>,
         codec: String,
         bitrate: u32,
+        /// How loud the track is, when the source says how loud it plays.
+        loudness: Option<LoudnessDto>,
     },
     /// A direct HTTP media resource whose body arrives encrypted.
     ///
@@ -1060,6 +1086,8 @@ pub(crate) enum StreamSourceDto {
         mime_type: Option<String>,
         codec: String,
         bitrate: u32,
+        /// How loud the track is, when the source says how loud it plays.
+        loudness: Option<LoudnessDto>,
     },
 }
 

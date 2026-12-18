@@ -197,6 +197,8 @@
     <string name="settings_lyrics_word_synced_first_body">Tampilkan lirik yang disinkronkan per kata terlebih dahulu, bahkan dari sumber yang berada di urutan bawah dalam daftar</string>
     <string name="settings_lyrics_writing_systems">Sistem aksara</string>
     <string name="settings_native_loading">Memuat…</string>
+    <string name="settings_normalisation">Normalisasi volume</string>
+    <string name="settings_normalisation_body">Menjaga volume suara trek tetap konsisten</string>
     <string name="settings_playback">Pemutaran</string>
     <string name="settings_release_notes">Yang baru</string>
     <string name="settings_search">Cari pengaturan</string>

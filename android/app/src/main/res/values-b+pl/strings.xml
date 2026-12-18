@@ -224,6 +224,8 @@
     <string name="settings_lyrics_word_synced_first_body">Najpierw pokazuj tekst zsynchronizowany słowo po słowie, nawet ze źródła niżej na liście</string>
     <string name="settings_lyrics_writing_systems">Systemy pisma</string>
     <string name="settings_native_loading">Ładowanie…</string>
+    <string name="settings_normalisation">Normalizacja głośności</string>
+    <string name="settings_normalisation_body">Utrzymuje stałą głośność utworów</string>
     <string name="settings_playback">Odtwarzanie</string>
     <string name="settings_release_notes">Co nowego</string>
     <string name="settings_search">Szukaj w ustawieniach</string>

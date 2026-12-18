@@ -80,6 +80,10 @@ impl StreamClient {
             mime_type: (!format.mime.is_empty()).then_some(format.mime),
             codec: format.codec,
             bitrate: format.bitrate,
+            loudness: format.loudness_db.map(|db| music::Loudness {
+                lufs: REFERENCE_LUFS + db,
+                peak: None,
+            }),
         })
     }
 
@@ -155,7 +159,12 @@ pub struct StreamSource {
     pub codec: String,
     /// The stream's bit rate in bits per second.
     pub bitrate: u32,
+    /// How loud the track is, when YouTube says how loud it plays.
+    pub loudness: Option<music::Loudness>,
 }
+
+/// The level the stream host measures `loudnessDb` against, in LUFS.
+pub(crate) const REFERENCE_LUFS: f32 = -14.0;
 
 #[cfg(test)]
 mod tests {

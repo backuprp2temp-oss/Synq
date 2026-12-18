@@ -17,6 +17,10 @@
     "duration_ms": 1234,
     "mime_type": "audio/mp4",
     "codec": "opus",
-    "bitrate": 96000
+    "bitrate": 96000,
+    "loudness": {
+      "lufs": -12.5,
+      "peak": 0.75
+    }
   }
 }

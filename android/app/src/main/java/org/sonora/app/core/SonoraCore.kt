@@ -370,6 +370,14 @@ object SonoraCore {
     @JvmStatic
     external fun nativeStreamSource(trackId: String, quality: String): String
 
+    /**
+     * The gain a track of this loudness plays at.
+     *
+     * A peak that is not a positive number means the source did not say how loud the track peaks.
+     */
+    @JvmStatic
+    external fun nativeLoudnessGain(lufs: Double, peak: Double, normalise: Boolean): Double
+
     /** Takes the next proof-of-origin binding requested by native playback code. */
     @JvmStatic
     external fun nativeTakePoTokenRequest(): String?
