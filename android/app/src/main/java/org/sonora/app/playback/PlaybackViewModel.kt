@@ -68,6 +68,15 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         PlaybackQueuePersistence(File(app.filesDir, PLAYBACK_QUEUE_FILE))
     }
 
+    /** The songs the provider marks as made by AI, and what it said about them. */
+    private val aiFilter = AiFilter()
+
+    /** Whether the AI filter is asking the provider at this moment. */
+    private var aiFilterAsking = false
+
+    /** Whether the active provider marks the songs it says were made by AI. */
+    private var marksAiMusic = false
+
     /** Whether the queue of the last launch has already been looked for. */
     private var restored = false
 
@@ -285,6 +294,11 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     /** Removes one upcoming item from the queue. */
     fun removeQueueIndex(index: Int) {
         val occurrenceId = mutableState.value.queue.getOrNull(index)?.occurrenceId ?: return
+        removeQueueOccurrence(occurrenceId)
+    }
+
+    /** Removes one upcoming item from the queue by its stable id. */
+    private fun removeQueueOccurrence(occurrenceId: String) {
         val args = ownerBundle() ?: return
         args.putString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID, occurrenceId)
         runQueueCommand(PlaybackSessionCommands.QUEUE_REMOVE, args)
@@ -535,6 +549,10 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 .distinctUntilChangedBy { session -> session?.sessionEpoch }
                 .collect { session ->
                     queueSnapshots.clear()
+                    aiFilter.forget()
+                    marksAiMusic = session?.providerCapabilities?.any { capability ->
+                        capability.key == "ai_marks"
+                    } == true
                     mutableState.update {
                         it.copy(
                             currentTrack = null,
@@ -560,6 +578,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 delay(500L)
                 syncQueueSnapshot()
                 refreshState()
+                applyAiFilter()
             }
         }
     }
@@ -715,6 +734,35 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             throw cancelled
         } catch (_: Exception) {
             // A disconnected controller is restored by the controller listener.
+        }
+    }
+
+    /**
+     * Takes the songs the provider marks as made by AI out of what is still to come.
+     *
+     * The provider is asked only about the songs it has not answered for. A provider that
+     * cannot answer leaves the queue as it is, since a failed ask is no reason to stop the
+     * music, and it is asked again once the queue has moved on.
+     */
+    private suspend fun applyAiFilter() {
+        if (aiFilterAsking) return
+        if (!app.appSettings.state.value.skipAiMusic) return
+        if (!marksAiMusic) return
+        val snapshot = queueSnapshots.current
+        val asked = aiFilter.pending(snapshot)
+        if (asked.isEmpty()) return
+        aiFilterAsking = true
+        try {
+            val marked = coreClient.aiMarkedTracks(asked.map { entry -> entry.track })
+            for (entry in aiFilter.judge(asked, marked)) {
+                removeQueueOccurrence(entry.occurrenceId)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            aiFilter.markFailed(snapshot)
+        } finally {
+            aiFilterAsking = false
         }
     }
 

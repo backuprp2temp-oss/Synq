@@ -106,6 +106,7 @@ fun SettingsScreen(
     onRequestLocalPermission: () -> Unit = {},
     onStreamQualityChange: (StreamQuality) -> Unit,
     onSponsorBlockChange: (Boolean) -> Unit,
+    onSkipAiMusicChange: (Boolean) -> Unit,
     onLyricsChange: (LyricsPreferences) -> Unit,
     onThemeChange: (AppTheme) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
@@ -194,8 +195,10 @@ fun SettingsScreen(
                 session = session,
                 quality = settings.streamQuality,
                 sponsorBlock = settings.sponsorBlock,
+                skipAiMusic = settings.skipAiMusic,
                 onQualityChange = onStreamQualityChange,
                 onSponsorBlockChange = onSponsorBlockChange,
+                onSkipAiMusicChange = onSkipAiMusicChange,
             )
         }
         item {
@@ -887,12 +890,15 @@ private fun PlaybackCard(
     session: SessionSnapshot?,
     quality: StreamQuality?,
     sponsorBlock: Boolean,
+    skipAiMusic: Boolean,
     onQualityChange: (StreamQuality) -> Unit,
     onSponsorBlockChange: (Boolean) -> Unit,
+    onSkipAiMusicChange: (Boolean) -> Unit,
 ) {
     val offers = sessionQualities(session)
     val skipsSections = sessionSkipsSections(session)
-    if (offers.isEmpty() && !skipsSections) return
+    val marksAiMusic = sessionMarksAiMusic(session)
+    if (offers.isEmpty() && !skipsSections && !marksAiMusic) return
 
     val levels = offers.mapNotNull { offer -> StreamQuality.fromId(offer.quality) }
     val current = levels.takeIf { levels.isNotEmpty() }
@@ -951,6 +957,14 @@ private fun PlaybackCard(
                     onCheckedChange = onSponsorBlockChange,
                 )
             }
+            if (marksAiMusic) {
+                ToggleRow(
+                    title = stringResource(R.string.settings_skip_ai_music),
+                    detail = stringResource(R.string.settings_skip_ai_music_body),
+                    checked = skipAiMusic,
+                    onCheckedChange = onSkipAiMusicChange,
+                )
+            }
         }
     }
 }
@@ -958,6 +972,10 @@ private fun PlaybackCard(
 /** Whether the active provider marks the sections of its songs that are not music. */
 private fun sessionSkipsSections(session: SessionSnapshot?): Boolean =
     session?.providerCapabilities?.any { it.key == "skip_segments" } == true
+
+/** Whether the active provider marks the songs it says were made by AI. */
+private fun sessionMarksAiMusic(session: SessionSnapshot?): Boolean =
+    session?.providerCapabilities?.any { it.key == "ai_marks" } == true
 
 /**
  * The songs on the device, and the permission they are read under.

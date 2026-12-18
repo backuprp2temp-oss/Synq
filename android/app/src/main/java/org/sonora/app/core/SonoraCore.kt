@@ -110,6 +110,10 @@ object SonoraCore {
     @JvmStatic
     external fun nativeSkipSegments(trackId: String): String
 
+    /** Reads which of the given songs the provider marks as made by AI. */
+    @JvmStatic
+    external fun nativeAiMarkedTracks(tracks: String): String
+
     /** Asks the selected provider what it suggests for a typed query. */
     @JvmStatic
     external fun nativeSuggest(query: String): String

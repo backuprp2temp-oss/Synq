@@ -239,6 +239,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         appSettings.setSponsorBlock(enabled)
     }
 
+    /** Chooses whether the songs the provider marks as made by AI are left out of the queue. */
+    fun setSkipAiMusic(enabled: Boolean) {
+        appSettings.setSkipAiMusic(enabled)
+    }
+
     /** Chooses the lyrics settings the next lookup is made with. */
     fun setLyrics(lyrics: LyricsPreferences) {
         appSettings.setLyrics(lyrics)

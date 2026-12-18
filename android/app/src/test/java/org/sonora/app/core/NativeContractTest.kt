@@ -242,6 +242,7 @@ class NativeContractTest {
         assertEquals(1, session.capabilitiesVersion)
         assertEquals(
             listOf(
+                "ai_marks",
                 "artist_bios",
                 "collection_radio",
                 "comments",

@@ -687,6 +687,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onRequestLocalPermission = { localPermission.request() },
                     onStreamQualityChange = settingsViewModel::setStreamQuality,
                     onSponsorBlockChange = settingsViewModel::setSponsorBlock,
+                    onSkipAiMusicChange = settingsViewModel::setSkipAiMusic,
                     onLyricsChange = settingsViewModel::setLyrics,
                     onThemeChange = settingsViewModel::setTheme,
                     onDynamicColorChange = settingsViewModel::setDynamicColor,

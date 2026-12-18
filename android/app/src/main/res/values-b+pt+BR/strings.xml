@@ -174,6 +174,8 @@
     <string name="settings_server_address">Endereço do servidor</string>
     <string name="settings_server_password">Senha</string>
     <string name="settings_server_username">Usuário</string>
+    <string name="settings_skip_ai_music">Block AI music</string>
+    <string name="settings_skip_ai_music_body">Takes songs your streaming service or a community list marks as made by AI out of the queue and radio. A song you start yourself still plays</string>
     <string name="settings_source_repository">Código-fonte</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Usar o SponsorBlock para pular patrocínios, autopromoções e trechos sem música marcados pela comunidade no YouTube Music</string>

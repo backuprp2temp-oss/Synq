@@ -25,6 +25,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import org.sonora.app.core.model.AccountCredential
+import org.sonora.app.core.model.AiMarkRequest
 import org.sonora.app.core.model.AlbumCatalogue
 import org.sonora.app.core.model.AlbumDetail
 import org.sonora.app.core.model.ArtistCatalogue
@@ -70,6 +71,7 @@ import org.sonora.app.core.model.TrackDetail
 import org.sonora.app.core.model.YouTubeAccount
 import org.sonora.app.core.model.YouTubeAccounts
 import org.sonora.app.core.model.YouTubeSignIn
+import org.sonora.app.core.model.asAiMarkRequest
 import org.sonora.app.core.model.asSearchHitRequest
 
 /** The provider id of the Plex provider, which signs in through plex.tv. */
@@ -1244,6 +1246,24 @@ class SonoraCoreClient(
         serializer = ListSerializer(SkipSegment.serializer()),
         fallback = null,
     )
+
+    /**
+     * Asks the provider which of the given songs it marks as made by AI.
+     *
+     * A provider that marks none answers with an empty list, so the queue is left as it is.
+     */
+    suspend fun aiMarkedTracks(tracks: List<Track>): Set<String> = call(
+        nativeCall = {
+            SonoraCore.nativeAiMarkedTracks(
+                CoreJson.requestJson.encodeToString(
+                    ListSerializer(AiMarkRequest.serializer()),
+                    tracks.map { track -> track.asAiMarkRequest() },
+                ),
+            )
+        },
+        serializer = ListSerializer(String.serializer()),
+        fallback = null,
+    ).toSet()
 
     /** Asks the selected provider what it suggests for a typed query. */
     suspend fun suggest(query: String): SearchSuggestions = call(

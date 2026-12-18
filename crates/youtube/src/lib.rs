@@ -15,7 +15,6 @@ mod subscriptions;
 mod wire;
 
 mod accounts;
-#[cfg(feature = "desktop")]
 mod ai;
 mod auth;
 mod auth_client;

@@ -1001,6 +1001,8 @@ pub(crate) struct TrackDto {
     pub local: bool,
     /// How many times the provider says the song has been played.
     pub playcount: Option<u64>,
+    /// Whether the provider marks the song as made by AI.
+    pub ai: bool,
 }
 
 /// A credited artist and the page that identifies them.
@@ -1228,6 +1230,7 @@ impl TrackDto {
             playable: track.playable,
             local: track.id.as_ref().is_some_and(|id| id.is_local()),
             playcount: track.meta.playcount,
+            ai: track.meta.ai,
         }
     }
 }
@@ -1264,7 +1267,7 @@ impl TrackDto {
                 .collect::<Vec<_>>()
                 .join(", ")
         };
-        Track {
+        let mut track = Track {
             id: self.id.as_deref().map(music::TrackId::from),
             name: self.title.clone(),
             playable: self.playable,
@@ -1275,7 +1278,11 @@ impl TrackDto {
             cover: self.artwork.clone().map(Into::into),
             duration: std::time::Duration::from_millis(self.duration_ms),
             ..Default::default()
+        };
+        if self.ai {
+            track.meta.edit(|meta| meta.ai = true);
         }
+        track
     }
 }
 

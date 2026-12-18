@@ -459,6 +459,28 @@ async fn read_skip_segments(
     Ok(segments.iter().map(SkipSegmentDto::from).collect())
 }
 
+/// Reads which of the given songs the provider marks as made by AI.
+///
+/// The marks come from the provider's own capability, so a provider that marks none answers
+/// with an empty list rather than the bridge naming one.
+pub(crate) async fn ai_marked_tracks(tracks: Vec<TrackDto>) -> Result<Vec<String>> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let Some(marks) = active
+        .catalog
+        .features
+        .get::<dyn music::features::AiMarks>()
+    else {
+        return Ok(Vec::new());
+    };
+    let tracks: Vec<music::Track> = tracks.iter().map(TrackDto::to_track).collect();
+    let marked = marks
+        .made_by_ai(&tracks)
+        .await
+        .context("cannot read the provider's marks")?;
+    Ok(marked.into_iter().map(|id| id.to_string()).collect())
+}
+
 /// Reads one browse category and its shelves.
 pub(crate) async fn genre(id: &str) -> Result<GenreDetailDto> {
     let _session = crate::runtime::provider_read_guard().await?;

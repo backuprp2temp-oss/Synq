@@ -168,6 +168,8 @@
     <string name="settings_server_address">Server address</string>
     <string name="settings_server_password">Password</string>
     <string name="settings_server_username">Username</string>
+    <string name="settings_skip_ai_music">Block AI music</string>
+    <string name="settings_skip_ai_music_body">Takes songs your streaming service or a community list marks as made by AI out of the queue and radio. A song you start yourself still plays</string>
     <string name="settings_source_repository">Source code</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Uses SponsorBlock to skip community-marked sponsors, self-promotion and non-music sections on YouTube Music</string>

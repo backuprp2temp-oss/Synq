@@ -386,6 +386,24 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSkipSegments<'l
     })
 }
 
+/// Reads which of the given songs the provider marks as made by AI.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeAiMarkedTracks<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    tracks: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let tracks = read_java_string(env, &tracks)?;
+            let tracks: Vec<crate::dto::TrackDto> = serde_json::from_str(&tracks)
+                .context("cannot read the songs the provider is asked about")?;
+            core::block_on(core::ai_marked_tracks(tracks))
+        });
+        java_string(env, body)
+    })
+}
+
 /// Asks the selected provider what it suggests for a typed query.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSuggest<'local>(
@@ -1919,6 +1937,35 @@ mod tests {
         let value = serde_json::to_value(TrackDto::from_track(&track)).unwrap();
 
         assert_eq!(value["playcount"], 4321);
+    }
+
+    #[test]
+    fn a_song_carries_the_mark_of_ai() {
+        let mut track = track();
+        track.meta.edit(|meta| meta.ai = true);
+
+        let dto = TrackDto::from_track(&track);
+        assert!(dto.ai);
+
+        let read = dto.to_track();
+        assert!(read.meta.ai);
+    }
+
+    #[test]
+    fn the_songs_the_provider_is_asked_about_keep_what_it_marks_them_by() {
+        let asked: Vec<TrackDto> = serde_json::from_str(
+            r#"[{"id":"track-1","title":"A Song","artists":["An Artist"],
+                "artist_refs":[{"id":"artist-1","name":"A Channel","is_channel":true}],
+                "album_id":"album-1","ai":true}]"#,
+        )
+        .unwrap();
+
+        let track = asked[0].to_track();
+
+        assert_eq!(track.id.as_ref().unwrap().provider(), Some("track-1"));
+        assert_eq!(track.album_id.as_ref().unwrap().as_str(), "album-1");
+        assert!(track.artist_refs[0].channel);
+        assert!(track.meta.ai);
     }
 
     #[test]

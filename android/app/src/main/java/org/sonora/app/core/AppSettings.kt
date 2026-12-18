@@ -30,6 +30,7 @@ class AppSettings(context: Context) {
             lyrics = readLyrics(),
             language = preferences.getString(KEY_LANGUAGE, null),
             sponsorBlock = preferences.getBoolean(KEY_SPONSOR_BLOCK, false),
+            skipAiMusic = preferences.getBoolean(KEY_SKIP_AI_MUSIC, false),
         ),
     )
 
@@ -87,6 +88,16 @@ class AppSettings(context: Context) {
     fun setSponsorBlock(enabled: Boolean) {
         preferences.edit().putBoolean(KEY_SPONSOR_BLOCK, enabled).apply()
         mutableState.value = mutableState.value.copy(sponsorBlock = enabled)
+    }
+
+    /**
+     * Chooses whether the songs the provider marks as made by AI are left out of the queue.
+     *
+     * The marks come from the provider, so a provider that marks none plays as it is.
+     */
+    fun setSkipAiMusic(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_SKIP_AI_MUSIC, enabled).apply()
+        mutableState.value = mutableState.value.copy(skipAiMusic = enabled)
     }
 
     /**
@@ -162,6 +173,9 @@ class AppSettings(context: Context) {
 
         /** The key that says whether the sections that are not music are skipped. */
         const val KEY_SPONSOR_BLOCK = "sponsor_block"
+
+        /** The key that says whether the songs made by AI are left out of the queue. */
+        const val KEY_SKIP_AI_MUSIC = "skip_ai_music"
     }
 }
 
@@ -177,6 +191,8 @@ data class AppSettingsState(
     val lyrics: LyricsPreferences = LyricsPreferences(),
     /** Whether the sections of a song that are not music are skipped. */
     val sponsorBlock: Boolean = false,
+    /** Whether the songs the provider marks as made by AI are left out of the queue. */
+    val skipAiMusic: Boolean = false,
     /** The language the app draws itself in, or null when it follows the device. */
     val language: String? = null,
 )

@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::{Context as _, Result};
 use async_trait::async_trait;
-use music::features::{AiMarks, Downloads, Keeps};
+use music::features::{Downloads, Keeps};
 use music::{
     AccountChoices, AccountKind, Features, InputSource, MusicProvider, PlaybackFactory, PromptSink,
     ProviderSession, Shape, SignIn, SignInFailure, SignInProblem, SignInPrompt, UserProfile,
@@ -17,8 +17,8 @@ use serde::{Deserialize, Serialize};
 use ytmusic::YtMusic;
 
 use crate::{
-    Minter, YouTubeClient, accounts, ai, auth, authenticated_features, cast, catalog_features,
-    links, lounge, playback, wire,
+    Minter, YouTubeClient, accounts, auth, authenticated_features, cast, catalog_features, links,
+    lounge, playback, wire,
 };
 
 const GUEST_ID: &str = "youtube-guest";
@@ -282,10 +282,7 @@ impl YouTubeProvider {
 /// What a YouTube session offers whether or not it is signed in. Liked music carries no dates,
 /// but it lists the latest like first.
 fn features(client: &Arc<YouTubeClient>) -> Features {
-    catalog_features(client)
-        .with::<dyn AiMarks>(Arc::new(ai::Marks::default()))
-        .fact(Keeps)
-        .fact(Downloads)
+    catalog_features(client).fact(Keeps).fact(Downloads)
 }
 
 /// Rotates the session cookies every `ROTATION` of wall-clock time, counted from `since`, for as

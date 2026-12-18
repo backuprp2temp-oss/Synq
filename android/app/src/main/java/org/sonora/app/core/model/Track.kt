@@ -53,6 +53,8 @@ data class Track(
     /** How many times the provider says the song has been played. */
     @JsonNames("playcount")
     val playCount: Long? = null,
+    /** Whether the provider marks the song as made by AI. */
+    val ai: Boolean = false,
 ) {
     /** The best duration available from either duration representation. */
     val durationMillis: Long

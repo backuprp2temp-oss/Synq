@@ -412,7 +412,7 @@ Status values:
 | Internet radio stations | Sonora-owned station records and provider capability | planned |
 | Track and collection radio | Provider radio capability | done |
 | ISRC cross-service lookup | Provider feature capability | planned |
-| AI-generated music marks | Provider feature capability and queue filter | planned |
+| AI-generated music marks | Provider feature capability and queue filter | done |
 | SponsorBlock segment skipping | Provider feature capability and Media3 seek policy | done |
 
 ### Accounts, providers, and library
@@ -1402,6 +1402,31 @@ only when the provider has one. The catalog cards of the home feed open a
 category when they hold one, so the categories a provider offers are reachable
 from the feed as well as from the browse page.
 
+### Phase 6.2 — the songs a provider marks as made by AI
+
+A listener can leave the songs the provider marks as made by AI out of the queue,
+the way the desktop does. The setting sits beside the one that skips the parts of
+a song that are not music, and it appears only for a provider that keeps marks
+of its own, so a provider that marks nothing is asked nothing.
+
+The marks come from the provider's own capability, `music::features::AiMarks`,
+and the bridge reads them with `nativeAiMarkedTracks`. The songs of the queue
+travel to the bridge as they are, so the provider judges them by the same facts
+it judges them by on the desktop: the channel that made a song, the release it
+sits on, or the mark it carries itself.
+
+The song that plays stays, so a song started on purpose plays to its end, and
+only the stretch coming up is asked about — a hundred songs at a time, as the
+desktop asks. What the provider said is kept, so a song is asked about once, and
+a provider that cannot answer leaves the queue as it is and is asked again once
+the queue has moved on. A file of the listener's own music and an internet radio
+station are no song of the provider's, so neither is asked about.
+
+YouTube Music marks no song itself, so its marks come from the two community
+lists the desktop reads. Those lists are now part of the Android build too, so
+the setting appears for a YouTube Music session and the songs a listed channel
+made stay out of the queue.
+
 ### Phase 7 — library editing parity
 
 - add playlist creation, renaming, deletion, cover, visibility, and reorder;
@@ -1411,6 +1436,9 @@ from the feed as well as from the browse page.
 The home page of a provider was fixed with Phase 7.3, which reads the whole home
 feed rather than its first lot, the pinned rows arrived with Phase 7.4, and the plays
 a provider counted arrived with Phase 7.5.
+
+The songs a provider marks as made by AI arrived with Phase 6.2, which leaves them
+out of the queue.
 
 ### Phase 7.1 — the cover of a playlist
 

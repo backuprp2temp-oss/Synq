@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
 use music::features::{
-    ArtistBios, CollectionRadio, Comments, PlaylistArrival, PlaylistCovers, PlaylistOrder,
+    AiMarks, ArtistBios, CollectionRadio, Comments, PlaylistArrival, PlaylistCovers, PlaylistOrder,
     PlaylistVisibility, PublicService, Qualities, Radio, ServiceIds, SkipSegments, SongArrival,
     SongPages,
 };
 use music::{Arrival, Features};
 
 use crate::YouTubeClient;
+use crate::ai;
 use crate::quality::QUALITIES;
 
 /// The capabilities every YouTube Music account and guest session offers.
@@ -23,6 +24,7 @@ pub fn catalog_features(client: &Arc<YouTubeClient>) -> Features {
         .with::<dyn SkipSegments>(client.clone())
         .with::<dyn Comments>(client.clone())
         .with::<dyn SongPages>(client.clone())
+        .with::<dyn AiMarks>(Arc::new(ai::Marks::default()))
         .fact(SongArrival(Arrival::NewestFirst))
         .fact(Qualities(QUALITIES))
         .fact(PublicService {

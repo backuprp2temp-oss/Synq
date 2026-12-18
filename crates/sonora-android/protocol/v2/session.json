@@ -19,6 +19,10 @@
       "capabilities_version": 1,
       "capabilities": [
         {
+          "key": "ai_marks",
+          "value": {"type": "unit"}
+        },
+        {
           "key": "artist_bios",
           "value": {"type": "unit"}
         },

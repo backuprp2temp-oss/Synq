@@ -174,6 +174,8 @@
     <string name="settings_server_address">Dirección del servidor</string>
     <string name="settings_server_password">Contraseña</string>
     <string name="settings_server_username">Nombre de usuario</string>
+    <string name="settings_skip_ai_music">Bloquear música hecha con IA</string>
+    <string name="settings_skip_ai_music_body">Quita de la cola y de la radio las canciones que tu servicio de streaming o una lista de la comunidad marcan como hechas con IA. Una canción que reproduces tú sigue sonando</string>
     <string name="settings_source_repository">Código fuente</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Usa SponsorBlock para saltar los patrocinios, la autopromoción y las partes sin música que marca la comunidad en YouTube Music</string>

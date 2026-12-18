@@ -148,6 +148,8 @@
     "settings_server_address": "common-server-address",
     "settings_server_password": "login-password-hint",
     "settings_server_username": "login-username-hint",
+    "settings_skip_ai_music": "settings-skip-ai-music",
+    "settings_skip_ai_music_body": "settings-skip-ai-music-detail",
     "settings_source_repository": "settings-source",
     "settings_sponsor_block": "settings-sponsorblock",
     "settings_sponsor_block_body": "settings-sponsorblock-detail",

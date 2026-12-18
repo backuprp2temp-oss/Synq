@@ -162,6 +162,8 @@
     <string name="settings_server_address">Alamat server</string>
     <string name="settings_server_password">Kata sandi</string>
     <string name="settings_server_username">Nama pengguna</string>
+    <string name="settings_skip_ai_music">Blokir musik AI</string>
+    <string name="settings_skip_ai_music_body">Menghapus lagu yang ditandai dibuat oleh AI oleh layanan streaming Anda atau daftar komunitas dari antrean dan radio. Lagu yang Anda putar sendiri tetap diputar</string>
     <string name="settings_source_repository">Kode sumber</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Memakai SponsorBlock untuk melewati bagian sponsor, promosi diri, dan bagian non-musik yang ditandai komunitas di YouTube Music</string>
