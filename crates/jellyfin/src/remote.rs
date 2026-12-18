@@ -340,9 +340,12 @@ async fn socket(
             .parse()
             .context("cannot put the token in the socket request")?,
     );
-    let (mut socket, _) = tokio_tungstenite::connect_async(request)
-        .await
-        .context("cannot open the jellyfin socket")?;
+    let connector = music::tls::client_config()
+        .map(|config| tokio_tungstenite::Connector::Rustls(Arc::new(config)));
+    let (mut socket, _) =
+        tokio_tungstenite::connect_async_tls_with_config(request, None, false, connector)
+            .await
+            .context("cannot open the jellyfin socket")?;
     log::info!("jellyfin: listening for remote control");
     let mut beat = tokio::time::interval(KEEP_ALIVE);
     beat.tick().await;

@@ -7,7 +7,7 @@ mod client;
 mod lyrics;
 #[cfg(feature = "desktop")]
 mod playback;
-#[cfg(feature = "desktop")]
+#[cfg(any(feature = "desktop", feature = "android"))]
 mod remote;
 mod session;
 mod wire;
@@ -24,6 +24,8 @@ use music::{Catalog, Features, MusicApi as _, Shape, SignInFailure, SignInProble
 pub use client::JellyfinClient;
 #[cfg(feature = "desktop")]
 pub use lyrics::JellyfinLyrics;
+#[cfg(any(feature = "desktop", feature = "android"))]
+pub use remote::start as start_remote;
 
 /// The name the provider and its lyrics source go by. It is saved in settings and in the lyrics
 /// cache, so it must not change.

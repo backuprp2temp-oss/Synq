@@ -13,7 +13,7 @@
 mod ai;
 mod auth;
 mod client;
-#[cfg(feature = "desktop")]
+#[cfg(any(feature = "desktop", feature = "android"))]
 mod links;
 mod manifest;
 #[cfg(feature = "desktop")]
@@ -33,6 +33,12 @@ use music::{Features, MusicApi as _, Shape, UserProfile};
 pub use auth::{Credentials, DeviceSignIn, Lane};
 pub use client::{Renewal, TidalClient};
 pub use manifest::Manifest;
+
+/// Reads a tidal.com, listen.tidal.com, or `tidal://` link without fetching the network.
+#[cfg(any(feature = "desktop", feature = "android"))]
+pub fn read_link(text: &str) -> Option<music::link::Linked> {
+    links::read(text)
+}
 
 /// One Tidal account opened for a catalogue-only client, such as Android.
 ///

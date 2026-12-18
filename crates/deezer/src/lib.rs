@@ -10,7 +10,7 @@ mod auth;
 mod client;
 mod ddex;
 mod decrypt;
-#[cfg(feature = "desktop")]
+#[cfg(any(feature = "desktop", feature = "android"))]
 mod links;
 #[cfg(feature = "desktop")]
 mod playback;
@@ -30,6 +30,12 @@ pub use client::{DeezerClient, Renewal};
 #[cfg(feature = "desktop")]
 pub use decrypt::Striped;
 pub use decrypt::{Secret, Stripes};
+
+/// Reads a deezer.com or `deezer://` link without fetching the network.
+#[cfg(any(feature = "desktop", feature = "android"))]
+pub fn read_link(text: &str) -> Option<music::link::Linked> {
+    links::read(text)
+}
 
 /// The shape of a Deezer library: the account's own saved music, which the service keeps.
 pub const SHAPE: Shape = Shape::Saved;

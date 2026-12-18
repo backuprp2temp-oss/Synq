@@ -19,7 +19,7 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use reqwest::{Method, StatusCode};
 use serde::de::DeserializeOwned;
 
-#[cfg(feature = "desktop")]
+#[cfg(any(feature = "desktop", feature = "android"))]
 use music::connect::Connect;
 
 use crate::auth::{self, Credentials};
@@ -82,10 +82,10 @@ pub struct JellyfinClient {
     /// What this device last told the server it plays, shared by every clone.
     session: Session,
     /// The id this install signed in under, which names its session on the server.
-    #[cfg(feature = "desktop")]
+    #[cfg(any(feature = "desktop", feature = "android"))]
     device_id: String,
     /// The remote control handle of a signed-in session, which the session's client hands out.
-    #[cfg(feature = "desktop")]
+    #[cfg(any(feature = "desktop", feature = "android"))]
     remote: Option<Arc<Connect>>,
 }
 
@@ -244,9 +244,9 @@ impl JellyfinClient {
             http: reqwest::Client::new(),
             covers: Covers::new(&server),
             session: Session::default(),
-            #[cfg(feature = "desktop")]
+            #[cfg(any(feature = "desktop", feature = "android"))]
             device_id: credentials.device_id.clone(),
-            #[cfg(feature = "desktop")]
+            #[cfg(any(feature = "desktop", feature = "android"))]
             remote: None,
             server,
             user_id: credentials.user_id.clone(),
@@ -276,25 +276,25 @@ impl JellyfinClient {
     }
 
     /// The id this install signed in under, which names its session on the server.
-    #[cfg(feature = "desktop")]
+    #[cfg(any(feature = "desktop", feature = "android"))]
     pub(crate) fn device_id(&self) -> &str {
         &self.device_id
     }
 
     /// The address of the server this account reads.
-    #[cfg(feature = "desktop")]
+    #[cfg(any(feature = "desktop", feature = "android"))]
     pub(crate) fn server(&self) -> &str {
         &self.server
     }
 
     /// The id of the account every per-user listing is asked for.
-    #[cfg(feature = "desktop")]
+    #[cfg(any(feature = "desktop", feature = "android"))]
     pub(crate) fn user_id(&self) -> &str {
         &self.user_id
     }
 
     /// Sends a request whose path already holds its query, and reads nothing back.
-    #[cfg(feature = "desktop")]
+    #[cfg(any(feature = "desktop", feature = "android"))]
     pub(crate) async fn request(
         &self,
         method: Method,
@@ -307,14 +307,14 @@ impl JellyfinClient {
     }
 
     /// Reads the json at a path that already holds its query.
-    #[cfg(feature = "desktop")]
+    #[cfg(any(feature = "desktop", feature = "android"))]
     pub(crate) async fn read<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
         self.get(path, &Query::default()).await
     }
 
     /// The songs that items stand for, in order: a song is itself, and an album, a playlist or
     /// an artist is the songs in it. Items the server does not know are left out.
-    #[cfg(feature = "desktop")]
+    #[cfg(any(feature = "desktop", feature = "android"))]
     pub(crate) async fn songs_of(&self, ids: &[String]) -> Result<Vec<String>> {
         if ids.is_empty() {
             return Ok(Vec::new());
@@ -345,7 +345,7 @@ impl JellyfinClient {
     }
 
     /// The instant mix of an item, as song ids with the seed first.
-    #[cfg(feature = "desktop")]
+    #[cfg(any(feature = "desktop", feature = "android"))]
     pub(crate) async fn instant_mix(&self, seed: &str) -> Result<Vec<String>> {
         let (mix, _) = self.track_radio(seed, None).await?;
         Ok(std::iter::once(seed.to_owned())
@@ -357,7 +357,7 @@ impl JellyfinClient {
     }
 
     /// Which of these ids are songs.
-    #[cfg(feature = "desktop")]
+    #[cfg(any(feature = "desktop", feature = "android"))]
     pub(crate) async fn audio_ids(&self, ids: &[String]) -> Result<HashSet<String>> {
         Ok(self
             .list(Query::ids(&ids.join(",")))
@@ -799,8 +799,8 @@ impl JellyfinClient {
 
 #[async_trait]
 impl MusicApi for JellyfinClient {
-    /// The remote control of a signed-in session, which only the desktop app drives.
-    #[cfg(feature = "desktop")]
+    /// The remote control of a signed-in session.
+    #[cfg(any(feature = "desktop", feature = "android"))]
     fn connect(&self) -> Option<Arc<Connect>> {
         self.remote.clone()
     }

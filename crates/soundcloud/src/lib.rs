@@ -14,7 +14,7 @@ mod fans;
 mod hls;
 #[cfg(feature = "desktop")]
 mod license;
-#[cfg(feature = "desktop")]
+#[cfg(any(feature = "desktop", feature = "android"))]
 mod links;
 #[cfg(feature = "desktop")]
 mod playback;
@@ -33,6 +33,12 @@ use music::features::{
     Radio, Reposts, ServerShares, TrackOpensDetails, Waveforms,
 };
 use music::{Arrival, Features, Shape, UserProfile};
+
+/// Reads a soundcloud.com, w.soundcloud.com, or `soundcloud://` link without fetching the network.
+#[cfg(any(feature = "desktop", feature = "android"))]
+pub fn read_link(text: &str) -> Option<music::link::Linked> {
+    links::read(text)
+}
 
 pub use auth::{Credentials, cookies, credentials_from};
 pub use client::{Renewal, SoundCloudClient};

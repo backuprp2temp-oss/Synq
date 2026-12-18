@@ -49,6 +49,15 @@ pub fn install_crypto_provider() {
     }
 }
 
+/// Shared rustls TLS configuration backed by the platform certificate verifier.
+///
+/// Used by WebSocket clients on Android where bundled Unix root stores do not exist.
+pub fn client_config() -> Option<ClientConfig> {
+    let mut cfg = CONFIG.clone()?;
+    cfg.alpn_protocols.clear();
+    Some(cfg)
+}
+
 /// Hands `builder` the shared TLS setup. It offers HTTP/2 and HTTP/1.1 the way reqwest does by
 /// default, so a builder held to HTTP/1 must not take it.
 pub fn preconfigure(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {

@@ -18,13 +18,13 @@ mod accounts;
 mod ai;
 mod auth;
 mod auth_client;
-#[cfg(feature = "desktop")]
+#[cfg(any(feature = "desktop", feature = "android"))]
 mod cast;
-#[cfg(feature = "desktop")]
+#[cfg(any(feature = "desktop", feature = "android"))]
 mod googlecast;
-#[cfg(feature = "desktop")]
+#[cfg(any(feature = "desktop", feature = "android"))]
 mod links;
-#[cfg(feature = "desktop")]
+#[cfg(any(feature = "desktop", feature = "android"))]
 mod lounge;
 #[cfg(any(feature = "desktop", feature = "android"))]
 mod lyrics;
@@ -53,6 +53,18 @@ pub use features::{authenticated_features, catalog_features};
 pub use guest::GuestClient;
 #[cfg(any(feature = "desktop", feature = "android"))]
 pub use lyrics::YouTubeLyrics;
+
+/// Reads a YouTube Music, youtube.com, or youtu.be link without fetching the network.
+#[cfg(any(feature = "desktop", feature = "android"))]
+pub fn read_link(text: &str) -> Option<music::link::Linked> {
+    links::read(text)
+}
+
+/// Starts the pure-Rust Google Cast (Cast v2 + YouTube Lounge) remote worker.
+#[cfg(any(feature = "desktop", feature = "android"))]
+pub fn start_cast(remote: String) -> std::sync::Arc<music::connect::Connect> {
+    cast::start(remote, None)
+}
 #[cfg(feature = "desktop")]
 pub use provider::YouTubeProvider;
 pub use quality::QUALITIES;
