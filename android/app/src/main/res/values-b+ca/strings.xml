@@ -179,6 +179,8 @@
     <string name="settings_source_repository">Codi font</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Fa servir SponsorBlock per saltar-se patrocinis, autopromocions i fragments sense música que la comunitat ha marcat a YouTube Music</string>
+    <string name="settings_stay_awake">Evita la suspensió durant la reproducció</string>
+    <string name="settings_stay_awake_body">Evita la suspensió mentre sona música i manté la pantalla encesa mentre «En reproducció» està obert</string>
     <string name="settings_stream_quality">Qualitat de reproducció en línia</string>
     <string name="settings_stream_quality_flac">FLAC, %1$s bits i %2$s kHz</string>
     <string name="settings_stream_quality_flac_up_to">FLAC, fins a %1$s bits i %2$s kHz</string>

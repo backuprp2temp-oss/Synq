@@ -163,6 +163,8 @@
     "settings_stream_quality_lossy_up_to": "settings-stream-quality-lossy-up-to",
     "settings_stream_quality_low": "settings-stream-quality-low",
     "settings_stream_quality_normal": "settings-stream-quality-normal",
+    "settings_stay_awake": "settings-stay-awake",
+    "settings_stay_awake_body": "settings-stay-awake-detail",
     "settings_theme_dark": "theme-dark",
     "settings_theme_light": "theme-light",
     "settings_theme_system": "theme-system",

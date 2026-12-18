@@ -173,6 +173,8 @@
     <string name="settings_source_repository">Quellcode</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Überspringt mit SponsorBlock von der Community markierte Sponsoren, Eigenwerbung und Abschnitte ohne Musik auf YouTube Music</string>
+    <string name="settings_stay_awake">Beim Abspielen wach bleiben</string>
+    <string name="settings_stay_awake_body">Beim Abspielen den Ruhezustand verhindern und den Bildschirm anlassen, solange „Läuft gerade“ offen ist</string>
     <string name="settings_stream_quality">Streamingqualität</string>
     <string name="settings_stream_quality_flac">FLAC, %1$s Bit %2$s kHz</string>
     <string name="settings_stream_quality_flac_up_to">FLAC, bis %1$s Bit %2$s kHz</string>

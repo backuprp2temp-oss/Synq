@@ -107,6 +107,7 @@ fun SettingsScreen(
     onStreamQualityChange: (StreamQuality) -> Unit,
     onSponsorBlockChange: (Boolean) -> Unit,
     onSkipAiMusicChange: (Boolean) -> Unit,
+    onStayAwakeChange: (Boolean) -> Unit,
     onLyricsChange: (LyricsPreferences) -> Unit,
     onThemeChange: (AppTheme) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
@@ -196,9 +197,11 @@ fun SettingsScreen(
                 quality = settings.streamQuality,
                 sponsorBlock = settings.sponsorBlock,
                 skipAiMusic = settings.skipAiMusic,
+                stayAwake = settings.stayAwake,
                 onQualityChange = onStreamQualityChange,
                 onSponsorBlockChange = onSponsorBlockChange,
                 onSkipAiMusicChange = onSkipAiMusicChange,
+                onStayAwakeChange = onStayAwakeChange,
             )
         }
         item {
@@ -891,14 +894,15 @@ private fun PlaybackCard(
     quality: StreamQuality?,
     sponsorBlock: Boolean,
     skipAiMusic: Boolean,
+    stayAwake: Boolean,
     onQualityChange: (StreamQuality) -> Unit,
     onSponsorBlockChange: (Boolean) -> Unit,
     onSkipAiMusicChange: (Boolean) -> Unit,
+    onStayAwakeChange: (Boolean) -> Unit,
 ) {
     val offers = sessionQualities(session)
     val skipsSections = sessionSkipsSections(session)
     val marksAiMusic = sessionMarksAiMusic(session)
-    if (offers.isEmpty() && !skipsSections && !marksAiMusic) return
 
     val levels = offers.mapNotNull { offer -> StreamQuality.fromId(offer.quality) }
     val current = levels.takeIf { levels.isNotEmpty() }
@@ -965,6 +969,12 @@ private fun PlaybackCard(
                     onCheckedChange = onSkipAiMusicChange,
                 )
             }
+            ToggleRow(
+                title = stringResource(R.string.settings_stay_awake),
+                detail = stringResource(R.string.settings_stay_awake_body),
+                checked = stayAwake,
+                onCheckedChange = onStayAwakeChange,
+            )
         }
     }
 }

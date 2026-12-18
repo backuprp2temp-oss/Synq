@@ -185,6 +185,8 @@
     <string name="settings_source_repository">Zdrojový kód</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Používá SponsorBlock k přeskakování sponzorovaných částí, sebepropagace a nehudebních úseků označených komunitou na YouTube Music</string>
+    <string name="settings_stay_awake">Nepřecházet do spánku při přehrávání</string>
+    <string name="settings_stay_awake_body">Zabrání usnutí při přehrávání a nechá obrazovku svítit, dokud je otevřené Teď se hraje</string>
     <string name="settings_stream_quality">Kvalita streamování</string>
     <string name="settings_stream_quality_flac">FLAC, %1$s bit, %2$s kHz</string>
     <string name="settings_stream_quality_flac_up_to">FLAC, až %1$s bit, %2$s kHz</string>

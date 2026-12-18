@@ -179,6 +179,8 @@
     <string name="settings_source_repository">Código-fonte</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Usar o SponsorBlock para pular patrocínios, autopromoções e trechos sem música marcados pela comunidade no YouTube Music</string>
+    <string name="settings_stay_awake">Manter ativo durante a reprodução</string>
+    <string name="settings_stay_awake_body">Impedir a suspensão durante a reprodução e manter a tela ligada com o Tocando agora aberto</string>
     <string name="settings_stream_quality">Qualidade de streaming</string>
     <string name="settings_stream_quality_flac">FLAC, %1$s bits, %2$s kHz</string>
     <string name="settings_stream_quality_flac_up_to">FLAC, até %1$s bits, %2$s kHz</string>

@@ -167,6 +167,8 @@
     <string name="settings_source_repository">源代码</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">使用 SponsorBlock 跳过 YouTube Music 上由社区标记的赞助、自我推广和非音乐片段</string>
+    <string name="settings_stay_awake">播放时保持唤醒</string>
+    <string name="settings_stay_awake_body">播放时阻止系统休眠，并在正在播放页面打开时保持屏幕常亮</string>
     <string name="settings_stream_quality">串流音质</string>
     <string name="settings_stream_quality_flac">FLAC，%1$s 位 %2$s kHz</string>
     <string name="settings_stream_quality_flac_up_to">FLAC，最高 %1$s 位 %2$s kHz</string>

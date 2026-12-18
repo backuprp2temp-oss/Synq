@@ -167,6 +167,8 @@
     <string name="settings_source_repository">Mã nguồn</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Dùng SponsorBlock để bỏ qua đoạn tài trợ, tự quảng cáo và đoạn không phải nhạc do cộng đồng đánh dấu trên YouTube Music</string>
+    <string name="settings_stay_awake">Không ngủ khi đang phát</string>
+    <string name="settings_stay_awake_body">Ngăn máy ngủ khi đang phát và giữ màn hình sáng khi Đang phát đang mở</string>
     <string name="settings_stream_quality">Chất lượng phát trực tuyến</string>
     <string name="settings_stream_quality_flac">FLAC, %1$s-bit %2$s kHz</string>
     <string name="settings_stream_quality_flac_up_to">FLAC, tối đa %1$s-bit %2$s kHz</string>

@@ -244,6 +244,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         appSettings.setSkipAiMusic(enabled)
     }
 
+    /** Chooses whether the display stays on while the music plays. */
+    fun setStayAwake(enabled: Boolean) {
+        appSettings.setStayAwake(enabled)
+    }
+
     /** Chooses the lyrics settings the next lookup is made with. */
     fun setLyrics(lyrics: LyricsPreferences) {
         appSettings.setLyrics(lyrics)

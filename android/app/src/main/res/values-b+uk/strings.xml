@@ -185,6 +185,8 @@
     <string name="settings_source_repository">Початковий код</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">Пропускає за допомогою SponsorBlock позначені спільнотою спонсорські вставки, самопіар і немузичні фрагменти в YouTube Music</string>
+    <string name="settings_stay_awake">Не засинати під час відтворення</string>
+    <string name="settings_stay_awake_body">Не дає комп\'ютеру заснути під час відтворення й тримає екран увімкненим, поки відкрито «Зараз грає»</string>
     <string name="settings_stream_quality">Якість стримінгу</string>
     <string name="settings_stream_quality_flac">FLAC, %1$s біт %2$s кГц</string>
     <string name="settings_stream_quality_flac_up_to">FLAC, до %1$s біт %2$s кГц</string>

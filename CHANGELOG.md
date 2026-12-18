@@ -47,6 +47,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Android can pin a release, artist, playlist, or song, and keeps the pins for each account.
 - Android says how many times a provider counted a song, on its page and beside it.
 - Android can leave the songs a provider marks as made by AI out of the queue.
+- Android keeps the display on while the music plays.
 - Android restores the selected YouTube profile after restarting.
 - Android can switch between the YouTube profiles in one signed-in browser session.
 - Show or hide the sidebar with Cmd+B, or Ctrl+B on Linux and Windows.

@@ -31,6 +31,7 @@ class AppSettings(context: Context) {
             language = preferences.getString(KEY_LANGUAGE, null),
             sponsorBlock = preferences.getBoolean(KEY_SPONSOR_BLOCK, false),
             skipAiMusic = preferences.getBoolean(KEY_SKIP_AI_MUSIC, false),
+            stayAwake = preferences.getBoolean(KEY_STAY_AWAKE, true),
         ),
     )
 
@@ -98,6 +99,17 @@ class AppSettings(context: Context) {
     fun setSkipAiMusic(enabled: Boolean) {
         preferences.edit().putBoolean(KEY_SKIP_AI_MUSIC, enabled).apply()
         mutableState.value = mutableState.value.copy(skipAiMusic = enabled)
+    }
+
+    /**
+     * Chooses whether the display stays on while the music plays.
+     *
+     * The music itself keeps the app alive through its foreground service, so the setting is
+     * about the display: it stays on while the now playing screen is open.
+     */
+    fun setStayAwake(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_STAY_AWAKE, enabled).apply()
+        mutableState.value = mutableState.value.copy(stayAwake = enabled)
     }
 
     /**
@@ -176,6 +188,9 @@ class AppSettings(context: Context) {
 
         /** The key that says whether the songs made by AI are left out of the queue. */
         const val KEY_SKIP_AI_MUSIC = "skip_ai_music"
+
+        /** The key that says whether the display stays on while the music plays. */
+        const val KEY_STAY_AWAKE = "stay_awake"
     }
 }
 
@@ -193,6 +208,8 @@ data class AppSettingsState(
     val sponsorBlock: Boolean = false,
     /** Whether the songs the provider marks as made by AI are left out of the queue. */
     val skipAiMusic: Boolean = false,
+    /** Whether the display stays on while the music plays. */
+    val stayAwake: Boolean = true,
     /** The language the app draws itself in, or null when it follows the device. */
     val language: String? = null,
 )

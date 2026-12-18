@@ -167,6 +167,8 @@
     <string name="settings_source_repository">소스 코드</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">SponsorBlock을 사용하여 YouTube Music에서 커뮤니티가 표시한 스폰서, 자체 홍보 및 비음악 구간을 건너뜁니다.</string>
+    <string name="settings_stay_awake">재생 중 화면 켜짐 유지</string>
+    <string name="settings_stay_awake_body">재생 중 절전 모드 전환을 방지하고 \'전체 화면 플레이어\' 화면이 열려 있는 동안 화면을 켠 상태로 유지합니다.</string>
     <string name="settings_stream_quality">스트리밍 음질</string>
     <string name="settings_stream_quality_flac">FLAC, %1$s-bit %2$s kHz</string>
     <string name="settings_stream_quality_flac_up_to">FLAC, 최대 %1$s-bit %2$s kHz</string>

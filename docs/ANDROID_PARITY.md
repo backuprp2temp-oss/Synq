@@ -523,7 +523,7 @@ Status values:
 | Jellyfin remote control | Jellyfin SDK/provider capability | planned |
 | Spotify Connect | Provider device worker or documented handoff, depending on feasibility | planned |
 | Deep links and shared links | Android App Links and `ACTION_SEND` | planned |
-| Keep the screen awake | `FLAG_KEEP_SCREEN_ON` while the full player is visible | planned |
+| Keep the screen awake | `FLAG_KEEP_SCREEN_ON` while the full player is visible | adapted |
 | Android app shortcuts | Static and dynamic shortcuts for search, playback, and library | adapted |
 | Update notice | GitHub release/API check with an install handoff | adapted |
 | Play Store/F-Droid release | Signed Android App Bundle and store metadata | planned |
@@ -1566,6 +1566,22 @@ nothing on the page rather than a zero.
   per-app language choice landed with Phase 3.10;
 - add TalkBack semantics, large-screen layouts, reduced motion, and hardware
   keyboard support.
+
+The display stays on while the music plays with Phase 11.1, which is the first
+of the Phase 11 settings to land beyond the ones that came with Phase 3.9.
+
+### Phase 11.1 — keep the screen awake
+
+The display stays on while the music plays, the way the desktop keeps it awake
+while the now playing view is open. The setting sits with the other playback
+settings and is on by default, so a listener who leaves the phone playing music
+does not have to touch the screen to keep the lyrics in sight.
+
+Android has no way to hold the whole system awake, so the setting is about the
+display alone: the platform's own flag is taken while the now playing screen is
+open and given back when that screen is left or the listener says otherwise.
+The music itself keeps the app alive through its foreground service, so the app
+is never suspended while it plays.
 
 ### Phase 12 — release hardening
 

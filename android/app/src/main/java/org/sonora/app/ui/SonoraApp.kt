@@ -59,6 +59,7 @@ import org.sonora.app.playback.PlaybackViewModel
 import org.sonora.app.playback.QueueMoveDirection
 import org.sonora.app.ui.account.YouTubeSignInActivity
 import org.sonora.app.ui.components.AddToPlaylistSheet
+import org.sonora.app.ui.components.KeepScreenAwake
 import org.sonora.app.ui.components.NameDialog
 import org.sonora.app.ui.components.NowPlayingBar
 import org.sonora.app.ui.components.QueueSheet
@@ -688,6 +689,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onStreamQualityChange = settingsViewModel::setStreamQuality,
                     onSponsorBlockChange = settingsViewModel::setSponsorBlock,
                     onSkipAiMusicChange = settingsViewModel::setSkipAiMusic,
+                    onStayAwakeChange = settingsViewModel::setStayAwake,
                     onLyricsChange = settingsViewModel::setLyrics,
                     onThemeChange = settingsViewModel::setTheme,
                     onDynamicColorChange = settingsViewModel::setDynamicColor,
@@ -700,6 +702,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 )
             }
             composable(SonoraRoutes.NOW_PLAYING) {
+                KeepScreenAwake(settings.stayAwake)
                 NowPlayingScreen(
                     state = playbackState,
                     lyricsEnabled = settings.lyrics.enabled,

@@ -173,6 +173,8 @@
     <string name="settings_source_repository">Kaynak kodu</string>
     <string name="settings_sponsor_block">SponsorBlock</string>
     <string name="settings_sponsor_block_body">YouTube Music\'te topluluğun işaretlediği sponsor, kişisel tanıtım ve müzik dışı bölümleri atlamak için SponsorBlock\'u kullanır</string>
+    <string name="settings_stay_awake">Çalarken uyanık kal</string>
+    <string name="settings_stay_awake_body">Çalarken uykuyu engelle ve Şimdi çalıyor açıkken ekranı açık tut</string>
     <string name="settings_stream_quality">Yayın kalitesi</string>
     <string name="settings_stream_quality_flac">FLAC, %1$s bit %2$s kHz</string>
     <string name="settings_stream_quality_flac_up_to">FLAC, en fazla %1$s bit %2$s kHz</string>
