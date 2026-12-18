@@ -1,6 +1,7 @@
 package org.sonora.app.ui.nowplaying
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -90,6 +93,8 @@ fun NowPlayingScreen(
     onOpenQueue: () -> Unit,
     onOpenLyrics: () -> Unit,
     onSetSleepTimer: (SleepTimerMode, Int?) -> Unit,
+    immersive: Boolean = false,
+    onToggleImmersive: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val track = state.currentTrack
@@ -97,7 +102,10 @@ fun NowPlayingScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(
+                horizontal = if (immersive) 24.dp else 20.dp,
+                vertical = if (immersive) 20.dp else 12.dp,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
@@ -113,8 +121,26 @@ fun NowPlayingScreen(
             Text(
                 text = stringResource(R.string.now_playing),
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.sonoraHeading(),
+                modifier = Modifier
+                    .weight(1f)
+                    .sonoraHeading(),
             )
+            IconButton(onClick = onToggleImmersive) {
+                Icon(
+                    imageVector = if (immersive) {
+                        Icons.Rounded.FullscreenExit
+                    } else {
+                        Icons.Rounded.Fullscreen
+                    },
+                    contentDescription = stringResource(
+                        if (immersive) {
+                            R.string.now_playing_exit_fullscreen
+                        } else {
+                            R.string.now_playing_enter_fullscreen
+                        },
+                    ),
+                )
+            }
         }
 
         if (track == null) {
@@ -132,7 +158,8 @@ fun NowPlayingScreen(
             contentDescription = stringResource(R.string.common_artwork, track.name),
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f),
+                .aspectRatio(1f)
+                .clickable(onClick = onToggleImmersive),
         )
         Spacer(modifier = Modifier.height(24.dp))
         Text(

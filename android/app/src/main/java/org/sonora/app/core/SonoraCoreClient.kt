@@ -44,6 +44,7 @@ import org.sonora.app.core.model.LocalSong
 import org.sonora.app.core.model.LyricsRequest
 import org.sonora.app.core.model.LyricsSheet
 import org.sonora.app.core.model.MusicGenre
+import org.sonora.app.core.model.NewReleases
 import org.sonora.app.core.model.OutlineEntry
 import org.sonora.app.core.model.PinOutcome
 import org.sonora.app.core.model.PinTarget
@@ -57,7 +58,17 @@ import org.sonora.app.core.model.Providers
 import org.sonora.app.core.model.PublicCover
 import org.sonora.app.core.model.RadioRequest
 import org.sonora.app.core.model.RadioStation
+import org.sonora.app.core.model.ListeningSession
+import org.sonora.app.core.model.RemoteStatus
+import org.sonora.app.core.model.ResolvedLink
 import org.sonora.app.core.model.RuleVocabulary
+import org.sonora.app.core.model.SessionPlayback
+import org.sonora.app.core.model.ScrobbleEvent
+import org.sonora.app.core.model.ScrobbleLink
+import org.sonora.app.core.model.ScrobbleLinkState
+import org.sonora.app.core.model.ScrobbleLinkStatus
+import org.sonora.app.core.model.ScrobbleSecret
+import org.sonora.app.core.model.ScrobbleService
 import org.sonora.app.core.model.SearchHit
 import org.sonora.app.core.model.SearchHitRequest
 import org.sonora.app.core.model.SearchHistory
@@ -78,6 +89,7 @@ import org.sonora.app.core.model.TidalLink
 import org.sonora.app.core.model.TidalSignIn
 import org.sonora.app.core.model.Track
 import org.sonora.app.core.model.TrackDetail
+import org.sonora.app.core.model.UserDetail
 import org.sonora.app.core.model.YouTubeAccount
 import org.sonora.app.core.model.YouTubeAccounts
 import org.sonora.app.core.model.YouTubeSignIn
@@ -288,6 +300,7 @@ class SonoraCoreClient(
 ) {
     private val appContext = context.applicationContext
     private val credentialStore = YouTubeCredentialStore(appContext)
+    private val scrobbleStore = ScrobbleCredentialStore(appContext)
     private val accountCredentialStores = mutableMapOf<String, AccountCredentialStore>()
     private val initializeMutex = Mutex()
     private val sessionMutex = Mutex()
@@ -347,6 +360,9 @@ class SonoraCoreClient(
                 }
             }
             val published = restored.session?.let(::publishSession)
+            // The scrobbling accounts the app kept are handed to the core, so a service that
+            // was linked in an earlier session keeps working without being linked again.
+            restoreScrobbleAccounts()
             val detail = published?.let { session ->
                 "${session.scope.provider} · ${session.scope.account}"
             }
@@ -1749,6 +1765,139 @@ class SonoraCoreClient(
         fallback = null,
     )
 
+    /** Returns every track id the listener reposted on the active provider. */
+    suspend fun repostedTracks(): List<String> = call(
+        nativeCall = { SonoraCore.nativeRepostedTracks() },
+        serializer = ListSerializer(String.serializer()),
+        fallback = null,
+    )
+
+    /** Reposts a track to the listener's followers, or takes the repost back. */
+    suspend fun setReposted(trackId: String, reposted: Boolean) = mutate {
+        SonoraCore.nativeSetReposted(trackId, reposted)
+    }
+
+    /** Finds every song on the active provider matching an ISRC code. */
+    suspend fun tracksByIsrc(isrc: String): List<Track> = call(
+        nativeCall = { SonoraCore.nativeTracksByIsrc(isrc) },
+        serializer = ListSerializer(Track.serializer()),
+        fallback = null,
+    )
+
+    /** Reads a user's public profile and playlists from the active provider. */
+    suspend fun userProfile(userId: String): UserDetail = call(
+        nativeCall = { SonoraCore.nativeUserProfile(userId) },
+        serializer = UserDetail.serializer(),
+        fallback = null,
+    )
+
+    /** Reads recent releases from followed artists on the active provider. */
+    suspend fun newReleases(days: Long = 30, appearances: Boolean = false): NewReleases = call(
+        nativeCall = { SonoraCore.nativeNewReleases(days, appearances) },
+        serializer = NewReleases.serializer(),
+        fallback = null,
+    )
+
+    /** Resolves a shared or deep link to a provider destination. */
+    suspend fun resolveLink(link: String): ResolvedLink? = call(
+        nativeCall = { SonoraCore.nativeResolveLink(link) },
+        serializer = ResolvedLink.serializer().nullable,
+        fallback = null,
+    )
+
+    /** Returns the active Sonora Session snapshot. */
+    suspend fun sessionStatus(): ListeningSession = call(
+        nativeCall = { SonoraCore.nativeSessionStatus() },
+        serializer = ListeningSession.serializer(),
+        fallback = null,
+    )
+
+    /** Opens a new Sonora Session as host. */
+    suspend fun createListeningSession(
+        server: String,
+        name: String,
+        provider: String,
+    ): ListeningSession = call(
+        nativeCall = { SonoraCore.nativeSessionCreate(server, name, provider) },
+        serializer = ListeningSession.serializer(),
+        fallback = null,
+    )
+
+    /** Joins an existing Sonora Session by room code. */
+    suspend fun joinListeningSession(
+        server: String,
+        code: String,
+        name: String,
+        provider: String,
+    ): ListeningSession = call(
+        nativeCall = { SonoraCore.nativeSessionJoin(server, code, name, provider) },
+        serializer = ListeningSession.serializer(),
+        fallback = null,
+    )
+
+    /** Leaves the active Sonora Session. */
+    suspend fun leaveListeningSession(): ListeningSession = call(
+        nativeCall = { SonoraCore.nativeSessionLeave() },
+        serializer = ListeningSession.serializer(),
+        fallback = null,
+    )
+
+    /** Removes a member from the hosted Sonora Session. */
+    suspend fun kickListeningMember(memberId: String) = mutate {
+        SonoraCore.nativeSessionKick(memberId)
+    }
+
+    /** Publishes playback state and queue attribution to the active Sonora Session. */
+    suspend fun publishListeningState(state: SessionPlayback) = mutate {
+        SonoraCore.nativeSessionPublish(
+            CoreJson.requestJson.encodeToString(SessionPlayback.serializer(), state),
+        )
+    }
+
+    /** Returns remote-control status and discovered devices for the active provider. */
+    suspend fun remoteStatus(): RemoteStatus = call(
+        nativeCall = { SonoraCore.nativeRemoteStatus() },
+        serializer = RemoteStatus.serializer(),
+        fallback = null,
+    )
+
+    /** Enables or disables remote-control discovery on the active provider. */
+    suspend fun setRemoteEnabled(enabled: Boolean): RemoteStatus = call(
+        nativeCall = { SonoraCore.nativeRemoteSetEnabled(enabled) },
+        serializer = RemoteStatus.serializer(),
+        fallback = null,
+    )
+
+    /** Transfers playback to another controllable device on the active provider. */
+    suspend fun transferRemote(deviceId: String) = mutate {
+        SonoraCore.nativeRemoteTransfer(deviceId)
+    }
+
+    /** Sends a transport control command to another controllable device. */
+    suspend fun controlRemote(deviceId: String, action: String, value: Double = Double.NaN) = mutate {
+        SonoraCore.nativeRemoteControl(deviceId, action, value)
+    }
+
+    /** Starts a provider-native Jam (e.g. Spotify Jam). */
+    suspend fun startRemoteJam() = mutate {
+        SonoraCore.nativeRemoteStartJam()
+    }
+
+    /** Joins a provider-native Jam by invite link. */
+    suspend fun joinRemoteJam(link: String) = mutate {
+        SonoraCore.nativeRemoteJoinJam(link)
+    }
+
+    /** Leaves or ends the active provider-native Jam. */
+    suspend fun leaveRemoteJam() = mutate {
+        SonoraCore.nativeRemoteLeaveJam()
+    }
+
+    /** Removes a member from a hosted provider-native Jam. */
+    suspend fun kickRemoteJam(memberId: String) = mutate {
+        SonoraCore.nativeRemoteKickJam(memberId)
+    }
+
     /** The fields and operators the provider's smart playlists take. */
     suspend fun smartVocabulary(): RuleVocabulary = call(
         nativeCall = { SonoraCore.nativeSmartVocabulary() },
@@ -1810,6 +1959,142 @@ class SonoraCoreClient(
     /** Deletes every play of the account. */
     suspend fun clearHistory() = mutate {
         SonoraCore.nativeClearHistory()
+    }
+
+    /**
+     * Every scrobbling service the app offers, with the account it holds.
+     *
+     * The accounts themselves live in the app's own encrypted store, and the core is told about
+     * them when the app starts, so the list only says which services are linked.
+     */
+    suspend fun scrobbleServices(): List<ScrobbleService> {
+        initialize()
+        return nativeValue(
+            nativeCall = { SonoraCore.nativeScrobbleServices() },
+            serializer = ListSerializer(ScrobbleService.serializer()),
+        )
+    }
+
+    /**
+     * Links one scrobbling service with what the listener typed.
+     *
+     * The secret is the service's own, so it crosses the boundary once and is never kept in
+     * plain text. The account that comes back is kept encrypted beside the app's own settings.
+     */
+    suspend fun connectScrobble(service: String, secret: ScrobbleSecret): String {
+        initialize()
+        val body = CoreJson.requestJson.encodeToString(ScrobbleSecret.serializer(), secret)
+        val account = nativeValue(
+            nativeCall = { SonoraCore.nativeConnectScrobble(service, body) },
+            serializer = String.serializer(),
+        )
+        keepScrobbleAccount(service, account)
+        return account
+    }
+
+    /** Starts a browser-based scrobbling link and answers with the address to open. */
+    suspend fun beginScrobbleLink(service: String, secret: ScrobbleSecret): ScrobbleLink {
+        initialize()
+        val body = CoreJson.requestJson.encodeToString(ScrobbleSecret.serializer(), secret)
+        return nativeValue(
+            nativeCall = { SonoraCore.nativeBeginScrobbleLink(service, body) },
+            serializer = ScrobbleLink.serializer(),
+        )
+    }
+
+    /**
+     * Answers where a browser-based scrobbling link stands.
+     *
+     * The account comes back with the answer that says the link is ready, and is kept
+     * encrypted beside the app's own settings.
+     */
+    suspend fun scrobbleLinkStatus(service: String): ScrobbleLinkState {
+        initialize()
+        val state = nativeValue(
+            nativeCall = { SonoraCore.nativeScrobbleLinkStatus(service) },
+            serializer = ScrobbleLinkState.serializer(),
+        )
+        val account = state.account
+        if (state.state == ScrobbleLinkStatus.READY && account != null) {
+            keepScrobbleAccount(service, account)
+        }
+        return state
+    }
+
+    /** Gives up a browser-based scrobbling link, so the port it waits on is freed. */
+    suspend fun cancelScrobbleLink(service: String) {
+        initialize()
+        nativeElement { SonoraCore.nativeCancelScrobbleLink(service) }
+    }
+
+    /** Takes an account the app kept and starts serving the service with it. */
+    suspend fun setScrobbleAccount(service: String, account: String) {
+        initialize()
+        nativeElement { SonoraCore.nativeSetScrobbleAccount(service, account) }
+    }
+
+    /**
+     * Forgets one scrobbling service's account and the listens still waiting for it.
+     *
+     * The account is taken out of the encrypted store as well, so the next launch does not
+     * bring it back.
+     */
+    suspend fun forgetScrobbleAccount(service: String) {
+        initialize()
+        nativeElement { SonoraCore.nativeForgetScrobbleAccount(service) }
+        val stored = withContext(ioDispatcher) { scrobbleStore.read() }.orEmpty()
+        withContext(ioDispatcher) { scrobbleStore.write(stored - service) }
+    }
+
+    /** Turns submissions to one scrobbling service on or off. */
+    suspend fun setScrobblingEnabled(service: String, enabled: Boolean) {
+        initialize()
+        nativeElement { SonoraCore.nativeSetScrobblingEnabled(service, enabled) }
+    }
+
+    /** Chooses how much of a song has to play before it counts as a listen. */
+    suspend fun setScrobbleThreshold(percent: Int, fullPlay: Boolean) {
+        initialize()
+        nativeElement { SonoraCore.nativeSetScrobbleThreshold(percent, fullPlay) }
+    }
+
+    /** Applies what the player says about the song in hand. */
+    suspend fun scrobbleEvent(event: ScrobbleEvent) {
+        initialize()
+        val body = CoreJson.requestJson.encodeToString(ScrobbleEvent.serializer(), event)
+        nativeElement { SonoraCore.nativeScrobbleEvent(body) }
+    }
+
+    /**
+     * Hands the stored scrobbling accounts to the core, so it serves them from the start.
+     *
+     * The accounts are kept encrypted by the app and only the core knows what they mean, so a
+     * service that was linked in an earlier session keeps working without being linked again.
+     */
+    private suspend fun restoreScrobbleAccounts() {
+        val stored = try {
+            withContext(ioDispatcher) { scrobbleStore.read() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.w("scrobble", "The stored scrobbling accounts could not be read", failure)
+            null
+        } ?: return
+        stored.forEach { (service, account) ->
+            try {
+                nativeElement { SonoraCore.nativeSetScrobbleAccount(service, account) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.w("scrobble", "The $service scrobbling account could not be restored", failure)
+            }
+        }
+    }
+
+    /** Keeps one service's scrobbling account encrypted on the device. */
+    private suspend fun keepScrobbleAccount(service: String, account: String) {
+        val stored = withContext(ioDispatcher) { scrobbleStore.read() }.orEmpty()
+        withContext(ioDispatcher) { scrobbleStore.write(stored + (service to account)) }
     }
 
     /** Resolves the network source and request headers for one track. */

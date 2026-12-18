@@ -67,6 +67,15 @@ enum class AndroidOperation(
 
     /** Keep the internet radio stations the provider's own server holds. */
     RADIO_STATIONS(setOf("radio_stations")),
+
+    /** Repost tracks to the listener's followers where the provider supports reposts. */
+    REPOSTS(setOf("reposts")),
+
+    /** Look up tracks by ISRC across the active provider's catalogue. */
+    ISRC_LOOKUP(setOf("isrc_lookup")),
+
+    /** List recent releases from followed artists. */
+    NEW_RELEASES(setOf("new_releases")),
 }
 
 /**
@@ -94,6 +103,9 @@ object AndroidOperations {
         AndroidOperation.PROVIDER_PINS,
         AndroidOperation.RADIO_STATIONS,
         AndroidOperation.SMART_PLAYLISTS,
+        AndroidOperation.REPOSTS,
+        AndroidOperation.ISRC_LOOKUP,
+        AndroidOperation.NEW_RELEASES,
     )
 
     /** Whether Android implements [operation] for the provider session. */

@@ -68,6 +68,7 @@ import org.sonora.app.core.model.LyricsSource
 import org.sonora.app.core.model.ProviderDescriptor
 import org.sonora.app.core.model.Providers
 import org.sonora.app.core.model.QualityOffer
+import org.sonora.app.core.model.ScrobbleService
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.YouTubeAccount
@@ -119,7 +120,17 @@ fun SettingsScreen(
     downloadsUsedBytes: Long = 0L,
     onOpenDownloads: () -> Unit = {},
     onRemoveDownloads: () -> Unit = {},
+    onOpenSessions: () -> Unit = {},
+    onOpenRemoteDevices: () -> Unit = {},
     onLyricsChange: (LyricsPreferences) -> Unit,
+    scrobbleState: ScrobbleUiState = ScrobbleUiState(),
+    onScrobbleConnect: (ScrobbleService, String, String) -> Unit = { _, _, _ -> },
+    onScrobbleDisconnect: (String) -> Unit = {},
+    onScrobbleCancel: () -> Unit = {},
+    onScrobbleEnabledChange: (String, Boolean) -> Unit = { _, _ -> },
+    onScrobblePercentChange: (Int) -> Unit = {},
+    onScrobbleFullPlayChange: (Boolean) -> Unit = {},
+    onScrobbleProviderChange: (String, Boolean) -> Unit = { _, _ -> },
     onThemeChange: (AppTheme) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onLanguageChange: (String?) -> Unit,
@@ -237,6 +248,32 @@ fun SettingsScreen(
                 onLyricsChange = onLyricsChange,
             )
         },
+        SettingsCard.SCROBBLING to {
+            ScrobbleCard(
+                state = scrobbleState,
+                percent = settings.scrobblePercent,
+                fullPlay = settings.scrobbleFullPlay,
+                providerName = session?.scope?.provider?.let { provider ->
+                    accountState.providers.providers
+                        .firstOrNull { descriptor -> descriptor.id == provider }
+                        ?.name
+                },
+                providerScrobbles = session?.scope?.provider?.let { provider ->
+                    provider !in settings.scrobbleSkipProviders
+                } ?: true,
+                onConnect = onScrobbleConnect,
+                onDisconnect = onScrobbleDisconnect,
+                onCancel = onScrobbleCancel,
+                onEnabledChange = onScrobbleEnabledChange,
+                onPercentChange = onScrobblePercentChange,
+                onFullPlayChange = onScrobbleFullPlayChange,
+                onProviderChange = { enabled ->
+                    session?.scope?.provider?.let { provider ->
+                        onScrobbleProviderChange(provider, enabled)
+                    }
+                },
+            )
+        },
         SettingsCard.APPEARANCE to {
             AppearanceCard(
                 theme = settings.theme,
@@ -332,6 +369,25 @@ fun SettingsScreen(
                     opened = null
                 },
             )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onOpenSessions,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.sessions_title))
+                }
+                OutlinedButton(
+                    onClick = onOpenRemoteDevices,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.remote_devices_title))
+                }
+            }
         }
         when {
             !filter.searching -> cards.forEach { (_, content) -> item { content() } }
@@ -1659,7 +1715,7 @@ private fun AboutCard() {
 }
 
 /** Opens a page in the browser the device has for it. */
-private fun openLink(context: Context, url: String) {
+internal fun openLink(context: Context, url: String) {
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
     runCatching { context.startActivity(intent) }
 }

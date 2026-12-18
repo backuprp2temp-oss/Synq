@@ -50,6 +50,10 @@ class MainActivity : ComponentActivity() {
         val request = NavigationRequest.from(intent)
         intent.removeExtra(EXTRA_OPEN_NOW_PLAYING)
         intent.removeExtra(EXTRA_OPEN_QUEUE)
+        intent.removeExtra(Intent.EXTRA_TEXT)
+        if (intent.action == Intent.ACTION_VIEW) {
+            intent.data = null
+        }
         return request
     }
 
@@ -63,18 +67,32 @@ class MainActivity : ComponentActivity() {
 class NavigationRequest private constructor(
     val openNowPlaying: Boolean,
     val openQueue: Boolean,
+    val sharedLink: String?,
 ) {
     companion object {
-        /** Reads the navigation destinations carried by an activity intent. */
-        fun from(intent: Intent): NavigationRequest = NavigationRequest(
-            openNowPlaying = intent.getBooleanExtra(
-                MainActivity.EXTRA_OPEN_NOW_PLAYING,
-                false,
-            ),
-            openQueue = intent.getBooleanExtra(
-                MainActivity.EXTRA_OPEN_QUEUE,
-                false,
-            ),
-        )
+        /** Reads the navigation destinations and shared links carried by an activity intent. */
+        fun from(intent: Intent): NavigationRequest {
+            val link = when (intent.action) {
+                Intent.ACTION_VIEW -> intent.dataString
+                Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let(::extractUrl)
+                else -> null
+            }?.takeIf { it.isNotBlank() }
+            return NavigationRequest(
+                openNowPlaying = intent.getBooleanExtra(
+                    MainActivity.EXTRA_OPEN_NOW_PLAYING,
+                    false,
+                ),
+                openQueue = intent.getBooleanExtra(
+                    MainActivity.EXTRA_OPEN_QUEUE,
+                    false,
+                ),
+                sharedLink = link,
+            )
+        }
+
+        private fun extractUrl(text: String): String {
+            val match = Regex("https?://\\S+|[a-z]+://\\S+").find(text)
+            return match?.value?.trimEnd('.', ',', ')', ']') ?: text.trim()
+        }
     }
 }

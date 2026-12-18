@@ -228,6 +228,38 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         )))
         .context("cannot register the Deezer provider")?;
     accounts.insert(crate::deezer::PROVIDER.to_owned(), deezer_account);
+    // Apple Music signs in with the `media-user-token` cookie and plays protected streams
+    // through Android's built-in MediaDrm (Widevine).
+    let apple_account = Arc::new(crate::account::ProviderAccount::new(
+        crate::account::key(crate::apple::PROVIDER)?,
+        ProviderId::new(crate::apple::PROVIDER)?,
+        crate::apple::NAME.to_owned(),
+        Arc::new(crate::apple::AppleOpener),
+    ));
+    registry
+        .register(Arc::new(crate::account::AccountProviderBackend::new(
+            Arc::clone(&apple_account),
+            SignInMethod::Cookie,
+        )))
+        .context("cannot register the Apple Music provider")?;
+    accounts.insert(crate::apple::PROVIDER.to_owned(), apple_account);
+    // Spotify signs in via OAuth credential JSON (never the Spotify Web API) and attaches
+    // Connect + Jam through the shared provider-neutral RemoteHandle.
+    let spotify_account = Arc::new(crate::account::ProviderAccount::new(
+        crate::account::key(crate::spotify::PROVIDER)?,
+        ProviderId::new(crate::spotify::PROVIDER)?,
+        crate::spotify::NAME.to_owned(),
+        Arc::new(crate::spotify::SpotifyOpener::new(
+            PathBuf::from(data_root).join("spotify"),
+        )),
+    ));
+    registry
+        .register(Arc::new(crate::account::AccountProviderBackend::new(
+            Arc::clone(&spotify_account),
+            SignInMethod::Cookie,
+        )))
+        .context("cannot register the Spotify provider")?;
+    accounts.insert(crate::spotify::PROVIDER.to_owned(), spotify_account);
     let manager = SessionManager::new(registry);
     manager
         .activate(
@@ -1239,6 +1271,12 @@ impl AccountBackend for YouTubeSignedInAccount {
 fn open_guest_session(guest: Arc<GuestClient>, source: Arc<dyn SourceResolver>) -> OpenedSession {
     let mut services = SessionServices::default();
     services.insert(Arc::new(AndroidSourceResolver(source)));
+    if let Ok(handle) = crate::core::handle() {
+        let _entered = handle.enter();
+        services.insert(Arc::new(crate::remote::RemoteHandle(youtube::start_cast(
+            "sonora-android".to_owned(),
+        ))));
+    }
     OpenedSession {
         catalog: guest_catalog(&guest),
         services,
@@ -1255,6 +1293,12 @@ fn open_signed_session(
     let api = client.api();
     let mut services = SessionServices::default();
     services.insert(Arc::new(AndroidSourceResolver(source)));
+    if let Ok(handle) = crate::core::handle() {
+        let _entered = handle.enter();
+        services.insert(Arc::new(crate::remote::RemoteHandle(youtube::start_cast(
+            "sonora-android".to_owned(),
+        ))));
+    }
     OpenedSession {
         catalog: provider_session::CatalogSession {
             profile: UserProfile {
@@ -1402,10 +1446,12 @@ mod tests {
         assert_eq!(
             ids,
             vec![
+                "apple",
                 "deezer",
                 "jellyfin",
                 "plex",
                 "soundcloud",
+                "spotify",
                 "subsonic",
                 "tidal",
                 "youtube"
@@ -1476,10 +1522,12 @@ mod tests {
         assert_eq!(
             slots,
             vec![
+                ("apple".to_owned(), "apple".to_owned()),
                 ("deezer".to_owned(), "deezer".to_owned()),
                 ("jellyfin".to_owned(), "jellyfin".to_owned()),
                 ("plex".to_owned(), "plex".to_owned()),
                 ("soundcloud".to_owned(), "soundcloud".to_owned()),
+                ("spotify".to_owned(), "spotify".to_owned()),
                 ("subsonic".to_owned(), "subsonic".to_owned()),
                 ("tidal".to_owned(), "tidal".to_owned()),
                 ("youtube".to_owned(), "youtube".to_owned()),

@@ -2,6 +2,7 @@ package org.sonora.app.playback
 
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
@@ -29,12 +30,25 @@ internal object PlaybackMediaFactory {
             }
             .build()
 
-        return MediaItem.Builder()
+        val builder = MediaItem.Builder()
             .setMediaId(item.occurrenceId)
             .setUri(sourceRegistry.sourceUri(source.sourceId))
             .setMimeType(mimeType(source))
             .setMediaMetadata(metadata)
-            .build()
+
+        if (source.kind == StreamSourceKind.PROTECTED && !source.licenseUrl.isNullOrBlank()) {
+            val drmUuid = when (source.drmScheme?.lowercase()) {
+                "widevine", null, "" -> C.WIDEVINE_UUID
+                else -> C.WIDEVINE_UUID
+            }
+            val drmConfig = MediaItem.DrmConfiguration.Builder(drmUuid)
+                .setLicenseUri(source.licenseUrl)
+                .setLicenseRequestHeaders(source.licenseHeaders)
+                .build()
+            builder.setDrmConfiguration(drmConfig)
+        }
+
+        return builder.build()
     }
 
     /**
@@ -49,6 +63,7 @@ internal object PlaybackMediaFactory {
         StreamSourceKind.HTTP,
         StreamSourceKind.LOCAL,
         StreamSourceKind.ENCRYPTED,
+        StreamSourceKind.PROTECTED,
         -> source.mimeType
     }
 }

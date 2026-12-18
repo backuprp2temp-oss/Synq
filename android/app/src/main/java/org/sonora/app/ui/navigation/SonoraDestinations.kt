@@ -61,6 +61,10 @@ object SonoraRoutes {
     const val DOWNLOADS = "downloads"
     const val SMART_PLAYLIST = "smart_playlist/{id}"
     const val SMART_PLAYLIST_NEW = "smart_playlist_new"
+    const val NEW_RELEASES = "new_releases"
+    const val USER = "user/{id}"
+    const val SESSIONS = "sessions"
+    const val REMOTE_DEVICES = "remote_devices"
 
     /** Builds a detail route with a provider id that may contain URL punctuation. */
     fun detail(kind: DetailKind, id: String): String =
@@ -79,4 +83,7 @@ object SonoraRoutes {
     /** Builds a browse route for a shelf of the provider's home feed. */
     fun shelf(id: String): String =
         "browse/${BrowseKind.Shelf.name.lowercase()}/${Uri.encode(id)}"
+
+    /** Builds a route for a user's public profile page. */
+    fun user(id: String): String = "user/${Uri.encode(id)}"
 }

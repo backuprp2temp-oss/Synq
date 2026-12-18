@@ -1122,6 +1122,23 @@ pub(crate) enum StreamSourceDto {
         /// How loud the track is, when the source says how loud it plays.
         loudness: Option<LoudnessDto>,
     },
+    /// A DRM-protected stream played via Android `MediaDrm` (e.g. Widevine CENC).
+    Protected {
+        scope: ProviderScopeDto,
+        source_id: String,
+        track_id: String,
+        url: String,
+        headers: BTreeMap<String, String>,
+        license_url: String,
+        license_headers: BTreeMap<String, String>,
+        /// DRM scheme identifier (`widevine`).
+        drm_scheme: String,
+        duration_ms: Option<u64>,
+        mime_type: Option<String>,
+        codec: String,
+        bitrate: u32,
+        loudness: Option<LoudnessDto>,
+    },
     /// A direct HTTP media resource whose body arrives encrypted.
     ///
     /// The cipher names the scheme the body is encrypted in, so the Android side picks the
@@ -1235,6 +1252,8 @@ pub(crate) struct TrackDto {
     pub playcount: Option<u64>,
     /// Whether the provider marks the song as made by AI.
     pub ai: bool,
+    /// The recording's ISRC code, when the provider knows it.
+    pub isrc: Option<String>,
 }
 
 /// A credited artist and the page that identifies them.
@@ -1465,6 +1484,7 @@ impl TrackDto {
             local: track.id.as_ref().is_some_and(|id| id.is_local()),
             playcount: track.meta.playcount,
             ai: track.meta.ai,
+            isrc: track.meta.isrc.clone(),
         }
     }
 }
@@ -1515,6 +1535,9 @@ impl TrackDto {
         };
         if self.ai {
             track.meta.edit(|meta| meta.ai = true);
+        }
+        if let Some(isrc) = self.isrc.as_deref().filter(|value| !value.is_empty()) {
+            track.meta.edit(|meta| meta.isrc = Some(isrc.to_owned()));
         }
         track
     }
@@ -1920,6 +1943,61 @@ pub(crate) struct ScrobbleLinkDto {
     pub url: String,
 }
 
+/// Where a browser-based scrobbling link stands.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ScrobbleLinkStateDto {
+    /// Where the link stands: `idle`, `waiting`, `ready` or `failed`.
+    pub state: String,
+    /// The address the listener has to open, while the link waits.
+    pub url: Option<String>,
+    /// The linked account, once the link is ready.
+    pub account: Option<String>,
+    /// What went wrong, when the link failed.
+    pub error: Option<String>,
+}
+
+impl ScrobbleLinkStateDto {
+    /// A link that is not running.
+    pub(crate) fn idle() -> Self {
+        Self {
+            state: "idle".to_owned(),
+            url: None,
+            account: None,
+            error: None,
+        }
+    }
+
+    /// A link the listener still has to approve in a browser.
+    pub(crate) fn waiting(url: String) -> Self {
+        Self {
+            state: "waiting".to_owned(),
+            url: Some(url),
+            account: None,
+            error: None,
+        }
+    }
+
+    /// A link that came back with an account.
+    pub(crate) fn ready(account: String) -> Self {
+        Self {
+            state: "ready".to_owned(),
+            url: None,
+            account: Some(account),
+            error: None,
+        }
+    }
+
+    /// A link that failed.
+    pub(crate) fn failed(error: String) -> Self {
+        Self {
+            state: "failed".to_owned(),
+            url: None,
+            account: None,
+            error: Some(error),
+        }
+    }
+}
+
 /// What the listener typed to link a scrobbling service.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
@@ -1947,11 +2025,13 @@ pub(crate) enum ScrobbleEventDto {
     /// A song started playing.
     Begin {
         /// The song in hand.
-        track: TrackDto,
+        track: Box<TrackDto>,
         /// Whether the queue was in random order when the song began.
         shuffle: bool,
         /// Whether the provider that served the song already scrobbles it on its own.
         muted: bool,
+        /// Where the play stands, in milliseconds.
+        position_ms: i64,
     },
     /// The play moved, or paused.
     Moved {
@@ -1966,7 +2046,56 @@ pub(crate) enum ScrobbleEventDto {
         position_ms: i64,
     },
     /// The song ended or was left.
-    End,
+    End {
+        /// Whether the listener moved on to another song rather than letting this one run out.
+        skipped: bool,
+    },
+}
+
+/// A listener's public profile page and the playlists they share.
+#[derive(Debug, Serialize)]
+pub(crate) struct UserDetailDto {
+    pub id: String,
+    pub name: String,
+    pub avatar: Option<String>,
+    pub followers: Option<u64>,
+    pub following: Option<u64>,
+    pub playlists: Vec<PlaylistSummaryDto>,
+}
+
+impl From<&music::UserDetail> for UserDetailDto {
+    fn from(user: &music::UserDetail) -> Self {
+        Self {
+            id: user.id.clone(),
+            name: user.name.clone(),
+            avatar: user.avatar.clone(),
+            followers: user.followers,
+            following: user.following,
+            playlists: user
+                .playlists
+                .iter()
+                .map(PlaylistSummaryDto::from_playlist)
+                .collect(),
+        }
+    }
+}
+
+/// Releases from one followed artist since a requested date.
+#[derive(Debug, Serialize)]
+pub(crate) struct NewReleasesDto {
+    pub since: String,
+    pub albums: Vec<AlbumSummaryDto>,
+}
+
+/// What a shared or deep link points at within a provider.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct ResolvedLinkDto {
+    /// The provider that owns the link (`youtube`, `tidal`, `soundcloud`, `deezer`).
+    pub provider: String,
+    /// What kind of destination the link names: `track`, `album`, `artist`, `playlist`, `user`, `jam`, or `unknown`.
+    pub kind: String,
+    /// The provider-native id (or full invite link for `jam`), when resolved.
+    pub id: Option<String>,
 }
 
 #[cfg(test)]

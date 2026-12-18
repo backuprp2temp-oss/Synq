@@ -396,6 +396,51 @@ object SonoraCore {
     @JvmStatic
     external fun nativeClearHistory(): String
 
+    /** Every scrobbling service the app offers, with the account it holds. */
+    @JvmStatic
+    external fun nativeScrobbleServices(): String
+
+    /**
+     * Links one scrobbling service with what the listener typed.
+     *
+     * The secret is the service's own, so it crosses the boundary as the text the app keeps
+     * encrypted beside its own settings.
+     */
+    @JvmStatic
+    external fun nativeConnectScrobble(service: String, secret: String): String
+
+    /** Starts the approval a browser-based scrobbling link needs. */
+    @JvmStatic
+    external fun nativeBeginScrobbleLink(service: String, secret: String): String
+
+    /** Answers where a browser-based scrobbling link stands. */
+    @JvmStatic
+    external fun nativeScrobbleLinkStatus(service: String): String
+
+    /** Gives up a browser-based scrobbling link. */
+    @JvmStatic
+    external fun nativeCancelScrobbleLink(service: String): String
+
+    /** Takes an account the app kept and starts serving the service with it. */
+    @JvmStatic
+    external fun nativeSetScrobbleAccount(service: String, account: String): String
+
+    /** Forgets one scrobbling service's account and the listens still waiting for it. */
+    @JvmStatic
+    external fun nativeForgetScrobbleAccount(service: String): String
+
+    /** Turns submissions to one scrobbling service on or off. */
+    @JvmStatic
+    external fun nativeSetScrobblingEnabled(service: String, enabled: Boolean): String
+
+    /** Chooses how much of a song has to play before it counts as a listen. */
+    @JvmStatic
+    external fun nativeSetScrobbleThreshold(percent: Int, fullPlay: Boolean): String
+
+    /** Applies what the player says about the song in hand. */
+    @JvmStatic
+    external fun nativeScrobbleEvent(event: String): String
+
     /** Resolves the playable stream URL and native HTTP headers for a track. */
     @JvmStatic
     external fun nativeStreamSource(trackId: String, quality: String): String
@@ -423,6 +468,91 @@ object SonoraCore {
     /** Whether native playback code already holds a token for a binding. */
     @JvmStatic
     external fun nativeHasPoToken(binding: String): Boolean
+
+    /** Returns every track id the listener reposted on the active provider. */
+    @JvmStatic
+    external fun nativeRepostedTracks(): String
+
+    /** Reposts a track to the listener's followers, or takes the repost back. */
+    @JvmStatic
+    external fun nativeSetReposted(trackId: String, reposted: Boolean): String
+
+    /** Finds every song on the active provider matching an ISRC code. */
+    @JvmStatic
+    external fun nativeTracksByIsrc(isrc: String): String
+
+    /** Reads a user's public profile and playlists from the active provider. */
+    @JvmStatic
+    external fun nativeUserProfile(userId: String): String
+
+    /** Reads recent releases from followed artists on the active provider. */
+    @JvmStatic
+    external fun nativeNewReleases(days: Long, appearances: Boolean): String
+
+    /** Resolves a shared or deep link to a provider destination. */
+    @JvmStatic
+    external fun nativeResolveLink(link: String): String
+
+    /** Returns the active Sonora Session snapshot. */
+    @JvmStatic
+    external fun nativeSessionStatus(): String
+
+    /** Opens a new Sonora Session as host. */
+    @JvmStatic
+    external fun nativeSessionCreate(server: String, name: String, provider: String): String
+
+    /** Joins an existing Sonora Session by room code. */
+    @JvmStatic
+    external fun nativeSessionJoin(
+        server: String,
+        code: String,
+        name: String,
+        provider: String,
+    ): String
+
+    /** Leaves the active Sonora Session. */
+    @JvmStatic
+    external fun nativeSessionLeave(): String
+
+    /** Removes a member from the hosted Sonora Session. */
+    @JvmStatic
+    external fun nativeSessionKick(memberId: String): String
+
+    /** Publishes playback state and upcoming queue to the active Sonora Session. */
+    @JvmStatic
+    external fun nativeSessionPublish(stateJson: String): String
+
+    /** Returns remote-control status and discovered devices for the active provider. */
+    @JvmStatic
+    external fun nativeRemoteStatus(): String
+
+    /** Enables or disables remote-control discovery on the active provider. */
+    @JvmStatic
+    external fun nativeRemoteSetEnabled(enabled: Boolean): String
+
+    /** Transfers playback to another controllable device on the active provider. */
+    @JvmStatic
+    external fun nativeRemoteTransfer(deviceId: String): String
+
+    /** Sends a transport control command to another controllable device. */
+    @JvmStatic
+    external fun nativeRemoteControl(deviceId: String, action: String, value: Double): String
+
+    /** Starts a provider-native Jam (e.g. Spotify Jam). */
+    @JvmStatic
+    external fun nativeRemoteStartJam(): String
+
+    /** Joins a provider-native Jam by invite link. */
+    @JvmStatic
+    external fun nativeRemoteJoinJam(link: String): String
+
+    /** Leaves or ends the active provider-native Jam. */
+    @JvmStatic
+    external fun nativeRemoteLeaveJam(): String
+
+    /** Removes a member from a hosted provider-native Jam. */
+    @JvmStatic
+    external fun nativeRemoteKickJam(memberId: String): String
 
     internal fun requireNativeLibrary() {
         libraryLoadFailure?.let { failure ->

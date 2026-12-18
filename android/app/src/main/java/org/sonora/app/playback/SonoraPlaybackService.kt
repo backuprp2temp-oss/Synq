@@ -51,6 +51,9 @@ private const val QUEUE_SAVE_INTERVAL = 15_000L
 /** How often the position is checked against the sections that are not music. */
 private const val SKIP_CHECK_INTERVAL = 250L
 
+/** How often the position is told to the scrobbling services while a song plays. */
+private const val SCROBBLE_BEAT_MILLIS = 10_000L
+
 /**
  * How long the player waits for the next bytes of a stream before it calls the connection lost.
  *
@@ -70,6 +73,14 @@ class SonoraPlaybackService : MediaSessionService() {
     private val sleepTimer = SleepTimerController { SystemClock.elapsedRealtime() }
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val completedOperations = PlaybackOperationLedger()
+
+    /**
+     * The listens the native core counts.
+     *
+     * The core holds the rules of a listen, so the player only says what happened: a song
+     * began, it moved, or it ended.
+     */
+    private val scrobbleReporter = ScrobbleReporter { event -> coreClient.scrobbleEvent(event) }
 
     /**
      * The gain the sound plays at.
@@ -142,6 +153,8 @@ class SonoraPlaybackService : MediaSessionService() {
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataFactory))
             .setHandleAudioBecomingNoisy(true)
             .build()
+        // Keep consecutive tracks transitioning seamlessly without pausing between items.
+        exoPlayer.pauseAtEndOfMediaItems = false
         exoPlayer.setAudioAttributes(
             AudioAttributes.Builder()
                 .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -191,6 +204,15 @@ class SonoraPlaybackService : MediaSessionService() {
                 .distinctUntilChanged()
                 .collect { applyLoudnessGain() }
         }
+        // The listens are handed to the core in the order the player made them, so a song that
+        // ends and the song that follows it never arrive out of order.
+        serviceScope.launch {
+            try {
+                scrobbleReporter.run()
+            } catch (error: Exception) {
+                Log.w("playback", "The listens could not be told to the core", error)
+            }
+        }
 
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this)
@@ -205,8 +227,15 @@ class SonoraPlaybackService : MediaSessionService() {
     override fun onDestroy() {
         handler.removeCallbacks(timerTicker)
         handler.removeCallbacks(queueTicker)
+        handler.removeCallbacks(scrobbleTicker)
         persistQueue()
+        // The song in hand ends here, so the core knows how long it really played. The core
+        // lives in the app, which outlives the service, so the last event goes out on its own.
+        scrobbleReporter.end(skipped = false)
         serviceScope.cancel()
+        (application as SonoraApplication).applicationScope.launch {
+            scrobbleReporter.flush()
+        }
         mediaSession?.release()
         mediaSession = null
         player?.removeListener(playerListener)
@@ -293,6 +322,11 @@ class SonoraPlaybackService : MediaSessionService() {
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             queueWriter?.onCurrentItemChanged(mediaItem?.mediaId)
+            // The song that was in hand ends here, and a song that ran out is not a skip.
+            endScrobble(skipped = !PlaybackTrackBoundary.isTrackEnd(reason))
+            // The song that follows begins here, since the player may say that it is playing
+            // before it says that the song changed.
+            beginScrobble()
             applyLoudnessGain()
             publishSessionState()
             persistQueue()
@@ -307,6 +341,10 @@ class SonoraPlaybackService : MediaSessionService() {
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED && sleepTimer.trackEnded()) {
                 pauseForSleepTimer()
+            }
+            if (playbackState == Player.STATE_ENDED) {
+                // The song ran out, so it is not a skip.
+                endScrobble(skipped = false)
             }
             if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
                 // The song may be played again later, and then it counts as a new play.
@@ -323,9 +361,13 @@ class SonoraPlaybackService : MediaSessionService() {
                 startQueueTicker()
                 startSkipLookup()
                 startSkipTicker()
+                beginScrobble()
+                startScrobbleTicker()
             } else {
                 stopQueueTicker()
                 stopSkipTicker()
+                stopScrobbleTicker()
+                moveScrobble(playing = false)
             }
         }
 
@@ -394,6 +436,48 @@ class SonoraPlaybackService : MediaSessionService() {
         }
     }
 
+    /**
+     * Starts the count of the song in hand.
+     *
+     * The song is counted once, however often the listener pauses and resumes it, and the
+     * provider that served it hears about the play as well, unless the listener asked for that
+     * provider's plays to stay out of the linked services.
+     */
+    private fun beginScrobble() {
+        val mediaPlayer = player ?: return
+        if (!mediaPlayer.isPlaying) return
+        val track = queueWriter?.currentTrack() ?: return
+        val position = mediaPlayer.currentPosition.coerceAtLeast(0L)
+        val shuffle = mediaPlayer.shuffleModeEnabled
+        val muted = scrobbleProviderMuted()
+        scrobbleReporter.begin(track, position, shuffle, muted)
+        // A song that was paused and resumed keeps the time it first began, so the stretch of
+        // listening opens again without the listen starting over.
+        scrobbleReporter.moved(playing = true, position = position)
+    }
+
+    /** Ends the count of the song in hand, and says whether the listener moved on. */
+    private fun endScrobble(skipped: Boolean) {
+        scrobbleReporter.end(skipped)
+    }
+
+    /** Tells the core where the song in hand stands, or that it paused. */
+    private fun moveScrobble(playing: Boolean) {
+        val position = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        scrobbleReporter.moved(playing, position)
+    }
+
+    /**
+     * Whether the provider in use keeps its plays out of the linked scrobbling services.
+     *
+     * A provider that scrobbles to Last.fm on its own would count every listen twice, so its
+     * plays can be kept out of the linked services. The provider still hears about them.
+     */
+    private fun scrobbleProviderMuted(): Boolean {
+        val provider = coreClient.session.value?.scope?.provider ?: return false
+        return provider in appSettings.state.value.scrobbleSkipProviders
+    }
+
     /** Writes the queue while a song plays, so the next launch finds where it was left. */
     private val queueTicker = object : Runnable {
         override fun run() {
@@ -413,6 +497,28 @@ class SonoraPlaybackService : MediaSessionService() {
             skipPastSections()
             handler.postDelayed(this, SKIP_CHECK_INTERVAL)
         }
+    }
+
+    /** Repeats the position to the scrobbling services while the song plays. */
+    private val scrobbleTicker = object : Runnable {
+        override fun run() {
+            val mediaPlayer = player ?: return
+            if (!mediaPlayer.isPlaying) return
+            val position = mediaPlayer.currentPosition.coerceAtLeast(0L)
+            scrobbleReporter.tick(position)
+            handler.postDelayed(this, SCROBBLE_BEAT_MILLIS)
+        }
+    }
+
+    /** Starts repeating the position to the scrobbling services. */
+    private fun startScrobbleTicker() {
+        handler.removeCallbacks(scrobbleTicker)
+        handler.postDelayed(scrobbleTicker, SCROBBLE_BEAT_MILLIS)
+    }
+
+    /** Stops repeating the position to the scrobbling services. */
+    private fun stopScrobbleTicker() {
+        handler.removeCallbacks(scrobbleTicker)
     }
 
     /** Asks the provider for the sections that are not music in the song that is playing. */

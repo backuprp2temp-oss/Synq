@@ -7,15 +7,25 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -35,11 +45,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -62,6 +76,7 @@ import org.sonora.app.playback.PlaybackViewModel
 import org.sonora.app.playback.QueueMoveDirection
 import org.sonora.app.ui.account.YouTubeSignInActivity
 import org.sonora.app.ui.components.AddToPlaylistSheet
+import org.sonora.app.ui.components.ImmersiveSystemBars
 import org.sonora.app.ui.components.KeepScreenAwake
 import org.sonora.app.ui.components.NameDialog
 import org.sonora.app.ui.components.NowPlayingBar
@@ -96,13 +111,24 @@ import org.sonora.app.ui.lyrics.LyricsViewModel
 import org.sonora.app.ui.navigation.AppDestination
 import org.sonora.app.ui.navigation.BrowseKind
 import org.sonora.app.ui.navigation.DetailKind
+import org.sonora.app.ui.navigation.NavigationHistory
 import org.sonora.app.ui.navigation.SonoraRoutes
 import org.sonora.app.ui.nowplaying.NowPlayingScreen
 import org.sonora.app.ui.pins.PinActionsViewModel
 import org.sonora.app.ui.pins.PinMessage
 import org.sonora.app.ui.pins.PinsScreen
+import org.sonora.app.ui.profile.UserProfileScreen
+import org.sonora.app.ui.profile.UserProfileViewModel
+import org.sonora.app.ui.releases.NewReleasesScreen
+import org.sonora.app.ui.releases.NewReleasesViewModel
+import org.sonora.app.ui.remote.RemoteDevicesScreen
+import org.sonora.app.ui.remote.RemoteViewModel
+import org.sonora.app.ui.reposts.RepostMessage
+import org.sonora.app.ui.reposts.RepostsViewModel
 import org.sonora.app.ui.search.SearchScreen
 import org.sonora.app.ui.search.SearchViewModel
+import org.sonora.app.ui.sessions.SessionsScreen
+import org.sonora.app.ui.sessions.SessionsViewModel
 import org.sonora.app.ui.settings.SettingsScreen
 import org.sonora.app.ui.settings.SettingsViewModel
 import org.sonora.app.ui.smartplaylist.SmartPlaylistMessage
@@ -132,6 +158,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val libraryState by libraryActionsViewModel.state.collectAsStateWithLifecycle()
     val pinActionsViewModel: PinActionsViewModel = viewModel()
     val pins by pinActionsViewModel.pins.collectAsStateWithLifecycle()
+    val repostsViewModel: RepostsViewModel = viewModel()
     val historyViewModel: HistoryViewModel = viewModel()
     val stationsViewModel: StationsViewModel = viewModel()
     val smartPlaylistViewModel: SmartPlaylistViewModel = viewModel()
@@ -184,6 +211,16 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     // one, so the browse page names it only then.
     val hasEditorsPicks = activeSession?.providerCapabilities
         ?.any { it.key == "editors_picks" } == true
+    val hasNewReleases = activeSession != null &&
+        AndroidOperations.supports(activeSession, AndroidOperation.NEW_RELEASES)
+    val canRepost = activeSession != null &&
+        AndroidOperations.supports(activeSession, AndroidOperation.REPOSTS)
+    val canIsrcLookup = activeSession != null &&
+        AndroidOperations.supports(activeSession, AndroidOperation.ISRC_LOOKUP)
+    val repostedIds by repostsViewModel.repostedIds.collectAsStateWithLifecycle()
+    var isrcQuery by remember { mutableStateOf<String?>(null) }
+    var isrcResults by remember { mutableStateOf<List<org.sonora.app.core.model.Track>>(emptyList()) }
+    var isrcLoading by remember { mutableStateOf(false) }
     // A playlist's cover can only be changed by a provider that keeps one of its own.
     val canEditPlaylistCover = activeSession != null &&
         AndroidOperations.supports(activeSession, AndroidOperation.PLAYLIST_COVERS)
@@ -268,6 +305,47 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     }
     val route = backStackEntry?.destination?.route
     val showBottomBar = route != SonoraRoutes.NOW_PLAYING && route != SonoraRoutes.LYRICS
+    var immersivePlayer by rememberSaveable { mutableStateOf(false) }
+    val navigationHistory = remember { NavigationHistory() }
+    var historyRoutes by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var historyIndex by rememberSaveable { mutableStateOf(-1) }
+    var steppingHistory by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (historyRoutes.isNotEmpty() && navigationHistory.routes.isEmpty()) {
+            navigationHistory.restore(historyRoutes, historyIndex)
+        }
+    }
+    val currentResolvedRoute = backStackEntry?.let(::resolveBackStackRoute)
+    LaunchedEffect(currentResolvedRoute) {
+        val target = currentResolvedRoute ?: return@LaunchedEffect
+        if (steppingHistory) {
+            steppingHistory = false
+        } else {
+            navigationHistory.record(target)
+            historyRoutes = navigationHistory.routes
+            historyIndex = navigationHistory.currentIndex
+        }
+    }
+    val canGoHistoryBack = historyIndex > 0
+    val canGoHistoryForward = historyIndex >= 0 && historyIndex < historyRoutes.lastIndex
+    val stepHistoryBack: () -> Unit = {
+        val target = navigationHistory.stepBack()
+        if (target != null) {
+            steppingHistory = true
+            historyRoutes = navigationHistory.routes
+            historyIndex = navigationHistory.currentIndex
+            navController.navigate(target) { launchSingleTop = true }
+        }
+    }
+    val stepHistoryForward: () -> Unit = {
+        val target = navigationHistory.stepForward()
+        if (target != null) {
+            steppingHistory = true
+            historyRoutes = navigationHistory.routes
+            historyIndex = navigationHistory.currentIndex
+            navController.navigate(target) { launchSingleTop = true }
+        }
+    }
 
     val notificationPermission = rememberNotificationPermission()
 
@@ -337,6 +415,38 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
             }
         }
         if (navigationRequest?.openQueue == true) queueOpen = true
+        val sharedLink = navigationRequest?.sharedLink
+        if (!sharedLink.isNullOrBlank()) {
+            val resolved = runCatching { coreClient.resolveLink(sharedLink) }.getOrNull()
+            val targetRoute = when (resolved?.kind) {
+                "track" -> resolved.id?.let { SonoraRoutes.detail(DetailKind.Song, it) }
+                "album" -> resolved.id?.let { SonoraRoutes.detail(DetailKind.Album, it) }
+                "artist" -> resolved.id?.let { SonoraRoutes.detail(DetailKind.Artist, it) }
+                "playlist" -> resolved.id?.let { SonoraRoutes.detail(DetailKind.Playlist, it) }
+                "user" -> resolved.id?.let { SonoraRoutes.user(it) }
+                else -> null
+            }
+            if (targetRoute != null) {
+                navController.navigate(targetRoute) {
+                    launchSingleTop = true
+                }
+            } else {
+                snackbarHostState.showSnackbar(
+                    context.getString(R.string.link_unresolved),
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(repostsViewModel) {
+        repostsViewModel.messages.collect { message ->
+            val res = when (message) {
+                RepostMessage.Reposted -> R.string.repost_added
+                RepostMessage.Removed -> R.string.repost_removed
+                RepostMessage.Failed -> R.string.repost_failed
+            }
+            snackbarHostState.showSnackbar(context.getString(res))
+        }
     }
 
     LaunchedEffect(smartPlaylistViewModel) {
@@ -432,6 +542,36 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            if (showBottomBar && (canGoHistoryBack || canGoHistoryForward)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.Start,
+                ) {
+                    IconButton(
+                        onClick = stepHistoryBack,
+                        enabled = canGoHistoryBack,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.nav_history_back),
+                        )
+                    }
+                    IconButton(
+                        onClick = stepHistoryForward,
+                        enabled = canGoHistoryForward,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = stringResource(R.string.nav_history_forward),
+                        )
+                    }
+                }
+            }
+        },
         bottomBar = {
             if (showBottomBar) {
                 Column {
@@ -797,9 +937,16 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 val plexState by settingsViewModel.plexState.collectAsStateWithLifecycle()
                 val tidalState by settingsViewModel.tidalState.collectAsStateWithLifecycle()
                 val localState by settingsViewModel.localState.collectAsStateWithLifecycle()
+                val scrobbleState by settingsViewModel.scrobbleState.collectAsStateWithLifecycle()
                 val localPermission = rememberLocalAudioPermission()
                 LaunchedEffect(Unit) {
                     settingsViewModel.loadProviders()
+                    settingsViewModel.loadScrobbleServices()
+                }
+                // The listener leaves the app to approve a scrobbling link in a browser, so the
+                // link is asked for again when the app comes back.
+                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                    settingsViewModel.resumeScrobbleLink()
                 }
                 val signInLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.StartActivityForResult(),
@@ -852,7 +999,25 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         }
                     },
                     onRemoveDownloads = { downloadsViewModel.removeAll() },
+                    onOpenSessions = {
+                        navController.navigate(SonoraRoutes.SESSIONS) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenRemoteDevices = {
+                        navController.navigate(SonoraRoutes.REMOTE_DEVICES) {
+                            launchSingleTop = true
+                        }
+                    },
                     onLyricsChange = settingsViewModel::setLyrics,
+                    scrobbleState = scrobbleState,
+                    onScrobbleConnect = settingsViewModel::connectScrobble,
+                    onScrobbleDisconnect = settingsViewModel::disconnectScrobble,
+                    onScrobbleCancel = settingsViewModel::cancelScrobbleLink,
+                    onScrobbleEnabledChange = settingsViewModel::setScrobbleEnabled,
+                    onScrobblePercentChange = settingsViewModel::setScrobblePercent,
+                    onScrobbleFullPlayChange = settingsViewModel::setScrobbleFullPlay,
+                    onScrobbleProviderChange = settingsViewModel::setScrobbleProvider,
                     onThemeChange = settingsViewModel::setTheme,
                     onDynamicColorChange = settingsViewModel::setDynamicColor,
                     onLanguageChange = { language ->
@@ -865,10 +1030,14 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
             }
             composable(SonoraRoutes.NOW_PLAYING) {
                 KeepScreenAwake(settings.stayAwake)
+                ImmersiveSystemBars(immersivePlayer)
                 NowPlayingScreen(
                     state = playbackState,
                     lyricsEnabled = settings.lyrics.enabled,
-                    onBack = navController::navigateUp,
+                    onBack = {
+                        immersivePlayer = false
+                        navController.navigateUp()
+                    },
                     onPlayPause = playbackViewModel::togglePlayPause,
                     onPrevious = playbackViewModel::previous,
                     onNext = playbackViewModel::next,
@@ -882,9 +1051,12 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         }
                     },
                     onSetSleepTimer = playbackViewModel::setSleepTimer,
+                    immersive = immersivePlayer,
+                    onToggleImmersive = { immersivePlayer = !immersivePlayer },
                 )
             }
             composable(SonoraRoutes.LYRICS) {
+                ImmersiveSystemBars(immersivePlayer)
                 val lyricsViewModel: LyricsViewModel = viewModel()
                 val lyricsState by lyricsViewModel.state.collectAsStateWithLifecycle()
                 val playingTrackId = playbackState.currentTrack?.id
@@ -894,11 +1066,16 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 LyricsScreen(
                     state = lyricsState,
                     positionMillis = playbackState.positionMillis,
-                    onBack = navController::navigateUp,
+                    onBack = {
+                        immersivePlayer = false
+                        navController.navigateUp()
+                    },
                     onSelectSource = lyricsViewModel::select,
                     onRetry = {
                         playingTrackId?.let { lyricsViewModel.load(it) }
                     },
+                    immersive = immersivePlayer,
+                    onToggleImmersive = { immersivePlayer = !immersivePlayer },
                 )
             }
             composable(SonoraRoutes.HISTORY) {
@@ -988,6 +1165,12 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         navController.navigate(SonoraRoutes.BROWSE_PICKS)
                     },
                     hasEditorsPicks = hasEditorsPicks,
+                    hasNewReleases = hasNewReleases,
+                    onOpenNewReleases = {
+                        navController.navigate(SonoraRoutes.NEW_RELEASES) {
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
             composable(SonoraRoutes.BROWSE_PICKS) {
@@ -1335,6 +1518,21 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     listenerId = listenerId,
                     postingComment = state.postingComment,
                     commentRefused = state.commentRefused,
+                    repostedIds = repostedIds,
+                    onToggleRepost = if (canRepost) {
+                        { track -> track.id?.let(repostsViewModel::toggle) }
+                    } else {
+                        null
+                    },
+                    onFindByIsrc = if (canIsrcLookup) {
+                        { code ->
+                            isrcResults = emptyList()
+                            isrcLoading = true
+                            isrcQuery = code
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
             composable(
@@ -1472,7 +1670,118 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onLimitChange = smartPlaylistViewModel::setLimit,
                 )
             }
+            composable(SonoraRoutes.NEW_RELEASES) {
+                val releasesViewModel: NewReleasesViewModel = viewModel()
+                val releasesState by releasesViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) {
+                    releasesViewModel.load()
+                }
+                NewReleasesScreen(
+                    state = releasesState,
+                    onBack = navController::navigateUp,
+                    onRetry = { releasesViewModel.load() },
+                    onToggleAppearances = releasesViewModel::toggleAppearances,
+                    onOpenAlbum = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Album, id))
+                    },
+                )
+            }
+            composable(
+                route = SonoraRoutes.USER,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) { entry ->
+                val userId = entry.arguments?.getString("id").orEmpty()
+                val profileViewModel: UserProfileViewModel = viewModel()
+                val profileState by profileViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(userId) {
+                    if (userId.isNotBlank()) profileViewModel.load(userId)
+                }
+                UserProfileScreen(
+                    state = profileState,
+                    onBack = navController::navigateUp,
+                    onRetry = { profileViewModel.load(userId) },
+                    onOpenPlaylist = { id ->
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, id))
+                    },
+                )
+            }
+            composable(SonoraRoutes.SESSIONS) {
+                val sessionsViewModel: SessionsViewModel = viewModel()
+                val sessionsState by sessionsViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) {
+                    sessionsViewModel.pollWhileActive()
+                }
+                SessionsScreen(
+                    state = sessionsState,
+                    onBack = navController::navigateUp,
+                    onCreate = sessionsViewModel::create,
+                    onJoin = sessionsViewModel::join,
+                    onLeave = sessionsViewModel::leave,
+                    onKick = sessionsViewModel::kick,
+                )
+            }
+            composable(SonoraRoutes.REMOTE_DEVICES) {
+                val remoteViewModel: RemoteViewModel = viewModel()
+                val remoteState by remoteViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) {
+                    remoteViewModel.pollWhileOpen()
+                }
+                RemoteDevicesScreen(
+                    state = remoteState,
+                    onBack = navController::navigateUp,
+                    onToggleEnabled = remoteViewModel::setEnabled,
+                    onTransfer = remoteViewModel::transfer,
+                    onControl = remoteViewModel::control,
+                    onStartJam = remoteViewModel::startJam,
+                    onJoinJam = remoteViewModel::joinJam,
+                    onLeaveJam = remoteViewModel::leaveJam,
+                    onKickJam = remoteViewModel::kickJam,
+                )
+            }
         }
+    }
+
+    LaunchedEffect(isrcQuery) {
+        val code = isrcQuery ?: return@LaunchedEffect
+        isrcLoading = true
+        isrcResults = runCatching { coreClient.tracksByIsrc(code) }.getOrDefault(emptyList())
+        isrcLoading = false
+    }
+
+    if (isrcQuery != null) {
+        val code = isrcQuery.orEmpty()
+        AlertDialog(
+            onDismissRequest = { isrcQuery = null },
+            title = { Text(stringResource(R.string.isrc_lookup_title, code)) },
+            text = {
+                when {
+                    isrcLoading -> Text(stringResource(R.string.common_loading))
+                    isrcResults.isEmpty() -> Text(stringResource(R.string.isrc_lookup_empty))
+                    else -> Column {
+                        isrcResults.forEach { track ->
+                            TextButton(
+                                onClick = {
+                                    isrcQuery = null
+                                    playbackViewModel.play(track)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = listOf(track.name, track.album, track.artistNames)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString(" · "),
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { isrcQuery = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+        )
     }
 
     if (queueOpen) {
@@ -1745,4 +2054,18 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+/**
+ * Reconstructs the concrete route string (with URL-encoded arguments) from a navigation
+ * back stack entry so history stepping returns to the exact item visited.
+ */
+private fun resolveBackStackRoute(entry: NavBackStackEntry): String? {
+    val template = entry.destination.route ?: return null
+    val args: Bundle = entry.arguments ?: return template
+    return Regex("\\{([^}]+)\\}").replace(template) { match ->
+        val name = match.groupValues[1]
+        val value = args.getString(name) ?: return@replace match.value
+        Uri.encode(value)
+    }
 }

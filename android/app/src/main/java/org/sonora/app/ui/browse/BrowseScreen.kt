@@ -40,6 +40,8 @@ fun BrowseScreen(
     onOpenCategory: (String) -> Unit,
     onOpenEditorsPicks: () -> Unit,
     hasEditorsPicks: Boolean,
+    hasNewReleases: Boolean = false,
+    onOpenNewReleases: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -69,7 +71,7 @@ fun BrowseScreen(
                 message = state.error,
                 onRetry = onRetry,
             )
-            state.categories.isEmpty() && !hasEditorsPicks -> EmptyState(
+            state.categories.isEmpty() && !hasEditorsPicks && !hasNewReleases -> EmptyState(
                 message = stringResource(R.string.browse_empty),
             )
             else -> LazyVerticalGrid(
@@ -83,6 +85,15 @@ fun BrowseScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                if (hasNewReleases) {
+                    item(key = "new-releases") {
+                        CategoryCard(
+                            name = stringResource(R.string.new_releases_title),
+                            cover = null,
+                            onClick = onOpenNewReleases,
+                        )
+                    }
+                }
                 if (hasEditorsPicks) {
                     item(key = "editors-picks") {
                         CategoryCard(

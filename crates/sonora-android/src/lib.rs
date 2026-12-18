@@ -4,6 +4,7 @@
 //! is turned into a Java exception, so the Kotlin side always receives a value it can decode.
 
 mod account;
+mod apple;
 mod core;
 mod deezer;
 mod dto;
@@ -13,10 +14,13 @@ mod local;
 mod lyrics;
 mod plex;
 mod radio;
+mod remote;
 mod runtime;
 mod scrobble;
 mod search;
+mod sessions;
 mod soundcloud;
+mod spotify;
 mod subsonic;
 mod tidal;
 
@@ -26,7 +30,7 @@ use anyhow::{Context as _, Result};
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JByteArray, JClass, JObject, JString};
 use jni::refs::Reference as _;
-use jni::sys::{jboolean, jdouble, jlong, jstring};
+use jni::sys::{jboolean, jdouble, jint, jlong, jstring};
 use jni::{Env, EnvUnowned};
 use serde::Serialize;
 
@@ -1419,7 +1423,7 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeScrobbleService
     _class: JClass<'local>,
 ) -> jstring {
     with_jni_env(env, |env| {
-        let body = json_operation(|| core::scrobble_services());
+        let body = json_operation(core::scrobble_services);
         java_string(env, body)
     })
 }
@@ -1460,9 +1464,9 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeBeginScrobbleLi
     })
 }
 
-/// Waits for the browser to come back with the linked account.
+/// Answers where a browser-based scrobbling link stands.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeFinishScrobbleLink<'local>(
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeScrobbleLinkStatus<'local>(
     env: EnvUnowned<'local>,
     _class: JClass<'local>,
     service: JString<'local>,
@@ -1470,7 +1474,23 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeFinishScrobbleL
     with_jni_env(env, |env| {
         let body = json_operation(|| {
             let service = read_java_string(env, &service)?;
-            core::block_on(core::finish_scrobble_link(&service))
+            core::scrobble_link_status(&service)
+        });
+        java_string(env, body)
+    })
+}
+
+/// Gives up a browser-based scrobbling link.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCancelScrobbleLink<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    service: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let service = read_java_string(env, &service)?;
+            core::cancel_scrobble_link(&service)
         });
         java_string(env, body)
     })
@@ -1523,6 +1543,20 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetScrobblingEn
             let service = read_java_string(env, &service)?;
             core::set_scrobbling_enabled(&service, enabled)
         });
+        java_string(env, body)
+    })
+}
+
+/// Chooses how much of a song has to play before it counts as a listen.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetScrobbleThreshold<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    percent: jint,
+    full_play: jboolean,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::set_scrobble_threshold(i64::from(percent), full_play));
         java_string(env, body)
     })
 }
@@ -1827,6 +1861,314 @@ fn java_string(env: &mut Env<'_>, value: String) -> jstring {
         Ok(value) => value.into_raw(),
         Err(_) => std::ptr::null_mut(),
     }
+}
+
+/// Returns every track id the listener reposted on the active provider.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRepostedTracks<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::reposted_tracks()));
+        java_string(env, body)
+    })
+}
+
+/// Reposts a track to the listener's followers, or takes the repost back.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetReposted<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    track_id: JString<'local>,
+    reposted: jboolean,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let track_id = read_java_string(env, &track_id)?;
+            core::block_on(core::set_reposted(&track_id, reposted))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Finds every song on the active provider matching an ISRC code.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeTracksByIsrc<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    isrc: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let isrc = read_java_string(env, &isrc)?;
+            core::block_on(core::tracks_by_isrc(&isrc))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Reads a user's public profile and playlists from the active provider.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeUserProfile<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    user_id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let user_id = read_java_string(env, &user_id)?;
+            core::block_on(core::user_profile(&user_id))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Reads recent releases from followed artists on the active provider.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeNewReleases<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    days: jlong,
+    appearances: jboolean,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::new_releases(days, appearances)));
+        java_string(env, body)
+    })
+}
+
+/// Resolves a shared or deep link to a provider destination.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeResolveLink<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    link: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let link = read_java_string(env, &link)?;
+            core::block_on(core::resolve_link(&link))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Returns the active Sonora Session snapshot.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSessionStatus<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| Ok(sessions::status()));
+        java_string(env, body)
+    })
+}
+
+/// Opens a new Sonora Session as host.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSessionCreate<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    server: JString<'local>,
+    name: JString<'local>,
+    provider: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let server = read_java_string(env, &server)?;
+            let name = read_java_string(env, &name)?;
+            let provider = read_java_string(env, &provider)?;
+            core::block_on(sessions::create(&server, &name, &provider, None))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Joins an existing Sonora Session by room code.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSessionJoin<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    server: JString<'local>,
+    code: JString<'local>,
+    name: JString<'local>,
+    provider: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let server = read_java_string(env, &server)?;
+            let code = read_java_string(env, &code)?;
+            let name = read_java_string(env, &name)?;
+            let provider = read_java_string(env, &provider)?;
+            core::block_on(sessions::join(&server, &code, &name, &provider, None))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Leaves the active Sonora Session.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSessionLeave<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| Ok(sessions::leave()));
+        java_string(env, body)
+    })
+}
+
+/// Removes a member from the hosted Sonora Session.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSessionKick<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    member_id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let member_id = read_java_string(env, &member_id)?;
+            sessions::kick(&member_id)
+        });
+        java_string(env, body)
+    })
+}
+
+/// Publishes playback state and upcoming queue to the active Sonora Session.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSessionPublish<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    state_json: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let state_json = read_java_string(env, &state_json)?;
+            let state: sessions::SessionPlaybackDto =
+                serde_json::from_str(&state_json).context("invalid session playback payload")?;
+            sessions::publish_state(state)
+        });
+        java_string(env, body)
+    })
+}
+
+/// Returns remote-control status and discovered devices for the active provider.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRemoteStatus<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| Ok(remote::status()));
+        java_string(env, body)
+    })
+}
+
+/// Enables or disables remote-control discovery on the active provider.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRemoteSetEnabled<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    enabled: jboolean,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| remote::set_enabled(enabled));
+        java_string(env, body)
+    })
+}
+
+/// Transfers playback to another controllable device on the active provider.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRemoteTransfer<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    device_id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let device_id = read_java_string(env, &device_id)?;
+            remote::transfer(&device_id)
+        });
+        java_string(env, body)
+    })
+}
+
+/// Sends a transport control command to another controllable device.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRemoteControl<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    device_id: JString<'local>,
+    action: JString<'local>,
+    value: jdouble,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let device_id = read_java_string(env, &device_id)?;
+            let action = read_java_string(env, &action)?;
+            let value = if value.is_nan() { None } else { Some(value) };
+            remote::control(&device_id, &action, value)
+        });
+        java_string(env, body)
+    })
+}
+
+/// Starts a provider-native Jam (e.g. Spotify Jam).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRemoteStartJam<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(remote::start_jam);
+        java_string(env, body)
+    })
+}
+
+/// Joins a provider-native Jam by invite link.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRemoteJoinJam<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    link: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let link = read_java_string(env, &link)?;
+            remote::join_jam(&link)
+        });
+        java_string(env, body)
+    })
+}
+
+/// Leaves or ends the active provider-native Jam.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRemoteLeaveJam<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(remote::leave_jam);
+        java_string(env, body)
+    })
+}
+
+/// Removes a member from a hosted provider-native Jam.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRemoteKickJam<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    member_id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let member_id = read_java_string(env, &member_id)?;
+            remote::kick_jam(&member_id)
+        });
+        java_string(env, body)
+    })
 }
 
 /// Runs a bridge operation with the JNI environment for the current native call.

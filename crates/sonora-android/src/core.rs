@@ -1354,9 +1354,15 @@ pub(crate) async fn begin_scrobble_link(
         .await
 }
 
-/// Waits for the browser to come back, and answers with the account the app keeps encrypted.
-pub(crate) async fn finish_scrobble_link(service: &str) -> Result<String> {
-    crate::runtime::scrobbling()?.finish_link(service).await
+/// Answers where a browser-based scrobbling link stands, and hands over the account once it
+/// is ready.
+pub(crate) fn scrobble_link_status(service: &str) -> Result<crate::dto::ScrobbleLinkStateDto> {
+    crate::runtime::scrobbling()?.link_status(service)
+}
+
+/// Gives up a browser-based scrobbling link, so the port the callback came back to is freed.
+pub(crate) fn cancel_scrobble_link(service: &str) -> Result<()> {
+    crate::runtime::scrobbling()?.cancel_link(service)
 }
 
 /// Takes an account the app kept and starts serving the service with it.
@@ -1372,6 +1378,11 @@ pub(crate) fn forget_scrobble_account(service: &str) -> Result<()> {
 /// Turns submissions to one scrobbling service on or off.
 pub(crate) fn set_scrobbling_enabled(service: &str, enabled: bool) -> Result<()> {
     crate::runtime::scrobbling()?.set_enabled(service, enabled)
+}
+
+/// Chooses how much of a song has to play before it counts as a listen.
+pub(crate) fn set_scrobble_threshold(percent: i64, full_play: bool) -> Result<()> {
+    crate::runtime::scrobbling()?.set_threshold(percent, full_play)
 }
 
 /// Applies what the player says about the song in hand.
@@ -1667,10 +1678,12 @@ pub(crate) async fn update_smart_playlist(
 ) -> Result<SmartPlaylistDto> {
     let _session = crate::runtime::provider_read_guard().await?;
     let smart = smart_playlists()?;
-    let mut fields = music::SmartPlaylistUpdate::default();
-    fields.name = update.name;
-    fields.comment = update.comment;
-    fields.public = update.public;
+    let mut fields = music::SmartPlaylistUpdate {
+        name: update.name,
+        comment: update.comment,
+        public: update.public,
+        ..Default::default()
+    };
     if let Some(edit) = update.rules {
         let current = smart
             .smart_playlist(playlist_id)
@@ -1809,7 +1822,7 @@ fn rules_to_dto(rules: &music::SmartRules) -> SmartRulesDto {
 /// The rules the app wrote, as the provider reads them.
 fn rules_from_dto(edit: &SmartRulesDto) -> Result<music::SmartRules> {
     let mut object = serde_json::Map::new();
-    object.insert(group_key(&edit.mode), group_value(&edit));
+    object.insert(group_key(&edit.mode), group_value(edit));
     apply_fields(&mut object, edit);
     music::SmartRules::from_wire(&serde_json::Value::Object(object))
         .map_err(|error| anyhow::anyhow!("the rules are not ready to save: {error}"))
@@ -1981,6 +1994,209 @@ pub(crate) fn potoken_failed() {
 /// Reports whether a fresh proof-of-origin token exists for `binding`.
 pub(crate) fn has_potoken(binding: &str) -> bool {
     music::potoken::minted(binding).is_some()
+}
+
+/// Every track the listener reposted on the active provider.
+pub(crate) async fn reposted_tracks() -> Result<Vec<String>> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let reposts = active
+        .catalog
+        .features
+        .get::<dyn music::features::Reposts>()
+        .context("the provider does not support reposts")?;
+    reposts
+        .reposted_tracks()
+        .await
+        .context("cannot read reposted tracks")
+}
+
+/// Reposts `track_id` to the listener's followers, or takes the repost back.
+pub(crate) async fn set_reposted(track_id: &str, reposted: bool) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let reposts = active
+        .catalog
+        .features
+        .get::<dyn music::features::Reposts>()
+        .context("the provider does not support reposts")?;
+    reposts
+        .set_reposted(&provider_id(track_id)?, reposted)
+        .await
+        .context("cannot change the repost")
+}
+
+/// Finds every song on the active provider carrying `isrc`.
+pub(crate) async fn tracks_by_isrc(isrc: &str) -> Result<Vec<TrackDto>> {
+    let code = music::Isrc::read(isrc).context("invalid ISRC code")?;
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let lookup = active
+        .catalog
+        .features
+        .get::<dyn music::features::IsrcLookup>()
+        .context("the provider does not support ISRC lookup")?;
+    let tracks = lookup
+        .by_isrc(&code)
+        .await
+        .context("cannot look up tracks by ISRC")?;
+    Ok(tracks.iter().map(TrackDto::from_track).collect())
+}
+
+/// Reads a user's public profile and playlists from the active provider.
+pub(crate) async fn user_profile(user_id: &str) -> Result<crate::dto::UserDetailDto> {
+    let id = user_id.trim();
+    anyhow::ensure!(!id.is_empty(), "user id cannot be empty");
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let detail = active
+        .catalog
+        .api
+        .user(id)
+        .await
+        .context("cannot read the user profile")?;
+    Ok(crate::dto::UserDetailDto::from(&detail))
+}
+
+/// Reads recent releases from the listener's followed artists over the last `days` days.
+pub(crate) async fn new_releases(
+    days: i64,
+    appearances: bool,
+) -> Result<crate::dto::NewReleasesDto> {
+    let days = days.clamp(1, 365);
+    let now_days = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs() as i64 / 86_400)
+        .unwrap_or(0);
+    let since =
+        date_from_unix_days(now_days - days).context("cannot compute the release cutoff date")?;
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let feature = active
+        .catalog
+        .features
+        .get::<dyn music::features::NewReleases>()
+        .context("the provider does not list new releases")?;
+    let artist_ids: Vec<String> = active
+        .catalog
+        .api
+        .saved_artists()
+        .await
+        .context("cannot read followed artists")?
+        .into_iter()
+        .filter(|artist| !artist.id.is_local() && !artist.id.is_empty())
+        .map(|artist| artist.id.as_str().to_owned())
+        .collect();
+    let answers = feature
+        .releases_since(&artist_ids, since, appearances)
+        .await
+        .context("cannot read new releases")?;
+    let mut seen = std::collections::HashSet::new();
+    let mut albums = Vec::new();
+    for answer in answers {
+        let Ok((catalogue, _)) = answer else {
+            continue;
+        };
+        let iter = catalogue.albums.into_iter().chain(
+            appearances
+                .then_some(catalogue.appears_on)
+                .into_iter()
+                .flatten(),
+        );
+        for album in iter {
+            let key = album.id.to_string();
+            if seen.insert(key) {
+                albums.push(album);
+            }
+        }
+    }
+    albums.sort_by(|left, right| {
+        right
+            .release_date
+            .cmp(&left.release_date)
+            .then_with(|| right.year.cmp(&left.year))
+    });
+    Ok(crate::dto::NewReleasesDto {
+        since: since.to_string(),
+        albums: albums
+            .iter()
+            .map(crate::dto::AlbumSummaryDto::from_album)
+            .collect(),
+    })
+}
+
+fn date_from_unix_days(days: i64) -> Result<jiff::civil::Date> {
+    // Howard Hinnant's civil-from-days algorithm in UTC.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let mut year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    if month <= 2 {
+        year += 1;
+    }
+    jiff::civil::Date::new(year as i16, month as i8, day as i8).context("date out of range")
+}
+
+/// Parses a shared or deep link from any Android-enabled provider, following one HTTPS short link.
+pub(crate) async fn resolve_link(raw: &str) -> Result<Option<crate::dto::ResolvedLinkDto>> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if let Some((provider, linked)) = parse_provider_link(trimmed) {
+        if linked != music::link::Linked::Short {
+            return Ok(Some(link_dto(provider, linked)));
+        }
+        if let Some(followed) = music::link::follow(trimmed).await {
+            if let Some((owner, resolved)) = parse_provider_link(&followed.address)
+                && resolved != music::link::Linked::Short
+            {
+                return Ok(Some(link_dto(owner, resolved)));
+            }
+            for candidate in music::link::addresses(&followed.page) {
+                if let Some((owner, resolved)) = parse_provider_link(candidate)
+                    && owner == provider
+                    && resolved != music::link::Linked::Short
+                {
+                    return Ok(Some(link_dto(owner, resolved)));
+                }
+            }
+        }
+        return Ok(None);
+    }
+    Ok(None)
+}
+
+fn parse_provider_link(text: &str) -> Option<(&'static str, music::link::Linked)> {
+    youtube::read_link(text)
+        .map(|linked| ("youtube", linked))
+        .or_else(|| tidal::read_link(text).map(|linked| ("tidal", linked)))
+        .or_else(|| soundcloud::read_link(text).map(|linked| ("soundcloud", linked)))
+        .or_else(|| deezer::read_link(text).map(|linked| ("deezer", linked)))
+        .or_else(|| apple::read_link(text).map(|linked| ("apple", linked)))
+        .or_else(|| spotify::read_link(text).map(|linked| ("spotify", linked)))
+}
+
+fn link_dto(provider: &str, linked: music::link::Linked) -> crate::dto::ResolvedLinkDto {
+    let (kind, id) = match linked {
+        music::link::Linked::Track(id) => ("track", Some(id)),
+        music::link::Linked::Album(id) => ("album", Some(id)),
+        music::link::Linked::Artist(id) => ("artist", Some(id)),
+        music::link::Linked::Playlist(id) => ("playlist", Some(id)),
+        music::link::Linked::User(id) => ("user", Some(id)),
+        music::link::Linked::Jam(id) => ("jam", Some(id)),
+        music::link::Linked::Short => ("unknown", None),
+    };
+    crate::dto::ResolvedLinkDto {
+        provider: provider.to_owned(),
+        kind: kind.to_owned(),
+        id,
+    }
 }
 
 /// The explicit Tokio runtime used by every native operation.
@@ -2796,5 +3012,28 @@ mod tests {
             error.to_string().contains("cover"),
             "the failure names the cover: {error:#}"
         );
+    }
+
+    #[test]
+    fn provider_links_resolve_without_network() {
+        let yt = parse_provider_link("https://music.youtube.com/watch?v=dQw4w9WgXcQ").unwrap();
+        assert_eq!(yt.0, "youtube");
+        assert_eq!(yt.1, music::link::Linked::Track("dQw4w9WgXcQ".to_owned()));
+
+        let tidal = parse_provider_link("https://tidal.com/browse/album/12345").unwrap();
+        assert_eq!(tidal.0, "tidal");
+        assert_eq!(tidal.1, music::link::Linked::Album("12345".to_owned()));
+
+        let deezer = parse_provider_link("https://www.deezer.com/en/track/987654").unwrap();
+        assert_eq!(deezer.0, "deezer");
+        assert_eq!(deezer.1, music::link::Linked::Track("987654".to_owned()));
+
+        assert!(parse_provider_link("https://example.test/nothing").is_none());
+    }
+
+    #[test]
+    fn invalid_isrc_is_refused() {
+        let error = block_on(tracks_by_isrc("not-an-isrc")).unwrap_err();
+        assert!(error.to_string().contains("ISRC"));
     }
 }

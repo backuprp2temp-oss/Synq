@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -55,10 +57,16 @@ fun LyricsScreen(
     onBack: () -> Unit,
     onSelectSource: (Int) -> Unit,
     onRetry: () -> Unit,
+    immersive: Boolean = false,
+    onToggleImmersive: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        LyricsHeader(onBack = onBack)
+        LyricsHeader(
+            onBack = onBack,
+            immersive = immersive,
+            onToggleImmersive = onToggleImmersive,
+        )
         val hit = state.hit
         when {
             state.trackId == null -> EmptyState(
@@ -85,7 +93,11 @@ fun LyricsScreen(
 }
 
 @Composable
-private fun LyricsHeader(onBack: () -> Unit) {
+private fun LyricsHeader(
+    onBack: () -> Unit,
+    immersive: Boolean,
+    onToggleImmersive: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -101,7 +113,24 @@ private fun LyricsHeader(onBack: () -> Unit) {
         Text(
             text = stringResource(R.string.lyrics_title),
             style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f),
         )
+        IconButton(onClick = onToggleImmersive) {
+            Icon(
+                imageVector = if (immersive) {
+                    Icons.Rounded.FullscreenExit
+                } else {
+                    Icons.Rounded.Fullscreen
+                },
+                contentDescription = stringResource(
+                    if (immersive) {
+                        R.string.now_playing_exit_fullscreen
+                    } else {
+                        R.string.now_playing_enter_fullscreen
+                    },
+                ),
+            )
+        }
     }
 }
 

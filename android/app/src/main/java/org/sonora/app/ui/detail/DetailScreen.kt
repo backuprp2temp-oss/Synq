@@ -120,6 +120,9 @@ fun DetailScreen(
     listenerId: String? = null,
     postingComment: Boolean = false,
     commentRefused: Boolean = false,
+    repostedIds: Set<String> = emptySet(),
+    onToggleRepost: ((Track) -> Unit)? = null,
+    onFindByIsrc: ((String) -> Unit)? = null,
 ) {
     // The artist's biography and the songs the listener favorited by the artist open in
     // dialogs of their own, so the page keeps the rest of the artist in one list.
@@ -467,7 +470,9 @@ fun DetailScreen(
                         // A file of the listener's own music is not in the provider's library,
                         // so the provider cannot take it back out of it.
                         val canSave = onToggleTrackSaved != null && !track.local
-                        if (canSave || onFindPublicCover != null) {
+                        val canRepost = onToggleRepost != null && !track.local && track.id != null
+                        val canIsrc = onFindByIsrc != null && !track.isrc.isNullOrBlank()
+                        if (canSave || canRepost || canIsrc || onFindPublicCover != null) {
                             MoreActionsMenu(
                                 contentDescription = stringResource(
                                     R.string.common_row_options,
@@ -490,6 +495,36 @@ fun DetailScreen(
                                         onClick = {
                                             dismiss()
                                             onToggleTrackSaved(track)
+                                        },
+                                    )
+                                }
+                                if (canRepost) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    if (track.id in repostedIds) {
+                                                        R.string.repost_undo
+                                                    } else {
+                                                        R.string.repost_action
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onToggleRepost(track)
+                                        },
+                                    )
+                                }
+                                if (canIsrc) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(stringResource(R.string.isrc_lookup_action))
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onFindByIsrc(track.isrc.orEmpty())
                                         },
                                     )
                                 }

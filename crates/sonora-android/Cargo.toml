@@ -10,10 +10,13 @@ crate-type = ["cdylib"]
 
 [dependencies]
 anyhow.workspace = true
+apple = { workspace = true, default-features = false, features = ["android"] }
 artwork.workspace = true
 async-trait.workspace = true
 deezer = { workspace = true, default-features = false, features = ["android"] }
+futures.workspace = true
 jellyfin = { workspace = true, default-features = false, features = ["android"] }
+jiff.workspace = true
 jni.workspace = true
 local = { workspace = true, default-features = false, features = ["android"] }
 logic.workspace = true
@@ -28,10 +31,12 @@ scrobble.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 soundcloud = { workspace = true, default-features = false, features = ["android"] }
+spotify = { workspace = true, default-features = false, features = ["android"] }
 storage.workspace = true
 subsonic = { workspace = true, default-features = false, features = ["android"] }
 tidal = { workspace = true, default-features = false, features = ["android"] }
 tokio.workspace = true
+tokio-tungstenite.workspace = true
 youtube = { workspace = true, default-features = false, features = ["android"] }
 
 [target.'cfg(target_os = "android")'.dependencies]

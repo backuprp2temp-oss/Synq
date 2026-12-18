@@ -26,6 +26,7 @@ enum class StreamSourceKind(val wireName: String) {
     DASH("dash"),
     LOCAL("local"),
     ENCRYPTED("encrypted"),
+    PROTECTED("protected"),
     ;
 
     companion object {
@@ -67,6 +68,12 @@ data class StreamSource(
     val cipher: String? = null,
     /** The key the body is decrypted with, as hex, for an encrypted source. */
     val key: String? = null,
+    /** License server URL for a DRM-protected source (e.g. Widevine via Android MediaDrm). */
+    val licenseUrl: String? = null,
+    /** Request headers sent only to the DRM license server. */
+    val licenseHeaders: Map<String, String> = emptyMap(),
+    /** DRM scheme name (`widevine`) for a DRM-protected source. */
+    val drmScheme: String? = null,
     /** How loud the track is, when the source says how loud it plays. */
     val loudness: Loudness? = null,
 )
@@ -114,6 +121,9 @@ internal object StreamSourceSerializer : KSerializer<StreamSource> {
         val bitrate = int(value, "bitrate") ?: 0
         val cipher = string(value, "cipher")
         val key = string(value, "key")
+        val licenseUrl = string(value, "license_url", "licenseUrl")
+        val licenseHeaders = headersFrom(value["license_headers"] ?: value["licenseHeaders"])
+        val drmScheme = string(value, "drm_scheme", "drmScheme")
         val loudness = loudnessFrom(value["loudness"])
 
         return StreamSource(
@@ -131,6 +141,9 @@ internal object StreamSourceSerializer : KSerializer<StreamSource> {
             bitrate = bitrate,
             cipher = cipher,
             key = key,
+            licenseUrl = licenseUrl,
+            licenseHeaders = licenseHeaders,
+            drmScheme = drmScheme,
             loudness = loudness,
         )
     }

@@ -7397,10 +7397,13 @@ name = "sonora-android"
 version = "0.53.0"
 dependencies = [
  "anyhow",
+ "apple",
  "artwork",
  "async-trait",
  "deezer",
+ "futures",
  "jellyfin",
+ "jiff 1.1.1",
  "jni",
  "local",
  "log",
@@ -7416,11 +7419,13 @@ dependencies = [
  "serde",
  "serde_json",
  "soundcloud",
+ "spotify",
  "storage",
  "subsonic",
  "tempfile",
  "tidal",
  "tokio",
+ "tokio-tungstenite",
  "youtube",
 ]
 

@@ -128,8 +128,9 @@ internal class NativeDataSource(
 
     /** The reader of a body that arrives encrypted. */
     private fun encrypted(source: StreamSource): DataSource {
-        val cipher = when (source.cipher) {
+        val cipher: StreamCipher = when (source.cipher) {
             BF_CBC_STRIPE -> StripeCipher(key(source))
+            AES_128_CTR_VORBIS -> AesCtrVorbisCipher(key(source))
             else -> throw IOException("The source cipher ${source.cipher} is not known")
         }
         return EncryptedDataSource(httpFactory.createDataSource(), cipher)
@@ -148,5 +149,8 @@ internal class NativeDataSource(
     companion object {
         /** The cipher Deezer encrypts its streams in. */
         const val BF_CBC_STRIPE: String = "bf_cbc_stripe"
+
+        /** The cipher Spotify encrypts its Ogg Vorbis streams in (with a 0xa7-byte prefix). */
+        const val AES_128_CTR_VORBIS: String = "aes_128_ctr_vorbis"
     }
 }

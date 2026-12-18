@@ -55,6 +55,8 @@ data class Track(
     val playCount: Long? = null,
     /** Whether the provider marks the song as made by AI. */
     val ai: Boolean = false,
+    /** The recording's ISRC code, when the provider knows it. */
+    val isrc: String? = null,
 ) {
     /** The best duration available from either duration representation. */
     val durationMillis: Long

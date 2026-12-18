@@ -90,6 +90,9 @@ pub(crate) fn opened(session: jellyfin::JellyfinSession) -> OpenedSession {
     });
     let mut services = SessionServices::default();
     services.insert(Arc::new(AndroidSourceResolver(source)));
+    services.insert(Arc::new(crate::remote::RemoteHandle(
+        jellyfin::start_remote((*session.api).clone()),
+    )));
     OpenedSession {
         catalog: CatalogSession {
             profile: session.profile,
