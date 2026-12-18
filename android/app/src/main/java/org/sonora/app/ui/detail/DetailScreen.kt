@@ -49,6 +49,7 @@ import org.sonora.app.core.model.ArtistDetail
 import org.sonora.app.core.model.ArtistRef
 import org.sonora.app.core.model.Credit
 import org.sonora.app.core.model.CreditSection
+import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.Pin
 import org.sonora.app.core.model.Playlist
 import org.sonora.app.core.model.Track
@@ -61,6 +62,7 @@ import org.sonora.app.ui.components.MoreActionsMenu
 import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.downloads.DownloadActions
 import org.sonora.app.ui.navigation.DetailKind
 
 /** One native detail page for an album, artist, playlist, or song. */
@@ -105,6 +107,8 @@ fun DetailScreen(
     onShowSongDetails: ((Track) -> Unit)? = null,
     onStartRadio: ((RadioSeedKind, String) -> Unit)? = null,
     onPlayFrom: ((Track, Long) -> Unit)? = null,
+    downloads: DownloadActions? = null,
+    onDownloadAll: ((List<Track>) -> Unit)? = null,
 ) {
     // The artist's biography and the songs the listener favorited by the artist open in
     // dialogs of their own, so the page keeps the rest of the artist in one list.
@@ -120,7 +124,8 @@ fun DetailScreen(
                         if (
                             (onToggleAlbumSaved != null && !album.local) ||
                             (onStartRadio != null && !album.local) ||
-                            (onTogglePin != null && !album.local)
+                            (onTogglePin != null && !album.local) ||
+                            (onDownloadAll != null && !album.local)
                         ) {
                             MoreActionsMenu(
                                 contentDescription = stringResource(
@@ -128,6 +133,17 @@ fun DetailScreen(
                                     album.name,
                                 ),
                             ) { dismiss ->
+                                if (onDownloadAll != null && !album.local) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(stringResource(R.string.downloads_download_all))
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onDownloadAll(state.album?.tracks.orEmpty())
+                                        },
+                                    )
+                                }
                                 if (onStartRadio != null && album.id != null && !album.local) {
                                     DropdownMenuItem(
                                         text = {
@@ -272,7 +288,8 @@ fun DetailScreen(
                             onEditSmartRules != null ||
                             onSavePlaylist != null ||
                             onStartRadio != null ||
-                            onTogglePin != null
+                            onTogglePin != null ||
+                            onDownloadAll != null
                         ) {
                             MoreActionsMenu(
                                 contentDescription = stringResource(
@@ -280,6 +297,17 @@ fun DetailScreen(
                                     playlist.name,
                                 ),
                             ) { dismiss ->
+                                if (onDownloadAll != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(stringResource(R.string.downloads_download_all))
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onDownloadAll(state.playlist?.tracks.orEmpty())
+                                        },
+                                    )
+                                }
                                 if (onStartRadio != null && playlist.id != null) {
                                     DropdownMenuItem(
                                         text = {
@@ -475,6 +503,8 @@ fun DetailScreen(
                 onShowSongDetails = onShowSongDetails,
                 onStartRadio = onStartRadio,
                 onPlayFrom = onPlayFrom,
+                downloads = downloads,
+                onDownloadAll = onDownloadAll,
                 onOpenAbout = { aboutOpen = true },
                 onOpenFavorites = { favoritesOpen = true },
             )
@@ -498,6 +528,7 @@ fun DetailScreen(
                         { song: Track -> toggle(song) }
                     },
                     onDismiss = { favoritesOpen = false },
+                    downloads = downloads,
                 )
             }
         }
@@ -560,6 +591,8 @@ private fun DetailContent(
     onShowSongDetails: ((Track) -> Unit)?,
     onStartRadio: ((RadioSeedKind, String) -> Unit)?,
     onPlayFrom: ((Track, Long) -> Unit)?,
+    downloads: DownloadActions?,
+    onDownloadAll: ((List<Track>) -> Unit)?,
     onOpenAbout: () -> Unit,
     onOpenFavorites: () -> Unit,
 ) {
@@ -591,6 +624,7 @@ private fun DetailContent(
                         onToggleTrackPin = onToggleTrackPin,
                         onShowSongDetails = onShowSongDetails,
                         onStartRadio = onStartRadio,
+                        downloads = downloads,
                         showPlayCounts = true,
                     )
                 }
@@ -672,6 +706,7 @@ private fun DetailContent(
                         onToggleTrackPin = onToggleTrackPin,
                         onShowSongDetails = onShowSongDetails,
                         onStartRadio = onStartRadio,
+                        downloads = downloads,
                         showPlayCounts = true,
                     )
                 }
@@ -722,6 +757,7 @@ private fun DetailContent(
                         onMoveTrack = onMoveTrack,
                         onShowSongDetails = onShowSongDetails,
                         onStartRadio = onStartRadio,
+                        downloads = downloads,
                     )
                 }
             }
@@ -1163,6 +1199,7 @@ private fun TrackList(
     onShowSongDetails: ((Track) -> Unit)? = null,
     onStartRadio: ((RadioSeedKind, String) -> Unit)? = null,
     showPlayCounts: Boolean = false,
+    downloads: DownloadActions? = null,
 ) {
     Column {
         Text(
@@ -1230,6 +1267,10 @@ private fun TrackList(
                         { onStartRadio(RadioSeedKind.TRACK, track.id) }
                     } else {
                         null
+                    },
+                    downloadState = downloads?.stateOf(track) ?: DownloadState.NONE,
+                    onDownload = downloads?.let { action ->
+                        { action.onToggle(track) }
                     },
                     position = RowPosition(index, tracks.size),
                 )

@@ -32,6 +32,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import org.sonora.app.R
+import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.HistoryPlay
 import org.sonora.app.core.model.Track
 import org.sonora.app.ui.components.EmptyState
@@ -40,6 +41,7 @@ import org.sonora.app.ui.components.LoadingState
 import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.downloads.DownloadActions
 
 /**
  * The time a play was made, as the history shows it.
@@ -73,6 +75,7 @@ fun HistoryScreen(
     onRemove: (HistoryPlay) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
+    downloads: DownloadActions? = null,
 ) {
     var confirmingClear by remember { mutableStateOf(false) }
 
@@ -126,6 +129,10 @@ fun HistoryScreen(
                         onPlayNext = { onPlayNextTrack(play.track) },
                         onPlayLast = { onPlayLastTrack(play.track) },
                         detail = playedAtLabel(play.playedAt),
+                        downloadState = downloads?.stateOf(play.track) ?: DownloadState.NONE,
+                        onDownload = downloads?.let { action ->
+                            { action.onToggle(play.track) }
+                        },
                         onRemove = { onRemove(play) },
                         removeLabel = stringResource(R.string.history_remove),
                         position = RowPosition(index, state.plays.size),

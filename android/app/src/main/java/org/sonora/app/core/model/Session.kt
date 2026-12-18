@@ -23,7 +23,16 @@ data class ProviderScope(
     val account: String,
     /** The provider-native profile selected inside that account slot. */
     val profile: String,
-)
+) {
+    /**
+     * The scope as one name.
+     *
+     * The name says which provider, account and profile own an id, so a list kept for one
+     * account is never shown beside another's.
+     */
+    val key: String
+        get() = "$provider:$account:$profile"
+}
 
 /** The listener profile reported by the active provider. */
 @Serializable

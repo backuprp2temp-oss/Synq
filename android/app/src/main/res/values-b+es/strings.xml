@@ -42,12 +42,14 @@
     <string name="common_cancel">Cancelar</string>
     <string name="common_collapsed">collapsed</string>
     <string name="common_delete">Eliminar</string>
+    <string name="common_download">Descargar</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">Cargando…</string>
     <string name="common_pin">Fijar</string>
     <string name="common_play">Reproducir</string>
     <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Añadir a la cola</string>
+    <string name="common_remove_download">Quitar la descarga</string>
     <string name="common_remove_saved">Quitar de Favoritos</string>
     <string name="common_repeat_all">Repetir todo</string>
     <string name="common_repeat_off">Repeat off</string>
@@ -77,6 +79,31 @@
         <item quantity="other">%1$d canciones</item>
     </plurals>
     <string name="detail_tracks">Pistas</string>
+    <string name="downloads_active">Descargando</string>
+    <string name="downloads_cancel">Cancelar la descarga</string>
+    <string name="downloads_cancel_all">Cancelar todas las descargas</string>
+    <string name="downloads_completed">Downloaded %1$s</string>
+    <string name="downloads_download_all">Download all</string>
+    <string name="downloads_empty">Nothing has been downloaded yet</string>
+    <string name="downloads_failed">Could not download %1$s</string>
+    <string name="downloads_kept">Kept on this device</string>
+    <string name="downloads_refused">This song cannot be downloaded</string>
+    <string name="downloads_remove_all">Remove all downloads</string>
+    <string name="downloads_remove_all_body">Every song you downloaded is deleted from this device, from every service. They stream again until you download them once more.</string>
+    <string name="downloads_remove_all_title">¿Eliminar todas las descargas?</string>
+    <plurals name="downloads_removed_all">
+        <item quantity="one">Removed %1$d download</item>
+        <item quantity="many">Removed %1$d downloads</item>
+        <item quantity="other">Removed %1$d downloads</item>
+    </plurals>
+    <string name="downloads_started">Se empezó a descargar %1$s</string>
+    <plurals name="downloads_started_many">
+        <item quantity="one">Se empezó a descargar %1$d canción</item>
+        <item quantity="many">Se empezaron a descargar %1$d canciones</item>
+        <item quantity="other">Se empezaron a descargar %1$d canciones</item>
+    </plurals>
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_waiting">Waiting for its turn</string>
     <plurals name="folder_count">
         <item quantity="one">%1$d carpeta</item>
         <item quantity="many">%1$d carpetas</item>
@@ -165,6 +192,10 @@
     <string name="settings_appearance">Apariencia</string>
     <string name="settings_cache_size">Tamaño de la caché</string>
     <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_downloads">Descargas</string>
+    <string name="settings_downloads_body">What the songs you downloaded take on this device</string>
+    <string name="settings_downloads_open">Abrir las descargas</string>
+    <string name="settings_downloads_remove">Eliminar todo</string>
     <string name="settings_keep_tracks">Guardar las pistas reproducidas</string>
     <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">Idioma</string>
@@ -307,4 +338,6 @@
     <string name="stations_not_loaded">No se pudieron cargar las estaciones de radio.</string>
     <string name="stations_title">Radio</string>
     <string name="unit_gb">%1$s GB</string>
+    <string name="unit_kb">%1$s KB</string>
+    <string name="unit_mb">%1$s MB</string>
 </resources>

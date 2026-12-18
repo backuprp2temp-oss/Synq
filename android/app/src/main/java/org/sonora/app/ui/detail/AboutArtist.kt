@@ -32,9 +32,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.core.model.ArtistDetail
+import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.Track
 import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.TrackRow
+import org.sonora.app.ui.downloads.DownloadActions
 
 /**
  * A biography as the app draws it.
@@ -237,6 +239,7 @@ fun ArtistFavoritesDialog(
     onPlay: (Track) -> Unit,
     onRemove: ((Track) -> Unit)?,
     onDismiss: () -> Unit,
+    downloads: DownloadActions? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -261,6 +264,10 @@ fun ArtistFavoritesDialog(
                             ?.takeIf { !song.local }
                             ?.let { remove -> { remove(song) } },
                         removeLabel = stringResource(R.string.common_remove_saved),
+                        downloadState = downloads?.stateOf(song) ?: DownloadState.NONE,
+                        onDownload = downloads?.let { action ->
+                            { action.onToggle(song) }
+                        },
                     )
                 }
             }

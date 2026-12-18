@@ -72,6 +72,9 @@ import org.sonora.app.ui.browse.GenreScreen
 import org.sonora.app.ui.browse.GenreViewModel
 import org.sonora.app.ui.detail.DetailScreen
 import org.sonora.app.ui.detail.DetailViewModel
+import org.sonora.app.ui.downloads.DownloadActions
+import org.sonora.app.ui.downloads.DownloadsScreen
+import org.sonora.app.ui.downloads.DownloadsViewModel
 import org.sonora.app.ui.home.HomeScreen
 import org.sonora.app.ui.home.HomeViewModel
 import org.sonora.app.ui.history.HistoryMessage
@@ -131,6 +134,10 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val historyViewModel: HistoryViewModel = viewModel()
     val stationsViewModel: StationsViewModel = viewModel()
     val smartPlaylistViewModel: SmartPlaylistViewModel = viewModel()
+    val downloadsViewModel: DownloadsViewModel = viewModel()
+    val downloadsState by downloadsViewModel.state.collectAsStateWithLifecycle()
+    val downloadedTrackIds by downloadsViewModel.downloadedTrackIds.collectAsStateWithLifecycle()
+    val runningTrackIds by downloadsViewModel.runningTrackIds.collectAsStateWithLifecycle()
     val session by coreClient.session.collectAsStateWithLifecycle()
     val settings by application.appSettings.state.collectAsStateWithLifecycle()
     val savedTrackIds = remember(libraryState.library) {
@@ -151,6 +158,23 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         pins.filter { it.isSong }.mapTo(mutableSetOf()) { it.id }
     }
     val activeSession = session
+    // The app keeps the songs itself, so every provider that hands its audio over can be
+    // downloaded from. One that will not hand it over is refused rather than unlocked.
+    val canDownload = activeSession != null &&
+        AndroidOperations.supports(activeSession, AndroidOperation.DOWNLOADS)
+    // The songs the account in use has on the device, and the ones on their way, so every
+    // screen says the same about a song that can be downloaded.
+    val downloadActions = remember(downloadedTrackIds, runningTrackIds, canDownload) {
+        if (!canDownload && downloadedTrackIds.isEmpty() && runningTrackIds.isEmpty()) {
+            null
+        } else {
+            DownloadActions(
+                downloadedTrackIds = downloadedTrackIds,
+                runningTrackIds = runningTrackIds,
+                onToggle = { track -> downloadsViewModel.toggle(track) },
+            )
+        }
+    }
     val canStartRadio = activeSession != null &&
         AndroidOperations.supports(activeSession, AndroidOperation.RADIO)
     val canStartCollectionRadio = activeSession != null &&
@@ -364,6 +388,12 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         }
     }
 
+    LaunchedEffect(downloadsViewModel) {
+        downloadsViewModel.messages.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
     LaunchedEffect(stationsViewModel) {
         stationsViewModel.messages.collect { message ->
             when (message) {
@@ -492,6 +522,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     } else {
                         null
                     },
+                    downloads = downloadActions,
                     onOpenGenre = { id ->
                         navController.navigate(SonoraRoutes.category(id))
                     },
@@ -574,6 +605,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     } else {
                         null
                     },
+                    downloads = downloadActions,
                     onOpenBrowse = {
                         navController.navigate(SonoraRoutes.BROWSE)
                     },
@@ -650,6 +682,12 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                             launchSingleTop = true
                         }
                     },
+                    onOpenDownloads = {
+                        navController.navigate(SonoraRoutes.DOWNLOADS) {
+                            launchSingleTop = true
+                        }
+                    },
+                    downloads = downloadActions,
                     pinnedAlbumIds = pinnedAlbumIds,
                     pinnedArtistIds = pinnedArtistIds,
                     pinnedPlaylistIds = pinnedPlaylistIds,
@@ -797,6 +835,13 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onStayAwakeChange = settingsViewModel::setStayAwake,
                     onKeepTracksChange = settingsViewModel::setKeepTracks,
                     onCacheSizeChange = settingsViewModel::setCacheSizeGb,
+                    downloadsUsedBytes = downloadsState.usedBytes,
+                    onOpenDownloads = {
+                        navController.navigate(SonoraRoutes.DOWNLOADS) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onRemoveDownloads = { downloadsViewModel.removeAll() },
                     onLyricsChange = settingsViewModel::setLyrics,
                     onThemeChange = settingsViewModel::setTheme,
                     onDynamicColorChange = settingsViewModel::setDynamicColor,
@@ -861,6 +906,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onPlayLastTrack = playbackViewModel::playLast,
                     onRemove = historyViewModel::remove,
                     onClear = historyViewModel::clear,
+                    downloads = downloadActions,
                 )
             }
             composable(SonoraRoutes.PINS) {
@@ -902,6 +948,17 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onRemove = { station -> stationsViewModel.remove(station) },
                     onAdd = { stationEditor = StationEditor(null, StationDraft()) },
                     onImport = { stationImportLauncher.launch("*/*") },
+                )
+            }
+            composable(SonoraRoutes.DOWNLOADS) {
+                DownloadsScreen(
+                    state = downloadsState,
+                    onBack = navController::navigateUp,
+                    onPlay = { entry -> playbackViewModel.play(entry.track()) },
+                    onRemove = { entry -> downloadsViewModel.remove(entry) },
+                    onCancel = { running -> downloadsViewModel.cancel(running) },
+                    onCancelAll = { downloadsViewModel.cancelAll() },
+                    onRemoveAll = { downloadsViewModel.removeAll() },
                 )
             }
             composable(SonoraRoutes.BROWSE) {
@@ -967,6 +1024,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                             id !in pinnedSongIds,
                         )
                     },
+                    downloads = downloadActions,
                 )
             }
             composable(
@@ -1028,6 +1086,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                             id !in pinnedSongIds,
                         )
                     },
+                    downloads = downloadActions,
                 )
             }
             composable(
@@ -1217,6 +1276,12 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     },
                     onPlayFrom = { track, moment ->
                         playbackViewModel.playFrom(track, moment)
+                    },
+                    downloads = downloadActions,
+                    onDownloadAll = if (canDownload) {
+                        { tracks -> downloadsViewModel.downloadAll(tracks) }
+                    } else {
+                        null
                     },
                 )
             }

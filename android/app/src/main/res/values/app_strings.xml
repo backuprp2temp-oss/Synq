@@ -128,7 +128,7 @@
     <string name="settings_local_files_allow">Allow access to the songs</string>
     <string name="settings_local_files_scan">Scan this device</string>
     <string name="settings_limitations">MVP limitations</string>
-    <string name="settings_limitations_body">The shell supports guest and signed-in browse, search, saved libraries, detail pages, queueing, and background playback. Downloads, lyrics, and offline playback are not connected yet.</string>
+    <string name="settings_limitations_body">The shell supports guest and signed-in browse, search, saved libraries, detail pages, queueing, background playback, lyrics, and songs you download to play them with no network.</string>
     <string name="settings_po_token_body">Some YouTube streams need a proof-of-origin token. Sonora uses a one-pixel WebView helper to ask YouTube for it; Google may change that flow at any time.</string>
     <string name="settings_native_ready">Ready</string>
     <string name="settings_native_failed">Unavailable: %1$s</string>

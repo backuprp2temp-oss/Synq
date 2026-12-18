@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
+import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.HomeFeed
 import org.sonora.app.core.model.HomeItem
 import org.sonora.app.core.model.HomeItemKind
@@ -26,6 +27,7 @@ import org.sonora.app.ui.components.ShelfItemCard
 import org.sonora.app.ui.components.ShelfTitle
 import org.sonora.app.ui.components.ShelfTrackCard
 import org.sonora.app.ui.components.TrackRow
+import org.sonora.app.ui.downloads.DownloadActions
 import org.sonora.app.ui.components.sonoraHeading
 
 /** The guest YouTube Music home feed. */
@@ -48,6 +50,7 @@ fun HomeScreen(
     onAddTrackToPlaylist: ((Track) -> Unit)? = null,
     onShowSongDetails: ((Track) -> Unit)? = null,
     onStartRadio: ((Track) -> Unit)? = null,
+    downloads: DownloadActions? = null,
     onOpenGenre: ((String) -> Unit)? = null,
     onOpenShelf: ((String) -> Unit)? = null,
 ) {
@@ -74,6 +77,7 @@ fun HomeScreen(
             onAddTrackToPlaylist = onAddTrackToPlaylist,
             onShowSongDetails = onShowSongDetails,
             onStartRadio = onStartRadio,
+            downloads = downloads,
             onOpenGenre = onOpenGenre,
             onOpenShelf = onOpenShelf,
             modifier = modifier,
@@ -98,6 +102,7 @@ private fun HomeFeedContent(
     onAddTrackToPlaylist: ((Track) -> Unit)?,
     onShowSongDetails: ((Track) -> Unit)?,
     onStartRadio: ((Track) -> Unit)?,
+    downloads: DownloadActions?,
     onOpenGenre: ((String) -> Unit)?,
     onOpenShelf: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
@@ -220,6 +225,10 @@ private fun HomeFeedContent(
                                 },
                                 onStartRadio = onStartRadio?.let { action ->
                                     { action(track) }
+                                },
+                                downloadState = downloads?.stateOf(track) ?: DownloadState.NONE,
+                                onDownload = downloads?.let { action ->
+                                    { action.onToggle(track) }
                                 },
                                 position = RowPosition(index, tracks.size),
                             )

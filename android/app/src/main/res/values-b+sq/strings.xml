@@ -38,12 +38,14 @@
     <string name="common_cancel">Anulo</string>
     <string name="common_collapsed">collapsed</string>
     <string name="common_delete">Fshi</string>
+    <string name="common_download">Shkarko</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">Duke u ngarkuar…</string>
     <string name="common_pin">Fikso</string>
     <string name="common_play">Luaj</string>
     <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Queue</string>
+    <string name="common_remove_download">Hiq shkarkimin</string>
     <string name="common_remove_saved">Hiq nga të preferuarat</string>
     <string name="common_repeat_all">Përsërit të gjitha</string>
     <string name="common_repeat_off">Repeat off</string>
@@ -72,6 +74,29 @@
         <item quantity="other">%1$d këngë</item>
     </plurals>
     <string name="detail_tracks">Këngë</string>
+    <string name="downloads_active">Duke shkarkuar</string>
+    <string name="downloads_cancel">Anulo shkarkimin</string>
+    <string name="downloads_cancel_all">Anulo të gjitha shkarkimet</string>
+    <string name="downloads_completed">Downloaded %1$s</string>
+    <string name="downloads_download_all">Download all</string>
+    <string name="downloads_empty">Nothing has been downloaded yet</string>
+    <string name="downloads_failed">Could not download %1$s</string>
+    <string name="downloads_kept">Kept on this device</string>
+    <string name="downloads_refused">This song cannot be downloaded</string>
+    <string name="downloads_remove_all">Remove all downloads</string>
+    <string name="downloads_remove_all_body">Every song you downloaded is deleted from this device, from every service. They stream again until you download them once more.</string>
+    <string name="downloads_remove_all_title">Të hiqen të gjitha shkarkimet?</string>
+    <plurals name="downloads_removed_all">
+        <item quantity="one">Removed %1$d download</item>
+        <item quantity="other">Removed %1$d downloads</item>
+    </plurals>
+    <string name="downloads_started">Nisi shkarkimi i %1$s</string>
+    <plurals name="downloads_started_many">
+        <item quantity="one">Nisi shkarkimi i %1$d kënge</item>
+        <item quantity="other">Nisi shkarkimi i %1$d këngëve</item>
+    </plurals>
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_waiting">Waiting for its turn</string>
     <plurals name="folder_count">
         <item quantity="one">%1$d folder</item>
         <item quantity="other">%1$d folders</item>
@@ -158,6 +183,10 @@
     <string name="settings_appearance">Pamja</string>
     <string name="settings_cache_size">Madhësia e cache-it</string>
     <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_downloads">Shkarkimet</string>
+    <string name="settings_downloads_body">What the songs you downloaded take on this device</string>
+    <string name="settings_downloads_open">Hap shkarkimet</string>
+    <string name="settings_downloads_remove">Hiq të gjitha</string>
     <string name="settings_keep_tracks">Mbaj këngët e luajtura</string>
     <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">Gjuha</string>
@@ -299,4 +328,6 @@
     <string name="stations_not_loaded">Radio stations could not be loaded.</string>
     <string name="stations_title">Radio</string>
     <string name="unit_gb">%1$s GB</string>
+    <string name="unit_kb">%1$s KB</string>
+    <string name="unit_mb">%1$s MB</string>
 </resources>

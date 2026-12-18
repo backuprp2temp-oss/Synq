@@ -7,6 +7,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.sonora.app.core.AppSettings
+import org.sonora.app.core.DownloadManager
+import org.sonora.app.core.DownloadStore
 import org.sonora.app.core.LocalLibraryReader
 import org.sonora.app.core.PinStore
 import org.sonora.app.core.SonoraCoreClient
@@ -30,6 +32,19 @@ class SonoraApplication : Application() {
 
     /** The listener's own music, read from the platform's media index. */
     val localLibrary: LocalLibraryReader by lazy { LocalLibraryReader(this, coreClient) }
+
+    /** The songs the listener downloaded, and the files they are kept in. */
+    val downloadStore: DownloadStore by lazy { DownloadStore(this) }
+
+    /**
+     * The line of downloads.
+     *
+     * The line belongs to the app rather than to a screen, so a download the listener asked
+     * for keeps going when they leave the page it was asked on.
+     */
+    val downloads: DownloadManager by lazy {
+        DownloadManager(this, coreClient, downloadStore, appSettings, applicationScope)
+    }
 
     /**
      * The songs the listener played, kept on the device.

@@ -46,6 +46,9 @@ enum class SettingsCard(val title: Int) {
     /** The music on the device. */
     LOCAL_FILES(R.string.settings_local_files),
 
+    /** The songs the listener downloaded. */
+    DOWNLOADS(R.string.settings_downloads),
+
     /** How the lyrics are found and shown. */
     LYRICS(R.string.settings_lyrics),
 
@@ -109,6 +112,9 @@ val SETTINGS: List<SettingEntry> = listOf(
     SettingEntry(R.string.settings_local_files, SettingsCard.LOCAL_FILES),
     SettingEntry(R.string.settings_local_files_allow, SettingsCard.LOCAL_FILES),
     SettingEntry(R.string.settings_local_files_scan, SettingsCard.LOCAL_FILES),
+    SettingEntry(R.string.settings_downloads, SettingsCard.DOWNLOADS),
+    SettingEntry(R.string.settings_downloads_open, SettingsCard.DOWNLOADS),
+    SettingEntry(R.string.settings_downloads_remove, SettingsCard.DOWNLOADS),
     SettingEntry(R.string.settings_lyrics, SettingsCard.LYRICS),
     SettingEntry(R.string.settings_lyrics_enabled, SettingsCard.LYRICS),
     SettingEntry(R.string.settings_lyrics_word_synced_first, SettingsCard.LYRICS),

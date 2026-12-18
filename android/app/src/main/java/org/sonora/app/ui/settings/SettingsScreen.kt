@@ -73,6 +73,7 @@ import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.YouTubeAccount
 import org.sonora.app.core.model.WritingSystem
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.downloads.downloadSizeLabel
 
 /** Account, native status, notification permission, and the current Android boundaries. */
 @Composable
@@ -114,6 +115,9 @@ fun SettingsScreen(
     onStayAwakeChange: (Boolean) -> Unit,
     onKeepTracksChange: (Boolean) -> Unit,
     onCacheSizeChange: (Int) -> Unit,
+    downloadsUsedBytes: Long = 0L,
+    onOpenDownloads: () -> Unit = {},
+    onRemoveDownloads: () -> Unit = {},
     onLyricsChange: (LyricsPreferences) -> Unit,
     onThemeChange: (AppTheme) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
@@ -215,6 +219,13 @@ fun SettingsScreen(
                 permissionAllowed = localPermissionAllowed,
                 onScan = onScanLocalLibrary,
                 onRequestPermission = onRequestLocalPermission,
+            )
+        },
+        SettingsCard.DOWNLOADS to {
+            DownloadsCard(
+                usedBytes = downloadsUsedBytes,
+                onOpen = onOpenDownloads,
+                onRemoveAll = onRemoveDownloads,
             )
         },
         SettingsCard.LYRICS to {
@@ -1169,6 +1180,44 @@ private fun LocalFilesCard(
                     } else {
                         Text(stringResource(R.string.settings_local_files_scan))
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The songs the listener downloaded, and what they take.
+ *
+ * The songs stay on the device until they are taken away, so the card says how much room
+ * they take and offers to open them or to take them away.
+ */
+@Composable
+private fun DownloadsCard(
+    usedBytes: Long,
+    onOpen: () -> Unit,
+    onRemoveAll: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_downloads),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.sonoraHeading(),
+            )
+            SettingRow(
+                title = stringResource(R.string.settings_downloads_body),
+                value = downloadSizeLabel(usedBytes),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onOpen) {
+                    Text(stringResource(R.string.settings_downloads_open))
+                }
+                OutlinedButton(onClick = onRemoveAll, enabled = usedBytes > 0) {
+                    Text(stringResource(R.string.settings_downloads_remove))
                 }
             }
         }

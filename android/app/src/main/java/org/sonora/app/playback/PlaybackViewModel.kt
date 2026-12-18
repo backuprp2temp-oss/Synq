@@ -2,6 +2,7 @@ package org.sonora.app.playback
 
 import android.app.Application
 import android.content.ComponentName
+import android.net.Uri
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
@@ -46,6 +47,7 @@ import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.SkipSegment
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.StreamSource
+import org.sonora.app.core.model.StreamSourceKind
 import org.sonora.app.core.model.Track
 
 private const val CONTROLLER_CONNECT_TIMEOUT_MILLIS = 5_000L
@@ -598,9 +600,11 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         if (saved.entries.isEmpty()) return
 
         val items = saved.entries.mapNotNull { entry ->
-            val id = entry.track.id ?: return@mapNotNull null
+            if (entry.track.id == null) return@mapNotNull null
             val source = runCatching {
-                val resolved = coreClient.streamSource(id, streamQuality())
+                // A song the listener downloaded is read from the device, so a queue that
+                // holds one comes back even with no network.
+                val resolved = resolveSource(entry.track)
                 requireCurrentScope(resolved)
                 resolved
             }.getOrNull() ?: return@mapNotNull null
@@ -637,6 +641,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         val id = requireNotNull(track.id) {
             getApplication<Application>().getString(R.string.playback_missing_id)
         }
+        // A song the listener downloaded plays from the file on the device, so it plays
+        // with no network at all.
+        downloadedSource(track)?.let { source -> return source }
         PoTokenHelper.start(getApplication())
         return try {
             val source = coreClient.streamSource(id, streamQuality())
@@ -647,6 +654,29 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         } finally {
             PoTokenHelper.stop()
         }
+    }
+
+    /**
+     * The source of a song the listener downloaded, when the account in use has it.
+     *
+     * The file is read from the app's own directory, so the song is found without asking the
+     * provider and without a network.
+     */
+    private suspend fun downloadedSource(track: Track): StreamSource? {
+        val id = track.id ?: return null
+        val session = coreClient.withCurrentSession { it } ?: return null
+        val entry = app.downloadStore.find(session.scope.key, id) ?: return null
+        val file = app.downloadStore.fileFor(entry) ?: return null
+        return StreamSource(
+            scope = session.scope,
+            sessionEpoch = session.sessionEpoch,
+            sourceId = "download:${entry.scope}:${entry.trackId}",
+            trackId = id,
+            kind = StreamSourceKind.LOCAL,
+            url = Uri.fromFile(file).toString(),
+            mimeType = entry.mimeType,
+            durationMs = entry.durationMs,
+        )
     }
 
     /**

@@ -472,7 +472,7 @@ Status values:
 | Stream quality, format, and bitrate | Provider quality capability and Media3 selection | adapted |
 | Loudness normalization and gapless | Android audio pipeline or provider-supported playback path | planned |
 | Keep-played cache | App-private storage with a configurable limit | done |
-| Downloads and offline mode | MediaStore/app-private downloads with DRM exclusions | planned |
+| Downloads and offline mode | App-private downloads with plain-HTTP sources | adapted |
 | Equalizer | Android audio effect when supported | adapted |
 | Output device, sample rate, and buffer controls | System route picker and Media3 capabilities | adapted |
 | Visualizer | FFT/audio-session visualizer | adapted |
@@ -1616,7 +1616,7 @@ means the same to the server as one made there.
   AI-mark filters; the quality selection landed with Phase 3.8 and the sponsor
   reads with Phase 3.12;
 - add downloads, offline mode, keep-played cache, and cache controls; the cache
-  landed with Phase 8.1;
+  landed with Phase 8.1 and the downloads with Phase 8.2;
 - add the Android equalizer and system route integration where supported.
 
 ### Phase 8.1 — the songs that are kept
@@ -1654,6 +1654,58 @@ turning the switch off took them away. The guest YouTube streams were refused
 by the service with a 403 while the checks ran, with the cache on and with it
 off alike, so that refusal is the service's answer to the emulator rather than
 anything the cache did.
+
+### Phase 8.2 — the songs that are downloaded
+
+A song the listener asks for is fetched and kept on the device, so it plays
+again with no network at all. The songs live below the app's own directory,
+where no other app can read them and where they leave with the app.
+
+The song menu of a row offers the download, the stopping of a download that is
+on its way, and the taking away of a song that is already on the device, the
+way the desktop's download tile does. An album or a playlist page offers the
+same for every one of its songs at once. The page of downloads says what is on
+its way, how much of it has arrived, and what is already on the device, and it
+says how much room the kept songs take.
+
+A download belongs to the account it came from. The provider, the account and
+the profile are part of the name of the folder the files are kept in, and that
+folder is named by a digest, so the folder does not say which account it
+belongs to. A song of one account is never played for another, even when both
+accounts hold the same provider id.
+
+Only a song the provider streams over plain HTTP is downloaded. A file of the
+listener's own music is already on the device, a body that arrives encrypted
+cannot be kept without the key that opens it, and a stream that arrives as a
+playlist of pieces is not one file. A song the provider will not hand over is
+refused with a word rather than kept in pieces.
+
+Two songs are fetched at a time, so the line of downloads stays busy without
+starving a song that is playing. A provider that answers with too many requests
+or with a temporary failure makes the app wait before it asks again, and the
+wait is shared by the whole line. A body that does not arrive whole leaves
+nothing behind: the body is written beside the file it will be and only takes
+its place when all of it has arrived.
+
+A downloaded song plays from the file on the device. The player is given the
+file rather than the address the provider signed, so the song plays with the
+network off, and a queue that is brought back after the app was closed is
+brought back from the files as well.
+
+The downloads do not leave the app's own directory. The desktop keeps its
+downloads as plain files another program opens, and its vault keeps the songs
+that were played under a key; neither is carried over, since the app's own
+directory already keeps the songs away from every other program, and a
+provider that cannot hand its audio over is refused rather than unlocked.
+
+The downloads were checked on the emulator that runs the checks: a song was
+downloaded from its menu, the file was found below the app's own directory in
+the folder of the account it came from, the page of downloads named it with
+the room it takes, and the song played from the file with the network closed,
+both when it was started by hand and when a queue that held it was brought
+back after the app was closed. Taking every download away left the device
+without the files and the index empty, and a body that was still arriving when
+the app was taken away left nothing behind.
 
 ### Phase 9 — lyrics, scrobbling, and social
 

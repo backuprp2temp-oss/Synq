@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.core.model.Album
 import org.sonora.app.core.model.Artist
+import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.Playlist
 import org.sonora.app.core.model.SearchHit
 import org.sonora.app.core.model.Track
@@ -54,6 +55,7 @@ import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.components.sonoraHeading
 import org.sonora.app.ui.components.sonoraRow
+import org.sonora.app.ui.downloads.DownloadActions
 
 /**
  * Searches the selected provider: quick suggestions while a query is typed, the whole answer
@@ -82,6 +84,7 @@ fun SearchScreen(
     onAddTrackToPlaylist: ((Track) -> Unit)? = null,
     onShowSongDetails: ((Track) -> Unit)? = null,
     onStartRadio: ((Track) -> Unit)? = null,
+    downloads: DownloadActions? = null,
     onForgetHit: ((SearchHit) -> Unit)? = null,
     onOpenBrowse: (() -> Unit)? = null,
 ) {
@@ -169,6 +172,7 @@ fun SearchScreen(
                     onAddTrackToPlaylist = onAddTrackToPlaylist,
                     onShowSongDetails = onShowSongDetails,
                     onStartRadio = onStartRadio,
+                    downloads = downloads,
                 )
                 state.query.isNotBlank() -> SearchHitList(
                     title = stringResource(R.string.search_suggestions),
@@ -208,6 +212,7 @@ private fun SearchResultsContent(
     onAddTrackToPlaylist: ((Track) -> Unit)?,
     onShowSongDetails: ((Track) -> Unit)?,
     onStartRadio: ((Track) -> Unit)?,
+    downloads: DownloadActions?,
 ) {
     val results = state.results ?: return
     val best = results.best
@@ -266,6 +271,10 @@ private fun SearchResultsContent(
                     },
                     onStartRadio = onStartRadio?.let { action ->
                         { action(track) }
+                    },
+                    downloadState = downloads?.stateOf(track) ?: DownloadState.NONE,
+                    onDownload = downloads?.let { action ->
+                        { action.onToggle(track) }
                     },
                     position = RowPosition(index, tracks.size),
                 )

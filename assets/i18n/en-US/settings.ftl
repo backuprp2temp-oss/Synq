@@ -282,6 +282,7 @@ settings-cache-size-android-detail = How much space the tracks you played may ta
 settings-cache-used-detail = What the tracks kept after playing take on this computer. Clearing them leaves your downloads alone
 settings-cache-clear = Clear
 settings-downloads-used-detail = What the songs you downloaded take on this computer
+settings-downloads-used-android-detail = What the songs you downloaded take on this device
 settings-offline-mode = Offline mode
 settings-offline-mode-detail = Show and play only what you downloaded
 settings-downloads-open = Open downloads

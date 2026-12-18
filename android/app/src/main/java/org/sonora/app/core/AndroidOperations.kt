@@ -27,8 +27,13 @@ enum class AndroidOperation(
      */
     COLLECTION_RADIO(setOf("radio")),
 
-    /** Download provider media for offline playback. */
-    DOWNLOADS(setOf("downloads")),
+    /**
+     * Download provider media for offline playback.
+     *
+     * The app keeps the songs itself, so every provider that hands its audio over can be
+     * downloaded from. One that will not hand it over is refused rather than unlocked.
+     */
+    DOWNLOADS(emptySet()),
 
     /** Read and participate in provider comments. */
     COMMENTS(setOf("comments")),
@@ -72,6 +77,7 @@ object AndroidOperations {
         AndroidOperation.PLAYBACK,
         AndroidOperation.RADIO,
         AndroidOperation.COLLECTION_RADIO,
+        AndroidOperation.DOWNLOADS,
         AndroidOperation.PLAYLIST_ORDER,
         AndroidOperation.PLAYLIST_VISIBILITY,
         AndroidOperation.PLAYLIST_COVERS,

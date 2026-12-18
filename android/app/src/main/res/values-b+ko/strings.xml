@@ -34,12 +34,14 @@
     <string name="common_cancel">취소</string>
     <string name="common_collapsed">collapsed</string>
     <string name="common_delete">삭제</string>
+    <string name="common_download">다운로드</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">불러오는 중…</string>
     <string name="common_pin">고정</string>
     <string name="common_play">재생</string>
     <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">재생 목록에 추가</string>
+    <string name="common_remove_download">다운로드 항목 제거</string>
     <string name="common_remove_saved">즐겨찾기에서 제거</string>
     <string name="common_repeat_all">전체 반복</string>
     <string name="common_repeat_off">Repeat off</string>
@@ -67,6 +69,27 @@
         <item quantity="other">%1$d곡</item>
     </plurals>
     <string name="detail_tracks">트랙</string>
+    <string name="downloads_active">다운로드 중</string>
+    <string name="downloads_cancel">다운로드 취소</string>
+    <string name="downloads_cancel_all">모든 다운로드 취소</string>
+    <string name="downloads_completed">Downloaded %1$s</string>
+    <string name="downloads_download_all">Download all</string>
+    <string name="downloads_empty">Nothing has been downloaded yet</string>
+    <string name="downloads_failed">Could not download %1$s</string>
+    <string name="downloads_kept">Kept on this device</string>
+    <string name="downloads_refused">This song cannot be downloaded</string>
+    <string name="downloads_remove_all">Remove all downloads</string>
+    <string name="downloads_remove_all_body">Every song you downloaded is deleted from this device, from every service. They stream again until you download them once more.</string>
+    <string name="downloads_remove_all_title">모든 다운로드 항목을 제거하시겠습니까?</string>
+    <plurals name="downloads_removed_all">
+        <item quantity="other">Removed %1$d downloads</item>
+    </plurals>
+    <string name="downloads_started">%1$s 다운로드 시작됨</string>
+    <plurals name="downloads_started_many">
+        <item quantity="other">%1$d곡 다운로드 시작됨</item>
+    </plurals>
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_waiting">Waiting for its turn</string>
     <plurals name="folder_count">
         <item quantity="other">폴더 %1$d개</item>
     </plurals>
@@ -151,6 +174,10 @@
     <string name="settings_appearance">테마</string>
     <string name="settings_cache_size">캐시 크기</string>
     <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_downloads">다운로드</string>
+    <string name="settings_downloads_body">What the songs you downloaded take on this device</string>
+    <string name="settings_downloads_open">다운로드 폴더 열기</string>
+    <string name="settings_downloads_remove">모두 제거</string>
     <string name="settings_keep_tracks">재생한 트랙 보관</string>
     <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">언어</string>
@@ -291,4 +318,6 @@
     <string name="stations_not_loaded">라디오 방송국을 불러올 수 없습니다.</string>
     <string name="stations_title">라디오</string>
     <string name="unit_gb">%1$s GB</string>
+    <string name="unit_kb">%1$s KB</string>
+    <string name="unit_mb">%1$s MB</string>
 </resources>

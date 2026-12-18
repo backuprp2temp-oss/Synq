@@ -34,12 +34,14 @@
     <string name="common_cancel">Hủy</string>
     <string name="common_collapsed">collapsed</string>
     <string name="common_delete">Xóa</string>
+    <string name="common_download">Tải xuống</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">Đang tải…</string>
     <string name="common_pin">Ghim</string>
     <string name="common_play">Phát</string>
     <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Queue</string>
+    <string name="common_remove_download">Xóa bản tải xuống</string>
     <string name="common_remove_saved">Xóa khỏi Yêu thích</string>
     <string name="common_repeat_all">Lặp lại tất cả</string>
     <string name="common_repeat_off">Repeat off</string>
@@ -67,6 +69,27 @@
         <item quantity="other">%1$d bài hát</item>
     </plurals>
     <string name="detail_tracks">Bài hát</string>
+    <string name="downloads_active">Đang tải xuống</string>
+    <string name="downloads_cancel">Hủy tải xuống</string>
+    <string name="downloads_cancel_all">Hủy tất cả lượt tải xuống</string>
+    <string name="downloads_completed">Downloaded %1$s</string>
+    <string name="downloads_download_all">Download all</string>
+    <string name="downloads_empty">Nothing has been downloaded yet</string>
+    <string name="downloads_failed">Could not download %1$s</string>
+    <string name="downloads_kept">Kept on this device</string>
+    <string name="downloads_refused">This song cannot be downloaded</string>
+    <string name="downloads_remove_all">Remove all downloads</string>
+    <string name="downloads_remove_all_body">Every song you downloaded is deleted from this device, from every service. They stream again until you download them once more.</string>
+    <string name="downloads_remove_all_title">Xóa tất cả bản tải xuống?</string>
+    <plurals name="downloads_removed_all">
+        <item quantity="other">Removed %1$d downloads</item>
+    </plurals>
+    <string name="downloads_started">Đã bắt đầu tải xuống %1$s</string>
+    <plurals name="downloads_started_many">
+        <item quantity="other">Đã bắt đầu tải xuống %1$d bài hát</item>
+    </plurals>
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_waiting">Waiting for its turn</string>
     <plurals name="folder_count">
         <item quantity="other">%1$d folders</item>
     </plurals>
@@ -151,6 +174,10 @@
     <string name="settings_appearance">Diện mạo</string>
     <string name="settings_cache_size">Dung lượng bộ nhớ đệm</string>
     <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_downloads">Tải xuống</string>
+    <string name="settings_downloads_body">What the songs you downloaded take on this device</string>
+    <string name="settings_downloads_open">Mở bản tải xuống</string>
+    <string name="settings_downloads_remove">Xóa tất cả</string>
     <string name="settings_keep_tracks">Giữ bài hát đã phát</string>
     <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">Ngôn ngữ</string>
@@ -291,4 +318,6 @@
     <string name="stations_not_loaded">Radio stations could not be loaded.</string>
     <string name="stations_title">Radio</string>
     <string name="unit_gb">%1$s GB</string>
+    <string name="unit_kb">%1$s KB</string>
+    <string name="unit_mb">%1$s MB</string>
 </resources>

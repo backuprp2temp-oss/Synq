@@ -13,7 +13,10 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkRemove
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -39,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
+import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.Track
 
 /** A song row with artwork and accessible playback queue actions. */
@@ -60,6 +64,8 @@ fun TrackRow(
     onMoveDown: (() -> Unit)? = null,
     onShowDetails: (() -> Unit)? = null,
     onStartRadio: (() -> Unit)? = null,
+    downloadState: DownloadState = DownloadState.NONE,
+    onDownload: (() -> Unit)? = null,
     detail: String? = null,
     onRemove: (() -> Unit)? = null,
     removeLabel: String = "",
@@ -347,6 +353,32 @@ fun TrackRow(
                         onClick = {
                             menuExpanded = false
                             onStartRadio()
+                        },
+                    )
+                }
+                if (onDownload != null && providerTrack) {
+                    val label = when (downloadState) {
+                        DownloadState.NONE -> R.string.common_download
+                        DownloadState.RUNNING -> R.string.downloads_cancel
+                        DownloadState.DONE -> R.string.common_remove_download
+                    }
+                    val icon = when (downloadState) {
+                        DownloadState.NONE -> Icons.Rounded.Download
+                        DownloadState.RUNNING -> Icons.Rounded.Close
+                        DownloadState.DONE -> Icons.Rounded.DownloadDone
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(label)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = stringResource(label),
+                            )
+                        },
+                        enabled = track.playable && track.id != null,
+                        onClick = {
+                            menuExpanded = false
+                            onDownload()
                         },
                     )
                 }

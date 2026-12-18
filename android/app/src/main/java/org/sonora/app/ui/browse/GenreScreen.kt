@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
+import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.GenreDetail
 import org.sonora.app.core.model.HomeItem
 import org.sonora.app.core.model.HomeItemKind
@@ -34,6 +35,7 @@ import org.sonora.app.ui.components.ShelfItemCard
 import org.sonora.app.ui.components.ShelfTitle
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.downloads.DownloadActions
 
 /**
  * One browse page of the selected provider.
@@ -57,6 +59,7 @@ fun GenreScreen(
     title: String? = null,
     pinnedTrackIds: Set<String> = emptySet(),
     onToggleTrackPin: ((Track) -> Unit)? = null,
+    downloads: DownloadActions? = null,
     onOpenGenre: ((String) -> Unit)? = null,
     onOpenShelf: ((String) -> Unit)? = null,
 ) {
@@ -106,6 +109,7 @@ fun GenreScreen(
                 onOpenShelf = onOpenShelf,
                 pinnedTrackIds = pinnedTrackIds,
                 onToggleTrackPin = onToggleTrackPin,
+                downloads = downloads,
             )
         }
     }
@@ -126,6 +130,7 @@ private fun Shelves(
     onOpenShelf: ((String) -> Unit)?,
     pinnedTrackIds: Set<String>,
     onToggleTrackPin: ((Track) -> Unit)?,
+    downloads: DownloadActions?,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -187,6 +192,10 @@ private fun Shelves(
                                 pinned = track.id in pinnedTrackIds,
                                 onTogglePin = onToggleTrackPin?.let { action ->
                                     { action(track) }
+                                },
+                                downloadState = downloads?.stateOf(track) ?: DownloadState.NONE,
+                                onDownload = downloads?.let { action ->
+                                    { action.onToggle(track) }
                                 },
                                 position = RowPosition(position, tracks.size),
                             )

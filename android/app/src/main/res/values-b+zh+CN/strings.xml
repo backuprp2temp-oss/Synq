@@ -34,12 +34,14 @@
     <string name="common_cancel">取消</string>
     <string name="common_collapsed">collapsed</string>
     <string name="common_delete">删除</string>
+    <string name="common_download">下载</string>
     <string name="common_expanded">expanded</string>
     <string name="common_loading">加载中…</string>
     <string name="common_pin">固定</string>
     <string name="common_play">播放</string>
     <string name="common_position_in_set">%1$s of %2$s</string>
     <string name="common_queue">Queue</string>
+    <string name="common_remove_download">移除下载</string>
     <string name="common_remove_saved">从收藏中移除</string>
     <string name="common_repeat_all">全部循环</string>
     <string name="common_repeat_off">Repeat off</string>
@@ -67,6 +69,27 @@
         <item quantity="other">%1$d 首歌曲</item>
     </plurals>
     <string name="detail_tracks">歌曲总数</string>
+    <string name="downloads_active">正在下载</string>
+    <string name="downloads_cancel">取消下载</string>
+    <string name="downloads_cancel_all">取消所有下载</string>
+    <string name="downloads_completed">Downloaded %1$s</string>
+    <string name="downloads_download_all">Download all</string>
+    <string name="downloads_empty">Nothing has been downloaded yet</string>
+    <string name="downloads_failed">Could not download %1$s</string>
+    <string name="downloads_kept">Kept on this device</string>
+    <string name="downloads_refused">This song cannot be downloaded</string>
+    <string name="downloads_remove_all">Remove all downloads</string>
+    <string name="downloads_remove_all_body">Every song you downloaded is deleted from this device, from every service. They stream again until you download them once more.</string>
+    <string name="downloads_remove_all_title">移除所有下载？</string>
+    <plurals name="downloads_removed_all">
+        <item quantity="other">Removed %1$d downloads</item>
+    </plurals>
+    <string name="downloads_started">已开始下载 %1$s</string>
+    <plurals name="downloads_started_many">
+        <item quantity="other">已开始下载 %1$d 首歌曲</item>
+    </plurals>
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_waiting">Waiting for its turn</string>
     <plurals name="folder_count">
         <item quantity="other">%1$d folders</item>
     </plurals>
@@ -151,6 +174,10 @@
     <string name="settings_appearance">外观</string>
     <string name="settings_cache_size">缓存大小</string>
     <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_downloads">下载</string>
+    <string name="settings_downloads_body">What the songs you downloaded take on this device</string>
+    <string name="settings_downloads_open">打开下载文件夹</string>
+    <string name="settings_downloads_remove">全部移除</string>
     <string name="settings_keep_tracks">保留已播放的歌曲</string>
     <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">语言</string>
@@ -291,4 +318,6 @@
     <string name="stations_not_loaded">Radio stations could not be loaded.</string>
     <string name="stations_title">Radio</string>
     <string name="unit_gb">%1$s GB</string>
+    <string name="unit_kb">%1$s KB</string>
+    <string name="unit_mb">%1$s MB</string>
 </resources>

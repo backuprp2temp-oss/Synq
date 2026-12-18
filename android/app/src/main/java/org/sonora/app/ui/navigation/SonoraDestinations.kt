@@ -58,6 +58,7 @@ object SonoraRoutes {
     const val FOLDER = "folder/{id}"
     const val PINS = "pins"
     const val STATIONS = "stations"
+    const val DOWNLOADS = "downloads"
     const val SMART_PLAYLIST = "smart_playlist/{id}"
     const val SMART_PLAYLIST_NEW = "smart_playlist_new"
 

@@ -52,6 +52,7 @@ unit-bpm = { $value } BPM
 unit-kbps = { $value } kbps
 unit-gb = { $value } GB
 unit-mb = { $value } MB
+unit-kb = { $value } KB
 unit-px = { $value } px
 runtime-seconds = { $seconds }s
 runtime-minutes = { $minutes }m { $seconds }s
@@ -133,6 +134,20 @@ downloads-eta = About { $minutes } min left
 downloads-paused = Paused by the service, resuming in { $seconds } s
 downloads-cancel = Cancel download
 downloads-cancel-all = Cancel all downloads
+downloads-title = Downloads
+downloads-empty = Nothing has been downloaded yet
+downloads-kept = Kept on this device
+downloads-waiting = Waiting for its turn
+downloads-remove-all = Remove all downloads
+downloads-download-all = Download all
+downloads-completed = Downloaded { $name }
+downloads-failed = Could not download { $name }
+downloads-refused = This song cannot be downloaded
+downloads-removed-all = { $count ->
+    [one] Removed { $count } download
+   *[other] Removed { $count } downloads
+}
+confirm-remove-downloads-android = Every song you downloaded is deleted from this device, from every service. They stream again until you download them once more.
 app-sign-out = Sign Out
 app-quit = Quit
 app-settings = Settings…

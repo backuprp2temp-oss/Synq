@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PushPin
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.core.model.Album
 import org.sonora.app.core.model.Artist
+import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.OutlineEntry
 import org.sonora.app.core.model.Pin
 import org.sonora.app.core.model.Playlist
@@ -54,6 +56,7 @@ import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.components.sonoraHeading
 import org.sonora.app.ui.components.sonoraRow
+import org.sonora.app.ui.downloads.DownloadActions
 
 /** The saved library for a signed-in account, with a guest explanation otherwise. */
 @Composable
@@ -77,6 +80,7 @@ fun LibraryScreen(
     onOpenHistory: () -> Unit = {},
     onOpenPins: () -> Unit = {},
     onOpenStations: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
     onUnsavedTrack: (Track) -> Unit = {},
     onUnsavedAlbum: (Album) -> Unit = {},
     onUnsavedArtist: (Artist) -> Unit = {},
@@ -87,6 +91,7 @@ fun LibraryScreen(
     onUnsavedPlaylist: (Playlist) -> Unit = {},
     onShowSongDetails: (Track) -> Unit = {},
     onStartRadio: ((Track) -> Unit)? = null,
+    downloads: DownloadActions? = null,
     onOpenFolder: (String) -> Unit = {},
     onMoveToFolder: ((String, String) -> Unit)? = null,
     onCreateFolder: (() -> Unit)? = null,
@@ -103,6 +108,7 @@ fun LibraryScreen(
             onOpenHistory = onOpenHistory,
             onOpenPins = onOpenPins,
             onOpenStations = onOpenStations,
+            onOpenDownloads = onOpenDownloads,
             modifier = modifier,
         )
         return
@@ -131,6 +137,7 @@ fun LibraryScreen(
             onOpenHistory = onOpenHistory,
             onOpenPins = onOpenPins,
             onOpenStations = onOpenStations,
+            onOpenDownloads = onOpenDownloads,
             onUnsavedTrack = onUnsavedTrack,
             onUnsavedAlbum = onUnsavedAlbum,
             onUnsavedArtist = onUnsavedArtist,
@@ -141,6 +148,7 @@ fun LibraryScreen(
             onUnsavedPlaylist = onUnsavedPlaylist,
             onShowSongDetails = onShowSongDetails,
             onStartRadio = onStartRadio,
+            downloads = downloads,
             onOpenFolder = onOpenFolder,
             onMoveToFolder = onMoveToFolder,
             onCreateFolder = onCreateFolder,
@@ -161,6 +169,7 @@ private fun GuestLibrary(
     onOpenHistory: () -> Unit,
     onOpenPins: () -> Unit,
     onOpenStations: () -> Unit,
+    onOpenDownloads: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -190,6 +199,12 @@ private fun GuestLibrary(
                 Icon(
                     imageVector = Icons.Rounded.Radio,
                     contentDescription = stringResource(R.string.stations_title),
+                )
+            }
+            IconButton(onClick = onOpenDownloads) {
+                Icon(
+                    imageVector = Icons.Rounded.Download,
+                    contentDescription = stringResource(R.string.downloads_title),
                 )
             }
             IconButton(onClick = onOpenHistory) {
@@ -255,6 +270,7 @@ private fun SignedInLibrary(
     onOpenHistory: () -> Unit,
     onOpenPins: () -> Unit,
     onOpenStations: () -> Unit,
+    onOpenDownloads: () -> Unit,
     onUnsavedTrack: (Track) -> Unit,
     onUnsavedAlbum: (Album) -> Unit,
     onUnsavedArtist: (Artist) -> Unit,
@@ -265,6 +281,7 @@ private fun SignedInLibrary(
     onUnsavedPlaylist: (Playlist) -> Unit,
     onShowSongDetails: (Track) -> Unit,
     onStartRadio: ((Track) -> Unit)?,
+    downloads: DownloadActions?,
     onOpenFolder: (String) -> Unit = {},
     onMoveToFolder: ((String, String) -> Unit)? = null,
     onCreateFolder: (() -> Unit)? = null,
@@ -314,6 +331,12 @@ private fun SignedInLibrary(
                 Icon(
                     imageVector = Icons.Rounded.Radio,
                     contentDescription = stringResource(R.string.stations_title),
+                )
+            }
+            IconButton(onClick = onOpenDownloads) {
+                Icon(
+                    imageVector = Icons.Rounded.Download,
+                    contentDescription = stringResource(R.string.downloads_title),
                 )
             }
             IconButton(onClick = onOpenHistory) {
@@ -382,6 +405,7 @@ private fun SignedInLibrary(
                 onUnsavedTrack = onUnsavedTrack,
                 onShowSongDetails = onShowSongDetails,
                 onStartRadio = onStartRadio,
+                downloads = downloads,
                 pinnedIds = pinnedSongIds,
                 onTogglePin = onTogglePin,
             )
@@ -493,6 +517,7 @@ private fun TrackLibrary(
     onUnsavedTrack: (Track) -> Unit,
     onShowSongDetails: (Track) -> Unit,
     onStartRadio: ((Track) -> Unit)?,
+    downloads: DownloadActions?,
     pinnedIds: Set<String>,
     onTogglePin: ((Pin, Boolean) -> Unit)?,
 ) {
@@ -534,6 +559,10 @@ private fun TrackLibrary(
                 onShowDetails = { onShowSongDetails(track) },
                 onStartRadio = onStartRadio?.let { action ->
                     { action(track) }
+                },
+                downloadState = downloads?.stateOf(track) ?: DownloadState.NONE,
+                onDownload = downloads?.let { action ->
+                    { action.onToggle(track) }
                 },
                 position = RowPosition(index, tracks.size),
             )
