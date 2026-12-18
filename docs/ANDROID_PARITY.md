@@ -409,7 +409,7 @@ Status values:
 | Browse by genre | Compose browse destination and provider-neutral genre DTOs | done |
 | New releases and followed-artist releases | Provider feature capability | planned |
 | Editors' Picks and provider shelf pages | Provider feature capability and Compose browse pages | done |
-| Internet radio stations | Sonora-owned station records and provider capability | planned |
+| Internet radio stations | Sonora-owned station records and provider capability | done |
 | Track and collection radio | Provider radio capability | done |
 | ISRC cross-service lookup | Provider feature capability | planned |
 | AI-generated music marks | Provider feature capability and queue filter | done |
@@ -1426,6 +1426,35 @@ YouTube Music marks no song itself, so its marks come from the two community
 lists the desktop reads. Those lists are now part of the Android build too, so
 the setting appears for a YouTube Music session and the songs a listed channel
 made stay out of the queue.
+
+### Phase 6.3 — internet radio stations
+
+A listener can tune in to an internet radio station, keep the stations of their
+own, and import the station list another player wrote. The stations live on the
+Radio page, which the library opens, and a station plays by the address it names.
+
+The stations of the app's own are kept in the app's private storage, so they play
+with any provider and no other app can read them. A provider that keeps stations
+of its own, such as a music server, is asked for those as well, and they follow
+the app's own on the page. A new station goes to the provider when the provider
+keeps stations and to the app otherwise, which is where the desktop puts it too.
+
+The stations of a provider come from the provider's own capability,
+`music::features::RadioStations`, so a provider that keeps none is never asked.
+The bridge reads them with `nativeRadioStations` and changes them with
+`nativeAddRadioStation`, `nativeEditRadioStation`, and `nativeRemoveRadioStation`.
+
+A station plays by the address it names, so the bridge resolves it without
+asking the provider: a station that names a stream is handed to the player as it
+is, and a station that names a `.m3u` or a `.pls` listing has the listing read
+and the stream it names played. A list another player wrote is read with the
+parser the desktop reads those with, so the same file lists the same stations
+here as it does there.
+
+The desktop weaves the notes a station sends about what it plays into the audio
+and shows the song that is playing now. The Android player reads the audio
+itself and has no way to ask for those notes, so a station shows its own name
+while it plays.
 
 ### Phase 7 — library editing parity
 

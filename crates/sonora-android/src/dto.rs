@@ -850,6 +850,61 @@ fn writing_system_name(system: music::WritingSystem) -> &'static str {
     }
 }
 
+/// An internet radio station as the Android app sees it.
+///
+/// A station is a name and the address of a stream that never ends. The id is the app's own
+/// for a station it keeps and the provider's for one the provider lists.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct RadioStationDto {
+    pub id: String,
+    pub name: String,
+    /// Where the stream plays from.
+    pub address: String,
+    /// The station's own website.
+    pub homepage: Option<String>,
+    /// A picture of the station's logo.
+    pub cover: Option<String>,
+}
+
+/// What the listener typed for a station they add or change.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct StationDraftDto {
+    pub name: String,
+    /// Where the stream plays from.
+    pub address: String,
+    /// The station's own website.
+    pub homepage: Option<String>,
+    /// A picture of the station's logo.
+    pub cover: Option<String>,
+}
+
+impl RadioStationDto {
+    /// Converts a provider's station without exposing any of the provider's Rust model.
+    pub(crate) fn from_station(station: &music::RadioStation) -> Self {
+        Self {
+            id: station.id.clone(),
+            name: station.name.clone(),
+            address: station.address.clone(),
+            homepage: station.homepage.clone(),
+            cover: station.cover.clone(),
+        }
+    }
+}
+
+impl StationDraftDto {
+    /// The station the listener described.
+    pub(crate) fn to_draft(&self) -> music::StationDraft {
+        music::StationDraft {
+            name: self.name.clone(),
+            address: self.address.clone(),
+            homepage: self.homepage.clone(),
+            cover: self.cover.clone(),
+        }
+    }
+}
+
 /// A playable source for the Android media player.
 ///
 /// The tag lets the Android side select a source adapter without adding

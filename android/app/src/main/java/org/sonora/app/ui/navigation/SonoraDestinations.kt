@@ -57,6 +57,7 @@ object SonoraRoutes {
     const val BROWSE_PICKS = "browse/picks"
     const val FOLDER = "folder/{id}"
     const val PINS = "pins"
+    const val STATIONS = "stations"
 
     /** Builds a detail route with a provider id that may contain URL punctuation. */
     fun detail(kind: DetailKind, id: String): String =

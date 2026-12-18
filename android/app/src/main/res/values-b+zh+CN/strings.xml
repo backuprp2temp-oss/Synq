@@ -193,4 +193,35 @@
     <string name="settings_writing_system_other">其他书写系统</string>
     <string name="sleep_timer_end_track">歌曲结束后</string>
     <string name="sleep_timer_title">睡眠定时器</string>
+    <string name="station_address">Stream address</string>
+    <string name="station_address_placeholder">https://example.com/stream.mp3</string>
+    <string name="station_address_wrong">Enter an address starting with http:// or https://</string>
+    <string name="station_copy_address">Copy stream address</string>
+    <string name="station_cover">Logo</string>
+    <string name="station_cover_placeholder">Picture address, optional</string>
+    <string name="station_delete_confirm">删除“%1$s”？此操作无法撤销。</string>
+    <string name="station_delete_title">Remove radio station</string>
+    <string name="station_edit">Edit</string>
+    <string name="station_edit_title">Edit radio station</string>
+    <string name="station_homepage">Website</string>
+    <string name="station_homepage_placeholder">Optional</string>
+    <string name="station_name">Name</string>
+    <string name="station_name_missing">Give the station a name</string>
+    <string name="station_name_placeholder">Station name</string>
+    <string name="station_new">New station</string>
+    <string name="station_new_title">New radio station</string>
+    <string name="station_not_removed">The radio station could not be removed</string>
+    <string name="station_not_saved">The radio station could not be saved</string>
+    <string name="station_remove">Remove</string>
+    <string name="station_save">保存</string>
+    <string name="station_website">Open website</string>
+    <string name="stations_empty">Add a station by its stream address, or import a playlist of stations.</string>
+    <string name="stations_import">Import stations</string>
+    <plurals name="stations_imported">
+        <item quantity="other">Imported %1$d radio stations</item>
+    </plurals>
+    <string name="stations_none_found">No radio stations found in this file</string>
+    <string name="stations_not_imported">The radio stations could not be imported</string>
+    <string name="stations_not_loaded">Radio stations could not be loaded.</string>
+    <string name="stations_title">Radio</string>
 </resources>

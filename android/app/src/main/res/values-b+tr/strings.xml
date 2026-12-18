@@ -199,4 +199,36 @@
     <string name="settings_writing_system_other">Diğer yazı sistemleri</string>
     <string name="sleep_timer_end_track">Parçanın sonunda</string>
     <string name="sleep_timer_title">Uyku zamanlayıcısı</string>
+    <string name="station_address">Yayın adresi</string>
+    <string name="station_address_placeholder">https://example.com/stream.mp3</string>
+    <string name="station_address_wrong">http:// ya da https:// ile başlayan bir adres gir</string>
+    <string name="station_copy_address">Yayın adresini kopyala</string>
+    <string name="station_cover">Logo</string>
+    <string name="station_cover_placeholder">Görsel adresi, isteğe bağlı</string>
+    <string name="station_delete_confirm">“%1$s” silinsin mi? Bu işlem geri alınamaz.</string>
+    <string name="station_delete_title">Radyo istasyonunu kaldır</string>
+    <string name="station_edit">Düzenle</string>
+    <string name="station_edit_title">Radyo istasyonunu düzenle</string>
+    <string name="station_homepage">Web sitesi</string>
+    <string name="station_homepage_placeholder">İsteğe bağlı</string>
+    <string name="station_name">Ad</string>
+    <string name="station_name_missing">İstasyona bir ad ver</string>
+    <string name="station_name_placeholder">İstasyon adı</string>
+    <string name="station_new">Yeni istasyon</string>
+    <string name="station_new_title">Yeni radyo istasyonu</string>
+    <string name="station_not_removed">Radyo istasyonu kaldırılamadı</string>
+    <string name="station_not_saved">Radyo istasyonu kaydedilemedi</string>
+    <string name="station_remove">Kaldır</string>
+    <string name="station_save">Kaydet</string>
+    <string name="station_website">Web sitesini aç</string>
+    <string name="stations_empty">Bir istasyonu yayın adresiyle ekle ya da istasyonlardan oluşan bir çalma listesi içe aktar.</string>
+    <string name="stations_import">İstasyonları içe aktar</string>
+    <plurals name="stations_imported">
+        <item quantity="one">Imported %1$d radio station</item>
+        <item quantity="other">Imported %1$d radio stations</item>
+    </plurals>
+    <string name="stations_none_found">Bu dosyada radyo istasyonu bulunamadı</string>
+    <string name="stations_not_imported">Radyo istasyonları içe aktarılamadı</string>
+    <string name="stations_not_loaded">Radyo istasyonları yüklenemedi.</string>
+    <string name="stations_title">Radyo</string>
 </resources>

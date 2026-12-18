@@ -288,6 +288,31 @@ object SonoraCore {
     @JvmStatic
     external fun nativeMoveToFolder(kind: String, entry: String, folder: String?): String
 
+    /** Reads the internet radio stations the provider keeps. */
+    @JvmStatic
+    external fun nativeRadioStations(): String
+
+    /** Adds a station to the provider's own list. */
+    @JvmStatic
+    external fun nativeAddRadioStation(draft: String): String
+
+    /** Changes a station the provider keeps. */
+    @JvmStatic
+    external fun nativeEditRadioStation(id: String, draft: String): String
+
+    /** Takes a station out of the provider's own list. */
+    @JvmStatic
+    external fun nativeRemoveRadioStation(id: String): String
+
+    /**
+     * Reads the stations of a list another player wrote.
+     *
+     * The list is an `.m3u` or a `.pls` file, and the parser is the one the desktop reads those
+     * with, so a list written for another player lists the same stations here.
+     */
+    @JvmStatic
+    external fun nativeStationList(text: String): String
+
     /** Reads the rows the provider keeps pins of its own for. */
     @JvmStatic
     external fun nativePinTargets(): String

@@ -199,4 +199,36 @@
     <string name="settings_writing_system_other">سایر سیستم‌های نوشتاری</string>
     <string name="sleep_timer_end_track">پایان آهنگ</string>
     <string name="sleep_timer_title">تایمر خواب</string>
+    <string name="station_address">نشانی پخش</string>
+    <string name="station_address_placeholder">https://example.com/stream.mp3</string>
+    <string name="station_address_wrong">نشانی‌ای وارد کنید که با http:// یا https:// شروع شود</string>
+    <string name="station_copy_address">کپی نشانی پخش</string>
+    <string name="station_cover">لوگو</string>
+    <string name="station_cover_placeholder">نشانی تصویر، اختیاری</string>
+    <string name="station_delete_confirm">«%1$s» حذف شود؟ این کار قابل بازگشت نیست.</string>
+    <string name="station_delete_title">حذف ایستگاه رادیویی</string>
+    <string name="station_edit">ویرایش</string>
+    <string name="station_edit_title">ویرایش ایستگاه رادیویی</string>
+    <string name="station_homepage">وب‌سایت</string>
+    <string name="station_homepage_placeholder">اختیاری</string>
+    <string name="station_name">نام</string>
+    <string name="station_name_missing">برای ایستگاه نامی بگذارید</string>
+    <string name="station_name_placeholder">نام ایستگاه</string>
+    <string name="station_new">ایستگاه جدید</string>
+    <string name="station_new_title">ایستگاه رادیویی جدید</string>
+    <string name="station_not_removed">ایستگاه رادیویی حذف نشد</string>
+    <string name="station_not_saved">ایستگاه رادیویی ذخیره نشد</string>
+    <string name="station_remove">حذف</string>
+    <string name="station_save">ذخیره</string>
+    <string name="station_website">باز کردن وب‌سایت</string>
+    <string name="stations_empty">ایستگاهی را با نشانی پخش آن اضافه کنید یا لیستی از ایستگاه‌ها وارد کنید.</string>
+    <string name="stations_import">وارد کردن ایستگاه‌ها</string>
+    <plurals name="stations_imported">
+        <item quantity="one">Imported %1$d radio station</item>
+        <item quantity="other">Imported %1$d radio stations</item>
+    </plurals>
+    <string name="stations_none_found">در این فایل ایستگاه رادیویی‌ای پیدا نشد</string>
+    <string name="stations_not_imported">ایستگاه‌های رادیویی وارد نشدند</string>
+    <string name="stations_not_loaded">ایستگاه‌های رادیویی بارگذاری نشدند.</string>
+    <string name="stations_title">رادیو</string>
 </resources>

@@ -205,4 +205,37 @@
     <string name="settings_writing_system_other">Otros sistemas de escritura</string>
     <string name="sleep_timer_end_track">Fin de pista</string>
     <string name="sleep_timer_title">Temporizador</string>
+    <string name="station_address">Dirección de transmisión</string>
+    <string name="station_address_placeholder">https://example.com/stream.mp3</string>
+    <string name="station_address_wrong">Escribe una dirección que empiece con http:// o https://</string>
+    <string name="station_copy_address">Copiar dirección de transmisión</string>
+    <string name="station_cover">Logotipo</string>
+    <string name="station_cover_placeholder">Dirección de la imagen, opcional</string>
+    <string name="station_delete_confirm">¿Eliminar “%1$s”? Esta acción no se puede deshacer.</string>
+    <string name="station_delete_title">Quitar estación de radio</string>
+    <string name="station_edit">Editar</string>
+    <string name="station_edit_title">Editar estación de radio</string>
+    <string name="station_homepage">Sitio web</string>
+    <string name="station_homepage_placeholder">Opcional</string>
+    <string name="station_name">Nombre</string>
+    <string name="station_name_missing">Ponle un nombre a la estación</string>
+    <string name="station_name_placeholder">Nombre de la estación</string>
+    <string name="station_new">Nueva estación</string>
+    <string name="station_new_title">Nueva estación de radio</string>
+    <string name="station_not_removed">No se pudo quitar la estación de radio</string>
+    <string name="station_not_saved">No se pudo guardar la estación de radio</string>
+    <string name="station_remove">Quitar</string>
+    <string name="station_save">Guardar</string>
+    <string name="station_website">Abrir sitio web</string>
+    <string name="stations_empty">Añade una estación con su dirección de transmisión o importa una lista de estaciones.</string>
+    <string name="stations_import">Importar estaciones</string>
+    <plurals name="stations_imported">
+        <item quantity="one">Imported %1$d radio station</item>
+        <item quantity="many">Imported %1$d radio stations</item>
+        <item quantity="other">Imported %1$d radio stations</item>
+    </plurals>
+    <string name="stations_none_found">No se encontraron estaciones de radio en este archivo</string>
+    <string name="stations_not_imported">No se pudieron importar las estaciones de radio</string>
+    <string name="stations_not_loaded">No se pudieron cargar las estaciones de radio.</string>
+    <string name="stations_title">Radio</string>
 </resources>

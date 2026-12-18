@@ -9,6 +9,7 @@ import org.sonora.app.core.AppSettings
 import org.sonora.app.core.LocalLibraryReader
 import org.sonora.app.core.PinStore
 import org.sonora.app.core.SonoraCoreClient
+import org.sonora.app.core.StationStore
 
 /** Owns the process-wide native client and starts native initialization early. */
 class SonoraApplication : Application() {
@@ -20,6 +21,9 @@ class SonoraApplication : Application() {
 
     /** The listener's own list of pinned rows. */
     val pinStore: PinStore by lazy { PinStore(this) }
+
+    /** The internet radio stations the app keeps of its own. */
+    val stationStore: StationStore by lazy { StationStore(this) }
 
     /** The listener's own music, read from the platform's media index. */
     val localLibrary: LocalLibraryReader by lazy { LocalLibraryReader(this, coreClient) }

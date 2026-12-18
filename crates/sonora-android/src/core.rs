@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -10,9 +11,9 @@ use crate::dto::{
     GenreDetailDto, GenreDto, HistoryDto, HomeDto, InitializeDto, LibraryDto, LocalLibraryDto,
     LyricsDto, LyricsHitDto, LyricsRequest, OutlineEntryDto, PinOutcomeDto, PinTargetDto,
     PlayedTrackRequest, PlaylistAppearanceDto, PlaylistDto, PlaylistOrderRequest, RadioDto,
-    RadioRequest, SearchDto, SearchHistoryDto, SearchHitDto, SearchSuggestionsDto, SessionDto,
-    SkipSegmentDto, StreamSourceDto, TrackDetailDto, TrackDto, YouTubeAccountsDto,
-    YouTubeSignInDto,
+    RadioRequest, RadioStationDto, SearchDto, SearchHistoryDto, SearchHitDto, SearchSuggestionsDto,
+    SessionDto, SkipSegmentDto, StationDraftDto, StreamSourceDto, TrackDetailDto, TrackDto,
+    YouTubeAccountsDto, YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -28,6 +29,35 @@ const HISTORY_LIMIT: usize = 500;
 
 /// How many pages of comments one read asks for.
 const COMMENT_PAGES: usize = 3;
+
+/// How many listings may point at further listings before a station is given up on.
+const STATION_HOPS: usize = 3;
+
+/// How long a station has to answer before tuning in fails.
+const STATION_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The most of a station's listing that is read for the stream it names.
+const STATION_LISTING_LIMIT: usize = 64 * 1024;
+
+/// The media types a station's answer carries when it is a listing of streams.
+const STATION_LISTING_TYPES: [&str; 6] = [
+    "audio/x-scpls",
+    "audio/scpls",
+    "audio/x-mpegurl",
+    "audio/mpegurl",
+    "application/vnd.apple.mpegurl",
+    "application/x-mpegurl",
+];
+
+/// The endings of an address that name a listing of streams rather than a stream itself.
+const STATION_LISTING_PATHS: [&str; 3] = [".pls", ".m3u", ".m3u8"];
+
+/// Whether an address names a listing of streams rather than a stream itself.
+fn names_a_listing(path: &str) -> bool {
+    STATION_LISTING_PATHS
+        .iter()
+        .any(|ending| path.ends_with(ending))
+}
 
 /// Initializes the native provider runtime with the Android app's private directories.
 pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<InitializeDto> {
@@ -1171,13 +1201,17 @@ pub(crate) async fn clear_history() -> Result<()> {
 /// Resolves a track to a playable source for the selected provider.
 ///
 /// The source is the one the provider serves at `quality`, or the nearest level it has. A
-/// song of the listener's own music plays from where the platform keeps it instead.
+/// song of the listener's own music plays from where the platform keeps it instead, and an
+/// internet radio station plays from the address it names.
 pub(crate) async fn stream_source(
     track_id: &str,
     quality: music::Quality,
 ) -> Result<StreamSourceDto> {
     let _session = crate::runtime::provider_read_guard().await?;
     let (scope, resolver) = crate::runtime::source()?;
+    if let Some(address) = music::TrackId::from(track_id).station() {
+        return station_source(scope, track_id, address).await;
+    }
     let local = crate::runtime::local_catalogue();
     if let Some(source) = crate::local::resolve(&local, track_id, scope.clone()) {
         return Ok(source);
@@ -1186,6 +1220,207 @@ pub(crate) async fn stream_source(
         .resolve(track_id, scope, quality)
         .await
         .context("cannot resolve the selected provider's stream source")
+}
+
+/// Builds the source an internet radio station plays from.
+///
+/// A station may name a playlist rather than the stream itself, and a playlist naming one
+/// stream is followed, as the desktop does. A media playlist is handed to the player as it
+/// is, since the player reads those itself.
+async fn station_source(
+    scope: crate::dto::ProviderScopeDto,
+    track_id: &str,
+    address: &str,
+) -> Result<StreamSourceDto> {
+    let mut address = address.trim().to_owned();
+    for _ in 0..=STATION_HOPS {
+        let Some(listing) = listing_at(&address).await? else {
+            return Ok(stream_source_of(scope, track_id, address));
+        };
+        // A media playlist is played by the player itself, which follows its segments.
+        if listing.contains("#EXT-X-") {
+            return Ok(playlist_source_of(scope, track_id, address));
+        }
+        let Some(next) = music::stations::first_stream(&listing, &address) else {
+            anyhow::bail!("the station's playlist names no stream");
+        };
+        address = next;
+    }
+    anyhow::bail!("the station's playlists point at each other")
+}
+
+/// The source a station plays from when its address names the stream itself.
+fn stream_source_of(
+    scope: crate::dto::ProviderScopeDto,
+    track_id: &str,
+    address: String,
+) -> StreamSourceDto {
+    StreamSourceDto::Http {
+        scope,
+        source_id: crate::runtime::next_source_id(),
+        track_id: track_id.to_owned(),
+        url: address,
+        headers: BTreeMap::new(),
+        duration_ms: None,
+        mime_type: None,
+        codec: String::new(),
+        bitrate: 0,
+    }
+}
+
+/// The source a station plays from when its address names a media playlist.
+fn playlist_source_of(
+    scope: crate::dto::ProviderScopeDto,
+    track_id: &str,
+    address: String,
+) -> StreamSourceDto {
+    StreamSourceDto::Hls {
+        scope,
+        source_id: crate::runtime::next_source_id(),
+        track_id: track_id.to_owned(),
+        url: address,
+        headers: BTreeMap::new(),
+        duration_ms: None,
+        mime_type: None,
+        codec: String::new(),
+        bitrate: 0,
+    }
+}
+
+/// The listing a station's address answered with, or nothing when it answered with audio.
+///
+/// A station is somebody else's server, so it is sent no credentials and no cookies. A
+/// failure leaves the address out of the error, since it can carry a listener's token.
+async fn listing_at(address: &str) -> Result<Option<String>> {
+    let mut response = music::tls::client()
+        .get(address)
+        .timeout(STATION_TIMEOUT)
+        .send()
+        .await
+        .context("cannot reach the radio station")?
+        .error_for_status()
+        .context("the radio station refused the stream")?;
+    let kind = response
+        .headers()
+        .get("content-type")
+        .and_then(|kind| kind.to_str().ok())
+        .map(|kind| {
+            kind.split(';')
+                .next()
+                .unwrap_or_default()
+                .trim()
+                .to_ascii_lowercase()
+        })
+        .unwrap_or_default();
+    let path = address
+        .split('?')
+        .next()
+        .unwrap_or(address)
+        .to_ascii_lowercase();
+    let listing = STATION_LISTING_TYPES.contains(&kind.as_str())
+        || (!kind.starts_with("audio/") && names_a_listing(&path));
+    if !listing {
+        return Ok(None);
+    }
+    let mut body = Vec::new();
+    while body.len() < STATION_LISTING_LIMIT
+        && let Some(chunk) = response
+            .chunk()
+            .await
+            .context("cannot read the radio station's playlist")?
+    {
+        let room = STATION_LISTING_LIMIT - body.len();
+        body.extend_from_slice(&chunk[..chunk.len().min(room)]);
+    }
+    Ok(Some(String::from_utf8_lossy(&body).into_owned()))
+}
+
+/// Reads the internet radio stations the provider keeps.
+///
+/// The stations come from the provider's own capability, so a provider that keeps none
+/// answers with an empty list rather than the bridge naming one.
+pub(crate) async fn radio_stations() -> Result<Vec<RadioStationDto>> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let Some(stations) = active
+        .catalog
+        .features
+        .get::<dyn music::features::RadioStations>()
+    else {
+        return Ok(Vec::new());
+    };
+    let stations = stations
+        .radio_stations()
+        .await
+        .context("cannot read the provider's radio stations")?;
+    Ok(stations.iter().map(RadioStationDto::from_station).collect())
+}
+
+/// Adds a station to the provider's own list.
+pub(crate) async fn add_radio_station(draft: StationDraftDto) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let Some(stations) = active
+        .catalog
+        .features
+        .get::<dyn music::features::RadioStations>()
+    else {
+        anyhow::bail!("this provider keeps no radio stations");
+    };
+    stations
+        .add_radio_station(&draft.to_draft())
+        .await
+        .context("cannot add the radio station")
+}
+
+/// Changes a station the provider keeps.
+pub(crate) async fn edit_radio_station(id: &str, draft: StationDraftDto) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let Some(stations) = active
+        .catalog
+        .features
+        .get::<dyn music::features::RadioStations>()
+    else {
+        anyhow::bail!("this provider keeps no radio stations");
+    };
+    stations
+        .edit_radio_station(id, &draft.to_draft())
+        .await
+        .context("cannot change the radio station")
+}
+
+/// Takes a station out of the provider's own list.
+pub(crate) async fn remove_radio_station(id: &str) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    let Some(stations) = active
+        .catalog
+        .features
+        .get::<dyn music::features::RadioStations>()
+    else {
+        anyhow::bail!("this provider keeps no radio stations");
+    };
+    stations
+        .remove_radio_station(id)
+        .await
+        .context("cannot remove the radio station")
+}
+
+/// Reads the stations of a list another player wrote.
+///
+/// The list is an `.m3u` or a `.pls` file, and the parser is the one the desktop reads those
+/// with, so a list written for another player lists the same stations here.
+pub(crate) fn station_list(text: &str) -> Result<Vec<StationDraftDto>> {
+    Ok(music::stations::read_list(text)
+        .into_iter()
+        .map(|draft| StationDraftDto {
+            name: draft.name,
+            address: draft.address,
+            homepage: draft.homepage,
+            cover: draft.cover,
+        })
+        .collect())
 }
 
 /// Takes the proof-of-origin binding the YouTube client is waiting on.
@@ -1633,5 +1868,88 @@ mod tests {
             error.to_string(),
             "the provider ended its home feed before sending a page"
         );
+    }
+
+    /// A station plays from the address it names, so the player needs no provider to answer.
+    #[test]
+    fn a_station_plays_from_the_address_it_names() {
+        let scope = crate::dto::ProviderScopeDto {
+            provider: "youtube".to_owned(),
+            account: "guest".to_owned(),
+            profile: String::new(),
+        };
+
+        let source = stream_source_of(
+            scope,
+            "station:https://example.com/stream.mp3",
+            "https://example.com/stream.mp3".to_owned(),
+        );
+
+        match source {
+            StreamSourceDto::Http {
+                url,
+                track_id,
+                duration_ms,
+                ..
+            } => {
+                assert_eq!(url, "https://example.com/stream.mp3");
+                assert_eq!(track_id, "station:https://example.com/stream.mp3");
+                assert_eq!(duration_ms, None);
+            }
+            other => panic!("a station plays over http, not over {other:?}"),
+        }
+    }
+
+    /// A station that names a media playlist is handed to the player as it is, since the player
+    /// reads those itself.
+    #[test]
+    fn a_station_that_names_a_media_playlist_is_handed_over_as_it_is() {
+        let scope = crate::dto::ProviderScopeDto {
+            provider: "youtube".to_owned(),
+            account: "guest".to_owned(),
+            profile: String::new(),
+        };
+
+        let source = playlist_source_of(
+            scope,
+            "station:https://example.com/stream.m3u8",
+            "https://example.com/stream.m3u8".to_owned(),
+        );
+
+        match source {
+            StreamSourceDto::Hls { url, .. } => {
+                assert_eq!(url, "https://example.com/stream.m3u8");
+            }
+            other => panic!("a media playlist is played as hls, not as {other:?}"),
+        }
+    }
+
+    /// A list another player wrote names the stations it holds, and the desktop reads the same
+    /// list the same way.
+    #[test]
+    fn a_list_another_player_wrote_names_the_stations_it_holds() {
+        let list = "[playlist]\nFile1=https://example.com/stream.mp3\nTitle1=Example\n";
+
+        let stations = station_list(list).unwrap();
+
+        assert_eq!(stations.len(), 1);
+        assert_eq!(stations[0].name, "Example");
+        assert_eq!(stations[0].address, "https://example.com/stream.mp3");
+    }
+
+    /// A list that holds no station names none, so the app says so rather than adding nothing.
+    #[test]
+    fn a_list_that_holds_no_station_names_none() {
+        assert!(station_list("").unwrap().is_empty());
+        assert!(station_list("not a list of stations").unwrap().is_empty());
+    }
+
+    /// An address that names a listing is read as one, whatever the station calls it.
+    #[test]
+    fn an_address_naming_a_listing_is_read_as_one() {
+        assert!(names_a_listing("/radio/list.pls"));
+        assert!(names_a_listing("/radio/list.m3u"));
+        assert!(names_a_listing("/radio/list.m3u8"));
+        assert!(!names_a_listing("/radio/stream.mp3"));
     }
 }

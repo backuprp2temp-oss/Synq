@@ -1075,6 +1075,88 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetPinned<'loca
     })
 }
 
+/// Reads the internet radio stations the provider keeps.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRadioStations<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::radio_stations()));
+        java_string(env, body)
+    })
+}
+
+/// Adds a station to the provider's own list.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeAddRadioStation<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    draft: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let draft = read_java_string(env, &draft)?;
+            let draft: crate::dto::StationDraftDto =
+                serde_json::from_str(&draft).context("cannot read the station")?;
+            core::block_on(core::add_radio_station(draft))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Changes a station the provider keeps.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeEditRadioStation<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    id: JString<'local>,
+    draft: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let id = read_java_string(env, &id)?;
+            let draft = read_java_string(env, &draft)?;
+            let draft: crate::dto::StationDraftDto =
+                serde_json::from_str(&draft).context("cannot read the station")?;
+            core::block_on(core::edit_radio_station(&id, draft))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Takes a station out of the provider's own list.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRemoveRadioStation<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let id = read_java_string(env, &id)?;
+            core::block_on(core::remove_radio_station(&id))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Reads the stations of a list another player wrote.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeStationList<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    text: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let text = read_java_string(env, &text)?;
+            core::station_list(&text)
+        });
+        java_string(env, body)
+    })
+}
+
 /// Reads the songs the listener played recently.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRecentlyPlayed<'local>(

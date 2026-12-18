@@ -243,6 +243,11 @@ toast-stations-imported = { $count ->
     [one] Imported one radio station
    *[other] Imported { $count } radio stations
 }
+# The count is in every variant, so a platform that counts words can say how many came in.
+toast-stations-imported-count = { $count ->
+    [one] Imported { $count } radio station
+   *[other] Imported { $count } radio stations
+}
 toast-stations-none-found = No radio stations found in this file
 toast-stations-not-imported = The radio stations could not be imported
 toast-stations-exported = Radio stations exported

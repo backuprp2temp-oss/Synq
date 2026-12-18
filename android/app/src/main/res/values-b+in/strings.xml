@@ -193,4 +193,35 @@
     <string name="settings_writing_system_other">Sistem aksara lainnya</string>
     <string name="sleep_timer_end_track">Akhir lagu ini</string>
     <string name="sleep_timer_title">Pengatur waktu tidur</string>
+    <string name="station_address">Alamat streaming</string>
+    <string name="station_address_placeholder">https://example.com/stream.mp3</string>
+    <string name="station_address_wrong">Masukkan alamat yang dimulai dengan http:// atau https://</string>
+    <string name="station_copy_address">Salin alamat streaming</string>
+    <string name="station_cover">Logo</string>
+    <string name="station_cover_placeholder">Alamat gambar, opsional</string>
+    <string name="station_delete_confirm">Hapus “%1$s”? Tindakan ini tidak dapat dibatalkan.</string>
+    <string name="station_delete_title">Hapus stasiun radio</string>
+    <string name="station_edit">Edit</string>
+    <string name="station_edit_title">Edit stasiun radio</string>
+    <string name="station_homepage">Situs web</string>
+    <string name="station_homepage_placeholder">Opsional</string>
+    <string name="station_name">Nama</string>
+    <string name="station_name_missing">Beri nama stasiun</string>
+    <string name="station_name_placeholder">Nama stasiun</string>
+    <string name="station_new">Stasiun baru</string>
+    <string name="station_new_title">Stasiun radio baru</string>
+    <string name="station_not_removed">Stasiun radio tidak dapat dihapus</string>
+    <string name="station_not_saved">Stasiun radio tidak dapat disimpan</string>
+    <string name="station_remove">Hapus</string>
+    <string name="station_save">Simpan</string>
+    <string name="station_website">Buka situs web</string>
+    <string name="stations_empty">Tambahkan stasiun melalui alamat streaming, atau impor playlist stasiun.</string>
+    <string name="stations_import">Impor stasiun</string>
+    <plurals name="stations_imported">
+        <item quantity="other">Imported %1$d radio stations</item>
+    </plurals>
+    <string name="stations_none_found">Tidak ada stasiun radio yang ditemukan di file ini</string>
+    <string name="stations_not_imported">Stasiun radio tidak dapat diimpor</string>
+    <string name="stations_not_loaded">Stasiun radio tidak dapat dimuat.</string>
+    <string name="stations_title">Radio</string>
 </resources>

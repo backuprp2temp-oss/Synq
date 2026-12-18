@@ -193,4 +193,35 @@
     <string name="settings_writing_system_other">기타 문자 체계</string>
     <string name="sleep_timer_end_track">현재 트랙 종료 시</string>
     <string name="sleep_timer_title">취침 타이머</string>
+    <string name="station_address">스트림 주소</string>
+    <string name="station_address_placeholder">https://example.com/stream.mp3</string>
+    <string name="station_address_wrong">http:// 또는 https://로 시작하는 주소를 입력하세요.</string>
+    <string name="station_copy_address">스트림 주소 복사</string>
+    <string name="station_cover">로고</string>
+    <string name="station_cover_placeholder">이미지 주소 (선택 사항)</string>
+    <string name="station_delete_confirm">“%1$s”을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.</string>
+    <string name="station_delete_title">라디오 방송국 제거</string>
+    <string name="station_edit">편집</string>
+    <string name="station_edit_title">라디오 방송국 편집</string>
+    <string name="station_homepage">웹사이트</string>
+    <string name="station_homepage_placeholder">선택 사항</string>
+    <string name="station_name">이름</string>
+    <string name="station_name_missing">방송국 이름을 입력하세요.</string>
+    <string name="station_name_placeholder">방송국 이름</string>
+    <string name="station_new">새 방송국</string>
+    <string name="station_new_title">새 라디오 방송국</string>
+    <string name="station_not_removed">라디오 방송국을 제거하지 못했습니다.</string>
+    <string name="station_not_saved">라디오 방송국을 저장하지 못했습니다.</string>
+    <string name="station_remove">제거</string>
+    <string name="station_save">저장</string>
+    <string name="station_website">웹사이트 열기</string>
+    <string name="stations_empty">스트림 주소를 입력해 방송국을 추가하거나 방송국 플레이리스트를 가져오세요.</string>
+    <string name="stations_import">방송국 가져오기</string>
+    <plurals name="stations_imported">
+        <item quantity="other">Imported %1$d radio stations</item>
+    </plurals>
+    <string name="stations_none_found">이 파일에서 라디오 방송국을 찾지 못했습니다.</string>
+    <string name="stations_not_imported">라디오 방송국을 가져오지 못했습니다.</string>
+    <string name="stations_not_loaded">라디오 방송국을 불러올 수 없습니다.</string>
+    <string name="stations_title">라디오</string>
 </resources>

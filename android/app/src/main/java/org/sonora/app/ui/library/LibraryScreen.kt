@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenuItem
@@ -72,6 +73,7 @@ fun LibraryScreen(
     onCreatePlaylist: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenPins: () -> Unit = {},
+    onOpenStations: () -> Unit = {},
     onUnsavedTrack: (Track) -> Unit = {},
     onUnsavedAlbum: (Album) -> Unit = {},
     onUnsavedArtist: (Artist) -> Unit = {},
@@ -97,6 +99,7 @@ fun LibraryScreen(
             onBrowseSearch = onBrowseSearch,
             onOpenHistory = onOpenHistory,
             onOpenPins = onOpenPins,
+            onOpenStations = onOpenStations,
             modifier = modifier,
         )
         return
@@ -122,6 +125,7 @@ fun LibraryScreen(
             onCreatePlaylist = onCreatePlaylist,
             onOpenHistory = onOpenHistory,
             onOpenPins = onOpenPins,
+            onOpenStations = onOpenStations,
             onUnsavedTrack = onUnsavedTrack,
             onUnsavedAlbum = onUnsavedAlbum,
             onUnsavedArtist = onUnsavedArtist,
@@ -151,6 +155,7 @@ private fun GuestLibrary(
     onBrowseSearch: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenPins: () -> Unit,
+    onOpenStations: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -174,6 +179,12 @@ private fun GuestLibrary(
                 Icon(
                     imageVector = Icons.Rounded.PushPin,
                     contentDescription = stringResource(R.string.pins_title),
+                )
+            }
+            IconButton(onClick = onOpenStations) {
+                Icon(
+                    imageVector = Icons.Rounded.Radio,
+                    contentDescription = stringResource(R.string.stations_title),
                 )
             }
             IconButton(onClick = onOpenHistory) {
@@ -236,6 +247,7 @@ private fun SignedInLibrary(
     onCreatePlaylist: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenPins: () -> Unit,
+    onOpenStations: () -> Unit,
     onUnsavedTrack: (Track) -> Unit,
     onUnsavedAlbum: (Album) -> Unit,
     onUnsavedArtist: (Artist) -> Unit,
@@ -289,6 +301,12 @@ private fun SignedInLibrary(
                 Icon(
                     imageVector = Icons.Rounded.PushPin,
                     contentDescription = stringResource(R.string.pins_title),
+                )
+            }
+            IconButton(onClick = onOpenStations) {
+                Icon(
+                    imageVector = Icons.Rounded.Radio,
+                    contentDescription = stringResource(R.string.stations_title),
                 )
             }
             IconButton(onClick = onOpenHistory) {

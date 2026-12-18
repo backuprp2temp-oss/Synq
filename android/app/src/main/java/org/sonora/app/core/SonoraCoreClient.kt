@@ -62,6 +62,8 @@ import org.sonora.app.core.model.PasswordSignInRequest
 import org.sonora.app.core.model.SkipSegment
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.SongComments
+import org.sonora.app.core.model.Station
+import org.sonora.app.core.model.StationDraft
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.StreamSource
 import org.sonora.app.core.model.TidalLink
@@ -1597,13 +1599,56 @@ class SonoraCoreClient(
         SonoraCore.nativeMoveToFolder(kind, entry, folder)
     }
 
+    /**
+     * Reads the internet radio stations the provider keeps.
+     *
+     * A provider that keeps no stations answers with an empty list, so the app never asks one
+     * that has none.
+     */
+    suspend fun radioStations(): List<Station> = call(
+        nativeCall = { SonoraCore.nativeRadioStations() },
+        serializer = ListSerializer(Station.serializer()),
+        fallback = null,
+    )
+
+    /** Adds a station to the provider's own list. */
+    suspend fun addRadioStation(draft: StationDraft) = mutate {
+        SonoraCore.nativeAddRadioStation(
+            CoreJson.requestJson.encodeToString(StationDraft.serializer(), draft),
+        )
+    }
+
+    /** Changes a station the provider keeps. */
+    suspend fun editRadioStation(id: String, draft: StationDraft) = mutate {
+        SonoraCore.nativeEditRadioStation(
+            id,
+            CoreJson.requestJson.encodeToString(StationDraft.serializer(), draft),
+        )
+    }
+
+    /** Takes a station out of the provider's own list. */
+    suspend fun removeRadioStation(id: String) = mutate {
+        SonoraCore.nativeRemoveRadioStation(id)
+    }
+
+    /**
+     * Reads the stations of a list another player wrote.
+     *
+     * The list is an `.m3u` or a `.pls` file, and the parser is the one the desktop reads those
+     * with, so a list written for another player lists the same stations here.
+     */
+    suspend fun stationList(text: String): List<StationDraft> = call(
+        nativeCall = { SonoraCore.nativeStationList(text) },
+        serializer = ListSerializer(StationDraft.serializer()),
+        fallback = null,
+    )
+
     /** Reads the rows the provider keeps pins of its own for. */
     suspend fun pinTargets(): List<PinTarget> = call(
         nativeCall = { SonoraCore.nativePinTargets() },
         serializer = ListSerializer(PinTarget.serializer()),
         fallback = null,
     )
-
     /**
      * Changes one pin in the provider's own list.
      *

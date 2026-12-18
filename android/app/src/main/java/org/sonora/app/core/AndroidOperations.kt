@@ -53,6 +53,9 @@ enum class AndroidOperation(
 
     /** Keep the provider's own list of pinned rows in step with Sonora's. */
     PROVIDER_PINS(setOf("pins")),
+
+    /** Keep the internet radio stations the provider's own server holds. */
+    RADIO_STATIONS(setOf("radio_stations")),
 }
 
 /**
@@ -75,6 +78,7 @@ object AndroidOperations {
         AndroidOperation.PLAYLIST_FOLDERS,
         AndroidOperation.FOLDER_EDITS,
         AndroidOperation.PROVIDER_PINS,
+        AndroidOperation.RADIO_STATIONS,
     )
 
     /** Whether Android implements [operation] for the provider session. */

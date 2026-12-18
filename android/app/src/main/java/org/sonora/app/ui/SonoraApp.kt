@@ -55,6 +55,9 @@ import org.sonora.app.core.AndroidOperations
 import org.sonora.app.core.LocalAudioPermission
 import org.sonora.app.core.model.Pin
 import org.sonora.app.core.model.Playlist
+import org.sonora.app.core.model.Station
+import org.sonora.app.core.model.StationDraft
+import org.sonora.app.core.readStationList
 import org.sonora.app.playback.PlaybackViewModel
 import org.sonora.app.playback.QueueMoveDirection
 import org.sonora.app.ui.account.YouTubeSignInActivity
@@ -98,6 +101,10 @@ import org.sonora.app.ui.search.SearchScreen
 import org.sonora.app.ui.search.SearchViewModel
 import org.sonora.app.ui.settings.SettingsScreen
 import org.sonora.app.ui.settings.SettingsViewModel
+import org.sonora.app.ui.stations.StationEditorDialog
+import org.sonora.app.ui.stations.StationMessage
+import org.sonora.app.ui.stations.StationsScreen
+import org.sonora.app.ui.stations.StationsViewModel
 
 /** The responsive Material 3 shell and its navigation graph. */
 @Composable
@@ -117,6 +124,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val pinActionsViewModel: PinActionsViewModel = viewModel()
     val pins by pinActionsViewModel.pins.collectAsStateWithLifecycle()
     val historyViewModel: HistoryViewModel = viewModel()
+    val stationsViewModel: StationsViewModel = viewModel()
     val session by coreClient.session.collectAsStateWithLifecycle()
     val settings by application.appSettings.state.collectAsStateWithLifecycle()
     val savedTrackIds = remember(libraryState.library) {
@@ -199,6 +207,20 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         }
     }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    // The listener adds or changes a station, so the editor waits until the station is named.
+    var stationEditor by remember { mutableStateOf<StationEditor?>(null) }
+    val stationImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) {
+            val text = readStationList(context, uri)
+            if (text == null) {
+                stationsViewModel.reportUnreadableList()
+            } else {
+                stationsViewModel.import(text)
+            }
+        }
+    }
     val route = backStackEntry?.destination?.route
     val showBottomBar = route != SonoraRoutes.NOW_PLAYING && route != SonoraRoutes.LYRICS
 
@@ -306,6 +328,32 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 )
                 is HistoryMessage.Failed -> snackbarHostState.showSnackbar(
                     context.getString(historyMessageResource(message), message.detail),
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(stationsViewModel) {
+        stationsViewModel.messages.collect { message ->
+            when (message) {
+                is StationMessage.Imported -> snackbarHostState.showSnackbar(
+                    context.resources.getQuantityString(
+                        R.plurals.stations_imported,
+                        message.count,
+                        message.count,
+                    ),
+                )
+                StationMessage.NoneFound -> snackbarHostState.showSnackbar(
+                    context.getString(R.string.stations_none_found),
+                )
+                StationMessage.NotImported -> snackbarHostState.showSnackbar(
+                    context.getString(R.string.stations_not_imported),
+                )
+                StationMessage.NotSaved -> snackbarHostState.showSnackbar(
+                    context.getString(R.string.station_not_saved),
+                )
+                StationMessage.NotRemoved -> snackbarHostState.showSnackbar(
+                    context.getString(R.string.station_not_removed),
                 )
             }
         }
@@ -545,6 +593,11 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                             launchSingleTop = true
                         }
                     },
+                    onOpenStations = {
+                        navController.navigate(SonoraRoutes.STATIONS) {
+                            launchSingleTop = true
+                        }
+                    },
                     pinnedAlbumIds = pinnedAlbumIds,
                     pinnedArtistIds = pinnedArtistIds,
                     pinnedPlaylistIds = pinnedPlaylistIds,
@@ -777,6 +830,24 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         }
                     },
                     onUnpin = { pin -> pinActionsViewModel.setPinned(pin, false) },
+                )
+            }
+            composable(SonoraRoutes.STATIONS) {
+                val stationsState by stationsViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) {
+                    stationsViewModel.refresh()
+                }
+                StationsScreen(
+                    state = stationsState,
+                    onRetry = stationsViewModel::refresh,
+                    onBack = navController::navigateUp,
+                    onPlay = { station -> playbackViewModel.play(station.track()) },
+                    onEdit = { station ->
+                        stationEditor = StationEditor(station, station.draft())
+                    },
+                    onRemove = { station -> stationsViewModel.remove(station) },
+                    onAdd = { stationEditor = StationEditor(null, StationDraft()) },
+                    onImport = { stationImportLauncher.launch("*/*") },
                 )
             }
             composable(SonoraRoutes.BROWSE) {
@@ -1263,7 +1334,43 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
             },
         )
     }
+
+    stationEditor?.let { editor ->
+        StationEditorDialog(
+            title = stringResource(
+                if (editor.station == null) {
+                    R.string.station_new_title
+                } else {
+                    R.string.station_edit_title
+                },
+            ),
+            initial = editor.draft,
+            onConfirm = { draft ->
+                val station = editor.station
+                stationEditor = null
+                if (station == null) {
+                    stationsViewModel.add(draft)
+                } else {
+                    stationsViewModel.edit(station, draft)
+                }
+            },
+            onDismiss = { stationEditor = null },
+        )
+    }
 }
+
+/**
+ * The station the listener is adding or changing.
+ *
+ * A station of the app's own is changed where it is kept, and a station of the provider's
+ * server is changed there, so the editor holds the one that was chosen.
+ */
+private data class StationEditor(
+    /** The station being changed, or nothing when a new one is made. */
+    val station: Station?,
+    /** What the editor starts with. */
+    val draft: StationDraft,
+)
 
 private data class NotificationPermissionState(
     val required: Boolean,

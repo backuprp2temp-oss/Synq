@@ -81,6 +81,15 @@ class AndroidOperationsTest {
         assertTrue(AndroidOperations.supports(with, AndroidOperation.PROVIDER_PINS))
     }
 
+    @Test
+    fun `the provider's own stations are only read by a provider that keeps them`() {
+        val without = session(capabilities = emptyList())
+        val with = session(capabilities = listOf(capability("radio_stations")))
+
+        assertFalse(AndroidOperations.supports(without, AndroidOperation.RADIO_STATIONS))
+        assertTrue(AndroidOperations.supports(with, AndroidOperation.RADIO_STATIONS))
+    }
+
     private fun session(capabilities: List<ProviderCapability>): SessionSnapshot = SessionSnapshot(
         scope = ProviderScope(
             provider = "youtube",

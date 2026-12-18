@@ -49,6 +49,14 @@ private const val QUEUE_SAVE_INTERVAL = 15_000L
 /** How often the position is checked against the sections that are not music. */
 private const val SKIP_CHECK_INTERVAL = 250L
 
+/**
+ * How long the player waits for the next bytes of a stream before it calls the connection lost.
+ *
+ * An internet radio station sends its audio as it plays it, so a station that is quiet for a
+ * while is not a broken connection but a station with nothing to say.
+ */
+private const val READ_TIMEOUT_MS = 30_000
+
 /** Hosts the foreground Media3 player and its lock-screen media session. */
 @UnstableApi
 class SonoraPlaybackService : MediaSessionService() {
@@ -101,6 +109,9 @@ class SonoraPlaybackService : MediaSessionService() {
         sourceRegistry = registry
         val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
+            // An internet radio station sends its audio as it plays it, so a station that is
+            // quiet for a while is not a broken connection but a station with nothing to say.
+            .setReadTimeoutMs(READ_TIMEOUT_MS)
         // The reader of a source is chosen once its handle is resolved, so a body that arrives
         // encrypted is opened through the adapter that decrypts it.
         val dataFactory = NativeDataSourceFactory(this, registry, httpFactory)
