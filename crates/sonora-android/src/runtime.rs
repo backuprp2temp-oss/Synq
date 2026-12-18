@@ -51,6 +51,8 @@ pub(crate) struct ProviderRuntime {
     search_history: Arc<crate::search::SearchHistory>,
     /// The provider's saved library, as the search ranks its answers against it.
     library: Mutex<Arc<LibrarySnapshot>>,
+    /// The scrobbling accounts, the play in hand and the backlog.
+    scrobbling: Arc<crate::scrobble::Scrobbling>,
 }
 
 /// The provider's saved library, as the search ranks its answers against it.
@@ -259,6 +261,12 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
             PathBuf::from(data_root).join("search.sqlite"),
         )),
         library: Mutex::new(Arc::new(LibrarySnapshot::empty())),
+        scrobbling: crate::scrobble::Scrobbling::new(
+            scrobble::Backlog::new(storage::Database::scrobble_at(
+                PathBuf::from(data_root).join("scrobble.sqlite"),
+            )),
+            crate::core::handle()?,
+        ),
     }));
     Ok(())
 }
@@ -296,6 +304,27 @@ pub(crate) fn shape() -> Result<Shape> {
 /// The play log of the app, which holds the plays made on this device.
 pub(crate) fn play_log() -> Result<Arc<crate::history::PlayLog>> {
     Ok(Arc::clone(&runtime()?.play_log))
+}
+
+/// The scrobbling of the app, with the accounts it holds and the play in hand.
+pub(crate) fn scrobbling() -> Result<Arc<crate::scrobble::Scrobbling>> {
+    Ok(Arc::clone(&runtime()?.scrobbling))
+}
+
+/// The name the active provider is known by, as the app's own messages name it.
+pub(crate) fn provider_name() -> Option<String> {
+    let active = runtime().ok()?;
+    let session = active_session().ok()?;
+    let provider = session.account.provider.as_str();
+    active
+        .manager
+        .registry()
+        .providers()
+        .iter()
+        .find_map(|entry| {
+            let descriptor = entry.descriptor();
+            (descriptor.id.as_str() == provider).then_some(descriptor.name)
+        })
 }
 
 /// The search history of the app, which holds the results the listener chose.

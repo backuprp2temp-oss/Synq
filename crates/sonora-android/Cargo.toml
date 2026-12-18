@@ -24,6 +24,7 @@ music = { workspace = true, default-features = false }
 plex = { workspace = true, default-features = false, features = ["android"] }
 provider-session.workspace = true
 rusqlite.workspace = true
+scrobble.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 soundcloud = { workspace = true, default-features = false, features = ["android"] }

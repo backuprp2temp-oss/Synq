@@ -14,6 +14,7 @@ mod lyrics;
 mod plex;
 mod radio;
 mod runtime;
+mod scrobble;
 mod search;
 mod soundcloud;
 mod subsonic;
@@ -1407,6 +1408,137 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeClearHistory<'l
 ) -> jstring {
     with_jni_env(env, |env| {
         let body = json_operation(|| core::block_on(core::clear_history()));
+        java_string(env, body)
+    })
+}
+
+/// Every scrobbling service the app offers, with the account it holds.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeScrobbleServices<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::scrobble_services());
+        java_string(env, body)
+    })
+}
+
+/// Links one scrobbling service with what the listener typed.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeConnectScrobble<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    service: JString<'local>,
+    secret: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let service = read_java_string(env, &service)?;
+            let secret = read_java_string(env, &secret)?;
+            core::block_on(core::connect_scrobble(&service, &secret))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Starts the approval a browser-based scrobbling link needs.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeBeginScrobbleLink<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    service: JString<'local>,
+    secret: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let service = read_java_string(env, &service)?;
+            let secret = read_java_string(env, &secret)?;
+            core::block_on(core::begin_scrobble_link(&service, &secret))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Waits for the browser to come back with the linked account.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeFinishScrobbleLink<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    service: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let service = read_java_string(env, &service)?;
+            core::block_on(core::finish_scrobble_link(&service))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Takes an account the app kept and starts serving the service with it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetScrobbleAccount<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    service: JString<'local>,
+    account: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let service = read_java_string(env, &service)?;
+            let account = read_java_string(env, &account)?;
+            core::set_scrobble_account(&service, &account)
+        });
+        java_string(env, body)
+    })
+}
+
+/// Forgets one scrobbling service's account and the listens still waiting for it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeForgetScrobbleAccount<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    service: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let service = read_java_string(env, &service)?;
+            core::forget_scrobble_account(&service)
+        });
+        java_string(env, body)
+    })
+}
+
+/// Turns submissions to one scrobbling service on or off.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetScrobblingEnabled<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    service: JString<'local>,
+    enabled: jboolean,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let service = read_java_string(env, &service)?;
+            core::set_scrobbling_enabled(&service, enabled)
+        });
+        java_string(env, body)
+    })
+}
+
+/// Applies what the player says about the song in hand.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeScrobbleEvent<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    event: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let event = read_java_string(env, &event)?;
+            core::scrobble_event(&event)
+        });
         java_string(env, body)
     })
 }

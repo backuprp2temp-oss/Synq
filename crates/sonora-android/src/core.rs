@@ -1330,6 +1330,62 @@ pub(crate) async fn clear_history() -> Result<()> {
     crate::runtime::play_log()?.clear()
 }
 
+/// Every scrobbling service the app offers, with the account it holds.
+pub(crate) fn scrobble_services() -> Result<Vec<crate::dto::ScrobbleServiceDto>> {
+    crate::runtime::scrobbling()?.services()
+}
+
+/// Links one scrobbling service with what the listener typed, and answers with the account
+/// the app keeps encrypted.
+pub(crate) async fn connect_scrobble(service: &str, secret: &str) -> Result<String> {
+    let secret = read_scrobble_secret(secret)?;
+    crate::runtime::scrobbling()?.connect(service, secret).await
+}
+
+/// Starts the approval a browser-based scrobbling link needs, and answers with the address
+/// the listener has to open.
+pub(crate) async fn begin_scrobble_link(
+    service: &str,
+    secret: &str,
+) -> Result<crate::dto::ScrobbleLinkDto> {
+    let secret = read_scrobble_secret(secret)?;
+    crate::runtime::scrobbling()?
+        .begin_link(service, secret)
+        .await
+}
+
+/// Waits for the browser to come back, and answers with the account the app keeps encrypted.
+pub(crate) async fn finish_scrobble_link(service: &str) -> Result<String> {
+    crate::runtime::scrobbling()?.finish_link(service).await
+}
+
+/// Takes an account the app kept and starts serving the service with it.
+pub(crate) fn set_scrobble_account(service: &str, account: &str) -> Result<()> {
+    crate::runtime::scrobbling()?.set_account(service, account)
+}
+
+/// Forgets one scrobbling service's account and the listens still waiting for it.
+pub(crate) fn forget_scrobble_account(service: &str) -> Result<()> {
+    crate::runtime::scrobbling()?.forget(service)
+}
+
+/// Turns submissions to one scrobbling service on or off.
+pub(crate) fn set_scrobbling_enabled(service: &str, enabled: bool) -> Result<()> {
+    crate::runtime::scrobbling()?.set_enabled(service, enabled)
+}
+
+/// Applies what the player says about the song in hand.
+pub(crate) fn scrobble_event(event: &str) -> Result<()> {
+    let event: crate::dto::ScrobbleEventDto =
+        serde_json::from_str(event).context("cannot read the scrobbling event")?;
+    crate::runtime::scrobbling()?.event(event)
+}
+
+/// Reads what the listener typed to link a scrobbling service.
+fn read_scrobble_secret(body: &str) -> Result<crate::dto::ScrobbleSecretDto> {
+    serde_json::from_str(body).context("cannot read the scrobbling link")
+}
+
 /// Resolves a track to a playable source for the selected provider.
 ///
 /// The source is the one the provider serves at `quality`, or the nearest level it has. A
@@ -1937,6 +1993,11 @@ fn runtime() -> Result<&'static Runtime> {
 /// Runs `operation` on the native Tokio runtime.
 pub(crate) fn block_on<T>(operation: impl Future<Output = Result<T>>) -> Result<T> {
     runtime()?.block_on(operation)
+}
+
+/// The handle of the native Tokio runtime, for the work that runs in the background.
+pub(crate) fn handle() -> Result<tokio::runtime::Handle> {
+    Ok(runtime()?.handle().clone())
 }
 
 #[cfg(test)]

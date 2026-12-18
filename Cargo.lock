@@ -7412,6 +7412,7 @@ dependencies = [
  "provider-session",
  "rusqlite",
  "rustls-platform-verifier",
+ "scrobble",
  "serde",
  "serde_json",
  "soundcloud",

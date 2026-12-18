@@ -125,13 +125,6 @@ const APP_SCHEMA: &str = "
     );
     CREATE INDEX IF NOT EXISTS downloaded_sets_provider_added
         ON downloaded_sets (provider, added_at);
-    CREATE TABLE IF NOT EXISTS scrobble_backlog (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        service TEXT NOT NULL,
-        play TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS scrobble_backlog_service
-        ON scrobble_backlog (service, id);
     CREATE TABLE IF NOT EXISTS radio_stations (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
@@ -148,6 +141,17 @@ const APP_SCHEMA: &str = "
         station TEXT PRIMARY KEY,
         position INTEGER NOT NULL
     );";
+
+/// The tables of the scrobbling backlog, which both apps keep: the listens that have not
+/// reached their service yet.
+const SCROBBLE_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS scrobble_backlog (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        service TEXT NOT NULL,
+        play TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS scrobble_backlog_service
+        ON scrobble_backlog (service, id);";
 
 #[derive(Clone)]
 pub struct Database {
@@ -166,9 +170,22 @@ impl Database {
         Self {
             file: Arc::new(File::new(
                 path,
-                &[APP_SCHEMA, PLAY_LOG_SCHEMA],
+                &[APP_SCHEMA, PLAY_LOG_SCHEMA, SCROBBLE_SCHEMA],
                 None,
                 "app state",
+            )),
+        }
+    }
+
+    /// A database that holds only the scrobbling backlog, which the Android app keeps beside
+    /// its play log.
+    pub fn scrobble_at(path: PathBuf) -> Self {
+        Self {
+            file: Arc::new(File::new(
+                path,
+                &[SCROBBLE_SCHEMA],
+                None,
+                "scrobble backlog",
             )),
         }
     }

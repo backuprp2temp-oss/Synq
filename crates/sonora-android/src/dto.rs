@@ -1894,6 +1894,81 @@ fn credit_section(section: music::CreditSection) -> &'static str {
     }
 }
 
+/// One scrobbling service, as the settings screen sees it.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ScrobbleServiceDto {
+    /// The service's slug, which keys its account and its row.
+    pub id: String,
+    /// How the service is linked: `browser`, `keys`, `token`, `server` or `password`.
+    pub link: String,
+    /// Where the listener goes to create the credentials the link asks for.
+    pub signup: Option<String>,
+    /// Whether an account is linked to the service.
+    pub linked: bool,
+    /// The name of the linked account, when the service knows one.
+    pub account: Option<String>,
+    /// Whether listens go to this service.
+    pub enabled: bool,
+    /// Whether the service refused the stored key.
+    pub refused: bool,
+}
+
+/// The address one browser-based scrobbling link is approved at.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ScrobbleLinkDto {
+    /// The address the listener has to open.
+    pub url: String,
+}
+
+/// What the listener typed to link a scrobbling service.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub(crate) enum ScrobbleSecretDto {
+    /// Nothing to type: the browser approves the link.
+    #[default]
+    None,
+    /// An API key and the secret that signs with it.
+    Keys { key: String, secret: String },
+    /// A user token and the server it belongs to.
+    Token { token: String, server: String },
+    /// A server address and one of that server's API keys.
+    Server { url: String, key: String },
+    /// An ATProto handle and an app password for that account.
+    Password {
+        identifier: String,
+        password: String,
+    },
+}
+
+/// What the player says about the song in hand.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub(crate) enum ScrobbleEventDto {
+    /// A song started playing.
+    Begin {
+        /// The song in hand.
+        track: TrackDto,
+        /// Whether the queue was in random order when the song began.
+        shuffle: bool,
+        /// Whether the provider that served the song already scrobbles it on its own.
+        muted: bool,
+    },
+    /// The play moved, or paused.
+    Moved {
+        /// Whether the song is playing.
+        playing: bool,
+        /// Where the play stands, in milliseconds.
+        position_ms: i64,
+    },
+    /// The clock moved while the song plays.
+    Tick {
+        /// Where the play stands, in milliseconds.
+        position_ms: i64,
+    },
+    /// The song ended or was left.
+    End,
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
