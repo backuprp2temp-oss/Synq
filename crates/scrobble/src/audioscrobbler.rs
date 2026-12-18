@@ -9,7 +9,7 @@ use serde::Deserialize;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
-use super::{Account, KeyRefused, Link, Play, Rejected, Secret, Service};
+use super::{Account, Approval, KeyRefused, Link, Play, Rejected, Secret, Service};
 
 /// The loopback address the browser hands the token back on.
 const PORT: u16 = 8990;
@@ -81,6 +81,14 @@ impl Service for AudioScrobbler {
     }
 
     async fn connect(&self, secret: Secret) -> Result<Account> {
+        let Some(approval) = self.begin(secret).await? else {
+            bail!("{} needs an api key and a secret", self.id);
+        };
+        open::that_in_background(approval.url());
+        approval.account().await
+    }
+
+    async fn begin(&self, secret: Secret) -> Result<Option<Box<dyn Approval>>> {
         let (key, shared) = match secret {
             Secret::Keys { key, secret } => (key.trim().to_owned(), secret.trim().to_owned()),
             Secret::None => (ANONYMOUS.to_owned(), ANONYMOUS.to_owned()),
@@ -107,26 +115,14 @@ impl Service for AudioScrobbler {
         let listener = TcpListener::bind(("127.0.0.1", PORT))
             .await
             .context("cannot listen for the scrobbling callback")?;
-        open::that_in_background(authorize_url(self.authorize, &key));
-
-        let token = token(listener).await?;
-        let form = vec![
-            ("method".to_owned(), "auth.getSession".to_owned()),
-            ("api_key".to_owned(), key.clone()),
-            ("token".to_owned(), token),
-        ];
-        let answer = post(self.endpoint, &shared, form).await?;
-        let Some(granted) = answer.session else {
-            bail!("{} returned no session", self.id);
-        };
-
-        Ok(Account {
+        Ok(Some(Box::new(AudioScrobblerApproval {
+            id: self.id,
+            listener,
+            endpoint: self.endpoint,
+            authorize: self.authorize,
             key,
             secret: shared,
-            session: granted.key,
-            name: granted.name,
-            ..Account::default()
-        })
+        })))
     }
 
     async fn now_playing(&self, account: &Account, play: &Play, _: Duration) -> Result<()> {
@@ -186,6 +182,46 @@ impl AudioScrobbler {
         form.push(("api_key".to_owned(), account.key.clone()));
         form.push(("sk".to_owned(), account.session.clone()));
         post(self.endpoint, &account.secret, form).await
+    }
+}
+
+/// The browser approval one audioscrobbler service is waiting for.
+///
+/// The listener's browser comes back to the loopback address, so the service waits here
+/// for the token the browser hands over.
+struct AudioScrobblerApproval {
+    id: &'static str,
+    listener: TcpListener,
+    endpoint: &'static str,
+    authorize: &'static str,
+    key: String,
+    secret: String,
+}
+
+#[async_trait]
+impl Approval for AudioScrobblerApproval {
+    fn url(&self) -> String {
+        authorize_url(self.authorize, &self.key)
+    }
+
+    async fn account(self: Box<Self>) -> Result<Account> {
+        let token = token(self.listener).await?;
+        let form = vec![
+            ("method".to_owned(), "auth.getSession".to_owned()),
+            ("api_key".to_owned(), self.key.clone()),
+            ("token".to_owned(), token),
+        ];
+        let answer = post(self.endpoint, &self.secret, form).await?;
+        let Some(granted) = answer.session else {
+            bail!("{} returned no session", self.id);
+        };
+        Ok(Account {
+            key: self.key,
+            secret: self.secret,
+            session: granted.key,
+            name: granted.name,
+            ..Account::default()
+        })
     }
 }
 

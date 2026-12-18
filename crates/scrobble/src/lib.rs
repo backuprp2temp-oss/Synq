@@ -8,14 +8,22 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, Result};
 use async_trait::async_trait;
+use music::Track;
 use music::credentials;
 use serde::{Deserialize, Serialize};
 
 mod audioscrobbler;
+mod backlog;
 mod listenbrainz;
 mod maloja;
 mod musicbrainz;
+mod now;
 mod tealfm;
+mod tracker;
+
+pub use backlog::{Answer, Backlog, Sender, Submit};
+pub use now::{Now, Told, tell};
+pub use tracker::Tracker;
 
 /// A track shorter than this never counts, and with [`Threshold::full_play`] on a play this long
 /// always does. Last.fm wrote both rules and ListenBrainz, Maloja and teal.fm repeat them, so they
@@ -40,6 +48,24 @@ pub fn services() -> Vec<Arc<dyn Service>> {
         Arc::new(maloja::Maloja),
         Arc::new(tealfm::TealFm::default()),
     ]
+}
+
+/// The service with that id, when the app offers one.
+///
+/// A platform that keeps its own accounts asks for the service by name, so it needs to
+/// find the one it means.
+pub fn service(id: &str) -> Option<Arc<dyn Service>> {
+    services().into_iter().find(|service| service.id() == id)
+}
+
+/// The account as it is kept, as the text a platform stores beside its own settings.
+pub fn encode_account(account: &Account) -> Result<String> {
+    serde_json::to_string(account).context("cannot encode the scrobbling account")
+}
+
+/// The account as it is kept, read back from the text a platform stored.
+pub fn parse_account(body: &str) -> Result<Account> {
+    serde_json::from_str(body).context("cannot read the scrobbling account")
 }
 
 /// The service refused the API key itself rather than the request it signed. Last.fm answers
@@ -195,6 +221,54 @@ impl Play {
     }
 }
 
+/// Turns a song into a listen.
+///
+/// A song with no artist or no title is not submittable anywhere, so it makes no listen
+/// at all. The source is where the song played on a public service, and is nothing for a
+/// file or a server of the listener's own.
+pub fn played(track: &Track, at: SystemTime, source: Option<Source>) -> Option<Play> {
+    let artist = track
+        .artist_refs
+        .first()
+        .map(|artist| artist.name.clone())
+        .unwrap_or_else(|| track.artists.to_string());
+    if artist.is_empty() || track.name.is_empty() {
+        return None;
+    }
+
+    Some(Play {
+        artist,
+        title: track.name.clone(),
+        album: (!track.album.is_empty()).then(|| track.album.to_string()),
+        duration: track.duration,
+        at,
+        isrc: track.meta.isrc.clone().filter(|isrc| !isrc.is_empty()),
+        artists: track
+            .artist_refs
+            .iter()
+            .map(|artist| artist.name.clone())
+            .filter(|name| !name.is_empty())
+            .collect(),
+        track_number: (track.track_number > 0).then_some(track.track_number),
+        disc_number: (track.disc_number > 0).then_some(track.disc_number),
+        source,
+    })
+}
+
+/// Where a song played, when it is a song of a public streaming service rather than a file
+/// or a song of the listener's own server.
+///
+/// The service names its own domain and the song's public page, so a scrobbling service
+/// can link the listen back to where it was heard.
+pub fn source(domain: &str, name: &str, url: String, ids: SourceIds) -> Source {
+    Source {
+        domain: domain.to_owned(),
+        name: name.to_owned(),
+        url,
+        ids,
+    }
+}
+
 /// How a service is linked, which is also what the settings row draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Link {
@@ -266,6 +340,19 @@ impl Account {
     }
 }
 
+/// A browser approval one service is waiting for.
+///
+/// The platform opens the address and waits for the account, so a phone opens it in its
+/// own browser while the service waits here for the listener to approve.
+#[async_trait]
+pub trait Approval: Send {
+    /// The address the listener has to open.
+    fn url(&self) -> String;
+
+    /// Waits for the browser to come back and answers with the linked account.
+    async fn account(self: Box<Self>) -> Result<Account>;
+}
+
 /// A scrobbling service: how it is linked, and how a linked account submits listens.
 #[async_trait]
 pub trait Service: Send + Sync {
@@ -278,6 +365,16 @@ pub trait Service: Send + Sync {
     /// Where the user goes to create the credentials `link` asks for.
     fn signup(&self) -> Option<&'static str> {
         None
+    }
+
+    /// Starts the approval a browser-based link needs, and answers with it.
+    ///
+    /// The platform opens the address the approval names and waits for the account, so a
+    /// phone opens it in its own browser. A service that links another way answers with
+    /// nothing, and the platform links it with [`Service::connect`] instead.
+    async fn begin(&self, secret: Secret) -> Result<Option<Box<dyn Approval>>> {
+        let _ = secret;
+        Ok(None)
     }
 
     /// Turns collected input into a stored account. A `Browser` or `Keys` service opens the
@@ -355,12 +452,14 @@ fn file(service: &str) -> PathBuf {
 }
 
 /// The one http client every service shares, so they pool connections and reuse TLS sessions
-/// between them rather than each holding its own. A request that stalls fails after
-/// [`REQUEST_WAIT`], so a dead server cannot hold up the listens waiting behind it.
+/// between them rather than each holding its own. The client is the app's own, so a phone
+/// verifies certificates with the platform rather than with a bundle of its own. A request that
+/// stalls fails after [`REQUEST_WAIT`], so a dead server cannot hold up the listens waiting
+/// behind it.
 fn http() -> &'static reqwest::Client {
     static HTTP: OnceLock<reqwest::Client> = OnceLock::new();
     HTTP.get_or_init(|| {
-        reqwest::Client::builder()
+        music::tls::preconfigure(reqwest::Client::builder())
             .timeout(REQUEST_WAIT)
             .build()
             .unwrap_or_default()
