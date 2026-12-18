@@ -19,6 +19,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.sonora.app.core.model.Comment
+import org.sonora.app.core.model.SongComments
 import org.sonora.app.core.model.Track
 import org.sonora.app.playback.PlaybackRepeatMode
 import org.sonora.app.playback.PlaybackUiState
@@ -26,6 +28,7 @@ import org.sonora.app.ui.components.CatalogRow
 import org.sonora.app.ui.components.NowPlayingBar
 import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
+import org.sonora.app.ui.detail.SongCommentsSection
 import org.sonora.app.ui.nowplaying.NowPlayingScreen
 
 /**
@@ -226,8 +229,60 @@ class AccessibilityTest {
     }
 
     @Test
-    fun a_folder_row_says_where_it_sits_in_its_list() {
+    fun every_control_of_the_comments_reaches_the_accessibility_tree() {
         compose.setContent {
+            MaterialTheme {
+                Column {
+                    SongCommentsSection(
+                        track = track("one", "Abbey Road", "The Beatles"),
+                        comments = SongComments(
+                            comments = listOf(
+                                Comment(
+                                    id = "comment-1",
+                                    authorName = "A Listener",
+                                    authorId = "listener-1",
+                                    body = "A good song",
+                                ),
+                            ),
+                            total = 1L,
+                            supported = true,
+                        ),
+                        failed = false,
+                        onPlayFrom = null,
+                        onLikeComment = { _, _ -> },
+                        onPostComment = { _, _ -> },
+                        onDeleteComment = { _ -> },
+                        listenerId = "listener-1",
+                    )
+                }
+            }
+        }
+
+        val spoken = spoken(compose.onRoot().fetchSemanticsNode())
+        assertTrue(
+            "the like button of a comment is not in the tree: $spoken",
+            spoken.any { it.contains("Like") },
+        )
+        assertTrue(
+            "the reply button of a comment is not in the tree: $spoken",
+            spoken.any { it.contains("Reply") },
+        )
+        assertTrue(
+            "the delete button of a comment is not in the tree: $spoken",
+            spoken.any { it.contains("Delete") },
+        )
+        assertTrue(
+            "the send button of the comment field is not in the tree: $spoken",
+            spoken.any { it.contains("Send") },
+        )
+        assertTrue(
+            "the comment field is not in the tree: $spoken",
+            spoken.any { it.contains("Write a comment") },
+        )
+    }
+
+    @Test
+    fun a_folder_row_says_where_it_sits_in_its_list() {        compose.setContent {
             MaterialTheme {
                 Column {
                     CatalogRow(

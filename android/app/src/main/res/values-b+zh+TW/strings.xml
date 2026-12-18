@@ -14,9 +14,11 @@
         <item quantity="other">%1$d 則留言</item>
     </plurals>
     <string name="comments_date_at">%1$s，%2$s</string>
+    <string name="comments_delete">刪除</string>
     <string name="comments_empty">還沒有人留言</string>
     <string name="comments_failed">無法載入留言</string>
     <string name="comments_just_now">剛剛</string>
+    <string name="comments_like">喜歡</string>
     <string name="comments_liked_by">%1$s 喜歡</string>
     <plurals name="comments_likes">
         <item quantity="other">%1$d 個喜歡</item>
@@ -26,9 +28,17 @@
         <item quantity="other">%1$d 分鐘前</item>
     </plurals>
     <string name="comments_play_from">從 %1$s 開始播放</string>
+    <string name="comments_post_failed">無法發布留言</string>
+    <string name="comments_reply">回覆</string>
+    <string name="comments_reply_cancel">取消回覆</string>
+    <string name="comments_reply_hint">寫下回覆</string>
+    <string name="comments_replying">正在回覆 %1$s</string>
+    <string name="comments_send">送出</string>
     <string name="comments_title">留言</string>
     <string name="comments_today_at">今天 %1$s</string>
+    <string name="comments_unlike">取消喜歡</string>
     <string name="comments_unsupported">這首歌的服務不提供留言</string>
+    <string name="comments_write_hint">寫下留言</string>
     <string name="comments_yesterday_at">昨天 %1$s</string>
     <string name="common_back">返回</string>
     <string name="common_cancel">取消</string>
@@ -321,6 +331,7 @@
     <string name="stations_not_imported">無法匯入電台</string>
     <string name="stations_not_loaded">無法載入電台。</string>
     <string name="stations_title">電台</string>
+    <string name="toast_comment_delete_failed">無法刪除留言</string>
     <string name="unit_gb">%1$s GB</string>
     <string name="unit_kb">%1$s KB</string>
     <string name="unit_mb">%1$s MB</string>

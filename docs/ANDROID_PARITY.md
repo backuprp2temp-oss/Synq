@@ -152,7 +152,8 @@ The current `feature/desktop-parity` branch additionally provides:
   seek bar and a switch that only appears when the provider marks any;
 - the comments listeners left on a song, read from the provider's own capability
   and shown on the song page, with a comment left at a moment of the song
-  playable from that moment;
+  playable from that moment, and with the listener able to like a comment, write
+  one, answer one and delete one of their own where the provider takes part;
 - the files the listener keeps on the device, read from the platform's media index
   after they grant the permission, shaped into songs, releases, and artists by the
   native runtime, held beside the streaming rows in one library, and played
@@ -488,7 +489,8 @@ Status values:
 | Lyrics settings and source priority | Android settings store | adapted |
 | Public cover lookup and upload | Portable `artwork` crate and Android file picker | planned |
 | Comments and timed comments | Provider feature capability and song-page comment list | adapted |
-| Comment likes, writing, replies, and reposts | Capability-gated actions | planned |
+| Comment likes, writing, and replies | Capability-gated actions on the song page | adapted |
+| Track reposts | Provider capability and a share flow | planned |
 | Last.fm, Libre.fm, ListenBrainz, Maloja, and teal.fm scrobbling | Portable `scrobble` crate plus account settings | planned |
 | Spotify Jam | Provider capability and Android join/share flow | planned |
 | Sonora Sessions | Portable protocol client/server plus Android session UI | planned |
@@ -672,7 +674,7 @@ The bridge protocol stays at version 2: every new endpoint is additive.
 
 The waveform and the fan lists of a song page remain for a later slice; the
 provider's own counts are shown when it keeps them, and the comments of the song
-landed with Phase 3.13.
+landed with Phase 3.13, with the listener taking part in them with Phase 9.2.
 
 ### Phase 3.3 — lyrics
 
@@ -975,8 +977,8 @@ age buckets and the moment label,
 shape of a comment, and the bridge's own tests answer with an empty list for a
 provider that keeps no comments.
 
-Writing a comment, replying to one, liking one, and the comments that pop up
-while the song plays wait for a later slice.
+Writing a comment, replying to one and liking one landed with Phase 9.2. The
+comments that pop up while the song plays wait for a later slice.
 
 ### Phase 4.1 — the Subsonic provider
 
@@ -1757,8 +1759,8 @@ say how far it may be raised, both play as they are.
 - add the full lyrics sheet and karaoke rendering;
 - add scrobbling accounts and resilient backlog handling;
 - add comments, timed comments, likes, writing, and reposts where supported; the
-  comments landed with Phase 3.13, and the rest wait for the slices that bring
-  them;
+  comments landed with Phase 3.13, the likes, writing and replies with Phase 9.2,
+  and the reposts wait for the slice that brings them;
 - add Spotify Jam and Sonora Sessions after their account foundations exist.
 
 ### Phase 9.1 — the two lyrics sources Android was missing
@@ -1788,6 +1790,53 @@ at the end of the order, and turning one on keeps it there and asks it. A song
 played with Kugou turned on came back with its sheet from Unison and with two
 sheets from Kugou, which are now numbered, so two sheets of one source are told
 apart.
+
+### Phase 9.2 — taking part in the comments
+
+A listener can now like a comment, write one, answer one and delete one of
+their own, on the song page, the way the desktop app does.
+
+The actions come from the provider's own capabilities, `music::features::
+CommentLikes` and `music::features::CommentWriting`, so the bridge never names
+a service and a provider that keeps no comments of its own is never asked. The
+Android app asks for those capabilities by name, `comment_likes` and
+`comment_writing`, and offers the likes, the field and the replies only to a
+provider that has them.
+
+A like is shown at once and put back as it was when the provider refuses it,
+the way the desktop app does it. A comment comes back from the provider as the
+song now lists it, so it lands where it belongs without reading the listing
+again: a reply goes under the comment it answers and a comment of its own goes
+first. The moment a comment is left at is the one the song is at when it plays,
+and the start of the song when it does not.
+
+A comment the listener wrote is the one they may delete, which the app knows
+from the provider's own account id against the id of whoever wrote the comment.
+The comment it answers travels back to the provider in the parts a reply is
+made of, including what a reply starts with, so the reply names whoever wrote
+the comment it answers.
+
+Only SoundCloud offers these today among the providers on Android, and it needs
+a signed-in account, so this was checked with the bridge's own tests rather
+than against a live account.
+
+This was checked on the emulator that runs the checks. The song page of a guest
+session shows the comments of the song and nothing else: no like beside a
+comment, no answer to one, no field to write one, and no way to delete one,
+because that session neither counts likes on comments nor takes comments. The
+bridge refuses the same three requests by name, and the refusals are read on
+the device itself, so the boundary is known to carry them.
+
+`android/app/src/test/java/org/sonora/app/ui/detail/CommentOwnershipTest.kt`
+pins whose comment a listener may delete and what a reply carries,
+`android/app/src/test/java/org/sonora/app/ui/detail/CommentPlacementTest.kt`
+pins where a written comment lands,
+`android/app/src/test/java/org/sonora/app/core/CommentWireTest.kt` pins the
+wire shape of a comment and of the request that writes one,
+`android/app/src/test/java/org/sonora/app/core/AndroidOperationsTest.kt` pins
+that the actions are only offered to a provider that has them, and
+`android/app/src/androidTest/java/org/sonora/app/core/CommentBridgeTest.kt`
+pins the refusals on the device.
 
 ### Phase 10 — remote playback
 

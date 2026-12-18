@@ -191,6 +191,18 @@ object SonoraCore {
     @JvmStatic
     external fun nativeSongComments(id: String): String
 
+    /** Likes a comment on one song, or takes the like back. */
+    @JvmStatic
+    external fun nativeSetCommentLiked(trackId: String, commentId: String, liked: Boolean): String
+
+    /** Writes a comment on one song, or answers another one. */
+    @JvmStatic
+    external fun nativePostComment(trackId: String, post: String): String
+
+    /** Deletes a comment the listener wrote on one song. */
+    @JvmStatic
+    external fun nativeDeleteComment(trackId: String, commentId: String): String
+
     /** Reads the lyrics of one song from every source that answers. */
     @JvmStatic
     external fun nativeLyrics(id: String, request: String): String

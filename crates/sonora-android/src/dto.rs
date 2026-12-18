@@ -170,6 +170,11 @@ pub(crate) struct CommentDto {
     pub parent: Option<String>,
     /// How many replies it has.
     pub reply_count: usize,
+    /// What a reply to it starts with, naming whoever wrote it.
+    ///
+    /// A provider whose replies carry the name needs it, so the app sends it back when the
+    /// listener answers this comment.
+    pub mention: Option<String>,
 }
 
 impl From<&music::Comment> for CommentDto {
@@ -190,6 +195,52 @@ impl From<&music::Comment> for CommentDto {
             by_artist: comment.by_artist,
             parent: comment.parent.clone(),
             reply_count: comment.reply_count,
+            mention: comment.mention.clone(),
+        }
+    }
+}
+
+/// A comment the listener writes on a song.
+///
+/// The words, the moment of the song it is left at, and the comment it answers when it is a
+/// reply. The comment it answers is sent back as the app read it, because a provider needs
+/// the parts of it that a reply is made of.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub(crate) struct CommentPostDto {
+    /// What the listener says.
+    pub body: String,
+    /// The moment of the song the comment is left at, in milliseconds.
+    #[serde(default)]
+    pub at_ms: Option<u64>,
+    /// The comment it answers, when it is a reply.
+    #[serde(default)]
+    pub parent: Option<CommentParentDto>,
+}
+
+/// The comment a reply answers, in the parts a provider writes the reply with.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub(crate) struct CommentParentDto {
+    /// The comment's own id.
+    pub id: String,
+    /// The moment of the song the comment was left at, in milliseconds.
+    #[serde(default)]
+    pub at_ms: Option<u64>,
+    /// The comment it answers itself, when it is a reply.
+    #[serde(default)]
+    pub parent: Option<String>,
+    /// What a reply to it starts with, naming whoever wrote it.
+    #[serde(default)]
+    pub mention: Option<String>,
+}
+
+impl From<&CommentParentDto> for music::Comment {
+    fn from(parent: &CommentParentDto) -> Self {
+        Self {
+            id: parent.id.clone(),
+            at: parent.at_ms.map(std::time::Duration::from_millis),
+            parent: parent.parent.clone(),
+            mention: parent.mention.clone(),
+            ..music::Comment::default()
         }
     }
 }

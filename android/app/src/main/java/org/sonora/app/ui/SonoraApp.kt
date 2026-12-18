@@ -70,6 +70,7 @@ import org.sonora.app.ui.browse.BrowseScreen
 import org.sonora.app.ui.browse.BrowseViewModel
 import org.sonora.app.ui.browse.GenreScreen
 import org.sonora.app.ui.browse.GenreViewModel
+import org.sonora.app.ui.detail.CommentMessage
 import org.sonora.app.ui.detail.DetailScreen
 import org.sonora.app.ui.detail.DetailViewModel
 import org.sonora.app.ui.downloads.DownloadActions
@@ -198,6 +199,14 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     // A provider that keeps biographies can say what an artist is about.
     val hasArtistBios = activeSession?.providerCapabilities
         ?.any { it.key == "artist_bios" } == true
+    // A provider that counts likes on comments lets the listener take one back, and one that
+    // takes comments lets the listener write one, answer one and delete one's own.
+    val canLikeComments = activeSession != null &&
+        AndroidOperations.supports(activeSession, AndroidOperation.COMMENT_LIKES)
+    val canWriteComments = activeSession != null &&
+        AndroidOperations.supports(activeSession, AndroidOperation.COMMENT_WRITING)
+    // The listener's own id, so the comments they wrote are the ones they may delete.
+    val listenerId = activeSession?.profile?.id?.takeIf { it.isNotBlank() }
     var createPlaylistOpen by rememberSaveable { mutableStateOf(false) }
     var renamePlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     var renamePlaylistName by rememberSaveable { mutableStateOf("") }
@@ -1102,6 +1111,15 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 LaunchedEffect(detailViewModel) {
                     libraryActionsViewModel.changes.collect { detailViewModel.refresh() }
                 }
+                LaunchedEffect(detailViewModel) {
+                    detailViewModel.messages.collect { message ->
+                        when (message) {
+                            CommentMessage.DeleteFailed -> snackbarHostState.showSnackbar(
+                                context.getString(R.string.toast_comment_delete_failed),
+                            )
+                        }
+                    }
+                }
                 val savedAlbum = state.album?.album?.id?.let { id ->
                     libraryState.library?.albums?.any { it.id == id } == true
                 } == true
@@ -1115,6 +1133,16 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 val canReorderPlaylist = activeSession != null &&
                     AndroidOperations.supports(activeSession, AndroidOperation.PLAYLIST_ORDER) &&
                     state.playlist?.playlist?.owned == true
+                // A comment left on the song that plays stays at the moment the song is at, and
+                // one left on a song that does not play stays at its start.
+                val commentMoment = if (
+                    playbackState.currentTrack?.id != null &&
+                    playbackState.currentTrack?.id == state.song?.track?.id
+                ) {
+                    playbackState.positionMillis
+                } else {
+                    0L
+                }
                 DetailScreen(
                     state = state,
                     onBack = navController::navigateUp,
@@ -1284,6 +1312,26 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     } else {
                         null
                     },
+                    onLikeComment = if (canLikeComments) {
+                        { comment, liked -> detailViewModel.setCommentLiked(comment, liked) }
+                    } else {
+                        null
+                    },
+                    onPostComment = if (canWriteComments) {
+                        { body, parent ->
+                            detailViewModel.postComment(body, parent, commentMoment)
+                        }
+                    } else {
+                        null
+                    },
+                    onDeleteComment = if (canWriteComments) {
+                        { comment -> detailViewModel.deleteComment(comment) }
+                    } else {
+                        null
+                    },
+                    listenerId = listenerId,
+                    postingComment = state.postingComment,
+                    commentRefused = state.commentRefused,
                 )
             }
             composable(

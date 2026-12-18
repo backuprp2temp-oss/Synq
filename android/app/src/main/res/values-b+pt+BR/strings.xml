@@ -18,9 +18,11 @@
         <item quantity="other">%1$d comments</item>
     </plurals>
     <string name="comments_date_at">%1$s às %2$s</string>
+    <string name="comments_delete">Delete</string>
     <string name="comments_empty">Nobody has commented on this song yet</string>
     <string name="comments_failed">Could not load the comments</string>
     <string name="comments_just_now">Agora mesmo</string>
+    <string name="comments_like">Like</string>
     <string name="comments_liked_by">Liked by %1$s</string>
     <plurals name="comments_likes">
         <item quantity="one">%1$d like</item>
@@ -34,9 +36,17 @@
         <item quantity="other">Há %1$d minutos</item>
     </plurals>
     <string name="comments_play_from">Play from %1$s</string>
+    <string name="comments_post_failed">Could not post the comment</string>
+    <string name="comments_reply">Reply</string>
+    <string name="comments_reply_cancel">Cancel the reply</string>
+    <string name="comments_reply_hint">Write a reply</string>
+    <string name="comments_replying">Replying to %1$s</string>
+    <string name="comments_send">Send</string>
     <string name="comments_title">Comments</string>
     <string name="comments_today_at">Hoje às %1$s</string>
+    <string name="comments_unlike">Remove like</string>
     <string name="comments_unsupported">This song\'s service keeps no comments</string>
+    <string name="comments_write_hint">Write a comment</string>
     <string name="comments_yesterday_at">Ontem às %1$s</string>
     <string name="common_back">Voltar</string>
     <string name="common_cancel">Cancelar</string>
@@ -341,6 +351,7 @@
     <string name="stations_not_imported">The radio stations could not be imported</string>
     <string name="stations_not_loaded">Radio stations could not be loaded.</string>
     <string name="stations_title">Radio</string>
+    <string name="toast_comment_delete_failed">Could not delete the comment</string>
     <string name="unit_gb">%1$s GB</string>
     <string name="unit_kb">%1$s KB</string>
     <string name="unit_mb">%1$s MB</string>

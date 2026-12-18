@@ -18,9 +18,11 @@
         <item quantity="other">%1$d comentarios</item>
     </plurals>
     <string name="comments_date_at">%1$s, %2$s</string>
+    <string name="comments_delete">Eliminar</string>
     <string name="comments_empty">Nadie ha comentado esta canción todavía</string>
     <string name="comments_failed">No se pudieron cargar los comentarios</string>
     <string name="comments_just_now">Ahora mismo</string>
+    <string name="comments_like">Me gusta</string>
     <string name="comments_liked_by">Le gusta a %1$s</string>
     <plurals name="comments_likes">
         <item quantity="one">%1$d me gusta</item>
@@ -34,9 +36,17 @@
         <item quantity="other">Hace %1$d minutos</item>
     </plurals>
     <string name="comments_play_from">Reproducir desde %1$s</string>
+    <string name="comments_post_failed">No se pudo publicar el comentario</string>
+    <string name="comments_reply">Responder</string>
+    <string name="comments_reply_cancel">Cancelar la respuesta</string>
+    <string name="comments_reply_hint">Escribe una respuesta</string>
+    <string name="comments_replying">Respondiendo a %1$s</string>
+    <string name="comments_send">Enviar</string>
     <string name="comments_title">Comentarios</string>
     <string name="comments_today_at">Hoy a las %1$s</string>
+    <string name="comments_unlike">Quitar me gusta</string>
     <string name="comments_unsupported">El servicio de esta canción no guarda comentarios</string>
+    <string name="comments_write_hint">Escribe un comentario</string>
     <string name="comments_yesterday_at">Ayer a las %1$s</string>
     <string name="common_back">Atrás</string>
     <string name="common_cancel">Cancelar</string>
@@ -341,6 +351,7 @@
     <string name="stations_not_imported">No se pudieron importar las estaciones de radio</string>
     <string name="stations_not_loaded">No se pudieron cargar las estaciones de radio.</string>
     <string name="stations_title">Radio</string>
+    <string name="toast_comment_delete_failed">No se pudo eliminar el comentario</string>
     <string name="unit_gb">%1$s GB</string>
     <string name="unit_kb">%1$s KB</string>
     <string name="unit_mb">%1$s MB</string>

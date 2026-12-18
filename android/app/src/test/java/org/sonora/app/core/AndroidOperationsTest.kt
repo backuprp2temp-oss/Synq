@@ -90,6 +90,32 @@ class AndroidOperationsTest {
         assertTrue(AndroidOperations.supports(with, AndroidOperation.RADIO_STATIONS))
     }
 
+    @Test
+    fun `a comment is only liked by a provider that counts likes on comments`() {
+        val without = session(capabilities = emptyList())
+        val with = session(capabilities = listOf(capability("comment_likes")))
+
+        assertFalse(AndroidOperations.supports(without, AndroidOperation.COMMENT_LIKES))
+        assertTrue(AndroidOperations.supports(with, AndroidOperation.COMMENT_LIKES))
+    }
+
+    @Test
+    fun `a comment is only written by a provider that takes comments`() {
+        val without = session(capabilities = emptyList())
+        val with = session(capabilities = listOf(capability("comment_writing")))
+
+        assertFalse(AndroidOperations.supports(without, AndroidOperation.COMMENT_WRITING))
+        assertTrue(AndroidOperations.supports(with, AndroidOperation.COMMENT_WRITING))
+    }
+
+    @Test
+    fun `a provider that counts likes on comments but takes none still takes no comment`() {
+        val session = session(capabilities = listOf(capability("comment_likes")))
+
+        assertTrue(AndroidOperations.supports(session, AndroidOperation.COMMENT_LIKES))
+        assertFalse(AndroidOperations.supports(session, AndroidOperation.COMMENT_WRITING))
+    }
+
     private fun session(capabilities: List<ProviderCapability>): SessionSnapshot = SessionSnapshot(
         scope = ProviderScope(
             provider = "youtube",

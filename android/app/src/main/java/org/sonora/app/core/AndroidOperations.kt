@@ -38,6 +38,12 @@ enum class AndroidOperation(
     /** Read and participate in provider comments. */
     COMMENTS(setOf("comments")),
 
+    /** Like a comment on a song, or take the like back. */
+    COMMENT_LIKES(setOf("comment_likes")),
+
+    /** Write a comment on a song, answer one, and delete one's own. */
+    COMMENT_WRITING(setOf("comment_writing")),
+
     /** Create and edit provider smart playlists. */
     SMART_PLAYLISTS(setOf("smart_playlists")),
 
@@ -78,6 +84,8 @@ object AndroidOperations {
         AndroidOperation.RADIO,
         AndroidOperation.COLLECTION_RADIO,
         AndroidOperation.DOWNLOADS,
+        AndroidOperation.COMMENT_LIKES,
+        AndroidOperation.COMMENT_WRITING,
         AndroidOperation.PLAYLIST_ORDER,
         AndroidOperation.PLAYLIST_VISIBILITY,
         AndroidOperation.PLAYLIST_COVERS,

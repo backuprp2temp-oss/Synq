@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import org.sonora.app.core.model.ArtistDetail
 import org.sonora.app.core.model.ArtistRef
 import org.sonora.app.core.model.Credit
 import org.sonora.app.core.model.CreditSection
+import org.sonora.app.core.model.Comment
 import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.Pin
 import org.sonora.app.core.model.Playlist
@@ -109,11 +111,21 @@ fun DetailScreen(
     onPlayFrom: ((Track, Long) -> Unit)? = null,
     downloads: DownloadActions? = null,
     onDownloadAll: ((List<Track>) -> Unit)? = null,
+    onLikeComment: ((Comment, Boolean) -> Unit)? = null,
+    onPostComment: ((String, Comment?) -> Unit)? = null,
+    onDeleteComment: ((Comment) -> Unit)? = null,
+    listenerId: String? = null,
+    postingComment: Boolean = false,
+    commentRefused: Boolean = false,
 ) {
     // The artist's biography and the songs the listener favorited by the artist open in
     // dialogs of their own, so the page keeps the rest of the artist in one list.
     var aboutOpen by remember { mutableStateOf(false) }
     var favoritesOpen by remember { mutableStateOf(false) }
+    // What the listener is writing, and the comment it answers. The field lives outside the
+    // list of the page, so the words survive the comments scrolling out of view.
+    var commentDraft by rememberSaveable { mutableStateOf("") }
+    var commentReplyTo by rememberSaveable { mutableStateOf<String?>(null) }
     Column(modifier = modifier.fillMaxSize()) {
         DetailTopBar(
             kind = state.kind,
@@ -505,6 +517,16 @@ fun DetailScreen(
                 onPlayFrom = onPlayFrom,
                 downloads = downloads,
                 onDownloadAll = onDownloadAll,
+                onLikeComment = onLikeComment,
+                onPostComment = onPostComment,
+                onDeleteComment = onDeleteComment,
+                listenerId = listenerId,
+                postingComment = postingComment,
+                commentRefused = commentRefused,
+                commentDraft = commentDraft,
+                onCommentDraftChange = { commentDraft = it },
+                commentReplyTo = commentReplyTo,
+                onCommentReplyTo = { commentReplyTo = it },
                 onOpenAbout = { aboutOpen = true },
                 onOpenFavorites = { favoritesOpen = true },
             )
@@ -593,6 +615,16 @@ private fun DetailContent(
     onPlayFrom: ((Track, Long) -> Unit)?,
     downloads: DownloadActions?,
     onDownloadAll: ((List<Track>) -> Unit)?,
+    onLikeComment: ((Comment, Boolean) -> Unit)?,
+    onPostComment: ((String, Comment?) -> Unit)?,
+    onDeleteComment: ((Comment) -> Unit)?,
+    listenerId: String?,
+    postingComment: Boolean,
+    commentRefused: Boolean,
+    commentDraft: String,
+    onCommentDraftChange: (String) -> Unit,
+    commentReplyTo: String?,
+    onCommentReplyTo: (String?) -> Unit,
     onOpenAbout: () -> Unit,
     onOpenFavorites: () -> Unit,
 ) {
@@ -866,6 +898,16 @@ private fun DetailContent(
                         comments = state.comments,
                         failed = state.commentsFailed,
                         onPlayFrom = onPlayFrom,
+                        onLikeComment = onLikeComment,
+                        onPostComment = onPostComment,
+                        onDeleteComment = onDeleteComment,
+                        listenerId = listenerId,
+                        posting = postingComment,
+                        refused = commentRefused,
+                        draft = commentDraft,
+                        onDraftChange = onCommentDraftChange,
+                        replyToId = commentReplyTo,
+                        onReplyTo = onCommentReplyTo,
                     )
                 }
             }

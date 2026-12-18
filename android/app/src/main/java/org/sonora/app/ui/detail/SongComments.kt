@@ -6,8 +6,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,6 +83,11 @@ internal fun commentMomentLabel(momentMillis: Long): String {
  *
  * The list is the provider's own, so a provider that keeps no comments says so instead of
  * showing an empty list, and a comment left at a moment of the song can be played from there.
+ * A provider that lets the listener take part in the comments offers the likes, the field
+ * and the replies, and a provider that does not keeps them away.
+ *
+ * The words the listener writes and the comment they answer live outside this section, so
+ * they survive the list of the page scrolling out of view.
  */
 @Composable
 fun SongCommentsSection(
@@ -84,8 +95,21 @@ fun SongCommentsSection(
     comments: SongComments?,
     failed: Boolean,
     onPlayFrom: ((Track, Long) -> Unit)?,
+    draft: String = "",
+    onDraftChange: (String) -> Unit = {},
+    replyToId: String? = null,
+    onReplyTo: (String?) -> Unit = {},
+    onLikeComment: ((Comment, Boolean) -> Unit)? = null,
+    onPostComment: ((String, Comment?) -> Unit)? = null,
+    onDeleteComment: ((Comment) -> Unit)? = null,
+    listenerId: String? = null,
+    posting: Boolean = false,
+    refused: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    // The comment the listener is answering, by its id, so the answer survives the list being
+    // read again.
+    val replying = comments?.comments?.firstOrNull { comment -> comment.id == replyToId }
     Column(modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -115,8 +139,38 @@ fun SongCommentsSection(
             !comments.supported -> CommentNote(stringResource(R.string.comments_unsupported))
             comments.comments.isEmpty() -> CommentNote(stringResource(R.string.comments_empty))
             else -> comments.comments.forEach { comment ->
-                CommentRow(comment = comment, onPlayFrom = onPlayFrom, track = track)
+                CommentRow(
+                    comment = comment,
+                    onPlayFrom = onPlayFrom,
+                    track = track,
+                    onLike = onLikeComment,
+                    onReply = if (onPostComment == null) {
+                        null
+                    } else {
+                        { onReplyTo(comment.id) }
+                    },
+                    onDelete = if (onDeleteComment == null || !comment.isMine(listenerId)) {
+                        null
+                    } else {
+                        { onDeleteComment(comment) }
+                    },
+                )
             }
+        }
+        if (onPostComment != null) {
+            CommentField(
+                replying = replying,
+                draft = draft,
+                posting = posting,
+                refused = refused,
+                onDraftChange = onDraftChange,
+                onCancelReply = { onReplyTo(null) },
+                onSend = {
+                    onPostComment(draft, replying)
+                    onDraftChange("")
+                    onReplyTo(null)
+                },
+            )
         }
     }
 }
@@ -127,6 +181,9 @@ private fun CommentRow(
     comment: Comment,
     track: Track,
     onPlayFrom: ((Track, Long) -> Unit)?,
+    onLike: ((Comment, Boolean) -> Unit)?,
+    onReply: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
 ) {
     Column(
         modifier = Modifier
@@ -176,6 +233,34 @@ private fun CommentRow(
                     }
                 }
             }
+            if (onLike != null) {
+                IconButton(onClick = { onLike(comment, !comment.liked) }) {
+                    Icon(
+                        imageVector = Icons.Rounded.Favorite,
+                        contentDescription = stringResource(
+                            if (comment.liked) R.string.comments_unlike else R.string.comments_like,
+                        ),
+                        tint = if (comment.liked) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
+            if (onReply != null) {
+                TextButton(onClick = onReply) {
+                    Text(text = stringResource(R.string.comments_reply))
+                }
+            }
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Rounded.Delete,
+                        contentDescription = stringResource(R.string.comments_delete),
+                    )
+                }
+            }
             comment.likes?.let { likes ->
                 Text(
                     text = pluralStringResource(R.plurals.comments_likes, likes.toInt(), likes.toInt()),
@@ -193,6 +278,94 @@ private fun CommentRow(
         }
     }
 }
+
+/**
+ * The field a comment is written in.
+ *
+ * The field writes a comment on the song, or answers the comment the listener picked, and
+ * says whose comment it answers while it does.
+ */
+@Composable
+private fun CommentField(
+    replying: Comment?,
+    draft: String,
+    posting: Boolean,
+    refused: Boolean,
+    onDraftChange: (String) -> Unit,
+    onCancelReply: () -> Unit,
+    onSend: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (replying != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.comments_replying, replying.authorName),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = onCancelReply) {
+                    Text(text = stringResource(R.string.comments_reply_cancel))
+                }
+            }
+        }
+        OutlinedTextField(
+            value = draft,
+            onValueChange = onDraftChange,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = {
+                Text(
+                    text = stringResource(
+                        if (replying != null) {
+                            R.string.comments_reply_hint
+                        } else {
+                            R.string.comments_write_hint
+                        },
+                    ),
+                )
+            },
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (posting) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                TextButton(
+                    onClick = onSend,
+                    enabled = draft.isNotBlank(),
+                ) {
+                    Text(text = stringResource(R.string.comments_send))
+                }
+            }
+        }
+        if (refused) {
+            Text(
+                text = stringResource(R.string.comments_post_failed),
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+/** Whether the listener wrote this comment, which is the one they may delete. */
+internal fun Comment.isMine(listenerId: String?): Boolean =
+    listenerId != null && listenerId.isNotBlank() && authorId == listenerId
 
 /** The age of a comment, in the words the desktop app uses. */
 @Composable

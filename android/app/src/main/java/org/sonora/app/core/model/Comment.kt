@@ -41,10 +41,53 @@ data class Comment(
     /** How many replies it has. */
     @SerialName("reply_count")
     val replyCount: Int = 0,
+    /** What a reply to it starts with, naming whoever wrote it. */
+    val mention: String? = null,
 ) {
     /** Whether the comment was left at a moment of the song. */
     val pinned: Boolean
         get() = atMs != null
+}
+
+/**
+ * A comment the listener writes on a song.
+ *
+ * The comment it answers is sent back as the app read it, because a provider needs the
+ * parts of it that a reply is made of.
+ */
+@Serializable
+data class CommentPost(
+    /** What the listener says. */
+    val body: String = "",
+    /** The moment of the song the comment is left at, in milliseconds from the start. */
+    @SerialName("at_ms")
+    val atMs: Long? = null,
+    /** The comment it answers, when it is a reply. */
+    val parent: CommentParent? = null,
+)
+
+/** The comment a reply answers, in the parts a provider writes the reply with. */
+@Serializable
+data class CommentParent(
+    /** The comment's own id. */
+    val id: String = "",
+    /** The moment of the song the comment was left at, in milliseconds from the start. */
+    @SerialName("at_ms")
+    val atMs: Long? = null,
+    /** The comment it answers itself, when it is a reply. */
+    val parent: String? = null,
+    /** What a reply to it starts with, naming whoever wrote it. */
+    val mention: String? = null,
+) {
+    companion object {
+        /** The comment as the app holds it, in the parts a reply is made of. */
+        fun of(comment: Comment): CommentParent = CommentParent(
+            id = comment.id,
+            atMs = comment.atMs,
+            parent = comment.parent,
+            mention = comment.mention,
+        )
+    }
 }
 
 /**

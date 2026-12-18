@@ -16,9 +16,11 @@
         <item quantity="other">%1$d yorum</item>
     </plurals>
     <string name="comments_date_at">%1$s, %2$s</string>
+    <string name="comments_delete">Sil</string>
     <string name="comments_empty">Bu şarkıya henüz kimse yorum yapmadı</string>
     <string name="comments_failed">Yorumlar yüklenemedi</string>
     <string name="comments_just_now">Az önce</string>
+    <string name="comments_like">Beğen</string>
     <string name="comments_liked_by">%1$s beğendi</string>
     <plurals name="comments_likes">
         <item quantity="one">%1$d beğeni</item>
@@ -30,9 +32,17 @@
         <item quantity="other">%1$d dakika önce</item>
     </plurals>
     <string name="comments_play_from">%1$s anından çal</string>
+    <string name="comments_post_failed">Yorum gönderilemedi</string>
+    <string name="comments_reply">Yanıtla</string>
+    <string name="comments_reply_cancel">Yanıttan vazgeç</string>
+    <string name="comments_reply_hint">Bir yanıt yaz</string>
+    <string name="comments_replying">%1$s kişisine yanıt veriliyor</string>
+    <string name="comments_send">Gönder</string>
     <string name="comments_title">Yorumlar</string>
     <string name="comments_today_at">Bugün %1$s</string>
+    <string name="comments_unlike">Beğeniyi kaldır</string>
     <string name="comments_unsupported">Bu şarkının servisi yorum tutmuyor</string>
+    <string name="comments_write_hint">Bir yorum yaz</string>
     <string name="comments_yesterday_at">Dün %1$s</string>
     <string name="common_back">Geri</string>
     <string name="common_cancel">Vazgeç</string>
@@ -331,6 +341,7 @@
     <string name="stations_not_imported">Radyo istasyonları içe aktarılamadı</string>
     <string name="stations_not_loaded">Radyo istasyonları yüklenemedi.</string>
     <string name="stations_title">Radyo</string>
+    <string name="toast_comment_delete_failed">Yorum silinemedi</string>
     <string name="unit_gb">%1$s GB</string>
     <string name="unit_kb">%1$s KB</string>
     <string name="unit_mb">%1$s MB</string>

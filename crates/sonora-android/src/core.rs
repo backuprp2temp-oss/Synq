@@ -462,6 +462,100 @@ async fn read_comments(
     })
 }
 
+/// Likes a comment on one song, or takes the like back.
+///
+/// The comments come from the provider's own capability, so a provider that keeps none of
+/// them cannot be asked to like one.
+pub(crate) async fn set_comment_liked(track_id: &str, comment_id: &str, liked: bool) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    like_comment(&active.catalog.features, track_id, comment_id, liked).await
+}
+
+/// Likes a comment with the provider that keeps the comments.
+async fn like_comment(
+    features: &music::Features,
+    track_id: &str,
+    comment_id: &str,
+    liked: bool,
+) -> Result<()> {
+    let likes = features
+        .get::<dyn music::features::CommentLikes>()
+        .context("the provider cannot like comments")?;
+    likes
+        .set_comment_liked(&provider_id(track_id)?, comment_id, liked)
+        .await
+        .context("cannot change the comment's like")
+}
+
+/// Writes a comment on one song, or answers another one.
+///
+/// The comment comes back as the song now lists it, so the app puts it where it belongs
+/// without reading the listing again.
+pub(crate) async fn post_comment(
+    track_id: &str,
+    post: &crate::dto::CommentPostDto,
+) -> Result<crate::dto::CommentDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    write_comment(&active.catalog.features, track_id, post).await
+}
+
+/// Writes a comment with the provider that takes comments.
+async fn write_comment(
+    features: &music::Features,
+    track_id: &str,
+    post: &crate::dto::CommentPostDto,
+) -> Result<crate::dto::CommentDto> {
+    let writing = features
+        .get::<dyn music::features::CommentWriting>()
+        .context("the provider cannot take comments")?;
+    let body = post.body.trim();
+    if body.is_empty() {
+        anyhow::bail!("a comment needs something to say");
+    }
+    let at = std::time::Duration::from_millis(post.at_ms.unwrap_or_default());
+    let parent = post.parent.as_ref().map(music::Comment::from);
+    let comment = writing
+        .post_comment(&provider_id(track_id)?, body, at, parent.as_ref())
+        .await
+        .context("cannot write the comment")?;
+    Ok(crate::dto::CommentDto::from(&comment))
+}
+
+/// Deletes a comment the listener wrote on one song.
+pub(crate) async fn delete_comment(track_id: &str, comment_id: &str) -> Result<()> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let active = crate::runtime::active_session()?;
+    remove_comment(&active.catalog.features, track_id, comment_id).await
+}
+
+/// Deletes a comment with the provider that takes comments.
+async fn remove_comment(
+    features: &music::Features,
+    track_id: &str,
+    comment_id: &str,
+) -> Result<()> {
+    let writing = features
+        .get::<dyn music::features::CommentWriting>()
+        .context("the provider cannot take comments")?;
+    writing
+        .delete_comment(&provider_id(track_id)?, comment_id)
+        .await
+        .context("cannot delete the comment")
+}
+
+/// The provider's own id of a song, which is what a provider's own calls take.
+///
+/// A file of the listener's own music and a station are no provider's song, so they are
+/// refused here rather than asked about.
+fn provider_id(track_id: &str) -> Result<String> {
+    music::TrackId::from(track_id)
+        .require_provider()
+        .map(str::to_owned)
+        .context("the song is no provider's song")
+}
+
 /// Reads the sections of one track that are not music, such as a sponsor read.
 ///
 /// The sections come from the provider's own capability, so a provider that knows none leaves
@@ -2097,6 +2191,194 @@ mod tests {
         assert_eq!(comment.body, "The chorus gets me every time");
         assert_eq!(comment.at_ms, Some(42_000));
         assert_eq!(comment.likes, Some(3));
+    }
+
+    /// A provider that lets the listener like a comment.
+    struct LikesComments {
+        /// The comment the listener liked last, with what the listener asked for.
+        liked: std::sync::Mutex<Option<(String, bool)>>,
+    }
+
+    #[async_trait]
+    impl music::features::CommentLikes for LikesComments {
+        async fn set_comment_liked(
+            &self,
+            _track_id: &str,
+            comment_id: &str,
+            liked: bool,
+        ) -> Result<()> {
+            if let Ok(mut held) = self.liked.lock() {
+                *held = Some((comment_id.to_owned(), liked));
+            }
+            Ok(())
+        }
+    }
+
+    /// A provider that lets the listener write and delete comments.
+    struct WritesComments {
+        /// The comment the listener wrote last.
+        written: std::sync::Mutex<Option<music::Comment>>,
+        /// The comment the listener deleted last.
+        deleted: std::sync::Mutex<Option<String>>,
+    }
+
+    #[async_trait]
+    impl music::features::CommentWriting for WritesComments {
+        async fn post_comment(
+            &self,
+            track_id: &str,
+            body: &str,
+            at: std::time::Duration,
+            reply_to: Option<&music::Comment>,
+        ) -> Result<music::Comment> {
+            let comment = music::Comment {
+                id: "comment-new".to_owned(),
+                body: body.to_owned(),
+                at: Some(at),
+                parent: reply_to
+                    .map(|parent| parent.parent.clone().unwrap_or_else(|| parent.id.clone())),
+                ..music::Comment::default()
+            };
+            if let Ok(mut held) = self.written.lock() {
+                *held = Some(comment.clone());
+            }
+            let _ = track_id;
+            Ok(comment)
+        }
+
+        async fn delete_comment(&self, _track_id: &str, comment_id: &str) -> Result<()> {
+            if let Ok(mut held) = self.deleted.lock() {
+                *held = Some(comment_id.to_owned());
+            }
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_provider_that_keeps_no_comments_cannot_be_asked_to_like_one() {
+        let features = music::Features::default();
+
+        let error = like_comment(&features, "track-1", "comment-1", true)
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.to_string(), "the provider cannot like comments");
+    }
+
+    #[tokio::test]
+    async fn liking_a_comment_asks_the_provider_for_that_comment() {
+        let likes = Arc::new(LikesComments {
+            liked: std::sync::Mutex::new(None),
+        });
+        let features =
+            music::Features::default().with::<dyn music::features::CommentLikes>(likes.clone());
+
+        like_comment(&features, "track-1", "comment-1", true)
+            .await
+            .unwrap();
+
+        let held = likes.liked.lock().unwrap().clone();
+        assert_eq!(held, Some(("comment-1".to_owned(), true)));
+    }
+
+    #[tokio::test]
+    async fn a_file_of_the_listener_s_own_music_is_no_provider_s_song() {
+        let features = music::Features::default().with::<dyn music::features::CommentLikes>(
+            Arc::new(LikesComments {
+                liked: std::sync::Mutex::new(None),
+            }),
+        );
+
+        let error = like_comment(&features, "local:content://song/1", "comment-1", true)
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.to_string(), "the song is no provider's song");
+    }
+
+    #[tokio::test]
+    async fn a_written_comment_comes_back_as_the_song_now_lists_it() {
+        let writes = Arc::new(WritesComments {
+            written: std::sync::Mutex::new(None),
+            deleted: std::sync::Mutex::new(None),
+        });
+        let features =
+            music::Features::default().with::<dyn music::features::CommentWriting>(writes.clone());
+        let post = crate::dto::CommentPostDto {
+            body: "  What a song  ".to_owned(),
+            at_ms: Some(42_000),
+            parent: None,
+        };
+
+        let comment = write_comment(&features, "track-1", &post).await.unwrap();
+
+        assert_eq!(comment.id, "comment-new");
+        assert_eq!(comment.body, "What a song");
+        assert_eq!(comment.at_ms, Some(42_000));
+        let held = writes.written.lock().unwrap().clone().unwrap();
+        assert_eq!(held.at, Some(std::time::Duration::from_secs(42)));
+    }
+
+    #[tokio::test]
+    async fn an_answer_carries_the_comment_it_answers() {
+        let writes = Arc::new(WritesComments {
+            written: std::sync::Mutex::new(None),
+            deleted: std::sync::Mutex::new(None),
+        });
+        let features =
+            music::Features::default().with::<dyn music::features::CommentWriting>(writes.clone());
+        let post = crate::dto::CommentPostDto {
+            body: "I agree".to_owned(),
+            at_ms: None,
+            parent: Some(crate::dto::CommentParentDto {
+                id: "comment-1".to_owned(),
+                at_ms: Some(42_000),
+                parent: None,
+                mention: Some("@listener".to_owned()),
+            }),
+        };
+
+        let comment = write_comment(&features, "track-1", &post).await.unwrap();
+
+        assert_eq!(comment.parent.as_deref(), Some("comment-1"));
+    }
+
+    #[tokio::test]
+    async fn a_comment_with_nothing_to_say_is_refused() {
+        let features = music::Features::default().with::<dyn music::features::CommentWriting>(
+            Arc::new(WritesComments {
+                written: std::sync::Mutex::new(None),
+                deleted: std::sync::Mutex::new(None),
+            }),
+        );
+        let post = crate::dto::CommentPostDto {
+            body: "   ".to_owned(),
+            at_ms: None,
+            parent: None,
+        };
+
+        let error = write_comment(&features, "track-1", &post)
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.to_string(), "a comment needs something to say");
+    }
+
+    #[tokio::test]
+    async fn deleting_a_comment_asks_the_provider_for_that_comment() {
+        let writes = Arc::new(WritesComments {
+            written: std::sync::Mutex::new(None),
+            deleted: std::sync::Mutex::new(None),
+        });
+        let features =
+            music::Features::default().with::<dyn music::features::CommentWriting>(writes.clone());
+
+        remove_comment(&features, "track-1", "comment-1")
+            .await
+            .unwrap();
+
+        let held = writes.deleted.lock().unwrap().clone();
+        assert_eq!(held, Some("comment-1".to_owned()));
     }
 
     /// A playlist and a folder are told apart by the kind the app names them with.

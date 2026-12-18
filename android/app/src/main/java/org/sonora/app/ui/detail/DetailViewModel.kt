@@ -1,11 +1,15 @@
 package org.sonora.app.ui.detail
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -15,11 +19,20 @@ import org.sonora.app.core.model.AlbumCatalogue
 import org.sonora.app.core.model.AlbumDetail
 import org.sonora.app.core.model.ArtistCatalogue
 import org.sonora.app.core.model.ArtistDetail
+import org.sonora.app.core.model.Comment
+import org.sonora.app.core.model.CommentParent
+import org.sonora.app.core.model.CommentPost
 import org.sonora.app.core.model.PlaylistDetail
 import org.sonora.app.core.model.SongComments
 import org.sonora.app.core.model.Track
 import org.sonora.app.core.model.TrackDetail
 import org.sonora.app.ui.navigation.DetailKind
+
+/** What a comment the listener wrote reported to the listener. */
+sealed interface CommentMessage {
+    /** The comment could not be deleted. */
+    data object DeleteFailed : CommentMessage
+}
 
 /** The state of one native album, artist, playlist, or song page. */
 data class DetailUiState(
@@ -38,6 +51,10 @@ data class DetailUiState(
     val comments: SongComments? = null,
     /** Whether the comments of the song could not be read. */
     val commentsFailed: Boolean = false,
+    /** Whether a comment the listener wrote is on its way. */
+    val postingComment: Boolean = false,
+    /** Whether the comment the listener wrote last did not go through. */
+    val commentRefused: Boolean = false,
     val error: String? = null,
 ) {
     val tracks: List<Track>
@@ -55,9 +72,13 @@ class DetailViewModel(
         ?.let { value -> DetailKind.entries.firstOrNull { it.name.lowercase() == value } }
     private val id = savedStateHandle.get<String>("id").orEmpty()
     private val mutableState = MutableStateFlow(DetailUiState(kind = kind, id = id))
+    private val mutableMessages = MutableSharedFlow<CommentMessage>(extraBufferCapacity = 4)
 
     /** The current detail-page state. */
     val state: StateFlow<DetailUiState> = mutableState.asStateFlow()
+
+    /** What each comment the listener wrote reported to the listener. */
+    val messages: SharedFlow<CommentMessage> = mutableMessages.asSharedFlow()
 
     init {
         refresh()
@@ -172,4 +193,147 @@ class DetailViewModel(
             mutableState.update { it.copy(commentsFailed = true) }
         }
     }
+
+    /**
+     * Likes a comment on the song, or takes the like back.
+     *
+     * The like is shown at once and put back as it was when the provider refuses it, the way
+     * the desktop app does it.
+     */
+    fun setCommentLiked(comment: Comment, liked: Boolean) {
+        val trackId = id
+        if (trackId.isBlank()) return
+        mutableState.update { state ->
+            val comments = state.comments ?: return@update state
+            state.copy(
+                comments = comments.copy(
+                    comments = comments.comments.map { held ->
+                        if (held.id != comment.id) {
+                            held
+                        } else {
+                            held.copy(
+                                liked = liked,
+                                likes = held.likes?.let { count ->
+                                    if (liked) count + 1 else (count - 1).coerceAtLeast(0)
+                                },
+                            )
+                        }
+                    },
+                ),
+            )
+        }
+        viewModelScope.launch {
+            try {
+                coreClient.setCommentLiked(trackId, comment.id, liked)
+            } catch (error: Exception) {
+                mutableState.update { state ->
+                    val comments = state.comments ?: return@update state
+                    state.copy(
+                        comments = comments.copy(
+                            comments = comments.comments.map { held ->
+                                if (held.id != comment.id) {
+                                    held
+                                } else {
+                                    held.copy(
+                                        liked = !liked,
+                                        likes = held.likes?.let { count ->
+                                            if (liked) (count - 1).coerceAtLeast(0) else count + 1
+                                        },
+                                    )
+                                }
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Writes a comment on the song, or answers another one.
+     *
+     * The comment comes back as the song now lists it, so it lands where it belongs without
+     * reading the listing again. The moment it is left at is the one the song is at when it
+     * plays, and the start of the song when it does not.
+     */
+    fun postComment(body: String, parent: Comment?, atMillis: Long = 0L) {
+        val trackId = id
+        val words = body.trim()
+        if (trackId.isBlank() || words.isEmpty()) return
+        mutableState.update { it.copy(postingComment = true, commentRefused = false) }
+        viewModelScope.launch {
+            try {
+                val written = coreClient.postComment(
+                    trackId,
+                    CommentPost(
+                        body = words,
+                        atMs = parent?.atMs ?: atMillis.coerceAtLeast(0L),
+                        parent = parent?.let { CommentParent.of(it) },
+                    ),
+                )
+                mutableState.update { state ->
+                    val comments = state.comments ?: return@update state
+                    state.copy(
+                        postingComment = false,
+                        comments = comments.copy(
+                            comments = place(written, comments.comments),
+                        ),
+                    )
+                }
+            } catch (error: Exception) {
+                Log.w("comments", "Cannot write a comment", error)
+                mutableState.update {
+                    it.copy(
+                        postingComment = false,
+                        commentRefused = true,
+                    )
+                }
+            }
+        }
+    }
+
+    /** Deletes a comment the listener wrote, taking it off the song. */
+    fun deleteComment(comment: Comment) {
+        val trackId = id
+        if (trackId.isBlank()) return
+        mutableState.update { state ->
+            val comments = state.comments ?: return@update state
+            state.copy(
+                comments = comments.copy(
+                    comments = comments.comments.filterNot { held -> held.id == comment.id },
+                ),
+            )
+        }
+        viewModelScope.launch {
+            try {
+                coreClient.deleteComment(trackId, comment.id)
+            } catch (error: Exception) {
+                Log.w("comments", "Cannot delete a comment", error)
+                mutableMessages.emit(CommentMessage.DeleteFailed)
+            }
+        }
+    }
+
+    /**
+     * Where a written comment belongs.
+     *
+     * A reply goes under the comment it answers, any other comment first, the way the desktop
+     * app puts it.
+     */
+    private fun place(written: Comment, comments: List<Comment>): List<Comment> =
+        placeComment(written, comments)
+}
+
+/**
+ * Where a written comment belongs among the comments the song lists.
+ *
+ * A reply goes under the comment it answers, and a comment of its own goes first, the way the
+ * desktop app puts it. A reply whose parent the song no longer lists goes first too, since
+ * there is nothing to put it under.
+ */
+internal fun placeComment(written: Comment, comments: List<Comment>): List<Comment> {
+    val parent = written.parent ?: return listOf(written) + comments
+    val index = comments.indexOfFirst { held -> held.id == parent }
+    if (index < 0) return listOf(written) + comments
+    return comments.toMutableList().apply { add(index + 1, written) }
 }

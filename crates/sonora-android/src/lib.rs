@@ -679,6 +679,63 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSongComments<'l
     })
 }
 
+/// Likes a comment on one song, or takes the like back.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSetCommentLiked<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    track_id: JString<'local>,
+    comment_id: JString<'local>,
+    liked: jboolean,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let track_id = read_java_string(env, &track_id)?;
+            let comment_id = read_java_string(env, &comment_id)?;
+            core::block_on(core::set_comment_liked(&track_id, &comment_id, liked))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Writes a comment on one song, or answers another one.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePostComment<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    track_id: JString<'local>,
+    post: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let track_id = read_java_string(env, &track_id)?;
+            let post = read_java_string(env, &post)?;
+            let post: crate::dto::CommentPostDto =
+                serde_json::from_str(&post).context("cannot read the comment")?;
+            core::block_on(core::post_comment(&track_id, &post))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Deletes a comment the listener wrote on one song.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDeleteComment<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    track_id: JString<'local>,
+    comment_id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let track_id = read_java_string(env, &track_id)?;
+            let comment_id = read_java_string(env, &comment_id)?;
+            core::block_on(core::delete_comment(&track_id, &comment_id))
+        });
+        java_string(env, body)
+    })
+}
+
 /// Reads the lyrics of one song from every source that answers.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeLyrics<'local>(

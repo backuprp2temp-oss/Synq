@@ -30,6 +30,8 @@ import org.sonora.app.core.model.AlbumCatalogue
 import org.sonora.app.core.model.AlbumDetail
 import org.sonora.app.core.model.ArtistCatalogue
 import org.sonora.app.core.model.ArtistDetail
+import org.sonora.app.core.model.Comment
+import org.sonora.app.core.model.CommentPost
 import org.sonora.app.core.model.GenreDetail
 import org.sonora.app.core.model.History
 import org.sonora.app.core.model.HomeFeed
@@ -1437,6 +1439,39 @@ class SonoraCoreClient(
         serializer = SongComments.serializer(),
         fallback = null,
     )
+
+    /**
+     * Likes a comment on one song, or takes the like back.
+     *
+     * The comments come from the provider's own capability, so a provider that keeps none of
+     * them is told that it cannot.
+     */
+    suspend fun setCommentLiked(trackId: String, commentId: String, liked: Boolean) = mutate {
+        SonoraCore.nativeSetCommentLiked(trackId, commentId, liked)
+    }
+
+    /**
+     * Writes a comment on one song, or answers another one.
+     *
+     * The comment comes back as the song now lists it, so the app puts it where it belongs
+     * without reading the listing again.
+     */
+    suspend fun postComment(trackId: String, post: CommentPost): Comment {
+        val body = CoreJson.requestJson.encodeToString(
+            CommentPost.serializer(),
+            post,
+        )
+        return call(
+            nativeCall = { SonoraCore.nativePostComment(trackId, body) },
+            serializer = Comment.serializer(),
+            fallback = null,
+        )
+    }
+
+    /** Deletes a comment the listener wrote on one song. */
+    suspend fun deleteComment(trackId: String, commentId: String) = mutate {
+        SonoraCore.nativeDeleteComment(trackId, commentId)
+    }
 
     /** Loads the lyrics of one song from every source that answers. */
     suspend fun lyrics(id: String, request: LyricsRequest = LyricsRequest()): LyricsSheet {
