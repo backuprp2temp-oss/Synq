@@ -171,6 +171,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     // The rules of a smart playlist are only there when the provider keeps smart playlists.
     val canEditSmartPlaylists = activeSession != null &&
         AndroidOperations.supports(activeSession, AndroidOperation.SMART_PLAYLISTS)
+    // A provider that keeps biographies can say what an artist is about.
+    val hasArtistBios = activeSession?.providerCapabilities
+        ?.any { it.key == "artist_bios" } == true
     var createPlaylistOpen by rememberSaveable { mutableStateOf(false) }
     var renamePlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     var renamePlaylistName by rememberSaveable { mutableStateOf("") }
@@ -1068,6 +1071,8 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     savedArtist = savedArtist,
                     savedPlaylist = savedPlaylist,
                     savedTrackIds = savedTrackIds,
+                    savedSongs = libraryState.library?.tracks.orEmpty(),
+                    hasArtistBios = hasArtistBios,
                     pinnedAlbum = state.album?.album?.id?.let { id ->
                         id in pinnedAlbumIds
                     } == true,

@@ -451,7 +451,7 @@ Status values:
 | User profile and public playlists | Compose profile destination | planned |
 | Genre and shelf pages | Compose browse destination | done |
 | Cover viewer with zoom and pan | Compose dialog/screen | adapted |
-| About-artist and favourite dialogs | Compose dialogs | planned |
+| About-artist and favourite dialogs | Compose dialogs | done |
 
 ### Playback and queue
 
@@ -1455,6 +1455,32 @@ The desktop weaves the notes a station sends about what it plays into the audio
 and shows the song that is playing now. The Android player reads the audio
 itself and has no way to ask for those notes, so a station shows its own name
 while it plays.
+
+### Phase 6.4 — what an artist is about, and their favourite songs
+
+An artist page says what the artist is about. The page holds a card with the
+artist's picture and a few lines of the biography, and the card opens the whole
+of it in a dialog, so a long biography does not push the rest of the page away.
+
+The card is only there for a provider that keeps biographies. The capability
+comes from the provider's own feature set, so a provider without one is never
+asked, and an artist of the listener's own files has no biography to show.
+
+A provider may mark the words inside a biography with `<i>` tags, as Apple does.
+The tags are not shown; the words inside them are drawn slanted, the way the
+desktop draws them, and a tag that is never closed is dropped rather than shown.
+
+The page also opens the songs the listener favorited by that artist, in a dialog
+of their own, so the favorites do not have to be looked for in the library. A
+song belongs to an artist by the id the provider gave that artist, so a song with
+no artist of its own belongs to nobody. A file of the listener's own music is not
+in the provider's library, so the provider cannot take it back out of it, and the
+dialog leaves it alone.
+
+The desktop plays the whole collection of favorites when one of them is pressed.
+The Android player replaces its queue with the song that was pressed, as it does
+everywhere else, so the favorites are a list to pick from rather than a queue to
+start.
 
 ### Phase 7 — library editing parity
 

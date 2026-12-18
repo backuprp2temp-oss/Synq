@@ -30,6 +30,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -76,6 +80,8 @@ fun DetailScreen(
     savedArtist: Boolean = false,
     savedPlaylist: Boolean = false,
     savedTrackIds: Set<String> = emptySet(),
+    savedSongs: List<Track> = emptyList(),
+    hasArtistBios: Boolean = false,
     pinnedTrackIds: Set<String> = emptySet(),
     pinnedAlbum: Boolean = false,
     pinnedArtist: Boolean = false,
@@ -100,6 +106,10 @@ fun DetailScreen(
     onStartRadio: ((RadioSeedKind, String) -> Unit)? = null,
     onPlayFrom: ((Track, Long) -> Unit)? = null,
 ) {
+    // The artist's biography and the songs the listener favorited by the artist open in
+    // dialogs of their own, so the page keeps the rest of the artist in one list.
+    var aboutOpen by remember { mutableStateOf(false) }
+    var favoritesOpen by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxSize()) {
         DetailTopBar(
             kind = state.kind,
@@ -456,6 +466,8 @@ fun DetailScreen(
                 onAddTrackToPlaylist = onAddTrackToPlaylist,
                 onRemoveTrackFromPlaylist = onRemoveTrackFromPlaylist,
                 savedTrackIds = savedTrackIds,
+                savedSongs = savedSongs,
+                hasArtistBios = hasArtistBios,
                 pinnedTrackIds = pinnedTrackIds,
                 onToggleTrackSaved = onToggleTrackSaved,
                 onToggleTrackPin = onToggleTrackPin,
@@ -463,7 +475,31 @@ fun DetailScreen(
                 onShowSongDetails = onShowSongDetails,
                 onStartRadio = onStartRadio,
                 onPlayFrom = onPlayFrom,
+                onOpenAbout = { aboutOpen = true },
+                onOpenFavorites = { favoritesOpen = true },
             )
+        }
+        state.artist?.let { artist ->
+            if (aboutOpen) {
+                AboutArtistDialog(
+                    name = artist.name,
+                    biography = artist.biography,
+                    onDismiss = { aboutOpen = false },
+                )
+            }
+            if (favoritesOpen) {
+                val favorites = remember(savedSongs, artist.id) {
+                    favoritesByArtist(savedSongs, artist.id)
+                }
+                ArtistFavoritesDialog(
+                    songs = favorites,
+                    onPlay = onPlayTrack,
+                    onRemove = onToggleTrackSaved?.let { toggle ->
+                        { song: Track -> toggle(song) }
+                    },
+                    onDismiss = { favoritesOpen = false },
+                )
+            }
         }
     }
 }
@@ -515,6 +551,8 @@ private fun DetailContent(
     onAddTrackToPlaylist: ((Track) -> Unit)?,
     onRemoveTrackFromPlaylist: ((String, Track) -> Unit)?,
     savedTrackIds: Set<String>,
+    savedSongs: List<Track>,
+    hasArtistBios: Boolean,
     pinnedTrackIds: Set<String>,
     onToggleTrackSaved: ((Track) -> Unit)?,
     onToggleTrackPin: ((Track) -> Unit)?,
@@ -522,6 +560,8 @@ private fun DetailContent(
     onShowSongDetails: ((Track) -> Unit)?,
     onStartRadio: ((RadioSeedKind, String) -> Unit)?,
     onPlayFrom: ((Track, Long) -> Unit)?,
+    onOpenAbout: () -> Unit,
+    onOpenFavorites: () -> Unit,
 ) {
     when (state.kind) {
         DetailKind.Album -> state.album?.let { album ->
@@ -578,6 +618,11 @@ private fun DetailContent(
                 ?: artist.albums
             val topTracks = state.artistCatalogue?.topTracks?.ifEmpty { artist.topTracks }
                 ?: artist.topTracks
+            // The songs the listener favorited by this artist, which the page opens in a
+            // dialog of their own.
+            val favorites = remember(savedSongs, artist.id) {
+                favoritesByArtist(savedSongs, artist.id)
+            }
             DetailBody {
                 item {
                     DetailHeader(
@@ -589,13 +634,19 @@ private fun DetailContent(
                     )
                 }
                 item { ArtistFacts(artist) }
-                if (!artist.biography.isNullOrBlank()) {
+                if (hasArtistBios && !artist.local) {
                     item {
-                        Text(
-                            text = artist.biography,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        AboutArtistCard(
+                            artist = artist,
+                            onOpen = onOpenAbout,
+                        )
+                    }
+                }
+                if (favorites.isNotEmpty()) {
+                    item {
+                        ArtistFavoritesButton(
+                            count = favorites.size,
+                            onClick = onOpenFavorites,
                         )
                     }
                 }

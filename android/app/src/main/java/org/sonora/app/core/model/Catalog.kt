@@ -146,6 +146,8 @@ data class ArtistDetail(
     val coverLarge: String? = null,
     val banner: String? = null,
     val biography: String? = null,
+    /** Whether the artist is one of the listener's own files rather than a provider's artist. */
+    val local: Boolean = false,
     /** How many listeners the provider counts playing the artist each month. */
     @JsonNames("monthly_listeners")
     val monthlyListeners: Long? = null,
@@ -157,7 +159,7 @@ data class ArtistDetail(
 ) {
     /** The artist card this page describes, for the library actions that need one. */
     val artist: Artist
-        get() = Artist(id = id, name = name, coverLarge = coverLarge)
+        get() = Artist(id = id, name = name, coverLarge = coverLarge, local = local)
 }
 
 /** The complete playlist page returned by the native bridge. */

@@ -587,6 +587,8 @@ pub(crate) struct ArtistDto {
     pub cover_large: Option<String>,
     pub banner: Option<String>,
     pub biography: Option<String>,
+    /// Whether the artist is one of the listener's own files rather than a provider's artist.
+    pub local: bool,
     /// How many listeners the provider counts playing the artist each month.
     pub monthly_listeners: Option<u64>,
     /// How many accounts follow the artist, when the provider counts followers apart.
@@ -1698,13 +1700,14 @@ impl GenreDetailDto {
 
 impl ArtistDto {
     /// Converts an artist page, keeping the id that named it.
-    pub(crate) fn from_artist(id: String, artist: &Artist) -> Self {
+    pub(crate) fn from_artist(id: String, local: bool, artist: &Artist) -> Self {
         Self {
             id,
             name: artist.name.clone(),
             cover_large: artist.cover_large.clone(),
             banner: artist.banner.clone(),
             biography: artist.biography.clone(),
+            local,
             monthly_listeners: artist.monthly_listeners,
             followers: artist.followers,
             top_tracks: artist.top_tracks.iter().map(TrackDto::from_track).collect(),

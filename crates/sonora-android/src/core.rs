@@ -671,7 +671,7 @@ pub(crate) async fn artist(id: &str) -> Result<ArtistDto> {
     let _session = crate::runtime::provider_read_guard().await?;
     let local = crate::runtime::local_catalogue();
     if let Some(artist) = local.artist(id) {
-        return Ok(ArtistDto::from_artist(id.to_owned(), &artist));
+        return Ok(ArtistDto::from_artist(id.to_owned(), true, &artist));
     }
     let api = crate::runtime::api()?;
     let artist = api
@@ -679,7 +679,7 @@ pub(crate) async fn artist(id: &str) -> Result<ArtistDto> {
         .await
         .context("cannot read the provider's artist page")?;
     crate::runtime::remember_artist_top_tracks(id, artist.top_tracks.clone());
-    Ok(ArtistDto::from_artist(id.to_owned(), &artist))
+    Ok(ArtistDto::from_artist(id.to_owned(), false, &artist))
 }
 
 /// Reads the rest of an artist page: releases, songs, appearances and playlists.

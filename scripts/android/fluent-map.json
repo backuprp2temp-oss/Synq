@@ -1,4 +1,8 @@
 {
+    "artist_about": "artist-about",
+    "artist_about_fallback": "artist-about-fallback",
+    "artist_favorite_songs": "artist-favorite-songs",
+    "artist_favorite_songs_count": "artist-favorite-songs-count",
     "comments_artist": "comments-artist",
     "comments_count": "comments-count",
     "comments_date_at": "date-time",
