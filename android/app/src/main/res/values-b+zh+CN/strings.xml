@@ -188,8 +188,10 @@
     <string name="settings_lyrics_enabled_body">关闭后将在所有位置隐藏歌词，并停止查找歌词</string>
     <string name="settings_lyrics_romanized">罗马化歌词</string>
     <string name="settings_lyrics_romanized_body">为选定的书写系统显示本地生成的发音</string>
+    <string name="settings_lyrics_source_kugou">酷狗音乐</string>
     <string name="settings_lyrics_source_lrc_red">lrc.red</string>
     <string name="settings_lyrics_source_lrclib">LRCLIB</string>
+    <string name="settings_lyrics_source_netease">网易云音乐</string>
     <string name="settings_lyrics_source_unison">Unison</string>
     <string name="settings_lyrics_source_youtube">YouTube Music</string>
     <string name="settings_lyrics_sources">歌词来源</string>

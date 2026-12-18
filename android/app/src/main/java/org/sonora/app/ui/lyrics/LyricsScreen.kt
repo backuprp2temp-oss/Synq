@@ -271,6 +271,22 @@ private fun Context.openUrl(url: String) {
     }
 }
 
+/**
+ * How many sheets of the same source came before each sheet.
+ *
+ * A source that answers with more than one sheet is numbered, so two sheets of one source are
+ * told apart.
+ */
+internal fun sourceNumbers(hits: List<LyricsHit>): List<Int> {
+    val seen = mutableMapOf<String, Int>()
+    return hits.map { hit ->
+        val name = hit.credit?.name ?: hit.source
+        val number = seen.getOrDefault(name, 0) + 1
+        seen[name] = number
+        number
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LyricsSources(
@@ -278,16 +294,24 @@ private fun LyricsSources(
     selected: Int,
     onSelectSource: (Int) -> Unit,
 ) {
+    val numbers = sourceNumbers(hits)
+    val totals = hits.groupingBy { hit -> hit.credit?.name ?: hit.source }.eachCount()
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         itemsIndexed(hits) { index, hit ->
+            val name = hit.credit?.name ?: hit.source
+            val label = if (totals[name] == 1) {
+                name
+            } else {
+                stringResource(R.string.lyrics_source_again, name, numbers[index])
+            }
             FilterChip(
                 selected = index == selected,
                 onClick = { onSelectSource(index) },
-                label = { Text(hit.credit?.name ?: hit.source) },
+                label = { Text(label) },
             )
         }
     }

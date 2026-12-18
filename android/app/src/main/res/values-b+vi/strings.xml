@@ -188,8 +188,10 @@
     <string name="settings_lyrics_enabled_body">Tắt để ẩn lời bài hát ở mọi nơi và ngừng tìm lời</string>
     <string name="settings_lyrics_romanized">Lời bài hát phiên âm Latinh</string>
     <string name="settings_lyrics_romanized_body">Hiện cách phát âm được tạo cục bộ cho các hệ chữ viết đã chọn</string>
+    <string name="settings_lyrics_source_kugou">Kugou</string>
     <string name="settings_lyrics_source_lrc_red">lrc.red</string>
     <string name="settings_lyrics_source_lrclib">LRCLIB</string>
+    <string name="settings_lyrics_source_netease">NetEase</string>
     <string name="settings_lyrics_source_unison">Unison</string>
     <string name="settings_lyrics_source_youtube">YouTube Music</string>
     <string name="settings_lyrics_sources">Nguồn lời bài hát</string>

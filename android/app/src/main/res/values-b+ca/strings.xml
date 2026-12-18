@@ -206,8 +206,10 @@
     <string name="settings_lyrics_enabled_body">Desactiva-ho per amagar les lletres a tota l\'aplicació i deixar de cercar-les</string>
     <string name="settings_lyrics_romanized">Lletres romanitzades</string>
     <string name="settings_lyrics_romanized_body">Mostra la pronunciació generada localment per als sistemes d\'escriptura seleccionats</string>
+    <string name="settings_lyrics_source_kugou">Kugou</string>
     <string name="settings_lyrics_source_lrc_red">lrc.red</string>
     <string name="settings_lyrics_source_lrclib">LRCLIB</string>
+    <string name="settings_lyrics_source_netease">NetEase</string>
     <string name="settings_lyrics_source_unison">Unison</string>
     <string name="settings_lyrics_source_youtube">YouTube Music</string>
     <string name="settings_lyrics_sources">Fonts de lletres</string>

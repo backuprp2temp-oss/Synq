@@ -1762,6 +1762,29 @@ mod tests {
     }
 
     #[test]
+    fn every_source_the_desktop_asks_is_asked_by_android_too() {
+        // The sources are asked in the order the listener chose, not in the order they are
+        // named here, so the two lists are compared as sets.
+        let mut asked: Vec<String> = crate::lyrics::providers()
+            .iter()
+            .map(|source| source.name().to_owned())
+            .collect();
+        asked.sort();
+        let mut wanted = crate::lyrics::priority();
+        wanted.sort();
+
+        assert_eq!(asked, wanted);
+    }
+
+    #[test]
+    fn a_listener_who_turned_every_source_off_asks_for_none() {
+        let request = parse_lyrics_request(r#"{"sources":[]}"#).unwrap();
+        let settings = crate::lyrics::LyricsSettings::from_request(&request);
+
+        assert!(settings.sources.is_empty());
+    }
+
+    #[test]
     fn the_lyrics_settings_are_read_from_the_request() {
         let request = parse_lyrics_request(
             r#"{"enabled":false,"word_synced_first":true,"romanized":true,"scripts":["korean"],"sources":["LrcLib","Unison"]}"#,

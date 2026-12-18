@@ -188,8 +188,10 @@
     <string name="settings_lyrics_enabled_body">끄면 모든 곳에서 가사를 숨기고 가사 검색을 중단합니다.</string>
     <string name="settings_lyrics_romanized">로마자 발음 표기</string>
     <string name="settings_lyrics_romanized_body">선택한 문자 체계에 대해 로컬에서 생성된 발음 표기를 표시합니다.</string>
+    <string name="settings_lyrics_source_kugou">Kugou</string>
     <string name="settings_lyrics_source_lrc_red">lrc.red</string>
     <string name="settings_lyrics_source_lrclib">LRCLIB</string>
+    <string name="settings_lyrics_source_netease">NetEase</string>
     <string name="settings_lyrics_source_unison">Unison</string>
     <string name="settings_lyrics_source_youtube">YouTube Music</string>
     <string name="settings_lyrics_sources">가사 소스</string>

@@ -215,8 +215,10 @@
     <string name="settings_lyrics_enabled_body">Wyłącz, aby ukryć teksty utworów w całej aplikacji i przestać ich szukać</string>
     <string name="settings_lyrics_romanized">Latynizacja tekstu</string>
     <string name="settings_lyrics_romanized_body">Pokazuj wymowę generowaną lokalnie dla wybranych systemów pisma</string>
+    <string name="settings_lyrics_source_kugou">Kugou</string>
     <string name="settings_lyrics_source_lrc_red">lrc.red</string>
     <string name="settings_lyrics_source_lrclib">LRCLIB</string>
+    <string name="settings_lyrics_source_netease">NetEase</string>
     <string name="settings_lyrics_source_unison">Unison</string>
     <string name="settings_lyrics_source_youtube">YouTube Music</string>
     <string name="settings_lyrics_sources">Źródła tekstów</string>

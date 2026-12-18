@@ -18,11 +18,32 @@ enum class LyricsSource(val id: String) {
 
     /** The LRCLIB lyrics service. */
     LRCLIB("LrcLib"),
+
+    /** The Kugou lyrics service. */
+    KUGOU("Kugou"),
+
+    /** The NetEase lyrics service. */
+    NETEASE("NetEase"),
     ;
 
     companion object {
         /** The sources a fresh install asks, in the order the desktop app prefers them. */
-        val DEFAULT_ORDER: List<LyricsSource> = listOf(UNISON, APPLE_MUSIC, YOUTUBE_MUSIC, LRCLIB)
+        val DEFAULT_ORDER: List<LyricsSource> = listOf(
+            UNISON,
+            APPLE_MUSIC,
+            YOUTUBE_MUSIC,
+            LRCLIB,
+            KUGOU,
+            NETEASE,
+        )
+
+        /**
+         * The sources a fresh install asks, which is every source but the last two.
+         *
+         * Kugou and NetEase start switched off, the way they do on the desktop. They keep
+         * their place in the order, so turning one on does not move it.
+         */
+        val DEFAULT_ENABLED: Set<LyricsSource> = DEFAULT_ORDER.take(4).toSet()
     }
 }
 
@@ -83,7 +104,7 @@ data class LyricsPreferences(
     /** Every source, in the order the listener prefers them. */
     val order: List<LyricsSource> = LyricsSource.DEFAULT_ORDER,
     /** The sources the listener wants asked. */
-    val enabledSources: Set<LyricsSource> = LyricsSource.DEFAULT_ORDER.toSet(),
+    val enabledSources: Set<LyricsSource> = LyricsSource.DEFAULT_ENABLED,
 ) {
     /** The settings as the native core takes them. */
     val request: LyricsRequest
@@ -110,11 +131,24 @@ data class LyricsPreferences(
         /**
          * The order the sources are asked in.
          *
-         * The sources the app knows come first, in the order it prefers them, and a source a
-         * newer app named keeps the place it was given.
+         * The order the listener saved comes first, the way it was saved. A source added since
+         * that order was saved lands where a fresh install has it, right after the source
+         * before it, so a listener who never touched the order sees the new source where it
+         * belongs rather than at the end.
          */
-        fun orderOf(stored: List<LyricsSource>): List<LyricsSource> =
-            LyricsSource.DEFAULT_ORDER.filter { source -> source in stored } +
-                stored.filter { source -> source !in LyricsSource.DEFAULT_ORDER }
+        fun orderOf(stored: List<LyricsSource>): List<LyricsSource> {
+            val order = mutableListOf<LyricsSource>()
+            for (source in stored) {
+                if (source !in order) order.add(source)
+            }
+            for ((index, source) in LyricsSource.DEFAULT_ORDER.withIndex()) {
+                if (source in order) continue
+                val before = LyricsSource.DEFAULT_ORDER.take(index)
+                    .asReversed()
+                    .firstOrNull { earlier -> earlier in order }
+                order.add(before?.let { order.indexOf(it) + 1 } ?: order.size, source)
+            }
+            return order
+        }
     }
 }

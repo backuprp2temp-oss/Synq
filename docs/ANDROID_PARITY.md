@@ -485,7 +485,7 @@ Status values:
 | --- | --- | --- |
 | Lyrics lookup and source attribution | Portable `lyrics` and `lyric-sources` crates | done |
 | Karaoke, romanization, and writing systems | Compose lyrics sheet and fullscreen destination | adapted |
-| Lyrics settings and source priority | Android settings store | planned |
+| Lyrics settings and source priority | Android settings store | adapted |
 | Public cover lookup and upload | Portable `artwork` crate and Android file picker | planned |
 | Comments and timed comments | Provider feature capability and song-page comment list | adapted |
 | Comment likes, writing, replies, and reposts | Capability-gated actions | planned |
@@ -693,7 +693,8 @@ landed with Phase 3.13.
   listener can pick another source when more than one answered.
 
 The lyrics settings — choosing which sources to ask and which scripts to
-romanize — wait for the Android settings store.
+romanize — landed with the settings store of Phase 3.9, and the two sources
+Android was still missing landed with Phase 9.1.
 
 ### Phase 3.4 — radio stations
 
@@ -1751,13 +1752,42 @@ say how far it may be raised, both play as they are.
 
 ### Phase 9 — lyrics, scrobbling, and social
 
-- port lyrics lookup, parsing, ranking, and romanization without GPUI;
+- port lyrics lookup, parsing, ranking, and romanization without GPUI; the lookup
+  landed with Phase 3.3 and the two sources Android was missing with Phase 9.1;
 - add the full lyrics sheet and karaoke rendering;
 - add scrobbling accounts and resilient backlog handling;
 - add comments, timed comments, likes, writing, and reposts where supported; the
   comments landed with Phase 3.13, and the rest wait for the slices that bring
   them;
 - add Spotify Jam and Sonora Sessions after their account foundations exist.
+
+### Phase 9.1 — the two lyrics sources Android was missing
+
+Android asks every lyrics source the desktop asks, except the ones a provider
+of its own serves. Kugou and NetEase joined the others: the two Chinese
+services are asked last and start switched off, the way they do on the desktop,
+and a listener who wants them turns them on in the lyrics card.
+
+A source that is turned off keeps its place in the order, so turning it back on
+does not move it, and the order the listener put the sources in is the order
+they are asked and the order two sheets of a kind are ranked in.
+
+Turning every source off now means what it says. The app sends the list of
+sources it wants asked, and an empty list is a listener's choice rather than a
+request for the defaults, so nothing is asked and no sheet is shown. Before
+this, an empty list was read as a request for every source, and a listener who
+had turned them all off still got sheets.
+
+The sources of a provider are still the desktop's own, so a Subsonic, Jellyfin
+or Plex song has no lyrics of its own on Android and is looked up in the public
+sources like any other song. That is why the row is adapted rather than done.
+
+This was checked on the emulator that runs the checks. The lyrics card lists
+all six sources, the two Chinese ones start switched off and keep their place
+at the end of the order, and turning one on keeps it there and asks it. A song
+played with Kugou turned on came back with its sheet from Unison and with two
+sheets from Kugou, which are now numbered, so two sheets of one source are told
+apart.
 
 ### Phase 10 — remote playback
 

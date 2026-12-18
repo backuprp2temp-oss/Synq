@@ -188,8 +188,10 @@
     <string name="settings_lyrics_enabled_body">關閉後將在所有位置隱藏歌詞，並停止查詢歌詞</string>
     <string name="settings_lyrics_romanized">羅馬化歌詞</string>
     <string name="settings_lyrics_romanized_body">為選定的書寫系統顯示本機生成的發音</string>
+    <string name="settings_lyrics_source_kugou">酷狗音樂</string>
     <string name="settings_lyrics_source_lrc_red">lrc.red</string>
     <string name="settings_lyrics_source_lrclib">LRCLIB</string>
+    <string name="settings_lyrics_source_netease">網易雲音樂</string>
     <string name="settings_lyrics_source_unison">Unison</string>
     <string name="settings_lyrics_source_youtube">YouTube Music</string>
     <string name="settings_lyrics_sources">歌詞來源</string>

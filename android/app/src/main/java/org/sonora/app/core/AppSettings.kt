@@ -185,7 +185,7 @@ class AppSettings(context: Context) {
             enabledSources = storedSources
                 ?.mapNotNull { id -> LyricsSource.entries.firstOrNull { source -> source.id == id } }
                 ?.toSet()
-                ?: LyricsSource.DEFAULT_ORDER.toSet(),
+                ?: LyricsSource.DEFAULT_ENABLED,
         )
     }
 

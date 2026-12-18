@@ -206,8 +206,10 @@
     <string name="settings_lyrics_enabled_body">Désactivez pour masquer les paroles partout et ne plus les rechercher</string>
     <string name="settings_lyrics_romanized">Paroles romanisées</string>
     <string name="settings_lyrics_romanized_body">Afficher une prononciation générée localement pour les systèmes d\'écriture choisis</string>
+    <string name="settings_lyrics_source_kugou">Kugou</string>
     <string name="settings_lyrics_source_lrc_red">lrc.red</string>
     <string name="settings_lyrics_source_lrclib">LRCLIB</string>
+    <string name="settings_lyrics_source_netease">NetEase</string>
     <string name="settings_lyrics_source_unison">Unison</string>
     <string name="settings_lyrics_source_youtube">YouTube Music</string>
     <string name="settings_lyrics_sources">Sources des paroles</string>

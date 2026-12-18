@@ -1479,6 +1479,8 @@ private fun lyricsSourceLabel(source: LyricsSource): Int = when (source) {
     LyricsSource.UNISON -> R.string.settings_lyrics_source_unison
     LyricsSource.APPLE_MUSIC -> R.string.settings_lyrics_source_lrc_red
     LyricsSource.LRCLIB -> R.string.settings_lyrics_source_lrclib
+    LyricsSource.KUGOU -> R.string.settings_lyrics_source_kugou
+    LyricsSource.NETEASE -> R.string.settings_lyrics_source_netease
 }
 
 /** The name of a writing system. */

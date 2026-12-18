@@ -197,8 +197,10 @@
     <string name="settings_lyrics_enabled_body">Çaktivizoje për t\'i fshehur tekstet kudo dhe për të ndaluar kërkimin e tyre</string>
     <string name="settings_lyrics_romanized">Tekste të romanizuara</string>
     <string name="settings_lyrics_romanized_body">Shfaq shqiptimin e gjeneruar lokalisht për sistemet e zgjedhura të shkrimit</string>
+    <string name="settings_lyrics_source_kugou">Kugou</string>
     <string name="settings_lyrics_source_lrc_red">lrc.red</string>
     <string name="settings_lyrics_source_lrclib">LRCLIB</string>
+    <string name="settings_lyrics_source_netease">NetEase</string>
     <string name="settings_lyrics_source_unison">Unison</string>
     <string name="settings_lyrics_source_youtube">YouTube Music</string>
     <string name="settings_lyrics_sources">Burimet e teksteve</string>

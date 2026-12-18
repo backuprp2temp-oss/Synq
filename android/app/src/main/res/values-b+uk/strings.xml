@@ -215,8 +215,10 @@
     <string name="settings_lyrics_enabled_body">Вимкніть, щоб приховати тексти пісень усюди й припинити їх пошук</string>
     <string name="settings_lyrics_romanized">Романізація тексту</string>
     <string name="settings_lyrics_romanized_body">Показувати локально зібрану вимову для вибраних систем письма</string>
+    <string name="settings_lyrics_source_kugou">Kugou</string>
     <string name="settings_lyrics_source_lrc_red">lrc.red</string>
     <string name="settings_lyrics_source_lrclib">LRCLIB</string>
+    <string name="settings_lyrics_source_netease">NetEase</string>
     <string name="settings_lyrics_source_unison">Unison</string>
     <string name="settings_lyrics_source_youtube">YouTube Music</string>
     <string name="settings_lyrics_sources">Джерела текстів</string>

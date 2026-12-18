@@ -197,6 +197,7 @@
 
     <string name="lyrics_empty">No lyrics were found for this song.</string>
     <string name="lyrics_nothing">Nothing is playing.</string>
+    <string name="lyrics_source_again">%1$s (%2$d)</string>
 
     <string name="sleep_timer_off">Sleep timer off</string>
     <string name="sleep_timer_end_track_active">Sleep timer at end of track</string>

@@ -678,8 +678,12 @@ pub(crate) struct LyricsRequest {
     #[serde(default)]
     pub scripts: Vec<String>,
     /// The sources to ask, in the order the listener prefers them.
+    ///
+    /// A missing list means the app did not choose any, so every source is asked in the
+    /// default order. An empty list means the listener turned every source off, so none is
+    /// asked.
     #[serde(default)]
-    pub sources: Vec<String>,
+    pub sources: Option<Vec<String>>,
 }
 
 impl Default for LyricsRequest {
@@ -689,7 +693,7 @@ impl Default for LyricsRequest {
             word_synced_first: true,
             romanized: false,
             scripts: Vec::new(),
-            sources: Vec::new(),
+            sources: None,
         }
     }
 }

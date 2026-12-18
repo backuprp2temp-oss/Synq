@@ -14,9 +14,17 @@ use music::{LyricsHit, LyricsProvider, LyricsQuery, Track, WritingSystem};
 
 /// The source names, in the order a fresh install prefers them.
 ///
-/// The order matches the desktop app's default, minus the sources whose providers Android
-/// does not carry yet. A source missing from the list ranks after the ones in it.
-const PRIORITY: [&str; 4] = ["Unison", "Apple Music", "YouTube Music", "LrcLib"];
+/// The order matches the desktop app's default, minus the sources a provider of its own
+/// serves, which Android does not carry yet. A source missing from the list ranks after the
+/// ones in it.
+const PRIORITY: [&str; 6] = [
+    "Unison",
+    "Apple Music",
+    "YouTube Music",
+    "LrcLib",
+    "Kugou",
+    "NetEase",
+];
 
 /// How long one source may take before its answer is given up on.
 const SOURCE_TIMEOUT: Duration = Duration::from_secs(20);
@@ -53,13 +61,14 @@ impl Default for LyricsSettings {
 impl LyricsSettings {
     /// Reads the settings the listener chose.
     ///
-    /// The sources the app named are the ones it wants, in the order it wants them. An empty
-    /// list means the app did not choose any, so every source is asked in the default order.
+    /// The sources the app named are the ones it wants, in the order it wants them. A request
+    /// that names no source at all means the app did not choose any, so every source is asked
+    /// in the default order. A request that names an empty list means the listener turned every
+    /// source off, so none is asked.
     pub(crate) fn from_request(request: &crate::dto::LyricsRequest) -> Self {
-        let sources = if request.sources.is_empty() {
-            priority()
-        } else {
-            request.sources.clone()
+        let sources = match &request.sources {
+            Some(named) => named.clone(),
+            None => priority(),
         };
         Self {
             enabled: request.enabled,
@@ -93,16 +102,18 @@ fn scripts_of(names: &[String]) -> Scripts {
 
 /// The lyrics sources Android asks, in the order the desktop app prefers them.
 ///
-/// The YouTube source reads the watch panel of the song itself. The other three are the
-/// public lyrics services the desktop app uses. Kugou and NetEase stay out until Android
-/// gains the lyrics settings that switch sources on and off.
+/// The YouTube source reads the watch panel of the song itself. The other five are the
+/// public lyrics services the desktop app uses. Kugou and NetEase are asked last and start
+/// switched off, the way they do on the desktop.
 pub(crate) fn providers() -> Vec<Arc<dyn LyricsProvider>> {
     let http = music::tls::client();
     vec![
         Arc::new(youtube::YouTubeLyrics::new()),
         Arc::new(lyric_sources::unison::Unison::new(http.clone())),
         Arc::new(lyric_sources::lrcred::LrcRed::new(http.clone())),
-        Arc::new(lyric_sources::lrclib::LrcLib::new(http)),
+        Arc::new(lyric_sources::lrclib::LrcLib::new(http.clone())),
+        Arc::new(lyric_sources::kugou::Kugou::new(http.clone())),
+        Arc::new(lyric_sources::netease::NetEase::new(http)),
     ]
 }
 

@@ -197,8 +197,10 @@
     <string name="settings_lyrics_enabled_body">Ausschalten, um Lyrics überall auszublenden und nicht mehr danach zu suchen</string>
     <string name="settings_lyrics_romanized">Romanisierter Songtext</string>
     <string name="settings_lyrics_romanized_body">Lokal erzeugte Aussprache für ausgewählte Schriftsysteme anzeigen</string>
+    <string name="settings_lyrics_source_kugou">Kugou</string>
     <string name="settings_lyrics_source_lrc_red">lrc.red</string>
     <string name="settings_lyrics_source_lrclib">LRCLIB</string>
+    <string name="settings_lyrics_source_netease">NetEase</string>
     <string name="settings_lyrics_source_unison">Unison</string>
     <string name="settings_lyrics_source_youtube">YouTube Music</string>
     <string name="settings_lyrics_sources">Songtext-Quellen</string>

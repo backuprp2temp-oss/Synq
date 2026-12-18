@@ -197,8 +197,10 @@
     <string name="settings_lyrics_enabled_body">Şarkı sözlerini her yerde gizlemek ve aramayı durdurmak için kapatın</string>
     <string name="settings_lyrics_romanized">Latin harfli şarkı sözleri</string>
     <string name="settings_lyrics_romanized_body">Seçilen yazı sistemleri için yerel olarak üretilen okunuşu göster</string>
+    <string name="settings_lyrics_source_kugou">Kugou</string>
     <string name="settings_lyrics_source_lrc_red">lrc.red</string>
     <string name="settings_lyrics_source_lrclib">LRCLIB</string>
+    <string name="settings_lyrics_source_netease">NetEase</string>
     <string name="settings_lyrics_source_unison">Unison</string>
     <string name="settings_lyrics_source_youtube">YouTube Music</string>
     <string name="settings_lyrics_sources">Şarkı sözü kaynakları</string>
