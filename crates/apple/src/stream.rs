@@ -9,24 +9,35 @@ use std::time::Duration;
 use anyhow::{Context as _, Result, bail};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+#[cfg(feature = "desktop")]
 use music::cenc::Media;
 use music::hls::attributes;
+#[cfg(feature = "desktop")]
 use music::vault::{Recording, Shelf};
 use music::{Encoding, Offer, Quality};
+#[cfg(feature = "desktop")]
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "desktop")]
 use widevine::{self, Cdm};
 
+/// Standard Widevine PSSH/KEYFORMAT identifier.
+const WIDEVINE_KEY_FORMAT: &str = "urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed";
+
+#[cfg(not(feature = "desktop"))]
+use crate::auth::AGENT;
+#[cfg(feature = "desktop")]
 use crate::auth::{self, AGENT};
 use crate::client::AppleClient;
 
 /// What the track's log lines and its decrypt thread are named.
+#[cfg(feature = "desktop")]
 const NAME: &str = "apple";
 
 /// Where the web player asks what it may play.
 const PLAYBACK: &str = "https://play.music.apple.com/WebObjects/MZPlay.woa/wa/webPlayback";
 
 /// Where it exchanges a challenge for a license.
-const LICENSE: &str =
+pub const LICENSE: &str =
     "https://play.itunes.apple.com/WebObjects/MZPlay.woa/wa/acquireWebPlaybackLicense";
 
 /// The flavours a Widevine CDM can open, AAC at 256 kbps and HE-AAC at 64 kbps. The `cbcp` and
@@ -34,7 +45,7 @@ const LICENSE: &str =
 const FLAVORS: [&str; 2] = ["28:ctrp256", "32:ctrp64"];
 
 /// The levels Apple Music serves Sonora, best first, one for each of `FLAVORS`.
-pub(crate) const QUALITIES: &[Offer] = &[
+pub const QUALITIES: &[Offer] = &[
     Offer {
         quality: Quality::High,
         encoding: Encoding::Aac { kbps: 256 },
@@ -79,6 +90,7 @@ pub struct Key {
 /// A track ready to decode: decrypting as it is read, with its first seconds already in.
 /// Clones share the one download and license, so a preloaded track can be both queued behind
 /// the current one and kept for the load that follows it.
+#[cfg(feature = "desktop")]
 #[derive(Clone)]
 pub struct Loaded {
     pub media: Media,
@@ -89,6 +101,7 @@ pub struct Loaded {
 
 /// What a kept track needs to be licensed again without the playback lookup. The key id is
 /// no secret, since the file's own `pssh` carries it.
+#[cfg(feature = "desktop")]
 #[derive(Serialize, Deserialize)]
 struct Facts {
     key_uri: String,
@@ -118,6 +131,7 @@ enum Selected {
 /// With a shelf, the file is kept as it arrives. A kept catalog track skips the lookup and
 /// the download but is licensed afresh on every play, so it plays only while Apple still
 /// hands this account its key.
+#[cfg(feature = "desktop")]
 pub async fn prepare(
     http: &reqwest::Client,
     adam_id: &str,
@@ -217,6 +231,7 @@ pub async fn prepare(
 }
 
 /// The kept file of a track and what licensing it takes, when the vault has it.
+#[cfg(feature = "desktop")]
 async fn recall(shelf: &Shelf, adam_id: &str, variant: &str) -> Option<(Media, Resolved)> {
     let kept = shelf.find(adam_id, variant).await?;
     let facts = serde_json::from_slice::<Facts>(&kept.facts)
@@ -475,7 +490,7 @@ fn parse_playlist(playlist: &str, base: &str) -> Option<(String, String)> {
                     .find(|(name, _)| name == wanted)
                     .map(|(_, value)| value.as_str())
             };
-            let cenc = value("KEYFORMAT") == Some(widevine::KEY_FORMAT)
+            let cenc = value("KEYFORMAT") == Some(WIDEVINE_KEY_FORMAT)
                 || value("METHOD") == Some(CENC_METHOD);
             if let Some(uri) = value("URI").filter(|uri| cenc && !uri.starts_with("skd://")) {
                 key = Some(uri.to_owned());
@@ -505,6 +520,7 @@ fn absolute(url: &str, base: &str) -> String {
 /// Exchanges the CDM's challenge for a license for `adam_id`, the id the track was resolved by,
 /// asked for under `song`, the catalog id web playback named. Nothing about the license is
 /// logged: it is the wrapped content key.
+#[cfg(feature = "desktop")]
 async fn license(
     http: &reqwest::Client,
     challenge: &[u8],
@@ -559,6 +575,7 @@ async fn license(
 }
 
 /// Starts the asset request and reads its headers.
+#[cfg(feature = "desktop")]
 async fn open_asset(
     http: &reqwest::Client,
     url: &str,

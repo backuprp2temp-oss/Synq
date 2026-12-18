@@ -16,6 +16,7 @@ mod auth;
 mod client;
 mod credits;
 mod links;
+#[cfg(feature = "desktop")]
 mod playback;
 mod recommend;
 mod stream;
@@ -24,19 +25,80 @@ mod wire;
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
+#[cfg(feature = "desktop")]
 use async_trait::async_trait;
 use music::features::{
     AiMarks, ArtistBios, Downloads, EditableLibrary, EditorsPicks, FolderEdits, IsrcLookup, Keeps,
     NewReleases, Pins, PlaylistArrival, PlaylistFolders, PlaylistOrder, PublicService, Qualities,
     Radio, ServiceIds, ShelfPages, SongArrival,
 };
+use music::{Arrival, Catalog, Features, MusicApi as _, Shape, SignInFailure, SignInProblem};
+#[cfg(feature = "desktop")]
 use music::{
-    Arrival, Catalog, Features, InputSource, MusicApi as _, MusicProvider, PromptSink,
-    ProviderSession, Shape, SignIn, SignInFailure, SignInProblem, SignInPrompt, WebSignIn,
+    InputSource, MusicProvider, PromptSink, ProviderSession, SignIn, SignInPrompt, WebSignIn,
 };
 
+pub use auth::{bearer, user_token};
 pub use client::AppleClient;
+#[cfg(feature = "desktop")]
 pub use music::cenc::Media;
+pub use stream::{LICENSE, QUALITIES, Resolved, resolve as resolve_stream};
+
+/// The shape of an Apple Music library: an editable catalog.
+pub const SHAPE: Shape = Shape::Catalog(Catalog::Editable);
+
+/// One Apple Music account opened for a catalogue-only client, such as Android.
+pub struct AppleSession {
+    pub profile: music::UserProfile,
+    pub api: Arc<AppleClient>,
+    pub features: Features,
+    pub user_token: String,
+}
+
+/// Reads an Apple Music web link without fetching the network.
+pub fn read_link(text: &str) -> Option<music::link::Linked> {
+    links::read(text)
+}
+
+/// Opens an Apple Music account for a catalogue-only client using a `media-user-token`.
+pub async fn open(secret: &str) -> Result<AppleSession> {
+    let token = auth::user_token(secret)?;
+    let client = AppleClient::connect(&token)
+        .await
+        .context("cannot reach apple music with that account")?;
+    entitled(&client).await?;
+    let profile = client.profile().await?;
+    let api = Arc::new(client.clone());
+    let marks = Arc::new(ai::Marks::new(client.http().clone()));
+    let features = Features::default()
+        .fact(ArtistBios)
+        .with::<dyn Radio>(api.clone())
+        .with::<dyn NewReleases>(api.clone())
+        .with::<dyn EditorsPicks>(api.clone())
+        .with::<dyn ShelfPages>(api.clone())
+        .with::<dyn Pins>(api.clone())
+        .with::<dyn EditableLibrary>(api.clone())
+        .with::<dyn PlaylistFolders>(api.clone())
+        .with::<dyn PlaylistOrder>(api.clone())
+        .with::<dyn FolderEdits>(api.clone())
+        .with::<dyn IsrcLookup>(api.clone())
+        .with::<dyn AiMarks>(marks)
+        .fact(Keeps)
+        .fact(Downloads)
+        .fact(Qualities(stream::QUALITIES))
+        .fact(SongArrival(Arrival::NewestFirst))
+        .fact(PlaylistArrival(Arrival::OldestFirst))
+        .fact(PublicService {
+            domain: "music.apple.com",
+            ids: ServiceIds::Page,
+        });
+    Ok(AppleSession {
+        profile,
+        api,
+        features,
+        user_token: token,
+    })
+}
 
 /// The account token a run without a window uses: whatever `SONORA_APPLE_MEDIA_USER_TOKEN`
 /// names, or the one the sign-in window stored.
@@ -44,14 +106,16 @@ pub fn account() -> Option<String> {
     auth::load()
 }
 
-/// The page the sign-in window opens. Apple finishes on music.apple.com with the account
-/// cookie set, which is the one thing this needs.
-const SIGN_IN_URL: &str = "https://music.apple.com/login";
 /// Where the window ends up, and what cookie reads are scoped to.
+#[cfg(feature = "desktop")]
 const LANDING: &str = "music.apple.com";
 /// The cookie filter runs on bare domains, so no leading dot. The account cookie is set on
 /// `music.apple.com`, which this covers.
+#[cfg(feature = "desktop")]
 const COOKIE_DOMAIN: &str = "apple.com";
+/// The page the sign-in window opens.
+#[cfg(feature = "desktop")]
+const SIGN_IN_URL: &str = "https://music.apple.com/login";
 
 pub struct AppleProvider;
 
@@ -66,6 +130,7 @@ impl AppleProvider {
         wire::thumbnail_at(cover, edge)
     }
 
+    #[cfg(feature = "desktop")]
     async fn connect(secret: &str) -> Result<ProviderSession> {
         let token = auth::user_token(secret)?;
         let client = AppleClient::connect(&token)
@@ -77,6 +142,7 @@ impl AppleProvider {
         Ok(session(client, profile))
     }
 
+    #[cfg(feature = "desktop")]
     async fn restore_stored() -> Result<Option<ProviderSession>> {
         let Some(token) = auth::load() else {
             return Ok(None);
@@ -118,6 +184,7 @@ async fn entitled(client: &AppleClient) -> Result<()> {
     }
 }
 
+#[cfg(feature = "desktop")]
 fn session(client: AppleClient, profile: music::UserProfile) -> ProviderSession {
     if !widevine::available() {
         // Metadata still works, so the account is worth keeping; only playback will refuse.
@@ -172,6 +239,7 @@ impl Default for AppleProvider {
     }
 }
 
+#[cfg(feature = "desktop")]
 #[async_trait]
 impl MusicProvider for AppleProvider {
     fn name(&self) -> &'static str {

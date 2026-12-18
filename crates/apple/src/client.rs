@@ -18,8 +18,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use async_trait::async_trait;
-use engine::Loudness;
 use futures::stream::{self, StreamExt as _, TryStreamExt as _};
+use music::Loudness;
 use music::features::{
     EditableLibrary, EditorsPicks, FolderEdits, IsrcLookup, NewReleases, Pins, PlaylistFolders,
     PlaylistOrder, PlaylistVisibility, Radio, ShelfPages,

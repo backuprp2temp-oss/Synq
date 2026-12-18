@@ -83,6 +83,7 @@ pub(crate) fn load() -> Option<String> {
     }
 }
 
+#[cfg(feature = "desktop")]
 pub(crate) fn store(token: &str) -> Result<()> {
     let body = serde_json::to_vec_pretty(&Credentials {
         user_token: token.to_owned(),
@@ -91,10 +92,12 @@ pub(crate) fn store(token: &str) -> Result<()> {
     credentials::write(&file(), &body)
 }
 
+#[cfg(feature = "desktop")]
 pub(crate) fn forget() {
     credentials::remove(&file());
 }
 
+#[cfg(feature = "desktop")]
 pub(crate) fn stored() -> bool {
     file().exists() || std::env::var_os(USER_TOKEN_ENV).is_some()
 }
