@@ -11,9 +11,10 @@ use crate::dto::{
     GenreDetailDto, GenreDto, HistoryDto, HomeDto, InitializeDto, LibraryDto, LocalLibraryDto,
     LyricsDto, LyricsHitDto, LyricsRequest, OutlineEntryDto, PinOutcomeDto, PinTargetDto,
     PlayedTrackRequest, PlaylistAppearanceDto, PlaylistDto, PlaylistOrderRequest, RadioDto,
-    RadioRequest, RadioStationDto, SearchDto, SearchHistoryDto, SearchHitDto, SearchSuggestionsDto,
-    SessionDto, SkipSegmentDto, StationDraftDto, StreamSourceDto, TrackDetailDto, TrackDto,
-    YouTubeAccountsDto, YouTubeSignInDto,
+    RadioRequest, RadioStationDto, RuleOperatorDto, RuleVocabularyDto, SearchDto, SearchHistoryDto,
+    SearchHitDto, SearchSuggestionsDto, SessionDto, SkipSegmentDto, SmartPlaylistDto,
+    SmartPlaylistUpdateDto, SmartRulesDto, StationDraftDto, StreamSourceDto, TrackDetailDto,
+    TrackDto, YouTubeAccountsDto, YouTubeSignInDto,
 };
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -1423,6 +1424,337 @@ pub(crate) fn station_list(text: &str) -> Result<Vec<StationDraftDto>> {
         .collect())
 }
 
+/// Reads one playlist's smart rules.
+///
+/// The rules come from the provider's own capability, so a provider that keeps no smart
+/// playlists is never asked for them.
+pub(crate) async fn smart_playlist(playlist_id: &str) -> Result<SmartPlaylistDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let smart = smart_playlists()?;
+    let playlist = smart
+        .smart_playlist(playlist_id)
+        .await
+        .context("cannot read the playlist's rules")?;
+    Ok(smart_playlist_to_dto(playlist))
+}
+
+/// Creates a smart playlist from the rules the app wrote.
+pub(crate) async fn create_smart_playlist(name: &str, edit: SmartRulesDto) -> Result<String> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let smart = smart_playlists()?;
+    let rules = rules_from_dto(&edit)?;
+    smart
+        .create_smart_playlist(name, &rules)
+        .await
+        .context("cannot create the smart playlist")
+}
+
+/// Saves the fields of an owned smart playlist.
+///
+/// The rules are written onto the ones the provider has now, so a part of the tree the app
+/// cannot show is kept rather than lost.
+pub(crate) async fn update_smart_playlist(
+    playlist_id: &str,
+    update: SmartPlaylistUpdateDto,
+) -> Result<SmartPlaylistDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let smart = smart_playlists()?;
+    let mut fields = music::SmartPlaylistUpdate::default();
+    fields.name = update.name;
+    fields.comment = update.comment;
+    fields.public = update.public;
+    if let Some(edit) = update.rules {
+        let current = smart
+            .smart_playlist(playlist_id)
+            .await
+            .context("cannot read the playlist's rules")?;
+        let base = current
+            .rules
+            .unwrap_or_else(|| music::SmartRules::new(music::RuleGroup::All(Vec::new())));
+        fields.rules = Some(merge_rules(&base, &edit)?);
+    }
+    let saved = smart
+        .update_smart_playlist(playlist_id, fields)
+        .await
+        .context("cannot save the smart playlist")?;
+    Ok(smart_playlist_to_dto(saved))
+}
+
+/// The fields and operators the provider's smart playlists take.
+pub(crate) async fn smart_vocabulary() -> Result<RuleVocabularyDto> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let smart = smart_playlists()?;
+    let vocabulary = smart.vocabulary();
+    let fields = vocabulary
+        .fields
+        .iter()
+        .map(|field| (*field).to_owned())
+        .collect::<Vec<_>>();
+    let operators = fields
+        .iter()
+        .map(|field| {
+            let offered = (vocabulary.operators)(field)
+                .iter()
+                .map(|operator| RuleOperatorDto {
+                    wire_name: operator.wire_name().to_owned(),
+                    shape: operand_shape(operator.operand_shape()).to_owned(),
+                })
+                .collect();
+            (field.clone(), offered)
+        })
+        .collect();
+    let field_kinds = fields
+        .iter()
+        .map(|field| {
+            (
+                field.clone(),
+                field_kind_name(music::field_kind(field)).to_owned(),
+            )
+        })
+        .collect();
+    let default_operators = if vocabulary.custom_fields {
+        let offered = (vocabulary.operators)("");
+        let offered = if offered.is_empty() {
+            music::Operator::ALL
+        } else {
+            offered
+        };
+        offered
+            .iter()
+            .map(|operator| RuleOperatorDto {
+                wire_name: operator.wire_name().to_owned(),
+                shape: operand_shape(operator.operand_shape()).to_owned(),
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    Ok(RuleVocabularyDto {
+        fields,
+        operators,
+        default_operators,
+        field_kinds,
+        converts: vocabulary.converts,
+        custom_fields: vocabulary.custom_fields,
+    })
+}
+
+/// The provider's smart playlists, when it keeps any.
+fn smart_playlists() -> Result<Arc<dyn music::features::SmartPlaylists>> {
+    let active = crate::runtime::active_session()?;
+    let Some(smart) = active
+        .catalog
+        .features
+        .get::<dyn music::features::SmartPlaylists>()
+    else {
+        anyhow::bail!("this provider keeps no smart playlists");
+    };
+    Ok(smart)
+}
+
+/// A playlist's rules and bookkeeping, without the provider's own model.
+fn smart_playlist_to_dto(playlist: music::SmartPlaylist) -> SmartPlaylistDto {
+    SmartPlaylistDto {
+        id: playlist.id.clone(),
+        name: playlist.name.clone(),
+        comment: playlist.comment.clone(),
+        public: playlist.public,
+        owner: playlist.owner.clone(),
+        owned: playlist.owned,
+        synced: playlist.synced,
+        track_count: playlist.track_count,
+        rules: playlist.rules.as_ref().map(rules_to_dto),
+    }
+}
+
+/// The rules of a playlist as the app edits them.
+///
+/// The conditions of the top group are the ones the app edits; the groups inside it are
+/// kept as the provider has them.
+fn rules_to_dto(rules: &music::SmartRules) -> SmartRulesDto {
+    let wire = rules.to_wire();
+    let object = wire.as_object().cloned().unwrap_or_default();
+    let (mode, entries) = match object.get("all") {
+        Some(serde_json::Value::Array(entries)) => ("all", entries.clone()),
+        _ => match object.get("any") {
+            Some(serde_json::Value::Array(entries)) => ("any", entries.clone()),
+            _ => ("all", Vec::new()),
+        },
+    };
+    let conditions = entries
+        .iter()
+        .filter(|rule| is_condition(rule))
+        .cloned()
+        .collect();
+    SmartRulesDto {
+        mode: mode.to_owned(),
+        conditions,
+        sort: rules.sort.clone(),
+        order: rules.order.clone(),
+        limit: rules.limit,
+        limit_percent: rules.limit_percent,
+        offset: rules.offset,
+        refresh_delay: rules.refresh_delay.clone(),
+    }
+}
+
+/// The rules the app wrote, as the provider reads them.
+fn rules_from_dto(edit: &SmartRulesDto) -> Result<music::SmartRules> {
+    let mut object = serde_json::Map::new();
+    object.insert(group_key(&edit.mode), group_value(&edit));
+    apply_fields(&mut object, edit);
+    music::SmartRules::from_wire(&serde_json::Value::Object(object))
+        .map_err(|error| anyhow::anyhow!("the rules are not ready to save: {error}"))
+}
+
+/// The rules the app's edit makes of the rules the provider has now.
+///
+/// The conditions of the top group are the ones the app edits. The groups inside it and the
+/// rules the app does not know are kept as the provider has them, so an edit never loses a
+/// part of the tree the app cannot show.
+fn merge_rules(current: &music::SmartRules, edit: &SmartRulesDto) -> Result<music::SmartRules> {
+    let wire = current.to_wire();
+    let mut object = wire.as_object().cloned().unwrap_or_default();
+    let entries = match object.get("all").or_else(|| object.get("any")) {
+        Some(serde_json::Value::Array(entries)) => entries.clone(),
+        _ => Vec::new(),
+    };
+    let mut kept = Vec::new();
+    for rule in entries {
+        if !is_condition(&rule) {
+            kept.push(rule);
+        }
+    }
+    kept.extend(edit.conditions.iter().cloned());
+    object.remove("all");
+    object.remove("any");
+    object.insert(group_key(&edit.mode), serde_json::Value::Array(kept));
+    apply_fields(&mut object, edit);
+    music::SmartRules::from_wire(&serde_json::Value::Object(object))
+        .map_err(|error| anyhow::anyhow!("the rules are not ready to save: {error}"))
+}
+
+/// The key the group of a ruleset is written under.
+fn group_key(mode: &str) -> String {
+    match mode {
+        "any" => "any".to_owned(),
+        _ => "all".to_owned(),
+    }
+}
+
+/// The group of a ruleset, as the provider reads it.
+fn group_value(edit: &SmartRulesDto) -> serde_json::Value {
+    serde_json::Value::Array(edit.conditions.clone())
+}
+
+/// The fields of a ruleset the app edits, as the provider reads them.
+fn apply_fields(object: &mut serde_json::Map<String, serde_json::Value>, edit: &SmartRulesDto) {
+    set_optional(
+        object,
+        "sort",
+        edit.sort
+            .as_ref()
+            .map(|sort| serde_json::Value::String(sort.clone())),
+    );
+    set_optional(
+        object,
+        "order",
+        edit.order
+            .as_ref()
+            .map(|order| serde_json::Value::String(order.clone())),
+    );
+    set_optional(
+        object,
+        "limit",
+        edit.limit
+            .map(|limit| serde_json::Value::Number(limit.into())),
+    );
+    set_optional(
+        object,
+        "limitPercent",
+        edit.limit_percent
+            .map(|share| serde_json::Value::Number(share.into())),
+    );
+    set_optional(
+        object,
+        "offset",
+        edit.offset
+            .map(|offset| serde_json::Value::Number(offset.into())),
+    );
+    set_optional(
+        object,
+        "refreshDelay",
+        edit.refresh_delay
+            .as_ref()
+            .map(|delay| serde_json::Value::String(delay.clone())),
+    );
+}
+
+/// Puts a value in the rules, or takes it out when there is none.
+fn set_optional(
+    object: &mut serde_json::Map<String, serde_json::Value>,
+    key: &str,
+    value: Option<serde_json::Value>,
+) {
+    match value {
+        Some(value) => {
+            object.insert(key.to_owned(), value);
+        }
+        None => {
+            object.remove(key);
+        }
+    }
+}
+
+/// Whether a rule is a condition on one field, which the app edits.
+fn is_condition(rule: &serde_json::Value) -> bool {
+    let Some(object) = rule.as_object() else {
+        return false;
+    };
+    if object.len() != 1 {
+        return false;
+    }
+    let (operator, value) = object.iter().next().expect("one entry checked");
+    if operator == "all" || operator == "any" {
+        return false;
+    }
+    if !operator_names().contains(&operator.as_str()) {
+        return false;
+    }
+    value.as_object().is_some_and(|fields| fields.len() == 1)
+}
+
+/// The operator names the providers write, the ones a condition can hold.
+fn operator_names() -> &'static [&'static str] {
+    static NAMES: OnceLock<Vec<&'static str>> = OnceLock::new();
+    NAMES.get_or_init(|| {
+        music::Operator::ALL
+            .iter()
+            .map(|operator| operator.wire_name())
+            .collect()
+    })
+}
+
+/// The name the app knows the shape of a value by.
+fn operand_shape(shape: music::OperandShape) -> &'static str {
+    match shape {
+        music::OperandShape::Compared => "compared",
+        music::OperandShape::Range => "range",
+        music::OperandShape::Days => "days",
+        music::OperandShape::Playlist => "playlist",
+        music::OperandShape::Truth => "truth",
+    }
+}
+
+/// The name the app knows how a field's value reads by.
+fn field_kind_name(kind: music::FieldKind) -> &'static str {
+    match kind {
+        music::FieldKind::Text => "text",
+        music::FieldKind::Number => "number",
+        music::FieldKind::Boolean => "boolean",
+    }
+}
+
 /// Takes the proof-of-origin binding the YouTube client is waiting on.
 pub(crate) fn take_potoken_request() -> Option<String> {
     music::potoken::wanted()
@@ -1951,5 +2283,89 @@ mod tests {
         assert!(names_a_listing("/radio/list.m3u"));
         assert!(names_a_listing("/radio/list.m3u8"));
         assert!(!names_a_listing("/radio/stream.mp3"));
+    }
+
+    /// The conditions of the top group are the ones the app edits, and the groups inside it
+    /// are not.
+    #[test]
+    fn the_conditions_of_the_top_group_are_the_ones_the_app_edits() {
+        let rules = music::SmartRules::from_wire(&serde_json::json!({
+            "all": [
+                { "contains": { "title": "love" } },
+                { "any": [{ "gt": { "year": 2000 } }] }
+            ],
+            "sort": "title"
+        }))
+        .unwrap();
+
+        let edit = rules_to_dto(&rules);
+
+        assert_eq!(edit.mode, "all");
+        assert_eq!(edit.conditions.len(), 1);
+        assert_eq!(edit.conditions[0]["contains"]["title"], "love");
+        assert_eq!(edit.sort.as_deref(), Some("title"));
+    }
+
+    /// A save keeps the groups the app cannot show, so an edit never loses part of the tree.
+    #[test]
+    fn a_save_keeps_the_groups_the_app_cannot_show() {
+        let current = music::SmartRules::from_wire(&serde_json::json!({
+            "all": [
+                { "contains": { "title": "old" } },
+                { "any": [{ "gt": { "year": 2000 } }] }
+            ]
+        }))
+        .unwrap();
+        let edit = SmartRulesDto {
+            mode: "any".to_owned(),
+            conditions: vec![serde_json::json!({ "contains": { "title": "new" } })],
+            ..SmartRulesDto::default()
+        };
+
+        let merged = merge_rules(&current, &edit).unwrap();
+        let wire = merged.to_wire();
+
+        assert_eq!(wire["any"].as_array().unwrap().len(), 2);
+        assert_eq!(wire["any"][0]["any"][0]["gt"]["year"], 2000);
+        assert_eq!(wire["any"][1]["contains"]["title"], "new");
+    }
+
+    /// A rule the app does not know is kept as it came, rather than dropped by a save.
+    #[test]
+    fn a_rule_the_app_does_not_know_is_kept() {
+        let current = music::SmartRules::from_wire(&serde_json::json!({
+            "all": [{ "singsAbout": { "artist": "birds" } }]
+        }))
+        .unwrap();
+        let edit = SmartRulesDto {
+            mode: "all".to_owned(),
+            conditions: vec![serde_json::json!({ "contains": { "title": "new" } })],
+            ..SmartRulesDto::default()
+        };
+
+        let merged = merge_rules(&current, &edit).unwrap();
+        let wire = merged.to_wire();
+
+        assert_eq!(wire["all"][0]["singsAbout"]["artist"], "birds");
+        assert_eq!(wire["all"][1]["contains"]["title"], "new");
+    }
+
+    /// The rules the app wrote are the rules the provider reads, in either group.
+    #[test]
+    fn the_rules_the_app_wrote_are_the_rules_the_provider_reads() {
+        let edit = SmartRulesDto {
+            mode: "any".to_owned(),
+            conditions: vec![serde_json::json!({ "is": { "title": "love" } })],
+            sort: Some("title".to_owned()),
+            limit: Some(10),
+            ..SmartRulesDto::default()
+        };
+
+        let rules = rules_from_dto(&edit).unwrap();
+        let wire = rules.to_wire();
+
+        assert_eq!(wire["any"][0]["is"]["title"], "love");
+        assert_eq!(wire["sort"], "title");
+        assert_eq!(wire["limit"], 10);
     }
 }

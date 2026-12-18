@@ -432,7 +432,7 @@ Status values:
 | Playlist create, rename, delete, and visibility | Capability-gated playlist editor | done |
 | Playlist cover editing | Capability-gated cover picker | done |
 | Playlist folders and nested outline | Capability-gated folder tree | done |
-| Smart playlists | Capability-gated rule editor | planned |
+| Smart playlists | Capability-gated rule editor | done |
 | Add to playlist, including duplicate handling | Capability-gated playlist picker | done |
 | Playlist reorder | Capability-gated move actions in the playlist page | done |
 | Pins | Provider feature capability plus Sonora-local pins | done |
@@ -1554,6 +1554,33 @@ The count comes from the provider's own track, and a song that comes without a c
 its own takes the one the release gives it — but only for a provider that counts plays
 at all, so the others are asked for nothing. A provider that keeps no count says
 nothing on the page rather than a zero.
+
+### Phase 7.6 — the rules of a smart playlist
+
+A playlist the provider fills from rules can be written on Android the way the desktop
+writes it. The editor offers the fields and the operators the provider takes, so a rule
+the listener writes is one the provider already accepts, and the value takes the shape
+its operator takes: a truth value is a toggle, a range is two numbers, and everything
+else is one text the provider reads.
+
+The rules are the desktop's own model, not a second reading of it. The bridge reads a
+playlist's rules with the shared `music::smart` shapes and writes them back the same
+way, so a ruleset written here and a ruleset written on the desktop mean the same to
+the provider.
+
+A part of the tree the editor cannot show is kept rather than lost. The editor changes
+the conditions of the top group, and the groups inside it and the rules the app does not
+know are written back as the provider had them, so an edit never drops a rule the
+listener cannot see.
+
+A provider that keeps no smart playlists is never asked for any, so the button that
+opens the editor is only there for the providers that take one — a music server such as
+Plex or Subsonic.
+
+The editor was checked against the shared rules model rather than against a live music
+server, since no server was reachable from the emulator that runs the checks. The
+rules the bridge writes are the same ones the desktop writes, so a ruleset made here
+means the same to the server as one made there.
 
 ### Phase 8 — persistent playback and media features
 

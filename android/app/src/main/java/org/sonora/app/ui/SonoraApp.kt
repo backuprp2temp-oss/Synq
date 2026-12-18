@@ -101,6 +101,11 @@ import org.sonora.app.ui.search.SearchScreen
 import org.sonora.app.ui.search.SearchViewModel
 import org.sonora.app.ui.settings.SettingsScreen
 import org.sonora.app.ui.settings.SettingsViewModel
+import org.sonora.app.ui.smartplaylist.SmartPlaylistMessage
+import org.sonora.app.ui.smartplaylist.SmartPlaylistScreen
+import org.sonora.app.ui.smartplaylist.SmartPlaylistViewModel
+import org.sonora.app.ui.smartplaylist.freshCondition
+import org.sonora.app.ui.smartplaylist.smartPlaylistMessageResource
 import org.sonora.app.ui.stations.StationEditorDialog
 import org.sonora.app.ui.stations.StationMessage
 import org.sonora.app.ui.stations.StationsScreen
@@ -125,6 +130,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val pins by pinActionsViewModel.pins.collectAsStateWithLifecycle()
     val historyViewModel: HistoryViewModel = viewModel()
     val stationsViewModel: StationsViewModel = viewModel()
+    val smartPlaylistViewModel: SmartPlaylistViewModel = viewModel()
     val session by coreClient.session.collectAsStateWithLifecycle()
     val settings by application.appSettings.state.collectAsStateWithLifecycle()
     val savedTrackIds = remember(libraryState.library) {
@@ -162,6 +168,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     // The folders can only be made and changed by a provider that lets the listener file them.
     val canEditFolders = activeSession != null &&
         AndroidOperations.supports(activeSession, AndroidOperation.FOLDER_EDITS)
+    // The rules of a smart playlist are only there when the provider keeps smart playlists.
+    val canEditSmartPlaylists = activeSession != null &&
+        AndroidOperations.supports(activeSession, AndroidOperation.SMART_PLAYLISTS)
     var createPlaylistOpen by rememberSaveable { mutableStateOf(false) }
     var renamePlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     var renamePlaylistName by rememberSaveable { mutableStateOf("") }
@@ -292,6 +301,25 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
             }
         }
         if (navigationRequest?.openQueue == true) queueOpen = true
+    }
+
+    LaunchedEffect(smartPlaylistViewModel) {
+        smartPlaylistViewModel.messages.collect { message ->
+            val resource = smartPlaylistMessageResource(message)
+            snackbarHostState.showSnackbar(
+                when (message) {
+                    is SmartPlaylistMessage.Failed -> context.getString(resource, message.detail)
+                    is SmartPlaylistMessage.Invalid -> context.getString(message.resource)
+                    SmartPlaylistMessage.Created,
+                    SmartPlaylistMessage.Saved -> {
+                        // The library holds the playlists the provider knows, so a new one or
+                        // a changed one is read again before the listener sees it.
+                        libraryActionsViewModel.refresh()
+                        context.getString(resource)
+                    }
+                },
+            )
+        }
     }
 
     LaunchedEffect(pinActionsViewModel) {
@@ -583,6 +611,27 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         }
                     },
                     onCreatePlaylist = { createPlaylistOpen = true },
+                    onCreateSmartPlaylist = if (canEditSmartPlaylists) {
+                        {
+                            navController.navigate(SonoraRoutes.SMART_PLAYLIST_NEW) {
+                                launchSingleTop = true
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    onEditSmartRules = if (canEditSmartPlaylists) {
+                        { playlist ->
+                            val id = playlist.id
+                            if (id != null) {
+                                navController.navigate(SonoraRoutes.smartPlaylist(id)) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     onOpenHistory = {
                         navController.navigate(SonoraRoutes.HISTORY) {
                             launchSingleTop = true
@@ -1099,6 +1148,19 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     } else {
                         null
                     },
+                    onEditSmartRules = if (canEditSmartPlaylists) {
+                        { playlist ->
+                            val id = playlist.id
+                            if (id != null) {
+                                navController.navigate(SonoraRoutes.smartPlaylist(id)) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    smartConverts = libraryState.smartConverts,
                     onMoveTrack = if (canReorderPlaylist) {
                         { from, to ->
                             val playlistId = state.playlist?.playlist?.id
@@ -1204,6 +1266,86 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     } else {
                         null
                     },
+                )
+            }
+            composable(
+                route = SonoraRoutes.SMART_PLAYLIST,
+                arguments = listOf(
+                    navArgument("id") { type = NavType.StringType },
+                ),
+            ) {
+                val id = it.arguments?.getString("id").orEmpty()
+                val smartState by smartPlaylistViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(id) {
+                    smartPlaylistViewModel.open(id)
+                }
+                SmartPlaylistScreen(
+                    state = smartState,
+                    onBack = navController::navigateUp,
+                    onRetry = { smartPlaylistViewModel.open(id) },
+                    onSave = { smartPlaylistViewModel.save() },
+                    onNameChange = smartPlaylistViewModel::setName,
+                    onModeChange = smartPlaylistViewModel::setMode,
+                    onAddCondition = {
+                        val vocabulary = smartState.vocabulary
+                        if (vocabulary != null) {
+                            smartPlaylistViewModel.setConditions(
+                                smartState.rules.conditions + freshCondition(vocabulary),
+                            )
+                        }
+                    },
+                    onRemoveCondition = { index ->
+                        smartPlaylistViewModel.setConditions(
+                            smartState.rules.conditions.filterIndexed { at, _ -> at != index },
+                        )
+                    },
+                    onChangeCondition = { index, condition ->
+                        smartPlaylistViewModel.setConditions(
+                            smartState.rules.conditions.mapIndexed { at, held ->
+                                if (at == index) condition else held
+                            },
+                        )
+                    },
+                    onSortChange = smartPlaylistViewModel::setSort,
+                    onOrderChange = smartPlaylistViewModel::setOrder,
+                    onLimitChange = smartPlaylistViewModel::setLimit,
+                )
+            }
+            composable(SonoraRoutes.SMART_PLAYLIST_NEW) {
+                val smartState by smartPlaylistViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) {
+                    smartPlaylistViewModel.open(null)
+                }
+                SmartPlaylistScreen(
+                    state = smartState,
+                    onBack = navController::navigateUp,
+                    onRetry = { smartPlaylistViewModel.open(null) },
+                    onSave = { smartPlaylistViewModel.save() },
+                    onNameChange = smartPlaylistViewModel::setName,
+                    onModeChange = smartPlaylistViewModel::setMode,
+                    onAddCondition = {
+                        val vocabulary = smartState.vocabulary
+                        if (vocabulary != null) {
+                            smartPlaylistViewModel.setConditions(
+                                smartState.rules.conditions + freshCondition(vocabulary),
+                            )
+                        }
+                    },
+                    onRemoveCondition = { index ->
+                        smartPlaylistViewModel.setConditions(
+                            smartState.rules.conditions.filterIndexed { at, _ -> at != index },
+                        )
+                    },
+                    onChangeCondition = { index, condition ->
+                        smartPlaylistViewModel.setConditions(
+                            smartState.rules.conditions.mapIndexed { at, held ->
+                                if (at == index) condition else held
+                            },
+                        )
+                    },
+                    onSortChange = smartPlaylistViewModel::setSort,
+                    onOrderChange = smartPlaylistViewModel::setOrder,
+                    onLimitChange = smartPlaylistViewModel::setLimit,
                 )
             }
         }

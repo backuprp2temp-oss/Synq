@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.History
@@ -71,6 +72,8 @@ fun LibraryScreen(
     onBrowseSearch: () -> Unit,
     modifier: Modifier = Modifier,
     onCreatePlaylist: () -> Unit = {},
+    onCreateSmartPlaylist: (() -> Unit)? = null,
+    onEditSmartRules: ((Playlist) -> Unit)? = null,
     onOpenHistory: () -> Unit = {},
     onOpenPins: () -> Unit = {},
     onOpenStations: () -> Unit = {},
@@ -123,6 +126,8 @@ fun LibraryScreen(
             onOpenArtist = onOpenArtist,
             onOpenPlaylist = onOpenPlaylist,
             onCreatePlaylist = onCreatePlaylist,
+            onCreateSmartPlaylist = onCreateSmartPlaylist,
+            onEditSmartRules = onEditSmartRules,
             onOpenHistory = onOpenHistory,
             onOpenPins = onOpenPins,
             onOpenStations = onOpenStations,
@@ -245,6 +250,8 @@ private fun SignedInLibrary(
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
     onCreatePlaylist: () -> Unit,
+    onCreateSmartPlaylist: (() -> Unit)? = null,
+    onEditSmartRules: ((Playlist) -> Unit)? = null,
     onOpenHistory: () -> Unit,
     onOpenPins: () -> Unit,
     onOpenStations: () -> Unit,
@@ -327,6 +334,18 @@ private fun SignedInLibrary(
                     )
                 }
             }
+            if (onCreateSmartPlaylist != null) {
+                FilledTonalButton(onClick = onCreateSmartPlaylist) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                        contentDescription = null,
+                    )
+                    Text(
+                        text = stringResource(R.string.smart_rules_create_title),
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
             FilledTonalButton(onClick = onCreatePlaylist) {
                 Icon(imageVector = Icons.Rounded.Add, contentDescription = null)
                 Text(
@@ -397,6 +416,8 @@ private fun SignedInLibrary(
                 onResetPlaylistCover = onResetPlaylistCover,
                 onUnsavedPlaylist = onUnsavedPlaylist,
                 onMoveToFolder = onMoveToFolder,
+                onEditSmartRules = onEditSmartRules,
+                smartConverts = state.smartConverts,
                 pinnedIds = pinnedPlaylistIds,
                 onTogglePin = onTogglePin,
             )
@@ -675,6 +696,8 @@ private fun PlaylistLibrary(
     onResetPlaylistCover: ((Playlist) -> Unit)?,
     onUnsavedPlaylist: (Playlist) -> Unit,
     onMoveToFolder: ((String, String) -> Unit)? = null,
+    onEditSmartRules: ((Playlist) -> Unit)? = null,
+    smartConverts: Boolean = false,
     pinnedIds: Set<String> = emptySet(),
     onTogglePin: ((Pin, Boolean) -> Unit)? = null,
 ) {
@@ -729,6 +752,19 @@ private fun PlaylistLibrary(
                                 onDeletePlaylist(playlist)
                             },
                         )
+                        if (
+                            onEditSmartRules != null &&
+                            playlist.owned &&
+                            (smartConverts || playlist.readOnly)
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.smart_rules_edit_title)) },
+                                onClick = {
+                                    dismiss()
+                                    onEditSmartRules(playlist)
+                                },
+                            )
+                        }
                     }
                     if (onMoveToFolder != null) {
                         DropdownMenuItem(

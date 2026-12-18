@@ -905,6 +905,98 @@ impl StationDraftDto {
     }
 }
 
+/// A smart playlist as the Android app edits it.
+///
+/// A playlist the provider fills from rules is a smart one, and an ordinary playlist is one
+/// whose rules are empty until the listener writes some.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct SmartPlaylistDto {
+    pub id: String,
+    pub name: String,
+    /// What the provider says about the playlist.
+    pub comment: String,
+    /// Whether anyone may see the playlist.
+    pub public: bool,
+    /// Who the provider says the playlist belongs to.
+    pub owner: String,
+    /// Whether the signed-in account owns the playlist, so the provider takes its edits.
+    pub owned: bool,
+    /// Whether the playlist is filled from an imported file, so the provider's next scan
+    /// overwrites an edit made here.
+    pub synced: bool,
+    pub track_count: u32,
+    /// The rules, or nothing for an ordinary playlist.
+    pub rules: Option<SmartRulesDto>,
+}
+
+/// The editable shape of a smart playlist's rules.
+///
+/// The rules of a provider are a tree. The app edits the conditions of the top group, and
+/// the groups inside it are kept as the provider has them.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct SmartRulesDto {
+    /// `all` or `any`: whether every condition has to hold or one of them does.
+    pub mode: String,
+    /// The conditions of the top group, each as the provider reads it.
+    pub conditions: Vec<serde_json::Value>,
+    /// The field the matches sort by.
+    pub sort: Option<String>,
+    /// `asc` or `desc`.
+    pub order: Option<String>,
+    /// The most tracks the playlist holds.
+    pub limit: Option<u32>,
+    /// The share of the whole library the playlist holds.
+    pub limit_percent: Option<u8>,
+    /// How many of the first matches the playlist skips.
+    pub offset: Option<u32>,
+    /// How often the provider looks at the rules again.
+    pub refresh_delay: Option<String>,
+}
+
+/// The fields a smart playlist's rules may test, and the operators each of them takes.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct RuleVocabularyDto {
+    /// The fields a rule may pick from, in the order the app lists them.
+    pub fields: Vec<String>,
+    /// The operators each field may use.
+    pub operators: BTreeMap<String, Vec<RuleOperatorDto>>,
+    /// The operators a rule on a field the provider does not list may use.
+    pub default_operators: Vec<RuleOperatorDto>,
+    /// How each field's value reads: `text`, `number` or `boolean`.
+    pub field_kinds: BTreeMap<String, String>,
+    /// Whether an ordinary playlist can be turned into a smart one.
+    pub converts: bool,
+    /// Whether a rule may name a field the provider does not list.
+    pub custom_fields: bool,
+}
+
+/// One operator of a rule, with the shape of the value it takes.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct RuleOperatorDto {
+    /// The key the provider writes for the operator.
+    pub wire_name: String,
+    /// The shape of the value: `compared`, `range`, `days`, `playlist` or `truth`.
+    pub shape: String,
+}
+
+/// The fields of a smart playlist a save changes.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct SmartPlaylistUpdateDto {
+    /// The playlist's new name.
+    pub name: Option<String>,
+    /// What the provider says about the playlist.
+    pub comment: Option<String>,
+    /// Whether anyone may see the playlist.
+    pub public: Option<bool>,
+    /// The rules, as the app edited them.
+    pub rules: Option<SmartRulesDto>,
+}
+
 /// A playable source for the Android media player.
 ///
 /// The tag lets the Android side select a source adapter without adding
@@ -1097,6 +1189,8 @@ pub(crate) struct PlaylistSummaryDto {
     pub owned: bool,
     pub collaborative: bool,
     pub is_public: bool,
+    /// Whether the provider chooses the songs itself, so the playlist is a smart one.
+    pub read_only: bool,
 }
 
 /// The cover a playlist shows after its appearance changed.
@@ -1483,6 +1577,7 @@ impl PlaylistSummaryDto {
             owned: playlist.owned,
             collaborative: playlist.collaborative,
             is_public: playlist.public,
+            read_only: playlist.read_only,
         }
     }
 }

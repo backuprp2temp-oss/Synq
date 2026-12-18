@@ -35,6 +35,13 @@ data class LibraryUiState(
     val library: Library? = null,
     /** The folders the provider files playlists into, and the playlists in them. */
     val outline: List<OutlineEntry> = emptyList(),
+    /**
+     * Whether an ordinary playlist can be turned into a smart one.
+     *
+     * A provider that fills its playlists from rules on its own refuses to give rules to a
+     * playlist filled by hand, so the action is only offered where it takes.
+     */
+    val smartConverts: Boolean = false,
     /** The last library failure, when one happened. */
     val error: String? = null,
 )
@@ -215,6 +222,7 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                     loading = false,
                     library = library,
                     outline = outline,
+                    smartConverts = readSmartConverts(),
                 )
                 mutablePlaylists.value = library.playlists
             } catch (error: Exception) {
@@ -222,9 +230,29 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                     loading = false,
                     library = mutableState.value.library,
                     outline = mutableState.value.outline,
+                    smartConverts = mutableState.value.smartConverts,
                     error = error.message ?: error::class.java.simpleName,
                 )
             }
+        }
+    }
+
+    /**
+     * Whether the provider turns an ordinary playlist into a smart one when it takes rules.
+     *
+     * A provider without smart playlists is never asked, and a failed read keeps the answer
+     * the library already had, so a provider that cannot be reached leaves the library as it
+     * is.
+     */
+    private suspend fun readSmartConverts(): Boolean {
+        val session = coreClient.session.value ?: return false
+        val keeps = session.providerCapabilities.any { it.key == "smart_playlists" }
+        if (!keeps) return false
+        return try {
+            coreClient.smartVocabulary().converts
+        } catch (error: Exception) {
+            Log.w("library", "Cannot read the provider's smart playlist rules", error)
+            mutableState.value.smartConverts
         }
     }
 

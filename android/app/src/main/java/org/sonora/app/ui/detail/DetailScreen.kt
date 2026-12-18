@@ -91,6 +91,8 @@ fun DetailScreen(
     onTogglePlaylistVisibility: ((Playlist) -> Unit)? = null,
     onChangePlaylistCover: ((Playlist) -> Unit)? = null,
     onResetPlaylistCover: ((Playlist) -> Unit)? = null,
+    onEditSmartRules: ((Playlist) -> Unit)? = null,
+    smartConverts: Boolean = false,
     onSavePlaylist: ((Playlist) -> Unit)? = null,
     onRemoveTrackFromPlaylist: ((String, Track) -> Unit)? = null,
     onAddTrackToPlaylist: ((Track) -> Unit)? = null,
@@ -257,6 +259,7 @@ fun DetailScreen(
                             onTogglePlaylistVisibility != null ||
                             onChangePlaylistCover != null ||
                             onResetPlaylistCover != null ||
+                            onEditSmartRules != null ||
                             onSavePlaylist != null ||
                             onStartRadio != null ||
                             onTogglePin != null
@@ -366,6 +369,19 @@ fun DetailScreen(
                                         onClick = {
                                             dismiss()
                                             onDeletePlaylist(playlist)
+                                        },
+                                    )
+                                }
+                                if (
+                                    playlist.owned &&
+                                    onEditSmartRules != null &&
+                                    (smartConverts || playlist.readOnly)
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.smart_rules_edit_title)) },
+                                        onClick = {
+                                            dismiss()
+                                            onEditSmartRules(playlist)
                                         },
                                     )
                                 }

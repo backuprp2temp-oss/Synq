@@ -1157,6 +1157,74 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeStationList<'lo
     })
 }
 
+/// Reads one playlist's smart rules.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSmartPlaylist<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    playlist_id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let playlist_id = read_java_string(env, &playlist_id)?;
+            core::block_on(core::smart_playlist(&playlist_id))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Creates a smart playlist from the rules the app wrote.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCreateSmartPlaylist<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    name: JString<'local>,
+    rules: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let name = read_java_string(env, &name)?;
+            let rules = read_java_string(env, &rules)?;
+            let rules: crate::dto::SmartRulesDto =
+                serde_json::from_str(&rules).context("cannot read the rules")?;
+            core::block_on(core::create_smart_playlist(&name, rules))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Saves the fields of an owned smart playlist.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeUpdateSmartPlaylist<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    playlist_id: JString<'local>,
+    update: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let playlist_id = read_java_string(env, &playlist_id)?;
+            let update = read_java_string(env, &update)?;
+            let update: crate::dto::SmartPlaylistUpdateDto =
+                serde_json::from_str(&update).context("cannot read the edit")?;
+            core::block_on(core::update_smart_playlist(&playlist_id, update))
+        });
+        java_string(env, body)
+    })
+}
+
+/// The fields and operators the provider's smart playlists take.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeSmartVocabulary<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| core::block_on(core::smart_vocabulary()));
+        java_string(env, body)
+    })
+}
+
 /// Reads the songs the listener played recently.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeRecentlyPlayed<'local>(
@@ -1925,6 +1993,7 @@ mod tests {
             owned: true,
             collaborative: false,
             is_public: true,
+            read_only: false,
         })
         .unwrap();
 

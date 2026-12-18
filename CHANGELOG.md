@@ -51,6 +51,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Android can tune in to internet radio stations, and import a list of them.
 - Android settings can be searched by name, and each result opens the card it lives in.
 - Android settings open the release notes of every build of the app.
+- Android can write the rules of a smart playlist, and keeps the rules it cannot show.
 - Android restores the selected YouTube profile after restarting.
 - Android can switch between the YouTube profiles in one signed-in browser session.
 - Show or hide the sidebar with Cmd+B, or Ctrl+B on Linux and Windows.

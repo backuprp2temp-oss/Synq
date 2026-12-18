@@ -78,6 +78,12 @@ data class Playlist(
     /** Whether other listeners may see this playlist. */
     @JsonNames("is_public")
     val isPublic: Boolean = false,
+    /**
+     * Whether the provider chooses the songs itself, so the playlist is a smart one and
+     * none can be added to it by hand.
+     */
+    @JsonNames("read_only")
+    val readOnly: Boolean = false,
 ) {
     val artworkUrl: String?
         get() = coverLarge ?: cover

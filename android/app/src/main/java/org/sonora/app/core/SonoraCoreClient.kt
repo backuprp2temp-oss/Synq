@@ -53,6 +53,7 @@ import org.sonora.app.core.model.PlexSignIn
 import org.sonora.app.core.model.Providers
 import org.sonora.app.core.model.RadioRequest
 import org.sonora.app.core.model.RadioStation
+import org.sonora.app.core.model.RuleVocabulary
 import org.sonora.app.core.model.SearchHit
 import org.sonora.app.core.model.SearchHitRequest
 import org.sonora.app.core.model.SearchHistory
@@ -60,6 +61,9 @@ import org.sonora.app.core.model.SearchResults
 import org.sonora.app.core.model.SearchSuggestions
 import org.sonora.app.core.model.PasswordSignInRequest
 import org.sonora.app.core.model.SkipSegment
+import org.sonora.app.core.model.SmartPlaylist
+import org.sonora.app.core.model.SmartPlaylistUpdate
+import org.sonora.app.core.model.SmartRules
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.SongComments
 import org.sonora.app.core.model.Station
@@ -1640,6 +1644,47 @@ class SonoraCoreClient(
     suspend fun stationList(text: String): List<StationDraft> = call(
         nativeCall = { SonoraCore.nativeStationList(text) },
         serializer = ListSerializer(StationDraft.serializer()),
+        fallback = null,
+    )
+
+    /** Reads one playlist's smart rules and the bookkeeping the editor needs. */
+    suspend fun smartPlaylist(playlistId: String): SmartPlaylist = call(
+        nativeCall = { SonoraCore.nativeSmartPlaylist(playlistId) },
+        serializer = SmartPlaylist.serializer(),
+        fallback = null,
+    )
+
+    /** Creates a smart playlist from the rules the app wrote, and answers its id. */
+    suspend fun createSmartPlaylist(name: String, rules: SmartRules): String = call(
+        nativeCall = {
+            SonoraCore.nativeCreateSmartPlaylist(
+                name,
+                CoreJson.requestJson.encodeToString(SmartRules.serializer(), rules),
+            )
+        },
+        serializer = String.serializer(),
+        fallback = null,
+    )
+
+    /** Saves the fields of an owned smart playlist, and answers how it reads afterwards. */
+    suspend fun updateSmartPlaylist(
+        playlistId: String,
+        update: SmartPlaylistUpdate,
+    ): SmartPlaylist = call(
+        nativeCall = {
+            SonoraCore.nativeUpdateSmartPlaylist(
+                playlistId,
+                CoreJson.requestJson.encodeToString(SmartPlaylistUpdate.serializer(), update),
+            )
+        },
+        serializer = SmartPlaylist.serializer(),
+        fallback = null,
+    )
+
+    /** The fields and operators the provider's smart playlists take. */
+    suspend fun smartVocabulary(): RuleVocabulary = call(
+        nativeCall = { SonoraCore.nativeSmartVocabulary() },
+        serializer = RuleVocabulary.serializer(),
         fallback = null,
     )
 

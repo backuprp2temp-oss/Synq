@@ -79,6 +79,7 @@ object AndroidOperations {
         AndroidOperation.FOLDER_EDITS,
         AndroidOperation.PROVIDER_PINS,
         AndroidOperation.RADIO_STATIONS,
+        AndroidOperation.SMART_PLAYLISTS,
     )
 
     /** Whether Android implements [operation] for the provider session. */

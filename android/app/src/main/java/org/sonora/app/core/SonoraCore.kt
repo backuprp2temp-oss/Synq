@@ -313,6 +313,22 @@ object SonoraCore {
     @JvmStatic
     external fun nativeStationList(text: String): String
 
+    /** Reads one playlist's smart rules. */
+    @JvmStatic
+    external fun nativeSmartPlaylist(playlistId: String): String
+
+    /** Creates a smart playlist from the rules the app wrote. */
+    @JvmStatic
+    external fun nativeCreateSmartPlaylist(name: String, rules: String): String
+
+    /** Saves the fields of an owned smart playlist. */
+    @JvmStatic
+    external fun nativeUpdateSmartPlaylist(playlistId: String, update: String): String
+
+    /** The fields and operators the provider's smart playlists take. */
+    @JvmStatic
+    external fun nativeSmartVocabulary(): String
+
     /** Reads the rows the provider keeps pins of its own for. */
     @JvmStatic
     external fun nativePinTargets(): String

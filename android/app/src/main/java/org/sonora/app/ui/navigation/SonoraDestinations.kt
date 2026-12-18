@@ -58,6 +58,8 @@ object SonoraRoutes {
     const val FOLDER = "folder/{id}"
     const val PINS = "pins"
     const val STATIONS = "stations"
+    const val SMART_PLAYLIST = "smart_playlist/{id}"
+    const val SMART_PLAYLIST_NEW = "smart_playlist_new"
 
     /** Builds a detail route with a provider id that may contain URL punctuation. */
     fun detail(kind: DetailKind, id: String): String =
@@ -65,6 +67,9 @@ object SonoraRoutes {
 
     /** Builds a route for one folder of the listener's playlists. */
     fun folder(id: String): String = "folder/${Uri.encode(id)}"
+
+    /** Builds a route for the rules of one smart playlist. */
+    fun smartPlaylist(id: String): String = "smart_playlist/${Uri.encode(id)}"
 
     /** Builds a browse route for a category of the provider's browse page. */
     fun category(id: String): String =
