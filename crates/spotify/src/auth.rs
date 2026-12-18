@@ -10,7 +10,9 @@ use spotifyapis::access_point::AudioKeyError;
 use spotifyapis::auth::{AuthError, OAuth};
 use tokio::sync::Mutex;
 
-use music::{PromptSink, SignInFailure, SignInProblem, SignInPrompt, credentials};
+#[cfg(feature = "desktop")]
+use music::{PromptSink, SignInPrompt};
+use music::{SignInFailure, SignInProblem, credentials};
 
 use super::session::Session;
 
@@ -48,6 +50,7 @@ impl Account {
         }
     }
 
+    #[cfg(feature = "desktop")]
     pub(super) async fn login(&self, prompt: PromptSink, success_message: &str) -> Result<Session> {
         let path = self.config.credential_path()?;
         let device = device_id(&self.config.cache_dir)?;
@@ -60,6 +63,7 @@ impl Account {
                 success_message,
                 |url| {
                     prompt(SignInPrompt::Url(url.to_owned()));
+                    #[cfg(feature = "desktop")]
                     open::that_in_background(url);
                 },
             );
@@ -98,6 +102,7 @@ impl Account {
         Ok(cached.session.clone())
     }
 
+    #[cfg(feature = "desktop")]
     pub(super) fn forget(&self) {
         let mut cached = self.cached.lock().unwrap();
         cached.generation += 1;
@@ -107,6 +112,7 @@ impl Account {
         credentials::remove(&credentials::root().join("spotify").join(credentials::FILE));
     }
 
+    #[cfg(feature = "desktop")]
     pub(super) fn cancel_login(&self) {
         let mut cached = self.cached.lock().unwrap();
         cached.generation += 1;
@@ -140,14 +146,17 @@ impl AuthConfig {
     }
 
     fn credential_path(&self) -> Result<PathBuf> {
-        let private =
-            dirs::data_local_dir().context("cannot find a private folder for credentials")?;
         let path = self.oauth_file();
-        anyhow::ensure!(
-            path.starts_with(&private),
-            "cannot store credentials outside {}",
-            private.display()
-        );
+        #[cfg(feature = "desktop")]
+        {
+            let private =
+                dirs::data_local_dir().context("cannot find a private folder for credentials")?;
+            anyhow::ensure!(
+                path.starts_with(&private),
+                "cannot store credentials outside {}",
+                private.display()
+            );
+        }
         Ok(path)
     }
 }

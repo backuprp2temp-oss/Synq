@@ -4,6 +4,20 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+default = ["desktop"]
+# The Android port plays through Media3 and does not link the desktop engine or Soloist player.
+desktop = [
+    "dep:dirs",
+    "dep:engine",
+    "dep:open",
+    "dep:rodio",
+    "dep:soloist",
+    "dep:sound",
+    "music/desktop",
+]
+android = []
+
 [dependencies]
 aes.workspace = true
 anyhow.workspace = true
@@ -11,8 +25,8 @@ async-trait.workspace = true
 base64.workspace = true
 bytes.workspace = true
 ctr.workspace = true
-dirs.workspace = true
-engine.workspace = true
+dirs = { workspace = true, optional = true }
+engine = { workspace = true, optional = true }
 fastrand.workspace = true
 futures.workspace = true
 gethostname.workspace = true
@@ -20,17 +34,17 @@ http.workspace = true
 jiff.workspace = true
 log.workspace = true
 lyrics.workspace = true
-music.workspace = true
-open.workspace = true
+music = { workspace = true, default-features = false }
+open = { workspace = true, optional = true }
 percent-encoding.workspace = true
 reqwest.workspace = true
 ring.workspace = true
-rodio.workspace = true
+rodio = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 sha1.workspace = true
-soloist.workspace = true
-sound.workspace = true
+soloist = { workspace = true, optional = true }
+sound = { workspace = true, optional = true }
 spotifyapis.workspace = true
 tokio.workspace = true
 

@@ -1,4 +1,5 @@
 use std::sync::{Arc, Mutex as SyncMutex, RwLock};
+#[cfg(feature = "desktop")]
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
@@ -10,6 +11,7 @@ use spotifyapis::access_point::AudioKeys;
 
 /// How long songs ask for their key before playing after Spotify refused one asked for behind a
 /// head file, so the next refusal fails the load and the app can say so and retry.
+#[cfg(feature = "desktop")]
 const HEAD_PAUSE: Duration = Duration::from_secs(60);
 
 /// An OAuth-authenticated Spotify account shared by API and playback consumers.
@@ -26,6 +28,7 @@ struct Inner {
     display_name: OnceCell<String>,
     rootlist_revision: SyncMutex<Option<Bytes>>,
     /// When Spotify last refused a key asked for behind a head file.
+    #[cfg(feature = "desktop")]
     heads_refused: SyncMutex<Option<Instant>>,
 }
 
@@ -40,6 +43,7 @@ impl Session {
             connection_id: RwLock::default(),
             display_name: OnceCell::new(),
             rootlist_revision: SyncMutex::default(),
+            #[cfg(feature = "desktop")]
             heads_refused: SyncMutex::default(),
         }))
     }
@@ -50,6 +54,7 @@ impl Session {
 
     /// Whether songs may start from their head file, which they do unless Spotify refused a key
     /// behind one within the last [`HEAD_PAUSE`].
+    #[cfg(feature = "desktop")]
     pub(super) fn heads_allowed(&self) -> bool {
         self.0
             .heads_refused
@@ -60,6 +65,7 @@ impl Session {
     }
 
     /// Records that Spotify refused a key asked for behind a head file.
+    #[cfg(feature = "desktop")]
     pub(super) fn refuse_heads(&self) {
         if let Ok(mut refused) = self.0.heads_refused.lock() {
             *refused = Some(Instant::now());

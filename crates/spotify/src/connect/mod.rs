@@ -60,6 +60,7 @@ const RECOMMENDATION: &str = "RECOMMENDATION";
 const PLAYLIST_PREFIX: &str = "spotify:playlist:";
 /// The context a list of songs plays under on Soloist. Soloist 2.0 stops at once on a list with
 /// an empty context uri, which older builds and the official apps take.
+#[cfg(feature = "desktop")]
 const SOLOIST_LIST: &str = "spotify:internal:queue";
 const DERIVED_UID: usize = 20;
 
@@ -858,6 +859,7 @@ impl Worker {
         if self.mode == Mode::Off {
             return;
         }
+        #[cfg(feature = "desktop")]
         if self.mode == Mode::Observe && self.soloist_device.is_none() {
             self.soloist_device = tokio::task::spawn_blocking(soloist::device_id)
                 .await
@@ -1378,6 +1380,7 @@ async fn move_playback(session: &Session, from: &str, to: &str) -> anyhow::Resul
 }
 
 /// Sends a queue or playback command to the paired Soloist device.
+#[cfg(feature = "desktop")]
 pub(crate) async fn write_soloist(
     session: &Session,
     device: &str,
@@ -1404,6 +1407,7 @@ pub(crate) async fn write_soloist(
 }
 
 /// Keeps Soloist's occurrence UID and manual-queue provenance in a Connect command.
+#[cfg(feature = "desktop")]
 fn soloist_entry(entry: soloist::Queued) -> ProvidedTrack {
     let by_hand = entry.by_hand();
     let mut track = ProvidedTrack {

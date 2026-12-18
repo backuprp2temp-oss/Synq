@@ -20,7 +20,11 @@ const PLAYBACK_STACK: &str = "boombox";
 /// Spotify's players drop it, and so is one Soloist played, since the engine plays through
 /// Soloist whenever it is ready and Soloist reports its streams itself.
 pub(crate) async fn report(session: &Session, stream: Stream) -> Result<()> {
-    if stream.played < Duration::from_millis(1) || soloist::ready_for(session.username()) {
+    #[cfg(feature = "desktop")]
+    if soloist::ready_for(session.username()) {
+        return Ok(());
+    }
+    if stream.played < Duration::from_millis(1) {
         return Ok(());
     }
     let content_uri = track_uri(&stream.track_id);

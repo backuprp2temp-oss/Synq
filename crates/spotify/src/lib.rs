@@ -11,30 +11,126 @@ mod feeds;
 mod folders;
 mod links;
 mod lyrics;
+#[cfg(feature = "desktop")]
 mod playback;
 mod playlists;
 mod profiles;
 mod search;
 mod session;
+#[cfg(feature = "android")]
+mod stream_android;
 mod streams;
 mod wire;
 
 use std::sync::Arc;
 
 use anyhow::Result;
+#[cfg(feature = "desktop")]
 use async_trait::async_trait;
 
+#[cfg(feature = "desktop")]
 use crate::playback::Factory;
 use music::features::{
     AccountPages, AiMarks, ArtistBios, CollectionRadio, DownloadGap, Downloads, EditorsPicks,
     FolderEdits, IsrcLookup, Keeps, NewReleases, Pins, Playcounts, PlaylistCovers, PlaylistFolders,
     PlaylistOrder, PlaylistVisibility, PublicService, Qualities, Radio, ServiceIds,
 };
-use music::{Features, MusicApi as _, MusicProvider, PlaybackFactory, ProviderSession, Shape};
+use music::{Encoding, Features, MusicApi as _, Offer, Quality, Shape};
+#[cfg(feature = "desktop")]
+use music::{MusicProvider, PlaybackFactory, ProviderSession};
 
 pub use auth::AuthConfig;
 pub use client::SpotifyClient;
 pub use lyrics::SpotifyLyrics;
+pub use session::Session;
+#[cfg(feature = "android")]
+pub use stream_android::{EncryptedTrack, resolve_encrypted};
+
+/// The shape of a Spotify library: the account's own saved music.
+pub const SHAPE: Shape = Shape::Saved;
+
+/// Initial interval for adaptive Spotify download pacing.
+const DOWNLOAD_GAP: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Spotify's Vorbis quality tiers, best first.
+pub const QUALITIES: &[Offer] = &[
+    Offer {
+        quality: Quality::High,
+        encoding: Encoding::Vorbis { kbps: 320 },
+        up_to: false,
+    },
+    Offer {
+        quality: Quality::Normal,
+        encoding: Encoding::Vorbis { kbps: 160 },
+        up_to: false,
+    },
+    Offer {
+        quality: Quality::Low,
+        encoding: Encoding::Vorbis { kbps: 96 },
+        up_to: false,
+    },
+];
+
+/// One Spotify account opened for a catalogue-and-Connect client such as Android.
+pub struct SpotifySession {
+    pub profile: music::UserProfile,
+    pub api: Arc<SpotifyClient>,
+    pub features: Features,
+    pub connect: Arc<music::connect::Connect>,
+    pub session: Session,
+}
+
+/// Reads a Spotify web or `spotify:` link without fetching the network.
+pub fn read_link(text: &str) -> Option<music::link::Linked> {
+    links::read(text)
+}
+
+/// Opens a Spotify session from an OAuth credential file under the app's private cache directory.
+pub async fn open_stored(cache_dir: std::path::PathBuf) -> Result<Option<SpotifySession>> {
+    let config = AuthConfig {
+        client_id: auth::DEFAULT_CLIENT_ID.to_owned(),
+        redirect_uri: auth::DEFAULT_REDIRECT_URI.to_owned(),
+        cache_dir,
+    };
+    let Some(session) = auth::restore(&config).await? else {
+        return Ok(None);
+    };
+    let client = Arc::new(SpotifyClient::new(session.clone()));
+    let profile = client.profile().await?;
+    let marks = Arc::new(ai::Marks::new(session.clone()));
+    let connect = client.connect_handle();
+    let features = Features::default()
+        .fact(ArtistBios)
+        .with::<dyn Radio>(client.clone())
+        .with::<dyn CollectionRadio>(client.clone())
+        .with::<dyn NewReleases>(client.clone())
+        .with::<dyn EditorsPicks>(client.clone())
+        .with::<dyn Pins>(client.clone())
+        .with::<dyn PlaylistCovers>(client.clone())
+        .with::<dyn PlaylistOrder>(client.clone())
+        .with::<dyn PlaylistVisibility>(client.clone())
+        .with::<dyn PlaylistFolders>(client.clone())
+        .with::<dyn FolderEdits>(client.clone())
+        .with::<dyn IsrcLookup>(client.clone())
+        .with::<dyn AiMarks>(marks)
+        .fact(AccountPages::Profiles)
+        .fact(Playcounts)
+        .fact(Keeps)
+        .fact(Downloads)
+        .fact(DownloadGap(DOWNLOAD_GAP))
+        .fact(Qualities(QUALITIES))
+        .fact(PublicService {
+            domain: "spotify.com",
+            ids: ServiceIds::Spotify,
+        });
+    Ok(Some(SpotifySession {
+        profile,
+        api: client,
+        features,
+        connect,
+        session,
+    }))
+}
 
 pub struct SpotifyProvider {
     account: Arc<auth::Account>,
@@ -71,6 +167,7 @@ impl SpotifyProvider {
         SpotifyLyrics::with_account(self.account.clone())
     }
 
+    #[cfg(feature = "desktop")]
     async fn session(&self, session: session::Session) -> Result<ProviderSession> {
         let client = Arc::new(SpotifyClient::new(session.clone()));
         let profile = client.profile().await?;
@@ -111,6 +208,7 @@ impl SpotifyProvider {
     }
 }
 
+#[cfg(feature = "desktop")]
 #[async_trait]
 impl MusicProvider for SpotifyProvider {
     fn name(&self) -> &'static str {
