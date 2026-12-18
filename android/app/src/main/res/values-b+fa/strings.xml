@@ -156,6 +156,10 @@
     <string name="settings_about">درباره</string>
     <string name="settings_account_sign_out">خروج</string>
     <string name="settings_appearance">ظاهر</string>
+    <string name="settings_cache_size">اندازهٔ حافظهٔ پنهان</string>
+    <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_keep_tracks">نگه داشتن آهنگ‌های پخش‌شده</string>
+    <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">زبان</string>
     <string name="settings_language_system">زبان سیستم</string>
     <string name="settings_licenses">مجوز</string>
@@ -294,4 +298,5 @@
     <string name="stations_not_imported">ایستگاه‌های رادیویی وارد نشدند</string>
     <string name="stations_not_loaded">ایستگاه‌های رادیویی بارگذاری نشدند.</string>
     <string name="stations_title">رادیو</string>
+    <string name="unit_gb">%1$s گیگابایت</string>
 </resources>

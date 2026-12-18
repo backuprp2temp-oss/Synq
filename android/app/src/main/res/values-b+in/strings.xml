@@ -149,6 +149,10 @@
     <string name="settings_about">Tentang</string>
     <string name="settings_account_sign_out">Keluar</string>
     <string name="settings_appearance">Tampilan</string>
+    <string name="settings_cache_size">Ukuran cache</string>
+    <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_keep_tracks">Simpan lagu yang diputar</string>
+    <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">Bahasa</string>
     <string name="settings_language_system">Bawaan sistem</string>
     <string name="settings_licenses">Lisensi</string>
@@ -286,4 +290,5 @@
     <string name="stations_not_imported">Stasiun radio tidak dapat diimpor</string>
     <string name="stations_not_loaded">Stasiun radio tidak dapat dimuat.</string>
     <string name="stations_title">Radio</string>
+    <string name="unit_gb">%1$s GB</string>
 </resources>

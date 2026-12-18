@@ -471,7 +471,7 @@ Status values:
 | Start radio from song, album, artist, or playlist | Provider radio capability | done |
 | Stream quality, format, and bitrate | Provider quality capability and Media3 selection | adapted |
 | Loudness normalization and gapless | Android audio pipeline or provider-supported playback path | planned |
-| Keep-played cache | App-private storage with a configurable limit | planned |
+| Keep-played cache | App-private storage with a configurable limit | done |
 | Downloads and offline mode | MediaStore/app-private downloads with DRM exclusions | planned |
 | Equalizer | Android audio effect when supported | adapted |
 | Output device, sample rate, and buffer controls | System route picker and Media3 capabilities | adapted |
@@ -1615,8 +1615,45 @@ means the same to the server as one made there.
 - add similar tracks, radio continuation, quality selection, SponsorBlock, and
   AI-mark filters; the quality selection landed with Phase 3.8 and the sponsor
   reads with Phase 3.12;
-- add downloads, offline mode, keep-played cache, and cache controls;
+- add downloads, offline mode, keep-played cache, and cache controls; the cache
+  landed with Phase 8.1;
 - add the Android equalizer and system route integration where supported.
+
+### Phase 8.1 — the songs that are kept
+
+A song that is played is kept on the device, so playing it again downloads
+nothing. The songs live below the app's own directory, where no other app can
+read them and where they leave with the app.
+
+The listener chooses what is kept. The switch in the Playback card turns the
+keeping on and off, and the slider beside it says how much room the kept songs
+may take, from one to sixty-four gigabytes as the desktop offers. The songs
+played longest ago make room first when the cache is full.
+
+Turning the switch off takes the kept songs away at once, even while nothing is
+playing, so the choice the listener makes is the one that holds.
+
+A song is kept under a name of its own rather than under the address it was
+fetched from. A provider signs every address afresh, so an address would never
+be found again; the name is made of the account, the song and the shape of the
+stream, and it is shortened to a digest, so no signed address, no header and no
+key is ever written down.
+
+Only a song the provider streams over plain HTTP is kept. A file of the
+listener's own music is already on the device, a body that arrives encrypted
+cannot be kept without the key that opens it, and a radio station sends its
+audio as it plays it rather than a song that is over.
+
+The cache belongs to the app rather than to the playback service, so a song that
+is playing is never left reading a folder that was taken away under it, and the
+setting takes effect whether or not anything is playing.
+
+The cache was checked on the emulator that runs the checks: a song that played
+was kept, the kept songs were still there after the app was started again, and
+turning the switch off took them away. The guest YouTube streams were refused
+by the service with a 403 while the checks ran, with the cache on and with it
+off alike, so that refusal is the service's answer to the emulator rather than
+anything the cache did.
 
 ### Phase 9 — lyrics, scrobbling, and social
 

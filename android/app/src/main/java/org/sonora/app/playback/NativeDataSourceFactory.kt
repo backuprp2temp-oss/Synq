@@ -24,8 +24,10 @@ internal class NativeDataSourceFactory(
     private val context: Context,
     private val registry: NativeSourceRegistry,
     private val httpFactory: DefaultHttpDataSource.Factory,
+    private val cache: PlaybackCache,
 ) : DataSource.Factory {
-    override fun createDataSource(): DataSource = NativeDataSource(context, registry, httpFactory)
+    override fun createDataSource(): DataSource =
+        NativeDataSource(context, registry, httpFactory, cache)
 }
 
 /**
@@ -60,6 +62,7 @@ internal class NativeDataSource(
     private val context: Context,
     private val registry: NativeSourceRegistry,
     private val httpFactory: DefaultHttpDataSource.Factory,
+    private val cache: PlaybackCache,
 ) : DataSource {
     private var delegate: DataSource? = null
 
@@ -88,6 +91,10 @@ internal class NativeDataSource(
         }
         val opened = when {
             source != null && source.kind == StreamSourceKind.ENCRYPTED -> encrypted(source)
+            // A song the provider streams is kept on the device, so playing it again
+            // downloads nothing.
+            source != null -> cache.factory(platformFactory, source)?.createDataSource()
+                ?: platformFactory.createDataSource()
             else -> platformFactory.createDataSource()
         }
         delegate = opened

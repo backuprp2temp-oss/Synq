@@ -170,6 +170,10 @@
     <string name="settings_about">Про застосунок</string>
     <string name="settings_account_sign_out">Вийти</string>
     <string name="settings_appearance">Вигляд</string>
+    <string name="settings_cache_size">Розмір кешу</string>
+    <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_keep_tracks">Зберігати прослухані треки</string>
+    <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">Мова</string>
     <string name="settings_language_system">Системна</string>
     <string name="settings_licenses">Ліцензія</string>
@@ -310,4 +314,5 @@
     <string name="stations_not_imported">The radio stations could not be imported</string>
     <string name="stations_not_loaded">Radio stations could not be loaded.</string>
     <string name="stations_title">Radio</string>
+    <string name="unit_gb">%1$s ГБ</string>
 </resources>

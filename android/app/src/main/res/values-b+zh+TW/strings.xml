@@ -149,6 +149,10 @@
     <string name="settings_about">關於</string>
     <string name="settings_account_sign_out">登出</string>
     <string name="settings_appearance">外觀</string>
+    <string name="settings_cache_size">快取大小</string>
+    <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_keep_tracks">保留已播放的歌曲</string>
+    <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">語言</string>
     <string name="settings_language_system">系統</string>
     <string name="settings_licenses">授權條款</string>
@@ -286,4 +290,5 @@
     <string name="stations_not_imported">無法匯入電台</string>
     <string name="stations_not_loaded">無法載入電台。</string>
     <string name="stations_title">電台</string>
+    <string name="unit_gb">%1$s GB</string>
 </resources>

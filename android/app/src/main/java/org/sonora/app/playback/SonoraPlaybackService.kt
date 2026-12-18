@@ -92,6 +92,10 @@ class SonoraPlaybackService : MediaSessionService() {
     private val coreClient
         get() = (application as SonoraApplication).coreClient
 
+    /** The songs the listener played, kept on the device. */
+    private val playbackCache
+        get() = (application as SonoraApplication).playbackCache
+
     /**
      * The stream level the listener chose.
      *
@@ -114,7 +118,7 @@ class SonoraPlaybackService : MediaSessionService() {
             .setReadTimeoutMs(READ_TIMEOUT_MS)
         // The reader of a source is chosen once its handle is resolved, so a body that arrives
         // encrypted is opened through the adapter that decrypts it.
-        val dataFactory = NativeDataSourceFactory(this, registry, httpFactory)
+        val dataFactory = NativeDataSourceFactory(this, registry, httpFactory, playbackCache)
 
         val exoPlayer = ExoPlayer.Builder(this)
             // The default factory reads a media playlist as one when the item says so, and the

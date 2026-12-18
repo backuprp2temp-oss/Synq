@@ -163,6 +163,10 @@
     <string name="settings_about">Informazioni</string>
     <string name="settings_account_sign_out">Disconnetti</string>
     <string name="settings_appearance">Aspetto</string>
+    <string name="settings_cache_size">Dimensione cache</string>
+    <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_keep_tracks">Conserva i brani riprodotti</string>
+    <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">Lingua</string>
     <string name="settings_language_system">Sistema</string>
     <string name="settings_licenses">Licenza</string>
@@ -302,4 +306,5 @@
     <string name="stations_not_imported">The radio stations could not be imported</string>
     <string name="stations_not_loaded">Radio stations could not be loaded.</string>
     <string name="stations_title">Radio</string>
+    <string name="unit_gb">%1$s GB</string>
 </resources>

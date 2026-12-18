@@ -53,6 +53,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Android settings open the release notes of every build of the app.
 - Android can write the rules of a smart playlist, and keeps the rules it cannot show.
 - Android says what an artist is about, and opens the songs you favorited by them.
+- Android keeps the songs you played on the device, and says how much room they may take.
 - Android restores the selected YouTube profile after restarting.
 - Android can switch between the YouTube profiles in one signed-in browser session.
 - Show or hide the sidebar with Cmd+B, or Ctrl+B on Linux and Windows.

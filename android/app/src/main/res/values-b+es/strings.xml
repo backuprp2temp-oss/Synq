@@ -163,6 +163,10 @@
     <string name="settings_about">Acerca de</string>
     <string name="settings_account_sign_out">Cerrar sesión</string>
     <string name="settings_appearance">Apariencia</string>
+    <string name="settings_cache_size">Tamaño de la caché</string>
+    <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_keep_tracks">Guardar las pistas reproducidas</string>
+    <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_language_system">Sistema</string>
     <string name="settings_licenses">Licencia</string>
@@ -302,4 +306,5 @@
     <string name="stations_not_imported">No se pudieron importar las estaciones de radio</string>
     <string name="stations_not_loaded">No se pudieron cargar las estaciones de radio.</string>
     <string name="stations_title">Radio</string>
+    <string name="unit_gb">%1$s GB</string>
 </resources>

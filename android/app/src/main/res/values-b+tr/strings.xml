@@ -156,6 +156,10 @@
     <string name="settings_about">Hakkında</string>
     <string name="settings_account_sign_out">Oturumu kapat</string>
     <string name="settings_appearance">Görünüm</string>
+    <string name="settings_cache_size">Önbellek boyutu</string>
+    <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_keep_tracks">Çalınan parçaları sakla</string>
+    <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">Dil</string>
     <string name="settings_language_system">Sistem</string>
     <string name="settings_licenses">Lisans</string>
@@ -294,4 +298,5 @@
     <string name="stations_not_imported">Radyo istasyonları içe aktarılamadı</string>
     <string name="stations_not_loaded">Radyo istasyonları yüklenemedi.</string>
     <string name="stations_title">Radyo</string>
+    <string name="unit_gb">%1$s GB</string>
 </resources>

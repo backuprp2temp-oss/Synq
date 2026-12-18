@@ -170,6 +170,10 @@
     <string name="settings_about">O aplikaci</string>
     <string name="settings_account_sign_out">Odhlásit se</string>
     <string name="settings_appearance">Vzhled</string>
+    <string name="settings_cache_size">Velikost mezipaměti</string>
+    <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_keep_tracks">Uchovávat přehrané skladby</string>
+    <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">Jazyk</string>
     <string name="settings_language_system">Podle systému</string>
     <string name="settings_licenses">Licence</string>
@@ -310,4 +314,5 @@
     <string name="stations_not_imported">Rádiové stanice se nepodařilo importovat</string>
     <string name="stations_not_loaded">Rádiové stanice se nepodařilo načíst.</string>
     <string name="stations_title">Rádio</string>
+    <string name="unit_gb">%1$s GB</string>
 </resources>

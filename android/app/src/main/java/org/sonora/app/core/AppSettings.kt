@@ -32,6 +32,9 @@ class AppSettings(context: Context) {
             sponsorBlock = preferences.getBoolean(KEY_SPONSOR_BLOCK, false),
             skipAiMusic = preferences.getBoolean(KEY_SKIP_AI_MUSIC, false),
             stayAwake = preferences.getBoolean(KEY_STAY_AWAKE, true),
+            keepTracks = preferences.getBoolean(KEY_KEEP_TRACKS, true),
+            cacheSizeGb = preferences.getInt(KEY_CACHE_SIZE_GB, DEFAULT_CACHE_SIZE_GB)
+                .coerceIn(CACHE_SIZE_GB_RANGE),
         ),
     )
 
@@ -113,6 +116,30 @@ class AppSettings(context: Context) {
     }
 
     /**
+     * Chooses whether the songs the listener plays are kept on the device.
+     *
+     * A song that is kept is played again without downloading it, which saves the data of a
+     * song played twice. The songs are kept below the app's own directory, so no other app
+     * can read them.
+     */
+    fun setKeepTracks(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_KEEP_TRACKS, enabled).apply()
+        mutableState.value = mutableState.value.copy(keepTracks = enabled)
+    }
+
+    /**
+     * Chooses how much space the songs that are kept may take.
+     *
+     * The limit is given in gigabytes, as the desktop gives it, and the songs played longest
+     * ago make room first when the cache is full.
+     */
+    fun setCacheSizeGb(gigabytes: Int) {
+        val size = gigabytes.coerceIn(CACHE_SIZE_GB_RANGE)
+        preferences.edit().putInt(KEY_CACHE_SIZE_GB, size).apply()
+        mutableState.value = mutableState.value.copy(cacheSizeGb = size)
+    }
+
+    /**
      * Chooses the language the app draws itself in.
      *
      * A null language means the language of the device.
@@ -191,6 +218,18 @@ class AppSettings(context: Context) {
 
         /** The key that says whether the display stays on while the music plays. */
         const val KEY_STAY_AWAKE = "stay_awake"
+
+        /** The key that says whether the songs that are played are kept on the device. */
+        const val KEY_KEEP_TRACKS = "keep_tracks"
+
+        /** The key that says how much space the songs that are kept may take. */
+        const val KEY_CACHE_SIZE_GB = "cache_size_gb"
+
+        /** The space the songs that are kept may take when the listener has not chosen. */
+        const val DEFAULT_CACHE_SIZE_GB = 2
+
+        /** The space the songs that are kept may take, at its smallest and its largest. */
+        val CACHE_SIZE_GB_RANGE = 1..64
     }
 }
 
@@ -210,6 +249,10 @@ data class AppSettingsState(
     val skipAiMusic: Boolean = false,
     /** Whether the display stays on while the music plays. */
     val stayAwake: Boolean = true,
+    /** Whether the songs that are played are kept on the device. */
+    val keepTracks: Boolean = true,
+    /** How much space the songs that are kept may take, in gigabytes. */
+    val cacheSizeGb: Int = AppSettings.DEFAULT_CACHE_SIZE_GB,
     /** The language the app draws itself in, or null when it follows the device. */
     val language: String? = null,
 )

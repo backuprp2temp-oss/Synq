@@ -170,6 +170,10 @@
     <string name="settings_about">O aplikacji</string>
     <string name="settings_account_sign_out">Wyloguj się</string>
     <string name="settings_appearance">Wygląd</string>
+    <string name="settings_cache_size">Rozmiar pamięci podręcznej</string>
+    <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_keep_tracks">Zachowuj odtworzone utwory</string>
+    <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">Język</string>
     <string name="settings_language_system">Systemowy</string>
     <string name="settings_licenses">Licencja</string>
@@ -310,4 +314,5 @@
     <string name="stations_not_imported">The radio stations could not be imported</string>
     <string name="stations_not_loaded">Radio stations could not be loaded.</string>
     <string name="stations_title">Radio</string>
+    <string name="unit_gb">%1$s GB</string>
 </resources>

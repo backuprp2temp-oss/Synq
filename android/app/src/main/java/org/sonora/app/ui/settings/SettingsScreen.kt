@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +43,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import java.util.Locale
@@ -52,6 +55,7 @@ import android.os.Build
 import org.sonora.app.BuildConfig
 import org.sonora.app.R
 import org.sonora.app.core.AppLocale
+import org.sonora.app.core.AppSettings
 import org.sonora.app.core.AppSettingsState
 import org.sonora.app.core.AppTheme
 import org.sonora.app.core.CoreState
@@ -108,6 +112,8 @@ fun SettingsScreen(
     onSponsorBlockChange: (Boolean) -> Unit,
     onSkipAiMusicChange: (Boolean) -> Unit,
     onStayAwakeChange: (Boolean) -> Unit,
+    onKeepTracksChange: (Boolean) -> Unit,
+    onCacheSizeChange: (Int) -> Unit,
     onLyricsChange: (LyricsPreferences) -> Unit,
     onThemeChange: (AppTheme) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
@@ -192,10 +198,14 @@ fun SettingsScreen(
                 sponsorBlock = settings.sponsorBlock,
                 skipAiMusic = settings.skipAiMusic,
                 stayAwake = settings.stayAwake,
+                keepTracks = settings.keepTracks,
+                cacheSizeGb = settings.cacheSizeGb,
                 onQualityChange = onStreamQualityChange,
                 onSponsorBlockChange = onSponsorBlockChange,
                 onSkipAiMusicChange = onSkipAiMusicChange,
                 onStayAwakeChange = onStayAwakeChange,
+                onKeepTracksChange = onKeepTracksChange,
+                onCacheSizeChange = onCacheSizeChange,
             )
         },
         SettingsCard.LOCAL_FILES to {
@@ -932,10 +942,14 @@ private fun PlaybackCard(
     sponsorBlock: Boolean,
     skipAiMusic: Boolean,
     stayAwake: Boolean,
+    keepTracks: Boolean,
+    cacheSizeGb: Int,
     onQualityChange: (StreamQuality) -> Unit,
     onSponsorBlockChange: (Boolean) -> Unit,
     onSkipAiMusicChange: (Boolean) -> Unit,
     onStayAwakeChange: (Boolean) -> Unit,
+    onKeepTracksChange: (Boolean) -> Unit,
+    onCacheSizeChange: (Int) -> Unit,
 ) {
     val offers = sessionQualities(session)
     val skipsSections = sessionSkipsSections(session)
@@ -1012,7 +1026,66 @@ private fun PlaybackCard(
                 checked = stayAwake,
                 onCheckedChange = onStayAwakeChange,
             )
+            ToggleRow(
+                title = stringResource(R.string.settings_keep_tracks),
+                detail = stringResource(R.string.settings_keep_tracks_body),
+                checked = keepTracks,
+                onCheckedChange = onKeepTracksChange,
+            )
+            if (keepTracks) {
+                CacheSizeRow(
+                    gigabytes = cacheSizeGb,
+                    onChange = onCacheSizeChange,
+                )
+            }
         }
+    }
+}
+
+/**
+ * How much space the songs that are kept may take.
+ *
+ * The size is shown beside the slider, the way the desktop shows it, and the songs played
+ * longest ago make room first when the cache is full.
+ */
+@Composable
+private fun CacheSizeRow(
+    gigabytes: Int,
+    onChange: (Int) -> Unit,
+) {
+    val range = AppSettings.CACHE_SIZE_GB_RANGE
+    val label = stringResource(R.string.settings_cache_size)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    text = stringResource(R.string.settings_cache_size_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = stringResource(R.string.unit_gb, gigabytes),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Slider(
+            value = gigabytes.toFloat(),
+            onValueChange = { value -> onChange(value.toInt()) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = range.count() - 2,
+            modifier = Modifier.semantics {
+                contentDescription = label
+            },
+        )
     }
 }
 

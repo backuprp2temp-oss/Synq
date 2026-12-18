@@ -134,8 +134,12 @@
     "settings_about": "settings-page-about",
     "settings_appearance": "settings-page-appearance",
     "settings_licenses": "settings-license",
+    "settings_cache_size": "settings-cache-size",
+    "settings_cache_size_body": "settings-cache-size-android-detail",
     "settings_language": "settings-language",
     "settings_language_system": "settings-language-system",
+    "settings_keep_tracks": "settings-keep-tracks",
+    "settings_keep_tracks_body": "settings-keep-tracks-android-detail",
     "settings_lyrics": "lyrics-title",
     "settings_lyrics_enabled": "settings-lyrics",
     "settings_lyrics_enabled_body": "settings-lyrics-detail",
@@ -267,5 +271,6 @@
     "stations_none_found": "toast-stations-none-found",
     "stations_not_imported": "toast-stations-not-imported",
     "stations_not_loaded": "stations-not-loaded",
-    "stations_title": "nav-radio"
+    "stations_title": "nav-radio",
+    "unit_gb": { "key": "unit-gb", "arguments": 1 }
 }

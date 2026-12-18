@@ -249,6 +249,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         appSettings.setStayAwake(enabled)
     }
 
+    /** Chooses whether the songs the listener plays are kept on the device. */
+    fun setKeepTracks(enabled: Boolean) {
+        appSettings.setKeepTracks(enabled)
+    }
+
+    /** Chooses how much space the songs that are kept may take. */
+    fun setCacheSizeGb(gigabytes: Int) {
+        appSettings.setCacheSizeGb(gigabytes)
+    }
+
     /** Chooses the lyrics settings the next lookup is made with. */
     fun setLyrics(lyrics: LyricsPreferences) {
         appSettings.setLyrics(lyrics)

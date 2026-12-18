@@ -149,6 +149,10 @@
     <string name="settings_about">정보</string>
     <string name="settings_account_sign_out">로그아웃</string>
     <string name="settings_appearance">테마</string>
+    <string name="settings_cache_size">캐시 크기</string>
+    <string name="settings_cache_size_body">How much space the tracks you played may take. The ones played longest ago make room first</string>
+    <string name="settings_keep_tracks">재생한 트랙 보관</string>
+    <string name="settings_keep_tracks_body">Saves what you play on this device, so playing it again downloads nothing. Turning this off takes it away</string>
     <string name="settings_language">언어</string>
     <string name="settings_language_system">시스템 기본값</string>
     <string name="settings_licenses">라이선스</string>
@@ -286,4 +290,5 @@
     <string name="stations_not_imported">라디오 방송국을 가져오지 못했습니다.</string>
     <string name="stations_not_loaded">라디오 방송국을 불러올 수 없습니다.</string>
     <string name="stations_title">라디오</string>
+    <string name="unit_gb">%1$s GB</string>
 </resources>
