@@ -1520,6 +1520,44 @@ impl TrackDto {
     }
 }
 
+/// What a cover lookup searches for: the song's artist, its album, and its title.
+///
+/// The names come from the app, since a song of the listener's own files is no provider's
+/// song and the core cannot ask one about it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct CoverQueryDto {
+    /// The artists credited on the song, in the order the app names them.
+    pub artists: Vec<String>,
+    /// The album the song is on, when it is on one.
+    pub album: String,
+    /// The title of the song.
+    pub title: String,
+}
+
+impl CoverQueryDto {
+    /// The song as the cover lookup reads it.
+    ///
+    /// The lookup asks by album when the song names one and by title when it does not, so
+    /// the album and the title are both kept.
+    pub(crate) fn to_track(&self) -> Track {
+        Track {
+            name: self.title.clone(),
+            artists: self.artists.join(", ").into(),
+            album: self.album.clone().into(),
+            ..Default::default()
+        }
+    }
+}
+
+/// The public address of a cover, when one was found.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct PublicCoverDto {
+    /// The address anyone can fetch the cover from.
+    pub url: Option<String>,
+}
+
 impl SearchHitDto {
     /// Builds the Android view of one search hit.
     pub(crate) fn from_hit(hit: &logic::search::Hit) -> Self {

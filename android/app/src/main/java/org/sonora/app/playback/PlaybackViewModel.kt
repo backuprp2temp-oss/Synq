@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -57,6 +58,7 @@ private const val CONTROLLER_CONNECT_TIMEOUT_MILLIS = 5_000L
 class PlaybackViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as SonoraApplication
     private val coreClient: SonoraCoreClient = app.coreClient
+    private val coverStore = app.coverStore
     private val mutableState = MutableStateFlow(PlaybackUiState())
     private val mutableEvents = MutableSharedFlow<String>(extraBufferCapacity = 1)
     private val connectedController = MutableStateFlow<MediaController?>(null)
@@ -90,6 +92,14 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     /** One-shot messages for the UI snackbar. */
     val events: SharedFlow<String> = mutableEvents.asSharedFlow()
+
+    init {
+        // A cover the listener chose for a song is the cover the player shows, so the
+        // player is redrawn when one is chosen.
+        viewModelScope.launch {
+            coverStore.covers.collect { refreshState() }
+        }
+    }
 
     /** Replaces the queue with this track and starts it. */
     fun play(track: Track) {
@@ -818,8 +828,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 playing = mediaController.playWhenReady &&
                     mediaController.playbackState != Player.STATE_IDLE &&
                     mediaController.playbackState != Player.STATE_ENDED,
-                currentTrack = current?.track,
-                queue = snapshot.entries,
+                currentTrack = current?.track?.withPublicCover(),
+                queue = snapshot.entries.map { entry -> entry.withPublicCover() },
                 streamCodec = current?.codec.orEmpty(),
                 streamBitrate = current?.bitrate ?: 0,
                 positionMillis = mediaController.currentPosition.coerceAtLeast(0L),
@@ -891,4 +901,20 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         controllerFuture = null
         super.onCleared()
     }
+
+    /**
+     * The song as the app shows it, with the public cover the listener chose for it.
+     *
+     * The cover a provider names for a song of the listener's own files, or one from a
+     * server that needs an account, is one nobody else can fetch, so the listener can
+     * choose one that is public instead.
+     */
+    private fun Track.withPublicCover(): Track {
+        val chosen = coverStore.coverOf(id) ?: return this
+        return copy(cover = chosen)
+    }
+
+    /** The queue row as the app shows it, with the public cover the listener chose. */
+    private fun PlaybackQueueEntry.withPublicCover(): PlaybackQueueEntry =
+        copy(track = track.withPublicCover())
 }

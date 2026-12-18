@@ -736,6 +736,48 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDeleteComment<'
     })
 }
 
+/// Looks up a public cover for one song by name.
+///
+/// The names of the song cross the boundary, since a song of the listener's own files is no
+/// provider's song and the core cannot ask one about it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeFindPublicCover<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    query: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let query = read_java_string(env, &query)?;
+            let query: crate::dto::CoverQueryDto =
+                serde_json::from_str(&query).context("cannot read the cover query")?;
+            core::block_on(core::find_public_cover(&query))
+        });
+        java_string(env, body)
+    })
+}
+
+/// Uploads a picture to the cover server and answers the public address it is kept at.
+///
+/// The picture is a file of the app's own, since Android reads a picked picture into the
+/// app's private directory before the core sees it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeUploadPublicCover<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    path: JString<'local>,
+    server: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let path = read_java_string(env, &path)?;
+            let server = read_java_string(env, &server)?;
+            core::block_on(core::upload_public_cover(&path, &server))
+        });
+        java_string(env, body)
+    })
+}
+
 /// Reads the lyrics of one song from every source that answers.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeLyrics<'local>(

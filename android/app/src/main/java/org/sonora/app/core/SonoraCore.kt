@@ -203,6 +203,24 @@ object SonoraCore {
     @JvmStatic
     external fun nativeDeleteComment(trackId: String, commentId: String): String
 
+    /**
+     * Looks up a public cover for one song by name.
+     *
+     * The names of the song cross the boundary, since a song of the listener's own files is
+     * no provider's song and the core cannot ask one about it.
+     */
+    @JvmStatic
+    external fun nativeFindPublicCover(query: String): String
+
+    /**
+     * Uploads a picture to the cover server and answers the public address it is kept at.
+     *
+     * The picture is a file of the app's own, since Android reads a picked picture into the
+     * app's private directory before the core sees it.
+     */
+    @JvmStatic
+    external fun nativeUploadPublicCover(path: String, server: String): String
+
     /** Reads the lyrics of one song from every source that answers. */
     @JvmStatic
     external fun nativeLyrics(id: String, request: String): String

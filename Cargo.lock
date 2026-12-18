@@ -7395,6 +7395,7 @@ name = "sonora-android"
 version = "0.53.0"
 dependencies = [
  "anyhow",
+ "artwork",
  "async-trait",
  "deezer",
  "jellyfin",

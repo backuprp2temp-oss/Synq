@@ -8,7 +8,7 @@ license.workspace = true
 anyhow.workspace = true
 fastrand.workspace = true
 log.workspace = true
-music.workspace = true
+music = { workspace = true, default-features = false }
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -114,6 +114,9 @@ fun DetailScreen(
     onLikeComment: ((Comment, Boolean) -> Unit)? = null,
     onPostComment: ((String, Comment?) -> Unit)? = null,
     onDeleteComment: ((Comment) -> Unit)? = null,
+    onFindPublicCover: (() -> Unit)? = null,
+    onUploadPublicCover: ((String?) -> Unit)? = null,
+    onUsePublicCover: (() -> Unit)? = null,
     listenerId: String? = null,
     postingComment: Boolean = false,
     commentRefused: Boolean = false,
@@ -122,6 +125,9 @@ fun DetailScreen(
     // dialogs of their own, so the page keeps the rest of the artist in one list.
     var aboutOpen by remember { mutableStateOf(false) }
     var favoritesOpen by remember { mutableStateOf(false) }
+    // The public cover of the song opens in a sheet of its own, since the cover is found
+    // and uploaded away from the page.
+    var coverOpen by remember { mutableStateOf(false) }
     // What the listener is writing, and the comment it answers. The field lives outside the
     // list of the page, so the words survive the comments scrolling out of view.
     var commentDraft by rememberSaveable { mutableStateOf("") }
@@ -460,30 +466,44 @@ fun DetailScreen(
                     DetailKind.Song -> state.song?.track?.let { track ->
                         // A file of the listener's own music is not in the provider's library,
                         // so the provider cannot take it back out of it.
-                        if (onToggleTrackSaved != null && !track.local) {
+                        val canSave = onToggleTrackSaved != null && !track.local
+                        if (canSave || onFindPublicCover != null) {
                             MoreActionsMenu(
                                 contentDescription = stringResource(
                                     R.string.common_row_options,
                                     track.name,
                                 ),
                             ) { dismiss ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(
-                                                if (track.id in savedTrackIds) {
-                                                    R.string.common_remove_saved
-                                                } else {
-                                                    R.string.common_save
-                                                },
-                                            ),
-                                        )
-                                    },
-                                    onClick = {
-                                        dismiss()
-                                        onToggleTrackSaved(track)
-                                    },
-                                )
+                                if (canSave) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    if (track.id in savedTrackIds) {
+                                                        R.string.common_remove_saved
+                                                    } else {
+                                                        R.string.common_save
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            onToggleTrackSaved(track)
+                                        },
+                                    )
+                                }
+                                if (onFindPublicCover != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(stringResource(R.string.cover_public))
+                                        },
+                                        onClick = {
+                                            dismiss()
+                                            coverOpen = true
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -551,6 +571,18 @@ fun DetailScreen(
                     },
                     onDismiss = { favoritesOpen = false },
                     downloads = downloads,
+                )
+            }
+        }
+        state.song?.track?.let { track ->
+            if (coverOpen && onFindPublicCover != null) {
+                SongCoverSheet(
+                    track = track,
+                    cover = state.cover,
+                    onLookUp = { onFindPublicCover() },
+                    onUpload = { path -> onUploadPublicCover?.invoke(path) },
+                    onUse = { onUsePublicCover?.invoke() },
+                    onDismiss = { coverOpen = false },
                 )
             }
         }

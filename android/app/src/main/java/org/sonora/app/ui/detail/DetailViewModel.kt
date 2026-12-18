@@ -22,6 +22,7 @@ import org.sonora.app.core.model.ArtistDetail
 import org.sonora.app.core.model.Comment
 import org.sonora.app.core.model.CommentParent
 import org.sonora.app.core.model.CommentPost
+import org.sonora.app.core.model.CoverQuery
 import org.sonora.app.core.model.PlaylistDetail
 import org.sonora.app.core.model.SongComments
 import org.sonora.app.core.model.Track
@@ -55,6 +56,8 @@ data class DetailUiState(
     val postingComment: Boolean = false,
     /** Whether the comment the listener wrote last did not go through. */
     val commentRefused: Boolean = false,
+    /** What the app knows about the public cover of the song. */
+    val cover: CoverState = CoverState.Idle,
     val error: String? = null,
 ) {
     val tracks: List<Track>
@@ -67,6 +70,7 @@ class DetailViewModel(
     savedStateHandle: SavedStateHandle,
 ) : AndroidViewModel(application) {
     private val coreClient = (application as SonoraApplication).coreClient
+    private val coverStore = (application as SonoraApplication).coverStore
     private val kind = savedStateHandle.get<String>("kind")
         ?.lowercase()
         ?.let { value -> DetailKind.entries.firstOrNull { it.name.lowercase() == value } }
@@ -132,11 +136,19 @@ class DetailViewModel(
                     }
                     DetailKind.Song -> {
                         val song = coreClient.track(id)
+                        // The public cover the listener chose for this song is the one the
+                        // page shows, rather than the one the provider names.
+                        val chosen = coverStore.coverOf(song.track.id)
+                        val shown = if (chosen == null) {
+                            song
+                        } else {
+                            song.copy(track = song.track.copy(cover = chosen))
+                        }
                         mutableState.value = DetailUiState(
                             kind = pageKind,
                             id = id,
                             loading = false,
-                            song = song,
+                            song = shown,
                         )
                         loadComments()
                     }
@@ -322,6 +334,83 @@ class DetailViewModel(
      */
     private fun place(written: Comment, comments: List<Comment>): List<Comment> =
         placeComment(written, comments)
+
+    /**
+     * Looks up a public cover for the song by name.
+     *
+     * The public catalogues are asked in the desktop's own order, so a song with a cover in
+     * Deezer, iTunes or MusicBrainz is found the same way on both apps. A song no catalogue
+     * has a cover for says so rather than failing.
+     */
+    fun findPublicCover() {
+        val song = mutableState.value.song?.track ?: return
+        mutableState.update { it.copy(cover = CoverState.Busy) }
+        viewModelScope.launch {
+            try {
+                val found = coreClient.findPublicCover(
+                    CoverQuery(
+                        artists = song.artists.ifEmpty { song.artistRefs.map { it.name } },
+                        album = song.album,
+                        title = song.name,
+                    ),
+                )
+                val url = found.url
+                mutableState.update {
+                    it.copy(cover = coverFound(url))
+                }
+            } catch (error: Exception) {
+                Log.w("covers", "Cannot look up a cover", error)
+                mutableState.update { it.copy(cover = CoverState.Failed(upload = false)) }
+            }
+        }
+    }
+
+    /**
+     * Uploads a picture to the cover server and keeps the address it is kept at.
+     *
+     * The address lives at the cover server for a few hours only, so it is not kept as the
+     * cover of the song. A picture the app could not read is refused the same way an
+     * upload that failed is.
+     */
+    fun uploadPublicCover(path: String?) {
+        if (path == null) {
+            mutableState.update { it.copy(cover = CoverState.Failed(upload = true)) }
+            return
+        }
+        mutableState.update { it.copy(cover = CoverState.Busy) }
+        viewModelScope.launch {
+            try {
+                val url = coreClient.uploadPublicCover(path)
+                mutableState.update {
+                    it.copy(cover = CoverState.Found(url, temporary = true))
+                }
+            } catch (error: Exception) {
+                Log.w("covers", "Cannot upload a cover", error)
+                mutableState.update { it.copy(cover = CoverState.Failed(upload = true)) }
+            }
+        }
+    }
+
+    /**
+     * Keeps the public cover of the song, so the app shows it from now on.
+     *
+     * Only a cover found by name is kept: an uploaded one lives at the cover server for a
+     * few hours only, and an address that dies is worse than none.
+     */
+    fun usePublicCover() {
+        val cover = mutableState.value.cover
+        if (!mayKeep(cover)) return
+        val url = (cover as CoverState.Found).url
+        // The song's own id is the key the player knows the song by, so the cover is the
+        // one the player shows too.
+        val trackId = mutableState.value.song?.track?.id ?: id
+        if (trackId.isBlank()) return
+        coverStore.setCover(trackId, url)
+        mutableState.update { state ->
+            val song = state.song ?: return@update state
+            state.copy(song = song.copy(track = song.track.copy(cover = url)))
+        }
+    }
 }
 
 /**

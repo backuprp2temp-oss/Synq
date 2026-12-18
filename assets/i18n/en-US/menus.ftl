@@ -201,6 +201,17 @@ cover-zoom-out = Zoom out
 cover-zoom-fit = Fit to window
 cover-copy-address = Copy image address
 
+# public cover
+cover-public = Public cover
+cover-look-up = Look up online
+cover-looking = Looking for a cover
+cover-use = Use this cover
+cover-not-found = No cover was found
+cover-lookup-failed = The cover could not be looked up
+cover-upload-failed = The cover could not be uploaded
+cover-upload-expiry = This address lasts a few hours
+cover-share = Share cover
+
 # confirm
 confirm-delete-track-files-title = Delete track files?
 confirm-delete-track-files = { $count ->

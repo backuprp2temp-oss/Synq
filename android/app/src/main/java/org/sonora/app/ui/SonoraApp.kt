@@ -1329,6 +1329,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     } else {
                         null
                     },
+                    onFindPublicCover = { detailViewModel.findPublicCover() },
+                    onUploadPublicCover = { path -> detailViewModel.uploadPublicCover(path) },
+                    onUsePublicCover = { detailViewModel.usePublicCover() },
                     listenerId = listenerId,
                     postingComment = state.postingComment,
                     commentRefused = state.commentRefused,

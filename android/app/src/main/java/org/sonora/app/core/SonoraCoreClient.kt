@@ -32,6 +32,7 @@ import org.sonora.app.core.model.ArtistCatalogue
 import org.sonora.app.core.model.ArtistDetail
 import org.sonora.app.core.model.Comment
 import org.sonora.app.core.model.CommentPost
+import org.sonora.app.core.model.CoverQuery
 import org.sonora.app.core.model.GenreDetail
 import org.sonora.app.core.model.History
 import org.sonora.app.core.model.HomeFeed
@@ -53,6 +54,7 @@ import org.sonora.app.core.model.PlayedTrackRequest
 import org.sonora.app.core.model.PlexLink
 import org.sonora.app.core.model.PlexSignIn
 import org.sonora.app.core.model.Providers
+import org.sonora.app.core.model.PublicCover
 import org.sonora.app.core.model.RadioRequest
 import org.sonora.app.core.model.RadioStation
 import org.sonora.app.core.model.RuleVocabulary
@@ -1472,6 +1474,37 @@ class SonoraCoreClient(
     suspend fun deleteComment(trackId: String, commentId: String) = mutate {
         SonoraCore.nativeDeleteComment(trackId, commentId)
     }
+
+    /**
+     * Looks up a public cover for one song by name.
+     *
+     * The names of the song cross the boundary, since a song of the listener's own files is
+     * no provider's song and the core cannot ask one about it. A song no catalogue has a
+     * cover for answers with nothing rather than with an error.
+     */
+    suspend fun findPublicCover(query: CoverQuery): PublicCover {
+        val body = CoreJson.requestJson.encodeToString(
+            CoverQuery.serializer(),
+            query,
+        )
+        return call(
+            nativeCall = { SonoraCore.nativeFindPublicCover(body) },
+            serializer = PublicCover.serializer(),
+            fallback = null,
+        )
+    }
+
+    /**
+     * Uploads a picture to the cover server and answers the public address it is kept at.
+     *
+     * The picture is a file of the app's own, since Android reads a picked picture into the
+     * app's private directory before the core sees it. An empty server is Sonora's own.
+     */
+    suspend fun uploadPublicCover(path: String, server: String = ""): String = call(
+        nativeCall = { SonoraCore.nativeUploadPublicCover(path, server) },
+        serializer = String.serializer(),
+        fallback = null,
+    )
 
     /** Loads the lyrics of one song from every source that answers. */
     suspend fun lyrics(id: String, request: LyricsRequest = LyricsRequest()): LyricsSheet {

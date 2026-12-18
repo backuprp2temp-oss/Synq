@@ -48,9 +48,18 @@ const AGENT: &str = concat!(
 /// catalogue that lacks the album, or refuses or cannot be reached, hands over to the next. It is
 /// for a track whose own art cannot be handed to someone else, so a miss is `None` rather than an
 /// error.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct ArtworkSearch {
     http: reqwest::Client,
+}
+
+impl Default for ArtworkSearch {
+    /// The client every search and upload shares, so the app's own TLS setup is used.
+    fn default() -> Self {
+        Self {
+            http: music::tls::client(),
+        }
+    }
 }
 
 /// What a lookup searches for. A track with an album is looked up by the album, so every track
@@ -183,6 +192,7 @@ impl ArtworkQuery {
 }
 
 impl ArtworkSearch {
+    /// A search that shares the app's own HTTP client, so the platform's TLS setup is used.
     pub fn new() -> Self {
         Self::default()
     }

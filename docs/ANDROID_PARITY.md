@@ -180,6 +180,10 @@ The current `feature/desktop-parity` branch additionally provides:
 - the folders a listener files their playlists into are shown as a tree beside
   the playlists of the library, and a playlist or a folder can be moved into a
   folder, renamed, and deleted, each coming from the provider's own capability.
+- a song can be given a cover anyone may fetch: the public catalogues are asked
+  by the song's name, or a picture is taken from the device and uploaded, and the
+  address of a cover found by name is kept below the app's own private directory
+  and is the cover the song page and the player show from then on.
 
 ## Target architecture
 
@@ -487,7 +491,7 @@ Status values:
 | Lyrics lookup and source attribution | Portable `lyrics` and `lyric-sources` crates | done |
 | Karaoke, romanization, and writing systems | Compose lyrics sheet and fullscreen destination | adapted |
 | Lyrics settings and source priority | Android settings store | adapted |
-| Public cover lookup and upload | Portable `artwork` crate and Android file picker | planned |
+| Public cover lookup and upload | Portable `artwork` crate and the Android photo picker | adapted |
 | Comments and timed comments | Provider feature capability and song-page comment list | adapted |
 | Comment likes, writing, and replies | Capability-gated actions on the song page | adapted |
 | Track reposts | Provider capability and a share flow | planned |
@@ -1837,6 +1841,56 @@ wire shape of a comment and of the request that writes one,
 that the actions are only offered to a provider that has them, and
 `android/app/src/androidTest/java/org/sonora/app/core/CommentBridgeTest.kt`
 pins the refusals on the device.
+
+### Phase 9.3 — the public cover of a song
+
+A song can now be given a cover anyone may fetch, the way the desktop app does it for
+the songs it shares. The song page's more-options menu opens a sheet that looks a
+cover up in the public catalogues by name, or takes a picture from the device and
+uploads it, and answers with an address the listener can copy or hand to someone
+else.
+
+The lookup carries the names of the song rather than a provider's id, since a song
+of the listener's own files belongs to no provider and the core cannot ask one about
+it. The names go through the `music::Track` the desktop builds, so the rule the
+core reads by — an album when the song names one, the title otherwise, and the
+first artist — is the same on both apps.
+
+The `artwork` crate is the desktop's own, made portable: its HTTP client is the
+shared one of the `music` crate, so Android verifies certificates with the platform
+rather than with a certificate bundle of its own.
+
+A picture is read into the app's own cache before the core sees it, since a picture
+the listener picked lives in the gallery, where the app may not read it again later,
+and is refused when it is larger than the 40 MB the desktop's own covers allow.
+
+Only a cover found by name is kept as the cover of the song. An uploaded one lives
+at the cover server for a few hours only, so it is offered as an address and not
+kept: an address that dies is worse than none. The address of a found cover is kept
+below the app's own private directory and is the cover the song page and the player
+show from then on. The system's own controls keep the cover the provider names, as
+they did before.
+
+There is no setting for the cover server, since the desktop's one is for its own
+Discord cover server; Sonora's own cover server is used instead.
+
+This was checked on the emulator that runs the checks. The song page of a guest
+session offers the public cover in its more-options menu, and the sheet it opens
+looks a cover up by name and answers with the address anyone can fetch it from. A
+picture taken from the device is read into the app's own cache, uploaded, and
+answered with an address that lasts a few hours, which the sheet says and offers
+to copy or share without keeping. A song no catalogue has a cover for says so
+rather than failing. A cover found by name is kept below the app's own private
+directory, and the song page and the player show it from then on.
+
+`android/app/src/test/java/org/sonora/app/ui/detail/CoverRulesTest.kt` pins what
+the app does with what the core answered,
+`android/app/src/test/java/org/sonora/app/core/CoverWireTest.kt` pins the wire
+shape of a lookup and of an answer,
+`android/app/src/androidTest/java/org/sonora/app/core/CoverStoreTest.kt` pins how
+the chosen cover is kept, and
+`android/app/src/androidTest/java/org/sonora/app/core/CoverBridgeTest.kt` pins the
+bridge's refusals on the device.
 
 ### Phase 10 — remote playback
 

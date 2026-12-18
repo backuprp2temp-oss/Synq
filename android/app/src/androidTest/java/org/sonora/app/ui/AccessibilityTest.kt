@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -28,7 +29,9 @@ import org.sonora.app.ui.components.CatalogRow
 import org.sonora.app.ui.components.NowPlayingBar
 import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
+import org.sonora.app.ui.detail.CoverState
 import org.sonora.app.ui.detail.SongCommentsSection
+import org.sonora.app.ui.detail.SongCoverSheet
 import org.sonora.app.ui.nowplaying.NowPlayingScreen
 
 /**
@@ -282,7 +285,33 @@ class AccessibilityTest {
     }
 
     @Test
-    fun a_folder_row_says_where_it_sits_in_its_list() {        compose.setContent {
+    fun every_control_of_the_cover_sheet_reaches_the_accessibility_tree() {
+        compose.setContent {
+            MaterialTheme {
+                SongCoverSheet(
+                    track = track("one", "Abbey Road", "The Beatles"),
+                    cover = CoverState.Found(
+                        "https://cdn.example.com/cover.jpg",
+                        temporary = false,
+                    ),
+                    onLookUp = {},
+                    onUpload = {},
+                    onUse = {},
+                    onDismiss = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Look up online").assertExists()
+        compose.onNodeWithText("Choose picture").assertExists()
+        compose.onNodeWithText("Copy image address").assertExists()
+        compose.onNodeWithText("Share cover").assertExists()
+        compose.onNodeWithText("Use this cover").assertExists()
+    }
+
+    @Test
+    fun a_folder_row_says_where_it_sits_in_its_list() {
+        compose.setContent {
             MaterialTheme {
                 Column {
                     CatalogRow(

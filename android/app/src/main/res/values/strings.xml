@@ -67,6 +67,17 @@
     <string name="common_start_radio">Start radio</string>
     <string name="common_undo">Undo</string>
     <string name="common_unpin">Unpin</string>
+    <string name="cover_choose_picture">Choose picture</string>
+    <string name="cover_copy_address">Copy image address</string>
+    <string name="cover_look_up">Look up online</string>
+    <string name="cover_looking">Looking for a cover</string>
+    <string name="cover_lookup_failed">The cover could not be looked up</string>
+    <string name="cover_not_found">No cover was found</string>
+    <string name="cover_public">Public cover</string>
+    <string name="cover_share">Share cover</string>
+    <string name="cover_upload_expiry">This address lasts a few hours</string>
+    <string name="cover_upload_failed">The cover could not be uploaded</string>
+    <string name="cover_use">Use this cover</string>
     <string name="detail_album">Album</string>
     <string name="detail_albums">Albums</string>
     <string name="detail_appears_on">Appears on</string>

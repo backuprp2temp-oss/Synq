@@ -67,6 +67,17 @@
     <string name="common_start_radio">شروع رادیو</string>
     <string name="common_undo">واگرد</string>
     <string name="common_unpin">برداشتن سنجاق</string>
+    <string name="cover_choose_picture">انتخاب تصویر</string>
+    <string name="cover_copy_address">Copy image address</string>
+    <string name="cover_look_up">Look up online</string>
+    <string name="cover_looking">Looking for a cover</string>
+    <string name="cover_lookup_failed">The cover could not be looked up</string>
+    <string name="cover_not_found">No cover was found</string>
+    <string name="cover_public">Public cover</string>
+    <string name="cover_share">Share cover</string>
+    <string name="cover_upload_expiry">This address lasts a few hours</string>
+    <string name="cover_upload_failed">The cover could not be uploaded</string>
+    <string name="cover_use">Use this cover</string>
     <string name="detail_album">آلبوم</string>
     <string name="detail_albums">آلبوم‌ها</string>
     <string name="detail_appears_on">حضور در</string>

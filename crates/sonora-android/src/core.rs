@@ -556,6 +556,43 @@ fn provider_id(track_id: &str) -> Result<String> {
         .context("the song is no provider's song")
 }
 
+/// Looks up a public cover for one song by name.
+///
+/// The public catalogues are asked in the desktop's own order, so a song with a cover in
+/// Deezer, iTunes or MusicBrainz is found the same way on both apps. A song no catalogue
+/// has a cover for answers with nothing rather than with an error, since a miss is not a
+/// failure.
+pub(crate) async fn find_public_cover(
+    query: &crate::dto::CoverQueryDto,
+) -> Result<crate::dto::PublicCoverDto> {
+    let track = query.to_track();
+    let Some(query) = artwork::ArtworkQuery::for_track(&track) else {
+        return Ok(crate::dto::PublicCoverDto::default());
+    };
+    let search = artwork::ArtworkSearch::new();
+    let url = search
+        .find(&query)
+        .await
+        .context("cannot look up a cover")?;
+    Ok(crate::dto::PublicCoverDto { url })
+}
+
+/// Uploads a picture to the cover server and answers the public address it is kept at.
+///
+/// The picture is a file of the app's own, since Android reads a picked picture into the
+/// app's private directory before the core sees it. An empty server is Sonora's own.
+pub(crate) async fn upload_public_cover(path: &str, server: &str) -> Result<String> {
+    let source = match path.strip_prefix("file://") {
+        Some(_) => path.to_owned(),
+        None => format!("file://{path}"),
+    };
+    let search = artwork::ArtworkSearch::new();
+    search
+        .upload(&source, server)
+        .await
+        .context("cannot upload the cover")
+}
+
 /// Reads the sections of one track that are not music, such as a sponsor read.
 ///
 /// The sections come from the provider's own capability, so a provider that knows none leaves
@@ -2670,5 +2707,33 @@ mod tests {
         assert_eq!(wire["any"][0]["is"]["title"], "love");
         assert_eq!(wire["sort"], "title");
         assert_eq!(wire["limit"], 10);
+    }
+
+    /// A song with no artist has nothing to look a cover up by.
+    #[test]
+    fn a_song_with_nothing_to_search_by_has_no_cover() {
+        let query = crate::dto::CoverQueryDto {
+            artists: Vec::new(),
+            album: "Abbey Road".to_owned(),
+            title: "Come Together".to_owned(),
+        };
+
+        let cover = block_on(find_public_cover(&query)).unwrap();
+
+        assert_eq!(cover.url, None);
+    }
+
+    /// A picture the app cannot read is refused rather than uploaded.
+    #[test]
+    fn a_picture_that_is_not_there_is_not_uploaded() {
+        let missing = std::env::temp_dir().join("sonora-android-no-such-cover.jpg");
+        let path = missing.to_string_lossy().into_owned();
+
+        let error = block_on(upload_public_cover(&path, "")).unwrap_err();
+
+        assert!(
+            error.to_string().contains("cover"),
+            "the failure names the cover: {error:#}"
+        );
     }
 }

@@ -10,6 +10,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 anyhow.workspace = true
+artwork.workspace = true
 async-trait.workspace = true
 deezer = { workspace = true, default-features = false, features = ["android"] }
 jellyfin = { workspace = true, default-features = false, features = ["android"] }

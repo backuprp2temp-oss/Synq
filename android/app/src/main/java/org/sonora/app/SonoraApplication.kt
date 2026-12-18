@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.sonora.app.core.AppSettings
+import org.sonora.app.core.CoverStore
 import org.sonora.app.core.DownloadManager
 import org.sonora.app.core.DownloadStore
 import org.sonora.app.core.LocalLibraryReader
@@ -29,6 +30,14 @@ class SonoraApplication : Application() {
 
     /** The internet radio stations the app keeps of its own. */
     val stationStore: StationStore by lazy { StationStore(this) }
+
+    /**
+     * The public cover the listener chose for a song.
+     *
+     * The store belongs to the app rather than to a screen, so the cover a listener chose on
+     * one page is the one every page shows afterwards.
+     */
+    val coverStore: CoverStore by lazy { CoverStore(this) }
 
     /** The listener's own music, read from the platform's media index. */
     val localLibrary: LocalLibraryReader by lazy { LocalLibraryReader(this, coreClient) }
