@@ -2,7 +2,11 @@ package org.sonora.app.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -22,15 +26,16 @@ import org.sonora.app.core.model.Track
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
+import org.sonora.app.ui.components.QuickPickTile
 import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.ShelfItemCard
 import org.sonora.app.ui.components.ShelfTitle
 import org.sonora.app.ui.components.ShelfTrackCard
 import org.sonora.app.ui.components.TrackRow
-import org.sonora.app.ui.downloads.DownloadActions
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.downloads.DownloadActions
 
-/** The guest YouTube Music home feed. */
+/** The home feed styled in the Obsidian Listening Room aesthetic. */
 @Composable
 fun HomeScreen(
     state: HomeUiState,
@@ -121,27 +126,23 @@ private fun HomeFeedContent(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(26.dp),
     ) {
         item {
             Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     text = stringResource(R.string.home_title),
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.sonoraHeading(),
                 )
                 Text(
                     text = stringResource(R.string.home_guest_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.home_intro),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -149,18 +150,46 @@ private fun HomeFeedContent(
 
         if (feed.quickPicks.isNotEmpty()) {
             item {
-                SectionTitle(stringResource(R.string.home_quick_picks))
-                LazyRow(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    itemsIndexed(
-                        items = feed.quickPicks,
-                        key = { index, track ->
-                            "${index}:${track.id ?: "${track.name}:${track.artistNames}"}"
-                        },
-                    ) { _, track ->
-                        TrackCard(track = track, onClick = { onPlayTrack(track) })
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ShelfTitle(stringResource(R.string.home_quick_picks))
+                    val gridPicks = feed.quickPicks.take(6)
+                    Column(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        gridPicks.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                pair.forEach { track ->
+                                    QuickPickTile(
+                                        track = track,
+                                        onClick = { onPlayTrack(track) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                if (pair.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                    val rest = feed.quickPicks.drop(6)
+                    if (rest.isNotEmpty()) {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            itemsIndexed(
+                                items = rest,
+                                key = { index, track ->
+                                    "${index}:${track.id ?: "${track.name}:${track.artistNames}"}"
+                                },
+                            ) { _, track ->
+                                ShelfTrackCard(track = track, onClick = { onPlayTrack(track) })
+                            }
+                        }
                     }
                 }
             }
@@ -168,21 +197,23 @@ private fun HomeFeedContent(
 
         if (feed.listenAgain.isNotEmpty()) {
             item {
-                SectionTitle(stringResource(R.string.home_listen_again))
-                LazyRow(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    itemsIndexed(
-                        items = feed.listenAgain,
-                        key = { index, item -> "${index}:${item.kind}:${item.id ?: item.title}" },
-                    ) { _, item ->
-                        HomeItemCard(
-                            item = item,
-                            onClick = {
-                                openItem(item, onOpenAlbum, onOpenArtist, onOpenPlaylist, onOpenGenre)
-                            },
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ShelfTitle(stringResource(R.string.home_listen_again))
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        itemsIndexed(
+                            items = feed.listenAgain,
+                            key = { index, item -> "${index}:${item.kind}:${item.id ?: item.title}" },
+                        ) { _, item ->
+                            ShelfItemCard(
+                                item = item,
+                                onClick = {
+                                    openItem(item, onOpenAlbum, onOpenArtist, onOpenPlaylist, onOpenGenre)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -190,9 +221,7 @@ private fun HomeFeedContent(
 
         feed.sections.forEachIndexed { sectionIndex, section ->
             item(key = "section:$sectionIndex:${section.title}") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // The heading of a shelf opens the page of the whole shelf when the provider
-                    // has one, so the rest of it is a tap away.
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val shelf = section.more?.takeIf { it.isShelf }?.id
                     ShelfTitle(
                         title = section.title,
@@ -239,8 +268,8 @@ private fun HomeFeedContent(
                     val items = section.items.distinctBy { "${it.kind}:${it.id ?: it.title}" }
                     if (items.isNotEmpty()) {
                         LazyRow(
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             itemsIndexed(
                                 items = items,
@@ -248,7 +277,7 @@ private fun HomeFeedContent(
                                     "${itemIndex}:${item.kind}:${item.id ?: item.title}"
                                 },
                             ) { _, item ->
-                                HomeItemCard(
+                                ShelfItemCard(
                                     item = item,
                                     onClick = {
                                         item.track?.let(onPlayTrack)
@@ -268,27 +297,6 @@ private fun HomeFeedContent(
             }
         }
     }
-}
-
-@Composable
-private fun SectionTitle(title: String) {
-    ShelfTitle(title)
-}
-
-@Composable
-private fun TrackCard(
-    track: Track,
-    onClick: () -> Unit,
-) {
-    ShelfTrackCard(track = track, onClick = onClick)
-}
-
-@Composable
-private fun HomeItemCard(
-    item: HomeItem,
-    onClick: () -> Unit,
-) {
-    ShelfItemCard(item = item, onClick = onClick)
 }
 
 private fun openItem(

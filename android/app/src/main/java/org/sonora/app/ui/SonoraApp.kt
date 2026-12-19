@@ -1,6 +1,7 @@
 package org.sonora.app.ui
 
 import android.Manifest
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -25,11 +26,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -141,6 +146,7 @@ import org.sonora.app.ui.stations.StationEditorDialog
 import org.sonora.app.ui.stations.StationMessage
 import org.sonora.app.ui.stations.StationsScreen
 import org.sonora.app.ui.stations.StationsViewModel
+import org.sonora.app.ui.theme.rememberCoverTint
 
 /** The responsive Material 3 shell and its navigation graph. */
 @Composable
@@ -545,7 +551,17 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         modifier = Modifier
             .fillMaxSize()
             .imePadding(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = RoundedCornerShape(14.dp),
+                    containerColor = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    actionColor = MaterialTheme.colorScheme.inversePrimary,
+                )
+            }
+        },
         topBar = {
             if (isTopLevelTab && (canGoHistoryBack || canGoHistoryForward)) {
                 Row(
@@ -578,10 +594,19 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         },
         bottomBar = {
             if (showBottomBar) {
+                val activeCoverTint = rememberCoverTint(playbackState.currentTrack?.cover)
+                val progress = if (playbackState.durationMillis > 0L) {
+                    (playbackState.positionMillis.toFloat() / playbackState.durationMillis.toFloat())
+                        .coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
                 Column {
                     NowPlayingBar(
                         track = playbackState.currentTrack,
                         playing = playbackState.playing,
+                        progress = progress,
+                        ambientTint = activeCoverTint,
                         onPlayPause = playbackViewModel::togglePlayPause,
                         onOpenQueue = { queueOpen = true },
                         onOpenNowPlaying = {
@@ -590,7 +615,14 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                             }
                         },
                     )
-                    NavigationBar {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                    )
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
+                        tonalElevation = 0.dp,
+                    ) {
                         AppDestination.entries.forEach { destination ->
                             NavigationBarItem(
                                 selected = backStackEntry?.destination?.route == destination.route,
@@ -610,6 +642,13 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                                     )
                                 },
                                 label = { Text(stringResource(destination.label)) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                    indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                                ),
                             )
                         }
                     }
@@ -1070,6 +1109,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 LyricsScreen(
                     state = lyricsState,
                     positionMillis = playbackState.positionMillis,
+                    trackTitle = playbackState.currentTrack?.name,
+                    trackArtist = playbackState.currentTrack?.artistNames,
+                    trackCover = playbackState.currentTrack?.cover,
                     onBack = {
                         immersivePlayer = false
                         navController.navigateUp()
@@ -1756,6 +1798,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         val code = isrcQuery.orEmpty()
         AlertDialog(
             onDismissRequest = { isrcQuery = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(20.dp),
             title = { Text(stringResource(R.string.isrc_lookup_title, code)) },
             text = {
                 when {
@@ -1874,6 +1919,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     deleteFolderId?.let { folderId ->
         AlertDialog(
             onDismissRequest = { deleteFolderId = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(20.dp),
             title = { Text(stringResource(R.string.folder_delete)) },
             text = { Text(stringResource(R.string.folder_delete_confirm, deleteFolderName)) },
             confirmButton = {

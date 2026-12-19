@@ -1,5 +1,6 @@
 package org.sonora.app.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,12 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,11 +44,16 @@ fun QueueSheet(
     onClear: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = sonoraSheetContainerColor(),
+        scrimColor = sonoraSheetScrimColor(),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -63,7 +69,7 @@ fun QueueSheet(
                 }
             }
         }
-        HorizontalDivider()
+        SonoraDivider()
         if (queue.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -97,7 +103,7 @@ fun QueueSheet(
                         onMoveDown = { onMoveDown(index) },
                         onRemove = { onRemove(index) },
                     )
-                    HorizontalDivider()
+                    SonoraDivider(modifier = Modifier.padding(horizontal = 20.dp))
                 }
             }
         }
@@ -116,19 +122,26 @@ private fun QueueRow(
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val rowTint = if (entry.isCurrent) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    } else {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0f)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(rowTint)
             .clickable(onClick = onPlay)
             .sonoraRow(position, songTag(entry.track))
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Artwork(
             url = entry.track.cover,
             contentDescription = null,
             modifier = Modifier.size(48.dp),
+            shape = RoundedCornerShape(10.dp),
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -136,7 +149,8 @@ private fun QueueRow(
         ) {
             Text(
                 text = entry.track.name,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -144,7 +158,7 @@ private fun QueueRow(
                 text = entry.track.artistNames.ifBlank {
                     stringResource(R.string.common_unknown_artist)
                 },
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Cast
@@ -19,7 +20,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +48,9 @@ import org.sonora.app.R
 import org.sonora.app.SonoraApplication
 import org.sonora.app.core.model.RemoteStatus
 import org.sonora.app.ui.components.EmptyState
+import org.sonora.app.ui.components.ObsidianCard
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.components.sonoraInputColors
 
 /** Drives the active provider's remote-control device list (Jellyfin remote control, etc.). */
 class RemoteViewModel(application: Application) : AndroidViewModel(application) {
@@ -209,7 +211,7 @@ fun RemoteDevicesScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -220,10 +222,10 @@ fun RemoteDevicesScreen(
             Switch(checked = state.enabled, onCheckedChange = onToggleEnabled)
         }
         if (state.jamsSupported) {
-            Card(
+            ObsidianCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -247,6 +249,8 @@ fun RemoteDevicesScreen(
                             onValueChange = { jamLink = it },
                             label = { Text(stringResource(R.string.remote_jam_link)) },
                             singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = sonoraInputColors(),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         OutlinedButton(
@@ -300,14 +304,14 @@ fun RemoteDevicesScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(
                 state.devices,
                 key = { index, device -> "${index}:${device.id}" },
             ) { _, device ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                ObsidianCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

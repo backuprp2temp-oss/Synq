@@ -9,10 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -23,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
@@ -40,11 +42,15 @@ fun AddToPlaylistSheet(
     onDismiss: () -> Unit,
 ) {
     var newName by rememberSaveable { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = sonoraSheetContainerColor(),
+        scrimColor = sonoraSheetScrimColor(),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -65,10 +71,19 @@ fun AddToPlaylistSheet(
                         key = { index, playlist -> "${index}:${playlist.id ?: playlist.name}" },
                     ) { _, playlist ->
                         ListItem(
-                            headlineContent = { Text(playlist.name) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = {
+                                Text(
+                                    text = playlist.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                            },
                             supportingContent = {
                                 if (playlist.owner.isNotBlank()) {
-                                    Text(playlist.owner)
+                                    Text(
+                                        text = playlist.owner,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
                                 }
                             },
                             leadingContent = {
@@ -79,6 +94,7 @@ fun AddToPlaylistSheet(
                                         playlist.name,
                                     ),
                                     modifier = Modifier.size(48.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                 )
                             },
                             modifier = Modifier.clickable { onAddToPlaylist(playlist) },
@@ -86,12 +102,14 @@ fun AddToPlaylistSheet(
                     }
                 }
             }
-            HorizontalDivider()
+            SonoraDivider()
             OutlinedTextField(
                 value = newName,
                 onValueChange = { newName = it },
                 label = { Text(stringResource(R.string.playlist_new_name)) },
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = sonoraInputColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(
@@ -100,6 +118,7 @@ fun AddToPlaylistSheet(
                     newName = ""
                 },
                 enabled = newName.isNotBlank(),
+                shape = RoundedCornerShape(50),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.playlist_create))

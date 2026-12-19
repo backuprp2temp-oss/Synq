@@ -1,6 +1,8 @@
 package org.sonora.app.ui.account
 
 import android.annotation.SuppressLint
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -204,6 +206,9 @@ private fun YouTubeSignInScreen(onFinished: () -> Unit) {
                 accounts = emptyList()
                 handoffCookieHeader = ""
             },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(20.dp),
             title = { Text(stringResource(R.string.settings_account_choose_profile)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

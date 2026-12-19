@@ -1,5 +1,6 @@
 package org.sonora.app.ui.detail
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,11 +21,11 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,10 +63,15 @@ import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
 import org.sonora.app.ui.components.MoreActionsMenu
 import org.sonora.app.ui.components.RowPosition
+import org.sonora.app.ui.components.SonoraDivider
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.components.sonoraHeading
 import org.sonora.app.ui.downloads.DownloadActions
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import org.sonora.app.ui.navigation.DetailKind
+import org.sonora.app.ui.theme.rememberCoverTint
 
 /** One native detail page for an album, artist, playlist, or song. */
 @Composable
@@ -546,7 +552,7 @@ fun DetailScreen(
                 }
             },
         )
-        HorizontalDivider()
+        SonoraDivider()
         when {
             state.loading -> LoadingState()
             state.error != null -> ErrorState(message = state.error, onRetry = onRetry)
@@ -764,6 +770,7 @@ private fun DetailContent(
                         },
                         subtitle = null,
                         artwork = artist.coverLarge ?: artist.banner,
+                        circular = true,
                     )
                 }
                 item { ArtistFacts(artist) }
@@ -997,37 +1004,63 @@ private fun DetailHeader(
     title: String,
     subtitle: String?,
     artwork: String?,
+    circular: Boolean = false,
 ) {
-    Row(
+    val ambientTint = rememberCoverTint(artwork)
+    val canvas = MaterialTheme.colorScheme.background
+    val artShape = if (circular) CircleShape else RoundedCornerShape(16.dp)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.Bottom,
+            .background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0f to ambientTint.copy(alpha = 0.72f),
+                        0.72f to ambientTint.copy(alpha = 0.16f),
+                        1f to canvas,
+                    ),
+                ),
+            ),
     ) {
-        Artwork(
-            url = artwork,
-            contentDescription = stringResource(R.string.common_artist_artwork, title),
+        Row(
             modifier = Modifier
-                .size(144.dp)
-                .aspectRatio(1f),
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalAlignment = Alignment.Bottom,
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
+            Artwork(
+                url = artwork,
+                contentDescription = stringResource(R.string.common_artist_artwork, title),
+                shape = artShape,
+                modifier = Modifier
+                    .size(144.dp)
+                    .aspectRatio(1f)
+                    .shadow(
+                        elevation = 16.dp,
+                        shape = artShape,
+                        ambientColor = ambientTint,
+                        spotColor = Color.Black,
+                    ),
             )
-            if (!subtitle.isNullOrBlank()) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -1222,21 +1255,44 @@ private fun SongHeader(
     onOpenArtist: (String) -> Unit,
     onOpenAlbum: (String) -> Unit,
 ) {
-    Column(modifier = Modifier.padding(16.dp)) {
-        Artwork(
-            url = artwork,
-            contentDescription = stringResource(R.string.common_artwork, name),
-            modifier = Modifier
-                .size(200.dp)
-                .aspectRatio(1f),
-        )
-        Text(
-            text = name,
-            modifier = Modifier.padding(top = 16.dp),
-            style = MaterialTheme.typography.headlineSmall,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-        )
+    val ambientTint = rememberCoverTint(artwork)
+    val canvas = MaterialTheme.colorScheme.background
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0f to ambientTint.copy(alpha = 0.72f),
+                        0.72f to ambientTint.copy(alpha = 0.16f),
+                        1f to canvas,
+                    ),
+                ),
+            ),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
+            Artwork(
+                url = artwork,
+                contentDescription = stringResource(R.string.common_artwork, name),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .size(200.dp)
+                    .aspectRatio(1f)
+                    .shadow(
+                        elevation = 18.dp,
+                        shape = RoundedCornerShape(16.dp),
+                        ambientColor = ambientTint,
+                        spotColor = Color.Black,
+                    ),
+            )
+            Text(
+                text = name,
+                modifier = Modifier.padding(top = 18.dp),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
         if (artists.isNotEmpty()) {
             artists.forEach { artist ->
                 val id = artist.id
@@ -1286,6 +1342,7 @@ private fun SongHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
     }
 }
 
@@ -1479,26 +1536,17 @@ private fun AlbumCard(
             .clickable(onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Card(
+        Artwork(
+            url = album.coverLarge ?: album.cover,
+            contentDescription = stringResource(R.string.common_artist_artwork, album.name),
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Artwork(
-                    url = album.coverLarge ?: album.cover,
-                    contentDescription = stringResource(R.string.common_artist_artwork, album.name),
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
+            shape = RoundedCornerShape(12.dp),
+        )
         Text(
             text = album.name,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1522,27 +1570,19 @@ private fun ArtistCard(
             .size(width = 140.dp, height = 176.dp)
             .clickable(onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Card(
+        Artwork(
+            url = artist.artworkUrl,
+            contentDescription = stringResource(R.string.common_artist_artwork, artist.name),
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Artwork(
-                    url = artist.artworkUrl,
-                    contentDescription = stringResource(R.string.common_artist_artwork, artist.name),
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
+            shape = CircleShape,
+        )
         Text(
             text = artist.name,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1557,26 +1597,17 @@ private fun PlaylistCard(
         modifier = Modifier.size(width = 160.dp, height = 196.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Card(
+        Artwork(
+            url = playlist.artworkUrl,
+            contentDescription = stringResource(R.string.common_artist_artwork, playlist.name),
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Artwork(
-                    url = playlist.artworkUrl,
-                    contentDescription = stringResource(R.string.common_artist_artwork, playlist.name),
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
+            shape = RoundedCornerShape(12.dp),
+        )
         Text(
             text = playlist.name,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

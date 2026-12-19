@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +39,8 @@ import kotlinx.coroutines.withContext
 import org.sonora.app.R
 import org.sonora.app.core.model.Track
 import org.sonora.app.ui.components.Artwork
+import org.sonora.app.ui.components.sonoraSheetContainerColor
+import org.sonora.app.ui.components.sonoraSheetScrimColor
 
 /** The largest picture the app reads, the same limit the desktop's own covers have. */
 private const val MAX_PICTURE_BYTES = 40L * 1024 * 1024
@@ -112,12 +115,16 @@ fun SongCoverSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = sonoraSheetContainerColor(),
+        scrimColor = sonoraSheetScrimColor(),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -129,6 +136,7 @@ fun SongCoverSheet(
                 url = (cover as? CoverState.Found)?.url ?: track.cover,
                 contentDescription = stringResource(R.string.common_artwork, track.name),
                 modifier = Modifier.size(120.dp),
+                shape = RoundedCornerShape(12.dp),
             )
             // What the lookup or the upload answered comes before the buttons, so the
             // outcome is in sight without scrolling the sheet.

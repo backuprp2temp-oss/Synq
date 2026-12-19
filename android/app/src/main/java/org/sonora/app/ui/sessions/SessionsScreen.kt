@@ -12,13 +12,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +45,9 @@ import kotlinx.coroutines.launch
 import org.sonora.app.R
 import org.sonora.app.SonoraApplication
 import org.sonora.app.core.model.ListeningSession
+import org.sonora.app.ui.components.ObsidianCard
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.components.sonoraInputColors
 
 /** Manages the active Sonora Session and polls member/playback snapshots while open. */
 class SessionsViewModel(application: Application) : AndroidViewModel(application) {
@@ -175,7 +177,7 @@ fun SessionsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!state.connected) {
@@ -185,6 +187,8 @@ fun SessionsScreen(
                         onValueChange = { name = it },
                         label = { Text(stringResource(R.string.sessions_display_name)) },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = sonoraInputColors(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -194,6 +198,8 @@ fun SessionsScreen(
                         onValueChange = { server = it },
                         label = { Text(stringResource(R.string.sessions_server)) },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = sonoraInputColors(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -212,6 +218,8 @@ fun SessionsScreen(
                         onValueChange = { code = it.uppercase() },
                         label = { Text(stringResource(R.string.sessions_code)) },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = sonoraInputColors(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -226,7 +234,7 @@ fun SessionsScreen(
                 }
             } else {
                 item {
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
                                 text = stringResource(R.string.sessions_room_code, state.code.orEmpty()),

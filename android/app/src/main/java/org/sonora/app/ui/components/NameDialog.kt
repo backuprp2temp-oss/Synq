@@ -2,10 +2,13 @@ package org.sonora.app.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +31,9 @@ fun NameDialog(
     var value by rememberSaveable(initialValue) { mutableStateOf(initialValue) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(20.dp),
         title = { Text(title) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -36,6 +42,9 @@ fun NameDialog(
                     onValueChange = { value = it },
                     label = { Text(label) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = sonoraInputColors(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         },

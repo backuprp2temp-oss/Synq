@@ -1,6 +1,7 @@
 package org.sonora.app.ui.history
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -145,6 +146,9 @@ fun HistoryScreen(
     if (confirmingClear) {
         AlertDialog(
             onDismissRequest = { confirmingClear = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(20.dp),
             title = { Text(stringResource(R.string.history_clear_title)) },
             text = { Text(stringResource(R.string.history_clear_body)) },
             confirmButton = {

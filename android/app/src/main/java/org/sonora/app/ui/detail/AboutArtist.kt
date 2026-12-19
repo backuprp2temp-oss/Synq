@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,6 +35,7 @@ import org.sonora.app.core.model.ArtistDetail
 import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.Track
 import org.sonora.app.ui.components.Artwork
+import org.sonora.app.ui.components.ObsidianCard
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.downloads.DownloadActions
 
@@ -122,10 +123,10 @@ fun AboutArtistCard(
     modifier: Modifier = Modifier,
 ) {
     val biography = readBiography(artist.biography)
-    Card(
+    ObsidianCard(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp)
             .clickable(onClick = onOpen),
     ) {
         Row(
@@ -179,6 +180,9 @@ fun AboutArtistDialog(
     val text = readBiography(biography)
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(20.dp),
         title = { Text(stringResource(R.string.artist_about)) },
         text = {
             Column(
@@ -222,7 +226,7 @@ fun ArtistFavoritesButton(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 20.dp, vertical = 4.dp),
     ) {
         Icon(imageVector = Icons.Rounded.Favorite, contentDescription = null)
         Text(
@@ -243,6 +247,9 @@ fun ArtistFavoritesDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(20.dp),
         title = { Text(stringResource(R.string.artist_favorite_songs)) },
         text = {
             Column(

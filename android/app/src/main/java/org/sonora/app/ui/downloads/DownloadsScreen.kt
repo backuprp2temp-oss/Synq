@@ -1,6 +1,7 @@
 package org.sonora.app.ui.downloads
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -112,7 +113,7 @@ fun DownloadsScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .padding(horizontal = 20.dp, vertical = 8.dp)
                                 .sonoraHeading(),
                         )
                     }
@@ -134,7 +135,7 @@ fun DownloadsScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .padding(horizontal = 20.dp, vertical = 8.dp)
                                 .sonoraHeading(),
                         )
                     }
@@ -168,6 +169,9 @@ fun DownloadsScreen(
     if (removingAll) {
         AlertDialog(
             onDismissRequest = { removingAll = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(20.dp),
             title = { Text(stringResource(R.string.downloads_remove_all_title)) },
             text = { Text(stringResource(R.string.downloads_remove_all_body)) },
             confirmButton = {
@@ -205,7 +209,7 @@ private fun RunningDownloadRow(
         modifier = Modifier
             .fillMaxWidth()
             .sonoraRow(position, "download-running:${running.scope}:${running.trackId}")
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

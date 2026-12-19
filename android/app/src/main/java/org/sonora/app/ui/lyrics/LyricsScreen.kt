@@ -3,24 +3,32 @@ package org.sonora.app.ui.lyrics
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,23 +41,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.sonora.app.R
 import org.sonora.app.core.model.LyricsHit
 import org.sonora.app.core.model.LyricsLine
+import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
+import org.sonora.app.ui.theme.SonoraColors
+import org.sonora.app.ui.theme.rememberCoverTint
 
-/** The full-screen lyrics sheet of the song on screen. */
+/** Full-screen Obsidian Listening Room lyrics sheet with ambient cover backdrop. */
 @Composable
 fun LyricsScreen(
     state: LyricsUiState,
@@ -60,40 +75,69 @@ fun LyricsScreen(
     immersive: Boolean = false,
     onToggleImmersive: () -> Unit = {},
     modifier: Modifier = Modifier,
+    trackTitle: String? = null,
+    trackArtist: String? = null,
+    trackCover: String? = null,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
-        LyricsHeader(
-            onBack = onBack,
-            immersive = immersive,
-            onToggleImmersive = onToggleImmersive,
-        )
-        val hit = state.hit
-        when {
-            state.trackId == null -> EmptyState(
-                message = stringResource(R.string.lyrics_nothing),
+    val ambientTint = rememberCoverTint(trackCover)
+    val canvas = MaterialTheme.colorScheme.background
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0f to ambientTint.copy(alpha = 0.78f),
+                        0.45f to ambientTint.copy(alpha = 0.25f),
+                        0.88f to canvas,
+                        1f to canvas,
+                    ),
+                ),
+            ),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            LyricsHeader(
+                trackTitle = trackTitle,
+                trackArtist = trackArtist,
+                trackCover = trackCover,
+                onBack = onBack,
+                immersive = immersive,
+                onToggleImmersive = onToggleImmersive,
             )
-            state.loading -> LoadingState(Modifier.fillMaxSize())
-            state.error != null -> ErrorState(
-                message = state.error,
-                onRetry = onRetry,
-                modifier = Modifier.fillMaxSize(),
-            )
-            hit == null || !hit.hasContent -> EmptyState(
-                message = stringResource(R.string.lyrics_empty),
-            )
-            else -> LyricsBody(
-                hit = hit,
-                positionMillis = positionMillis,
-                hits = state.hits,
-                selected = state.selected,
-                onSelectSource = onSelectSource,
-            )
+            val hit = state.hit
+            when {
+                state.trackId == null -> EmptyState(
+                    message = stringResource(R.string.lyrics_nothing),
+                )
+                state.loading -> LoadingState(Modifier.fillMaxSize())
+                state.error != null -> ErrorState(
+                    message = state.error,
+                    onRetry = onRetry,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                hit == null || !hit.hasContent -> EmptyState(
+                    message = stringResource(R.string.lyrics_empty),
+                )
+                else -> LyricsBody(
+                    hit = hit,
+                    positionMillis = positionMillis,
+                    hits = state.hits,
+                    selected = state.selected,
+                    onSelectSource = onSelectSource,
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun LyricsHeader(
+    trackTitle: String?,
+    trackArtist: String?,
+    trackCover: String?,
     onBack: () -> Unit,
     immersive: Boolean,
     onToggleImmersive: () -> Unit,
@@ -101,20 +145,51 @@ private fun LyricsHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         IconButton(onClick = onBack) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                imageVector = Icons.Rounded.KeyboardArrowDown,
                 contentDescription = stringResource(R.string.common_back),
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(28.dp),
             )
         }
-        Text(
-            text = stringResource(R.string.lyrics_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f),
-        )
+        if (!trackTitle.isNullOrBlank()) {
+            Artwork(
+                url = trackCover,
+                contentDescription = null,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.size(38.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = trackTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!trackArtist.isNullOrBlank()) {
+                    Text(
+                        text = trackArtist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        } else {
+            Text(
+                text = stringResource(R.string.lyrics_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+        }
         IconButton(onClick = onToggleImmersive) {
             Icon(
                 imageVector = if (immersive) {
@@ -129,6 +204,7 @@ private fun LyricsHeader(
                         R.string.now_playing_enter_fullscreen
                     },
                 ),
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
             )
         }
     }
@@ -150,12 +226,11 @@ private fun LyricsBody(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // The sheet follows the song: every line that starts is brought into view, and the
-        // line being sung is the one the sheet scrolls to.
+        // Bring each newly active lyric line comfortably into view.
         LaunchedEffect(activeLine, lines.size) {
             val line = activeLine
             if (line != null) {
-                listState.animateScrollToItem(line)
+                listState.animateScrollToItem(index = line, scrollOffset = -180)
             }
         }
         LazyColumn(
@@ -163,8 +238,8 @@ private fun LyricsBody(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             itemsIndexed(lines) { index, line ->
                 LyricsRow(
@@ -183,34 +258,51 @@ private fun LyricsBody(
 
 @Composable
 private fun LyricsRow(line: LyricsLine, active: Boolean, positionMillis: Long) {
-    val sung = MaterialTheme.colorScheme.onSurface
-    val current = MaterialTheme.colorScheme.primary
-    val pending = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    val sung = Color.White
+    val current = Color.White
+    val pending = SonoraColors.ObsidianInk.copy(alpha = if (active) 0.58f else 0.42f)
+    val animatedColor by animateColorAsState(
+        targetValue = if (active) sung else pending,
+        animationSpec = tween(durationMillis = 220),
+        label = "lyric_line_color",
+    )
+    Column(horizontalAlignment = Alignment.Start) {
         if (line.words.isEmpty()) {
             Text(
                 text = line.text,
                 modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (active) sung else pending,
-                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 24.sp,
+                    lineHeight = 31.sp,
+                    letterSpacing = (-0.35).sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                ),
+                color = animatedColor,
+                textAlign = TextAlign.Start,
             )
         } else {
             Text(
                 text = karaokeLine(line, positionMillis, active, sung, current, pending),
                 modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 24.sp,
+                    lineHeight = 31.sp,
+                    letterSpacing = (-0.35).sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                ),
+                textAlign = TextAlign.Start,
             )
         }
         val romanized = line.romanized?.text.orEmpty()
         if (romanized.isNotBlank()) {
             Text(
                 text = romanized,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
                 style = MaterialTheme.typography.bodyMedium,
-                color = pending,
-                textAlign = TextAlign.Center,
+                color = SonoraColors.ObsidianInkMuted.copy(alpha = if (active) 0.9f else 0.5f),
+                textAlign = TextAlign.Start,
             )
         }
     }
@@ -260,18 +352,17 @@ private fun LyricsCredit(hit: LyricsHit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(horizontal = 24.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.Start,
     ) {
         Text(
             text = stringResource(R.string.lyrics_source, source),
             style = MaterialTheme.typography.labelMedium,
             color = if (url.isNullOrBlank()) {
-                MaterialTheme.colorScheme.onSurfaceVariant
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
             } else {
-                MaterialTheme.colorScheme.primary
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
             },
-            textAlign = TextAlign.Center,
             modifier = if (url.isNullOrBlank()) {
                 Modifier
             } else {
@@ -282,8 +373,7 @@ private fun LyricsCredit(hit: LyricsHit) {
             Text(
                 text = stringResource(R.string.lyrics_writers, hit.writers.joinToString(", ")),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
             )
         }
         val submitter = hit.attribution?.submitter?.name.orEmpty()
@@ -291,8 +381,7 @@ private fun LyricsCredit(hit: LyricsHit) {
             Text(
                 text = stringResource(R.string.lyrics_submitted_by, submitter),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
             )
         }
     }
@@ -332,7 +421,7 @@ private fun LyricsSources(
     val totals = hits.groupingBy { hit -> hit.credit?.name ?: hit.source }.eachCount()
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         itemsIndexed(hits) { index, hit ->
@@ -346,6 +435,11 @@ private fun LyricsSources(
                 selected = index == selected,
                 onClick = { onSelectSource(index) },
                 label = { Text(label) },
+                shape = RoundedCornerShape(999.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                ),
             )
         }
     }
@@ -365,4 +459,3 @@ internal fun activeLine(lines: List<LyricsLine>, positionMillis: Long): Int? {
     }
     return active
 }
-

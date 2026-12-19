@@ -10,16 +10,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +72,8 @@ import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.YouTubeAccount
 import org.sonora.app.core.model.WritingSystem
+import org.sonora.app.ui.components.ObsidianCard
+import org.sonora.app.ui.components.SonoraDivider
 import org.sonora.app.ui.components.sonoraHeading
 import org.sonora.app.ui.downloads.downloadSizeLabel
 
@@ -178,13 +179,13 @@ fun SettingsScreen(
             )
         },
         SettingsCard.STATUS to {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            ObsidianCard(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingRow(
                         title = stringResource(R.string.settings_source),
                         value = stringResource(R.string.settings_source_value),
                     )
-                    HorizontalDivider()
+                    SonoraDivider()
                     SettingRow(
                         title = stringResource(R.string.settings_native_status),
                         value = when (nativeState) {
@@ -292,7 +293,7 @@ fun SettingsScreen(
             AboutCard()
         },
         SettingsCard.NOTIFICATIONS to {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            ObsidianCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -324,7 +325,7 @@ fun SettingsScreen(
             }
         },
         SettingsCard.LIMITATIONS to {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            ObsidianCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -351,13 +352,17 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            horizontal = 20.dp,
+            vertical = 20.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
             Text(
                 text = stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.sonoraHeading(),
             )
         }
@@ -456,7 +461,7 @@ private fun AccountCard(
     onSwitchAccount: () -> Unit,
     onSignOut: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -568,7 +573,7 @@ private fun ProvidersCard(
     var signingIn by remember { mutableStateOf<String?>(null) }
     var importingCookies by remember { mutableStateOf<String?>(null) }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -745,6 +750,9 @@ private fun ServerSignInDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(20.dp),
         title = { Text(stringResource(R.string.settings_server_sign_in_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -811,6 +819,9 @@ private fun ProviderCookieDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(20.dp),
         title = { Text(stringResource(R.string.settings_provider_import_cookies)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -867,6 +878,9 @@ private fun PlexSignInDialog(
             }
             AlertDialog(
                 onDismissRequest = onDismiss,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 0.dp,
+                shape = RoundedCornerShape(20.dp),
                 title = { Text(stringResource(R.string.settings_plex_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -897,6 +911,9 @@ private fun PlexSignInDialog(
         is PlexSignInState.ChooseServer -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 0.dp,
+                shape = RoundedCornerShape(20.dp),
                 title = { Text(stringResource(R.string.settings_plex_choose_server)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -928,6 +945,9 @@ private fun PlexSignInDialog(
         is PlexSignInState.ChooseSection -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 0.dp,
+                shape = RoundedCornerShape(20.dp),
                 title = { Text(stringResource(R.string.settings_plex_choose_section)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -969,6 +989,9 @@ private fun TidalSignInDialog(
             }
             AlertDialog(
                 onDismissRequest = onDismiss,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 0.dp,
+                shape = RoundedCornerShape(20.dp),
                 title = { Text(stringResource(R.string.settings_tidal_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1031,7 +1054,7 @@ private fun PlaybackCard(
     val current = levels.takeIf { levels.isNotEmpty() }
         ?.let { levels -> StreamQuality.within(quality ?: StreamQuality.HI_RES, levels) }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1189,7 +1212,7 @@ private fun LocalFilesCard(
     onScan: () -> Unit,
     onRequestPermission: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1265,7 +1288,7 @@ private fun DownloadsCard(
     onOpen: () -> Unit,
     onRemoveAll: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1347,7 +1370,7 @@ private fun LyricsCard(
     lyrics: LyricsPreferences,
     onLyricsChange: (LyricsPreferences) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1560,7 +1583,7 @@ private fun LanguageCard(
     val languages = stringArrayResource(R.array.languages)
     val configuration = LocalConfiguration.current
     val appLocale = configuration.locales[0]
-    Card(modifier = Modifier.fillMaxWidth()) {
+    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1609,7 +1632,7 @@ private fun AppearanceCard(
     onThemeChange: (AppTheme) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1640,7 +1663,7 @@ private fun AppearanceCard(
                     )
                 }
             }
-            HorizontalDivider()
+            SonoraDivider()
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1681,7 +1704,7 @@ private fun dynamicColorAvailable(): Boolean =
 @Composable
 private fun AboutCard() {
     val context = LocalContext.current
-    Card(modifier = Modifier.fillMaxWidth()) {
+    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1695,7 +1718,7 @@ private fun AboutCard() {
                 title = stringResource(R.string.settings_version),
                 value = BuildConfig.VERSION_NAME,
             )
-            HorizontalDivider()
+            SonoraDivider()
             Text(
                 text = stringResource(R.string.settings_about_body),
                 style = MaterialTheme.typography.bodyMedium,
@@ -1739,6 +1762,9 @@ private fun ManualCookieDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(20.dp),
         title = { Text(stringResource(R.string.settings_account_paste_cookie)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1781,6 +1807,9 @@ private fun AccountPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(20.dp),
         title = { Text(stringResource(R.string.settings_account_choose_profile)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

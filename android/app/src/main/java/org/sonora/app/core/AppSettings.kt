@@ -25,7 +25,7 @@ class AppSettings(context: Context) {
     private val mutableState = MutableStateFlow(
         AppSettingsState(
             theme = AppTheme.fromId(preferences.getString(KEY_THEME, null)),
-            dynamicColor = preferences.getBoolean(KEY_DYNAMIC_COLOR, true),
+            dynamicColor = preferences.getBoolean(KEY_DYNAMIC_COLOR, false),
             streamQuality = StreamQuality.fromId(preferences.getString(KEY_STREAM_QUALITY, null)),
             lyrics = readLyrics(),
             language = preferences.getString(KEY_LANGUAGE, null),
@@ -309,7 +309,7 @@ data class AppSettingsState(
     /** The theme the app draws itself in. */
     val theme: AppTheme = AppTheme.SYSTEM,
     /** Whether the app takes its colours from the wallpaper. */
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     /** The stream level the listener chose, or null when they have not chosen one. */
     val streamQuality: StreamQuality? = null,
     /** The lyrics settings the listener chose. */

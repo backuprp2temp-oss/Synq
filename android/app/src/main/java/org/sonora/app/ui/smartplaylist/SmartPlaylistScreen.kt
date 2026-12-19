@@ -9,13 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -56,7 +56,9 @@ import org.sonora.app.core.model.conditionTruth
 import org.sonora.app.core.model.conditionValue
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
+import org.sonora.app.ui.components.ObsidianCard
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.components.sonoraInputColors
 
 /**
  * The editor of one smart playlist.
@@ -127,7 +129,7 @@ fun SmartPlaylistScreen(
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
@@ -136,12 +138,14 @@ fun SmartPlaylistScreen(
                     onValueChange = onNameChange,
                     label = { Text(stringResource(R.string.playlist_new_name)) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = sonoraInputColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             if (state.playlist?.synced == true) {
                 item {
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
                                 text = stringResource(R.string.smart_rules_synced_title),
@@ -209,6 +213,8 @@ fun SmartPlaylistScreen(
                     label = { Text(stringResource(R.string.smart_rules_sort_label)) },
                     placeholder = { Text(stringResource(R.string.smart_rules_sort_placeholder)) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = sonoraInputColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -245,6 +251,8 @@ fun SmartPlaylistScreen(
                     label = { Text(stringResource(R.string.smart_rules_limit_label)) },
                     placeholder = { Text(stringResource(R.string.smart_rules_limit_placeholder)) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = sonoraInputColors(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -270,7 +278,7 @@ private fun RuleConditionCard(
     val operator = operators.firstOrNull { it.wireName == condition.operator }
         ?: vocabulary.defaultOperators.firstOrNull { it.wireName == condition.operator }
         ?: RuleOperator(wireName = condition.operator)
-    Card(modifier = Modifier.fillMaxWidth()) {
+    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

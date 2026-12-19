@@ -6,12 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +36,10 @@ import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.core.model.ScrobbleLinkKind
 import org.sonora.app.core.model.ScrobbleService
+import org.sonora.app.ui.components.ObsidianCard
+import org.sonora.app.ui.components.SonoraDivider
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.components.sonoraInputColors
 
 /** The share of a song that has to play before it counts as a listen, at its smallest. */
 private const val MIN_SCROBBLE_PERCENT = 50f
@@ -85,7 +87,7 @@ fun ScrobbleCard(
         }
     }
 
-    Card(modifier = modifier.fillMaxWidth()) {
+    ObsidianCard(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -125,7 +127,7 @@ fun ScrobbleCard(
                     onEnabledChange = { enabled -> onEnabledChange(service.id, enabled) },
                 )
             }
-            HorizontalDivider()
+            SonoraDivider()
             Text(
                 text = stringResource(R.string.settings_scrobbling_threshold),
                 style = MaterialTheme.typography.labelLarge,
@@ -335,6 +337,9 @@ private fun ScrobbleLinkDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(20.dp),
         title = { Text(stringResource(R.string.settings_scrobbling_title, title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -347,6 +352,8 @@ private fun ScrobbleLinkDialog(
                     onValueChange = { first = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = sonoraInputColors(),
                     label = { Text(stringResource(firstLabel)) },
                     visualTransformation = if (firstMasked) {
                         PasswordVisualTransformation()
@@ -359,6 +366,8 @@ private fun ScrobbleLinkDialog(
                     onValueChange = { second = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = sonoraInputColors(),
                     label = { Text(stringResource(secondLabel)) },
                     visualTransformation = if (secondMasked) {
                         PasswordVisualTransformation()

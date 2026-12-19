@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
@@ -81,7 +82,7 @@ fun TrackRow(
             .fillMaxWidth()
             .clickable(onClick = onPlay)
             .sonoraRow(position, songTag(track))
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -89,6 +90,7 @@ fun TrackRow(
             url = track.cover,
             contentDescription = null,
             modifier = Modifier.size(48.dp),
+            shape = RoundedCornerShape(10.dp),
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -96,7 +98,8 @@ fun TrackRow(
         ) {
             Text(
                 text = track.name,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -104,7 +107,7 @@ fun TrackRow(
                 text = track.artistNames.ifBlank {
                     stringResource(R.string.common_unknown_artist)
                 },
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -112,7 +115,7 @@ fun TrackRow(
             if (!detail.isNullOrBlank()) {
                 Text(
                     text = detail,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -1,6 +1,7 @@
 package org.sonora.app.ui.stations
 
 import android.content.Intent
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -156,6 +157,9 @@ fun StationsScreen(
     removing?.let { station ->
         AlertDialog(
             onDismissRequest = { removing = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(20.dp),
             title = { Text(stringResource(R.string.station_delete_title)) },
             text = { Text(stringResource(R.string.station_delete_confirm, station.name)) },
             confirmButton = {
@@ -202,6 +206,9 @@ fun StationEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(20.dp),
         title = { Text(title) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
