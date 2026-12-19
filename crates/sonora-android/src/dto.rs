@@ -1238,17 +1238,23 @@ pub(crate) struct LocalLibraryDto {
 #[serde(default)]
 pub(crate) struct TrackDto {
     pub id: Option<String>,
+    #[serde(alias = "name")]
     pub title: String,
     pub artists: Vec<String>,
+    #[serde(alias = "artistRefs")]
     pub artist_refs: Vec<ArtistRefDto>,
     pub album: String,
+    #[serde(alias = "albumId")]
     pub album_id: Option<String>,
+    #[serde(alias = "cover")]
     pub artwork: Option<String>,
+    #[serde(alias = "durationMs", deserialize_with = "deserialize_null_u64")]
     pub duration_ms: u64,
     pub playable: bool,
     /// Whether the song is a file of the listener's own music.
     pub local: bool,
     /// How many times the provider says the song has been played.
+    #[serde(alias = "playCount")]
     pub playcount: Option<u64>,
     /// Whether the provider marks the song as made by AI.
     pub ai: bool,
@@ -1262,7 +1268,16 @@ pub(crate) struct TrackDto {
 pub(crate) struct ArtistRefDto {
     pub id: Option<String>,
     pub name: String,
+    #[serde(alias = "channel")]
     pub is_channel: bool,
+}
+
+/// Reads an optional or nullable integer as `0` so Kotlin nullables round-trip cleanly.
+fn deserialize_null_u64<'de, D>(deserializer: D) -> Result<u64, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(Option::<u64>::deserialize(deserializer)?.unwrap_or(0))
 }
 
 /// A release as the Android app sees it.

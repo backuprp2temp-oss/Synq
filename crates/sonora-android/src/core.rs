@@ -286,23 +286,35 @@ async fn settled_home(feed: &mut music::Feed) -> Result<music::HomeFeed> {
 /// are held beside them, so one library holds both.
 pub(crate) async fn library() -> Result<LibraryDto> {
     let _session = crate::runtime::provider_read_guard().await?;
-    let api = crate::runtime::api()?;
-    let shape = crate::runtime::shape()?;
+    let active = crate::runtime::active_session()?;
+    let api = Arc::clone(&active.catalog.api);
+    let shape = active.catalog.shape;
     let local = crate::runtime::local_catalogue();
-    // The files on the device are the listener's own music, so they are shown even when the
-    // provider's own library cannot be read.
-    let rows = match read_library(&api, shape).await {
-        Ok(rows) => rows,
-        Err(reason) => {
-            if local.tracks().is_empty() && local.albums().is_empty() {
-                return Err(reason);
-            }
-            log::warn!("library: cannot read the provider's library: {reason:#}");
-            LibraryRows {
-                tracks: Vec::new(),
-                albums: Vec::new(),
-                artists: Vec::new(),
-                playlists: Vec::new(),
+    // An unauthenticated saved-library provider (such as YouTube Music guest) has no account
+    // library to read, so keep only the device's own music instead of failing the tab.
+    let rows = if !active.catalog.authenticated && matches!(shape, music::Shape::Saved) {
+        LibraryRows {
+            tracks: Vec::new(),
+            albums: Vec::new(),
+            artists: Vec::new(),
+            playlists: Vec::new(),
+        }
+    } else {
+        // The files on the device are the listener's own music, so they are shown even when the
+        // provider's own library cannot be read.
+        match read_library(&api, shape).await {
+            Ok(rows) => rows,
+            Err(reason) => {
+                if local.tracks().is_empty() && local.albums().is_empty() {
+                    return Err(reason);
+                }
+                log::warn!("library: cannot read the provider's library: {reason:#}");
+                LibraryRows {
+                    tracks: Vec::new(),
+                    albums: Vec::new(),
+                    artists: Vec::new(),
+                    playlists: Vec::new(),
+                }
             }
         }
     };

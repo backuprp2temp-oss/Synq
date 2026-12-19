@@ -49,7 +49,7 @@ pub(crate) struct RemoteHandle(pub Arc<Connect>);
 
 #[derive(Default)]
 struct RemoteState {
-    bound_device: Option<String>,
+    bound_instance: usize,
     enabled: bool,
     jams_supported: bool,
     devices: Vec<RemoteDeviceDto>,
@@ -70,20 +70,22 @@ fn active_connect() -> Option<Arc<Connect>> {
 }
 
 fn ensure_listener(connect: &Arc<Connect>) {
+    let instance = Arc::as_ptr(connect) as usize;
     let mut guard = state().lock().unwrap_or_else(PoisonError::into_inner);
-    if guard.bound_device.as_deref() == Some(connect.device()) && guard.events_started {
+    if guard.bound_instance == instance && guard.events_started {
         return;
     }
-    guard.bound_device = Some(connect.device().to_owned());
+    guard.bound_instance = instance;
+    guard.enabled = false;
     guard.jams_supported = connect.jams();
     guard.devices.clear();
     guard.active_device = None;
+    guard.jam = None;
     guard.events_started = false;
 
     let Some(mut receiver) = connect.events() else {
         return;
     };
-    let device_id = connect.device().to_owned();
     let Ok(handle) = crate::core::handle() else {
         return;
     };
@@ -93,7 +95,7 @@ fn ensure_listener(connect: &Arc<Connect>) {
     handle.spawn(async move {
         while let Some(event) = receiver.recv().await {
             let mut guard = state().lock().unwrap_or_else(PoisonError::into_inner);
-            if guard.bound_device.as_deref() != Some(device_id.as_str()) {
+            if guard.bound_instance != instance {
                 break;
             }
             match event {

@@ -152,6 +152,7 @@ struct SessionRuntime {
     outbound: Mutex<Option<UnboundedSender<WireRequest>>>,
     task: Mutex<Option<JoinHandle<()>>>,
     seq: Mutex<u64>,
+    generation: std::sync::atomic::AtomicU64,
 }
 
 impl Default for SessionRuntime {
@@ -164,6 +165,7 @@ impl Default for SessionRuntime {
             outbound: Mutex::new(None),
             task: Mutex::new(None),
             seq: Mutex::new(0),
+            generation: std::sync::atomic::AtomicU64::new(0),
         }
     }
 }
@@ -280,6 +282,8 @@ pub(crate) fn kick(member_id: &str) -> Result<()> {
 /// Leaves the active listening session and closes its WebSocket.
 pub(crate) fn leave() -> ListeningSessionDto {
     let rt = runtime();
+    rt.generation
+        .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     if let Some(sender) = rt
         .outbound
         .lock()
@@ -316,12 +320,22 @@ fn connect(url: String, initial: WireRequest) -> Result<ListeningSessionDto> {
             ..ListeningSessionDto::default()
         };
     }
+    let generation = rt
+        .generation
+        .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        + 1;
     let (tx, mut rx) = mpsc::unbounded_channel::<WireRequest>();
     *rt.outbound.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
     let snapshot_out = status();
 
     let handle = crate::core::handle()?;
     let task = handle.spawn(async move {
+        let is_current = || {
+            runtime()
+                .generation
+                .load(std::sync::atomic::Ordering::SeqCst)
+                == generation
+        };
         let connector = music::tls::client_config()
             .map(|config| tokio_tungstenite::Connector::Rustls(Arc::new(config)));
         let opened =
@@ -329,14 +343,18 @@ fn connect(url: String, initial: WireRequest) -> Result<ListeningSessionDto> {
         let (mut socket, _) = match opened {
             Ok(pair) => pair,
             Err(error) => {
-                set_error(format!("cannot reach listening session server: {error}"));
+                if is_current() {
+                    set_error(format!("cannot reach listening session server: {error}"));
+                }
                 return;
             }
         };
         if let Ok(text) = serde_json::to_string(&initial)
             && socket.send(Message::text(text)).await.is_err()
         {
-            set_error("cannot send session handshake".to_owned());
+            if is_current() {
+                set_error("cannot send session handshake".to_owned());
+            }
             return;
         }
         let mut beat = tokio::time::interval(HEARTBEAT);
@@ -348,7 +366,9 @@ fn connect(url: String, initial: WireRequest) -> Result<ListeningSessionDto> {
                     if let Ok(text) = serde_json::to_string(&ping)
                         && socket.send(Message::text(text)).await.is_err()
                     {
-                        set_error("session connection closed".to_owned());
+                        if is_current() {
+                            set_error("session connection closed".to_owned());
+                        }
                         break;
                     }
                 }
@@ -358,7 +378,9 @@ fn connect(url: String, initial: WireRequest) -> Result<ListeningSessionDto> {
                     if let Ok(text) = serde_json::to_string(&request)
                         && socket.send(Message::text(text)).await.is_err()
                     {
-                        set_error("session connection closed".to_owned());
+                        if is_current() {
+                            set_error("session connection closed".to_owned());
+                        }
                         break;
                     }
                     if leaving {
@@ -369,25 +391,33 @@ fn connect(url: String, initial: WireRequest) -> Result<ListeningSessionDto> {
                     let text = match incoming {
                         Some(Ok(Message::Text(text))) => text,
                         Some(Ok(Message::Close(_))) | None => {
-                            set_error("session closed".to_owned());
+                            if is_current() {
+                                set_error("session closed".to_owned());
+                            }
                             break;
                         }
                         Some(Ok(_)) => continue,
                         Some(Err(error)) => {
-                            set_error(format!("session error: {error}"));
+                            if is_current() {
+                                set_error(format!("session error: {error}"));
+                            }
                             break;
                         }
                     };
-                    if let Ok(reply) = serde_json::from_str::<WireReply>(&text) {
+                    if is_current()
+                        && let Ok(reply) = serde_json::from_str::<WireReply>(&text)
+                    {
                         apply_reply(reply);
                     }
                 }
             }
         }
-        *runtime()
-            .outbound
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = None;
+        if is_current() {
+            *runtime()
+                .outbound
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = None;
+        }
     });
     *rt.task.lock().unwrap_or_else(PoisonError::into_inner) = Some(task);
     Ok(snapshot_out)

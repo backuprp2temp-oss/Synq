@@ -831,7 +831,7 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeCollectionRadio
     with_jni_env(env, |env| {
         let body = json_operation(|| {
             let seed = read_java_string(env, &seed)?;
-            let seed: music::RadioSeed = serde_json::from_str(&format!("\"{seed}\""))
+            let seed: music::RadioSeed = serde_json::from_value(serde_json::Value::String(seed))
                 .context("cannot read the radio's seed")?;
             let id = read_java_string(env, &id)?;
             let request = read_radio_request(env, &request)?;
