@@ -80,7 +80,12 @@ class SonoraPlaybackService : MediaSessionService() {
      * The core holds the rules of a listen, so the player only says what happened: a song
      * began, it moved, or it ended.
      */
-    private val scrobbleReporter = ScrobbleReporter { event -> coreClient.scrobbleEvent(event) }
+    private val scrobbleReporter = ScrobbleReporter(
+        send = { event -> coreClient.scrobbleEvent(event) },
+        onError = { _, error ->
+            Log.w("playback", "The listens could not be told to the core", error)
+        },
+    )
 
     /**
      * The gain the sound plays at.
@@ -207,11 +212,7 @@ class SonoraPlaybackService : MediaSessionService() {
         // The listens are handed to the core in the order the player made them, so a song that
         // ends and the song that follows it never arrive out of order.
         serviceScope.launch {
-            try {
-                scrobbleReporter.run()
-            } catch (error: Exception) {
-                Log.w("playback", "The listens could not be told to the core", error)
-            }
+            scrobbleReporter.run()
         }
 
         setMediaNotificationProvider(
@@ -228,7 +229,7 @@ class SonoraPlaybackService : MediaSessionService() {
         handler.removeCallbacks(timerTicker)
         handler.removeCallbacks(queueTicker)
         handler.removeCallbacks(scrobbleTicker)
-        persistQueue()
+        persistQueue(onAppScope = true)
         // The song in hand ends here, so the core knows how long it really played. The core
         // lives in the app, which outlives the service, so the last event goes out on its own.
         scrobbleReporter.end(skipped = false)
@@ -554,12 +555,17 @@ class SonoraPlaybackService : MediaSessionService() {
      * Only the songs are kept: a source holds a signed address that expires, so the next
      * launch asks the provider for a fresh one.
      */
-    private fun persistQueue() {
+    private fun persistQueue(onAppScope: Boolean = false) {
         val writer = queueWriter ?: return
         val snapshot = writer.snapshot()
         val scope = snapshot.owner?.scope ?: return
+        val targetScope = if (onAppScope) {
+            (application as SonoraApplication).applicationScope
+        } else {
+            serviceScope
+        }
         if (snapshot.entries.isEmpty()) {
-            serviceScope.launch(Dispatchers.IO) { persistence.clear() }
+            targetScope.launch(Dispatchers.IO) { persistence.clear() }
             return
         }
         val saved = PlaybackSavedQueue(
@@ -570,7 +576,7 @@ class SonoraPlaybackService : MediaSessionService() {
                 PlaybackSavedEntry(entry.occurrenceId, entry.track)
             },
         )
-        serviceScope.launch(Dispatchers.IO) { persistence.write(saved) }
+        targetScope.launch(Dispatchers.IO) { persistence.write(saved) }
     }
 
     /** Starts writing the queue while a song plays. */

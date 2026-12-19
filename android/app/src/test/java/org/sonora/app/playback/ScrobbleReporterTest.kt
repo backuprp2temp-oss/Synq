@@ -113,4 +113,29 @@ class ScrobbleReporterTest {
         assertTrue(events[2] is ScrobbleEvent.Moved)
         assertTrue(events[3] is ScrobbleEvent.End)
     }
+
+    @Test
+    fun `a single failed event does not stop subsequent events from being delivered`() = runBlocking {
+        val delivered = mutableListOf<ScrobbleEvent>()
+        val errors = mutableListOf<Exception>()
+        var attempts = 0
+        val reporter = ScrobbleReporter(
+            send = { event ->
+                attempts += 1
+                if (attempts == 1) {
+                    throw IllegalStateException("boom")
+                }
+                delivered += event
+            },
+            onError = { _, error -> errors += error },
+        )
+
+        reporter.begin(song(), 0, false, false)
+        reporter.end(skipped = false)
+        reporter.flush()
+
+        assertEquals(1, errors.size)
+        assertEquals(1, delivered.size)
+        assertTrue(delivered.single() is ScrobbleEvent.End)
+    }
 }

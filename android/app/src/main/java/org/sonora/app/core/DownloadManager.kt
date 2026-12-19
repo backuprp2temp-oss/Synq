@@ -7,6 +7,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -74,7 +76,7 @@ class DownloadManager(
 
     private val mutableRunning = MutableStateFlow<List<RunningDownload>>(emptyList())
     private val mutableEvents = MutableSharedFlow<DownloadEvent>(extraBufferCapacity = 8)
-    private val jobs = mutableMapOf<String, Job>()
+    private val jobs = ConcurrentHashMap<String, Job>()
 
     /** When the provider asked the app to slow down, until this moment. */
     @Volatile
@@ -123,8 +125,7 @@ class DownloadManager(
         val scopeKey = session.scope.key
         if (store.find(scopeKey, id) != null) return false
         val key = jobKey(scopeKey, id)
-        if (jobs.containsKey(key)) return false
-        mutableRunning.value = mutableRunning.value + RunningDownload(
+        val placeholder = RunningDownload(
             trackId = id,
             scope = scopeKey,
             name = track.name,
@@ -132,14 +133,29 @@ class DownloadManager(
             cover = track.cover,
             status = DownloadStatus.WAITING,
         )
-        val job = scope.launch { fetch(track, scopeKey) }
-        jobs[key] = job
-        job.invokeOnCompletion {
-            jobs.remove(key)
-            mutableRunning.value = mutableRunning.value.filterNot { running ->
-                running.scope == scopeKey && running.trackId == id
+        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            fetch(track, scopeKey)
+        }
+        if (jobs.putIfAbsent(key, job) != null) {
+            job.cancel()
+            return false
+        }
+        mutableRunning.update { current ->
+            if (current.any { it.scope == scopeKey && it.trackId == id }) {
+                current
+            } else {
+                current + placeholder
             }
         }
+        job.invokeOnCompletion {
+            jobs.remove(key, job)
+            mutableRunning.update { current ->
+                current.filterNot { running ->
+                    running.scope == scopeKey && running.trackId == id
+                }
+            }
+        }
+        job.start()
         return true
     }
 
@@ -150,8 +166,10 @@ class DownloadManager(
      */
     fun cancel(scopeKey: String, trackId: String) {
         jobs.remove(jobKey(scopeKey, trackId))?.cancel()
-        mutableRunning.value = mutableRunning.value.filterNot { running ->
-            running.scope == scopeKey && running.trackId == trackId
+        mutableRunning.update { current ->
+            current.filterNot { running ->
+                running.scope == scopeKey && running.trackId == trackId
+            }
         }
     }
 
@@ -171,8 +189,9 @@ class DownloadManager(
 
     /** Stops every download that is on its way, leaving the songs already on the device. */
     fun cancelAll() {
-        jobs.values.toList().forEach { job -> job.cancel() }
+        val snapshot = jobs.values.toList()
         jobs.clear()
+        snapshot.forEach { job -> job.cancel() }
         mutableRunning.value = emptyList()
     }
 
@@ -259,7 +278,13 @@ class DownloadManager(
         file: File,
         progress: (Long, Long) -> Unit,
     ): Long {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        val parsed = URL(url)
+        if (parsed.protocol != "http" && parsed.protocol != "https") {
+            throw IOException("Unsupported download URL scheme: ${parsed.protocol}")
+        }
+        val connection = (parsed.openConnection() as? HttpURLConnection)
+            ?: throw IOException("Expected an HTTP connection for the download")
+        connection.apply {
             connectTimeout = CONNECT_TIMEOUT_MILLIS
             readTimeout = READ_TIMEOUT_MILLIS
             instanceFollowRedirects = true
@@ -276,6 +301,7 @@ class DownloadManager(
             }
             val total = connection.contentLengthLong
             var received = 0L
+            var lastReportAt = 0L
             connection.inputStream.use { input ->
                 file.outputStream().use { output ->
                     val buffer = ByteArray(BUFFER)
@@ -284,7 +310,11 @@ class DownloadManager(
                         if (read < 0) break
                         output.write(buffer, 0, read)
                         received += read
-                        progress(received, total)
+                        val now = System.currentTimeMillis()
+                        if (now - lastReportAt >= PROGRESS_INTERVAL_MILLIS) {
+                            lastReportAt = now
+                            progress(received, total)
+                        }
                     }
                 }
             }
@@ -305,15 +335,17 @@ class DownloadManager(
 
     /** Says how much of a download has arrived. */
     private fun updateProgress(scopeKey: String, trackId: String, received: Long, total: Long) {
-        mutableRunning.value = mutableRunning.value.map { running ->
-            if (running.scope == scopeKey && running.trackId == trackId) {
-                running.copy(
-                    receivedBytes = received,
-                    totalBytes = total,
-                    status = DownloadStatus.RUNNING,
-                )
-            } else {
-                running
+        mutableRunning.update { current ->
+            current.map { running ->
+                if (running.scope == scopeKey && running.trackId == trackId) {
+                    running.copy(
+                        receivedBytes = received,
+                        totalBytes = total,
+                        status = DownloadStatus.RUNNING,
+                    )
+                } else {
+                    running
+                }
             }
         }
     }
@@ -350,6 +382,9 @@ class DownloadManager(
 
         /** How much of the body is read at a time. */
         const val BUFFER = 64 * 1024
+
+        /** Minimum time between download progress updates pushed to the UI. */
+        const val PROGRESS_INTERVAL_MILLIS = 150L
 
         /** The answer that says the provider asked for fewer songs at a time. */
         const val TOO_MANY_REQUESTS = 429

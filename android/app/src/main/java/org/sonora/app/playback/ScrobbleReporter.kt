@@ -1,5 +1,6 @@
 package org.sonora.app.playback
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import org.sonora.app.core.model.ScrobbleEvent
 import org.sonora.app.core.model.Track
@@ -16,6 +17,8 @@ import org.sonora.app.core.model.Track
  * so a song that ends and the song that follows it never arrive out of order.
  */
 class ScrobbleReporter(
+    /** Called when handing one event fails without cancelling the loop. */
+    private val onError: (ScrobbleEvent, Exception) -> Unit = { _, _ -> },
     /** Hands one event to the native core. */
     private val send: suspend (ScrobbleEvent) -> Unit,
 ) {
@@ -76,7 +79,7 @@ class ScrobbleReporter(
      */
     suspend fun run() {
         for (event in events) {
-            send(event)
+            deliver(event)
         }
     }
 
@@ -89,7 +92,17 @@ class ScrobbleReporter(
     suspend fun flush() {
         while (true) {
             val event = events.tryReceive().getOrNull() ?: return
+            deliver(event)
+        }
+    }
+
+    private suspend fun deliver(event: ScrobbleEvent) {
+        try {
             send(event)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            onError(event, error)
         }
     }
 }

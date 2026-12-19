@@ -1,6 +1,9 @@
 package org.sonora.app.core.model
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -26,8 +29,13 @@ internal object FlexibleIdSerializer : KSerializer<String?> {
         return idFrom(element)
     }
 
+    @OptIn(ExperimentalSerializationApi::class)
     override fun serialize(encoder: Encoder, value: String?) {
-        encoder.encodeString(value.orEmpty())
+        if (value == null) {
+            encoder.encodeNull()
+        } else {
+            encoder.encodeString(value)
+        }
     }
 
     private fun idFrom(element: JsonElement): String? = when (element) {
@@ -46,8 +54,9 @@ internal object FlexibleIdSerializer : KSerializer<String?> {
 
 /** Reads artist names from either one joined string or a list of strings or artist objects. */
 internal object FlexibleArtistNamesSerializer : KSerializer<List<String>> {
-    override val descriptor: SerialDescriptor =
-        PrimitiveSerialDescriptor("FlexibleArtistNames", PrimitiveKind.STRING)
+    private val listSerializer = ListSerializer(String.serializer())
+
+    override val descriptor: SerialDescriptor = listSerializer.descriptor
 
     override fun deserialize(decoder: Decoder): List<String> {
         val element = (decoder as? JsonDecoder)?.decodeJsonElement() ?: return emptyList()
@@ -55,7 +64,7 @@ internal object FlexibleArtistNamesSerializer : KSerializer<List<String>> {
     }
 
     override fun serialize(encoder: Encoder, value: List<String>) {
-        encoder.encodeString(value.joinToString(", "))
+        listSerializer.serialize(encoder, value)
     }
 
     private fun namesFrom(element: JsonElement): List<String> = when (element) {
@@ -88,8 +97,13 @@ internal object FlexibleSecondsSerializer : KSerializer<Long?> {
         return secondsFrom(element)
     }
 
+    @OptIn(ExperimentalSerializationApi::class)
     override fun serialize(encoder: Encoder, value: Long?) {
-        encoder.encodeLong(value ?: 0)
+        if (value == null) {
+            encoder.encodeNull()
+        } else {
+            encoder.encodeLong(value)
+        }
     }
 
     private fun secondsFrom(element: JsonElement): Long? = when (element) {
@@ -120,7 +134,12 @@ internal object FlexibleMillisecondsSerializer : KSerializer<Long?> {
         }
     }
 
+    @OptIn(ExperimentalSerializationApi::class)
     override fun serialize(encoder: Encoder, value: Long?) {
-        encoder.encodeLong(value ?: 0)
+        if (value == null) {
+            encoder.encodeNull()
+        } else {
+            encoder.encodeLong(value)
+        }
     }
 }

@@ -1,11 +1,13 @@
 package org.sonora.app.playback
 
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.security.Security
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -17,6 +19,12 @@ internal interface StreamCipher {
 
     /** Prepares the decryptor to read starting at logical [logicalPosition] (after [headerBytes]). */
     fun seek(logicalPosition: Long) {}
+
+    /** Prepares the decryptor for [logicalPosition] and returns the raw upstream start position. */
+    fun prepareSeek(logicalPosition: Long): Long {
+        seek(logicalPosition)
+        return logicalPosition.coerceAtLeast(0L) + headerBytes
+    }
 
     /** Decrypts [length] bytes of [chunk] and returns cleartext bytes. */
     fun feed(chunk: ByteArray, length: Int): ByteArray
@@ -46,7 +54,21 @@ internal class StripeCipher(key: ByteArray) : StreamCipher {
 
     private val secret = SecretKeySpec(key, "Blowfish")
     private val pending = ByteArrayOutputStream()
+    private val blowfish = createCipher()
     private var blocks: Long = 0
+    private var skipBytes: Int = 0
+
+    override fun seek(logicalPosition: Long) {
+        val position = logicalPosition.coerceAtLeast(0L)
+        blocks = position / BLOCK
+        pending.reset()
+        skipBytes = (position % BLOCK).toInt()
+    }
+
+    override fun prepareSeek(logicalPosition: Long): Long {
+        seek(logicalPosition)
+        return blocks * BLOCK
+    }
 
     /** Decrypts every whole block of the chunk and answers with what is in the clear. */
     override fun feed(chunk: ByteArray, length: Int): ByteArray {
@@ -57,40 +79,49 @@ internal class StripeCipher(key: ByteArray) : StreamCipher {
         val out = ByteArray(whole)
         var at = 0
         while (at < whole) {
-            val block = buffer.copyOfRange(at, at + BLOCK)
             if (blocks % STRIPE == 0L) {
-                System.arraycopy(decrypt(block), 0, out, at, BLOCK)
+                blowfish.init(Cipher.DECRYPT_MODE, secret, IvParameterSpec(IV))
+                val decrypted = blowfish.doFinal(buffer, at, BLOCK)
+                System.arraycopy(decrypted, 0, out, at, BLOCK)
             } else {
-                System.arraycopy(block, 0, out, at, BLOCK)
+                System.arraycopy(buffer, at, out, at, BLOCK)
             }
             at += BLOCK
             blocks += 1
         }
         pending.reset()
         pending.write(buffer, whole, buffer.size - whole)
-        return out
+        return trimSkip(out)
     }
 
     /** The tail of the body, which is a partial block and never encrypted. */
     override fun flush(): ByteArray {
         val tail = pending.toByteArray()
         pending.reset()
-        return tail
+        return trimSkip(tail)
     }
 
-    /** Decrypts one whole block, which starts its own cipher chain. */
-    private fun decrypt(block: ByteArray): ByteArray {
-        val cipher = cipher()
-        cipher.init(Cipher.DECRYPT_MODE, secret, IvParameterSpec(IV))
-        return cipher.doFinal(block)
+    private fun trimSkip(bytes: ByteArray): ByteArray {
+        if (skipBytes <= 0) return bytes
+        if (skipBytes >= bytes.size) {
+            skipBytes -= bytes.size
+            return ByteArray(0)
+        }
+        val start = skipBytes
+        skipBytes = 0
+        return bytes.copyOfRange(start, bytes.size)
     }
 
     /** The Blowfish cipher of the scheme, which the platform carries. */
-    private fun cipher(): Cipher = try {
-        Cipher.getInstance("Blowfish/CBC/NoPadding")
-    } catch (missing: Exception) {
-        // The platform's own provider may not carry Blowfish, while the one it ships does.
-        Cipher.getInstance("Blowfish/CBC/NoPadding", "BC")
+    private fun createCipher(): Cipher {
+        runCatching { return Cipher.getInstance("Blowfish/CBC/NoPadding") }
+        for (provider in Security.getProviders()) {
+            val found = runCatching {
+                Cipher.getInstance("Blowfish/CBC/NoPadding", provider)
+            }.getOrNull()
+            if (found != null) return found
+        }
+        return Cipher.getInstance("Blowfish/CBC/NoPadding")
     }
 }
 
@@ -191,6 +222,7 @@ internal class EncryptedDataSource(
     private val cipher: StreamCipher,
 ) : DataSource {
     private var plain = ByteArray(0)
+    private var readBuffer = ByteArray(READ_CHUNK)
     private var at = 0
     private var opened = false
 
@@ -198,16 +230,29 @@ internal class EncryptedDataSource(
         plain = ByteArray(0)
         at = 0
         opened = true
-        val header = cipher.headerBytes
-        val adjustedSpec = if (header > 0L) {
-            cipher.seek(dataSpec.position)
+        val logicalPos = dataSpec.position.coerceAtLeast(0L)
+        val rawStart = cipher.prepareSeek(logicalPos)
+        val expectedRaw = logicalPos + cipher.headerBytes
+        val backedUp = (expectedRaw - rawStart).coerceAtLeast(0L)
+        val adjustedLength = if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
+            dataSpec.length + backedUp
+        } else {
+            C.LENGTH_UNSET.toLong()
+        }
+        val adjustedSpec = if (rawStart != dataSpec.position || adjustedLength != dataSpec.length) {
             dataSpec.buildUpon()
-                .setPosition(dataSpec.position + header)
+                .setPosition(rawStart)
+                .setLength(adjustedLength)
                 .build()
         } else {
             dataSpec
         }
-        return upstream.open(adjustedSpec)
+        val available = upstream.open(adjustedSpec)
+        return if (available != C.LENGTH_UNSET.toLong()) {
+            (available - backedUp).coerceAtLeast(0L)
+        } else {
+            available
+        }
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
@@ -237,15 +282,14 @@ internal class EncryptedDataSource(
     /** Reads more of the body and decrypts what whole blocks it holds. */
     private fun fill(): Boolean {
         while (true) {
-            val chunk = ByteArray(READ_CHUNK)
-            val read = upstream.read(chunk, 0, chunk.size)
+            val read = upstream.read(readBuffer, 0, readBuffer.size)
             if (read == END_OF_INPUT) {
                 plain = cipher.flush()
                 at = 0
                 return plain.isNotEmpty()
             }
             if (read <= 0) continue
-            val decrypted = cipher.feed(chunk, read)
+            val decrypted = cipher.feed(readBuffer, read)
             if (decrypted.isNotEmpty()) {
                 plain = decrypted
                 at = 0

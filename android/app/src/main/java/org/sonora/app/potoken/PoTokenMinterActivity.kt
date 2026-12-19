@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -37,10 +38,14 @@ class PoTokenMinterActivity : Activity() {
 
     private val pollRequest = object : Runnable {
         override fun run() {
-            pollNativeRequest()
-            if (startedAt != 0L && System.currentTimeMillis() - startedAt <= MAX_LIFETIME_MS) {
-                handler.postDelayed(this, POLL_INTERVAL_MS)
+            if (startedAt != 0L && System.currentTimeMillis() - startedAt > MAX_LIFETIME_MS) {
+                runCatching { SonoraCore.nativePoTokenFailed() }
+                PoTokenHelper.expired(this@PoTokenMinterActivity)
+                finish()
+                return
             }
+            pollNativeRequest()
+            handler.postDelayed(this, POLL_INTERVAL_MS)
         }
     }
 
@@ -48,10 +53,16 @@ class PoTokenMinterActivity : Activity() {
         super.onCreate(savedInstanceState)
         startedAt = System.currentTimeMillis()
 
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+        )
         window.setLayout(1, 1)
         window.attributes = window.attributes.apply {
             width = 1
             height = 1
+            alpha = 0f
         }
 
         val createdWebView = try {
@@ -119,9 +130,10 @@ class PoTokenMinterActivity : Activity() {
     }
 
     private fun pollNativeRequest() {
+        if (!scriptReady) return
         val raw = runCatching { SonoraCore.nativeTakePoTokenRequest() }.getOrNull()
         val binding = bindingFrom(raw) ?: return
-        if (!scriptReady || binding in completedBindings) return
+        if (binding in completedBindings) return
         if (binding in askedBindings) {
             if (runCatching { SonoraCore.nativeHasPoToken(binding) }.getOrDefault(false)) {
                 completedBindings += binding
@@ -153,18 +165,17 @@ class PoTokenMinterActivity : Activity() {
 
     private inner class TokenBridge {
         @JavascriptInterface
-        fun deliver(binding: String, token: String, error: String?) {
+        fun deliver(binding: String?, token: String?, error: String?) {
             runOnUiThread {
-                if (!error.isNullOrBlank()) {
+                val safeBinding = binding?.trim().orEmpty()
+                val safeToken = token.orEmpty()
+                if (!error.isNullOrBlank() || safeBinding.isEmpty() || safeToken.isBlank()) {
                     runCatching { SonoraCore.nativePoTokenFailed() }
                     return@runOnUiThread
                 }
-                if (token.isBlank()) {
-                    runCatching { SonoraCore.nativePoTokenFailed() }
-                    return@runOnUiThread
-                }
-                runCatching { SonoraCore.nativeGivePoToken(binding, token) }
-                    .onSuccess { completedBindings += binding }
+                runCatching { SonoraCore.nativeGivePoToken(safeBinding, safeToken) }
+                    .onSuccess { completedBindings += safeBinding }
+                    .onFailure { runCatching { SonoraCore.nativePoTokenFailed() } }
             }
         }
     }

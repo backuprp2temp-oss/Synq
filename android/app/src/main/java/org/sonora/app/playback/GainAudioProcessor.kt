@@ -21,7 +21,7 @@ internal class GainAudioProcessor : BaseAudioProcessor() {
 
     /** Sets the gain the sound plays at. */
     fun setGain(value: Float) {
-        gain = value
+        gain = if (value.isFinite() && value >= 0f) value else 1f
     }
 
     /** The gain the sound plays at. */

@@ -149,6 +149,27 @@ class ScrobbleWireTest {
         assertTrue(body.contains("\"position_ms\":42000"))
         assertTrue(body.contains("\"shuffle\":true"))
         assertTrue(body.contains("\"muted\":false"))
+        assertTrue(body.contains("\"artists\":[\"An artist\"]"))
+    }
+
+    @Test
+    fun `track serialization preserves artists array and nullable fields`() {
+        val encoding = kotlinx.serialization.json.Json { encodeDefaults = true }
+        val body = encoding.encodeToString(
+            Track.serializer(),
+            Track(
+                id = null,
+                name = "A song",
+                artists = listOf("Daft Punk", "Julian Casablancas"),
+                durationMs = null,
+            ),
+        )
+
+        assertTrue(body.contains("\"artists\":[\"Daft Punk\",\"Julian Casablancas\"]"))
+        assertTrue(body.contains("\"id\":null"))
+        assertTrue(body.contains("\"durationMs\":null"))
+        assertFalse(body.contains("\"id\":\"\""))
+        assertFalse(body.contains("\"durationMs\":0"))
     }
 
     @Test

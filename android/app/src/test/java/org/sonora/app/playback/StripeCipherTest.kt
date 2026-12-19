@@ -70,4 +70,35 @@ class StripeCipherTest {
         assertEquals(audio.size, read.size)
         assertArrayEquals(audio, read)
     }
+
+    @Test
+    fun `seeking inside an encrypted block aligns to block boundary and skips prefix`() {
+        val audio = plain(7 * StripeCipher.BLOCK + 777)
+        val encrypted = striped(audio)
+        val seekPos = 3 * StripeCipher.BLOCK + 123
+        val cipher = StripeCipher(key)
+        val rawStart = cipher.prepareSeek(seekPos.toLong()).toInt()
+
+        assertEquals(3 * StripeCipher.BLOCK, rawStart)
+        val out = java.io.ByteArrayOutputStream()
+        out.write(cipher.feed(encrypted.copyOfRange(rawStart, encrypted.size), encrypted.size - rawStart))
+        out.write(cipher.flush())
+
+        assertArrayEquals(audio.copyOfRange(seekPos, audio.size), out.toByteArray())
+    }
+
+    @Test
+    fun `seeking inside the trailing partial block keeps only the suffix`() {
+        val audio = plain(3 * StripeCipher.BLOCK + 500)
+        val encrypted = striped(audio)
+        val seekPos = 3 * StripeCipher.BLOCK + 200
+        val cipher = StripeCipher(key)
+        val rawStart = cipher.prepareSeek(seekPos.toLong()).toInt()
+
+        val out = java.io.ByteArrayOutputStream()
+        out.write(cipher.feed(encrypted.copyOfRange(rawStart, encrypted.size), encrypted.size - rawStart))
+        out.write(cipher.flush())
+
+        assertArrayEquals(audio.copyOfRange(seekPos, audio.size), out.toByteArray())
+    }
 }

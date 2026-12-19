@@ -119,7 +119,7 @@ internal class PlaybackCache(private val context: Context) {
         }
         for (key in cache.keys.toList()) {
             for (span in cache.getCachedSpans(key).toList()) {
-                cache.removeSpan(span)
+                runCatching { cache.removeSpan(span) }
             }
         }
     }
@@ -185,12 +185,13 @@ internal fun playbackCacheKey(source: StreamSource): String {
  * the limit apart and makes room as soon as it changes.
  */
 @UnstableApi
-internal class MutableCacheEvictor(private var limit: Long) : CacheEvictor {
-    private var cache: Cache? = null
+internal class MutableCacheEvictor(@Volatile private var limit: Long) : CacheEvictor {
     private val spans = mutableListOf<CacheSpan>()
 
+    @Volatile
+    private var cache: Cache? = null
+
     /** Makes the cache hold no more than the given number of bytes. */
-    @Synchronized
     fun setLimit(bytes: Long) {
         if (bytes == limit) return
         limit = bytes
@@ -204,12 +205,15 @@ internal class MutableCacheEvictor(private var limit: Long) : CacheEvictor {
      * left behind are only known by walking the cache, so the limit holds from the first
      * moment the app opens it.
      */
-    @Synchronized
     fun attach(cache: Cache) {
         this.cache = cache
-        spans.clear()
+        val existing = mutableListOf<CacheSpan>()
         for (key in cache.keys) {
-            spans.addAll(cache.getCachedSpans(key))
+            existing.addAll(cache.getCachedSpans(key))
+        }
+        synchronized(this) {
+            spans.clear()
+            spans.addAll(existing)
         }
         evict(0)
     }
@@ -220,43 +224,47 @@ internal class MutableCacheEvictor(private var limit: Long) : CacheEvictor {
         // The cache tells the evictor about the songs it holds as they are added.
     }
 
-    @Synchronized
-    override fun onStartFile(cache: Cache, key: String, fileStart: Long, fileEnd: Long) {
+    override fun onStartFile(cache: Cache, key: String, position: Long, length: Long) {
         this.cache = cache
         // The song is about to take this much room, so room is made for it first.
-        if (fileEnd != C.LENGTH_UNSET.toLong()) evict(fileEnd - fileStart)
+        if (length != C.LENGTH_UNSET.toLong() && length > 0L) evict(length)
     }
 
-    @Synchronized
     override fun onSpanAdded(cache: Cache, span: CacheSpan) {
         this.cache = cache
-        spans.add(span)
+        synchronized(this) {
+            spans.add(span)
+        }
         evict(0)
     }
 
-    @Synchronized
     override fun onSpanRemoved(cache: Cache, span: CacheSpan) {
-        spans.remove(span)
-    }
-
-    @Synchronized
-    override fun onSpanTouched(cache: Cache, oldSpan: CacheSpan, newSpan: CacheSpan) {
-        val at = spans.indexOf(oldSpan)
-        if (at >= 0) {
-            spans[at] = newSpan
-            return
+        synchronized(this) {
+            spans.remove(span)
         }
-        val other = spans.indexOf(newSpan)
-        if (other >= 0) spans[other] = oldSpan
     }
 
-    /** Makes room for the bytes that are about to be written. */
+    override fun onSpanTouched(cache: Cache, oldSpan: CacheSpan, newSpan: CacheSpan) {
+        synchronized(this) {
+            val at = spans.indexOf(oldSpan)
+            if (at >= 0) {
+                spans[at] = newSpan
+                return
+            }
+            val other = spans.indexOf(newSpan)
+            if (other >= 0) spans[other] = newSpan
+        }
+    }
+
+    /** Makes room for the bytes that are about to be written without holding our lock. */
     private fun evict(additional: Long) {
         val cache = cache ?: return
-        for (span in leastRecentlyPlayedFirst(spans)) {
-            if (cache.cacheSpace + additional <= limit) break
+        val snapshot = synchronized(this) { spans.toList() }
+        val maxBytes = limit
+        for (span in leastRecentlyPlayedFirst(snapshot)) {
+            if (cache.cacheSpace + additional <= maxBytes) break
             // A song that is playing is held by the player, so it cannot be taken away now.
-            cache.removeSpan(span)
+            runCatching { cache.removeSpan(span) }
         }
     }
 }

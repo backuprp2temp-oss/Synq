@@ -40,12 +40,14 @@ class DownloadStore(context: Context) {
      *
      * The scope is part of the answer, since two accounts may hold the same provider id.
      */
+    @Synchronized
     fun find(scope: String, trackId: String): DownloadEntry? =
         mutableDownloads.value.firstOrNull { entry ->
             entry.scope == scope && entry.trackId == trackId
         }
 
     /** Keeps one song that was downloaded. */
+    @Synchronized
     fun add(entry: DownloadEntry) {
         val downloads = mutableDownloads.value
         val kept = downloads.filterNot { kept ->
@@ -60,6 +62,7 @@ class DownloadStore(context: Context) {
      * The file is taken away first, so a song that is gone from the index is gone from the
      * device as well, whatever the file system says afterwards.
      */
+    @Synchronized
     fun remove(entry: DownloadEntry) {
         fileFor(entry)?.delete()
         val kept = mutableDownloads.value.filterNot { it == entry }
@@ -68,6 +71,7 @@ class DownloadStore(context: Context) {
     }
 
     /** Takes every downloaded song away, with the files they were kept in. */
+    @Synchronized
     fun clear() {
         for (entry in mutableDownloads.value) {
             fileFor(entry)?.delete()
@@ -79,6 +83,7 @@ class DownloadStore(context: Context) {
     }
 
     /** How much room the downloaded songs take. */
+    @Synchronized
     fun usedBytes(): Long = mutableDownloads.value.sumOf { entry -> entry.sizeBytes }
 
     /**

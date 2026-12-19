@@ -3,6 +3,7 @@ package org.sonora.app.playback
 import android.content.Context
 import android.content.Intent
 import java.lang.ref.WeakReference
+import org.sonora.app.core.SonoraCore
 import org.sonora.app.potoken.PoTokenMinterActivity
 
 /** Starts and stops the one-pixel proof-of-origin WebView helper. */
@@ -11,12 +12,14 @@ object PoTokenHelper {
     private var appContext: Context? = null
     private var pendingStart = false
     private var leases = 0
+    private var suppressRelaunch = false
 
     /** Starts the helper when it is not already running or starting. */
     @Synchronized
     fun start(context: Context) {
         leases += 1
         appContext = context.applicationContext
+        suppressRelaunch = false
         if (activity.get() != null || pendingStart) return
         launch()
     }
@@ -26,6 +29,7 @@ object PoTokenHelper {
     fun stop() {
         leases = (leases - 1).coerceAtLeast(0)
         if (leases == 0) {
+            suppressRelaunch = false
             activity.get()?.finishFromHelper()
         }
     }
@@ -44,9 +48,20 @@ object PoTokenHelper {
         if (activity.get() !== value) return
 
         activity.clear()
-        if (leases > 0) {
-            launch()
+        pendingStart = false
+        if (leases > 0 && !suppressRelaunch) {
+            runCatching { SonoraCore.nativePoTokenFailed() }
         }
+    }
+
+    /** Records that the helper timed out and should not relaunch for the current lease. */
+    @Synchronized
+    internal fun expired(value: PoTokenMinterActivity) {
+        if (activity.get() === value) {
+            activity.clear()
+        }
+        pendingStart = false
+        suppressRelaunch = true
     }
 
     /** Records that the platform has no usable WebView provider for this attempt. */
@@ -56,6 +71,7 @@ object PoTokenHelper {
             activity.clear()
         }
         pendingStart = false
+        suppressRelaunch = true
     }
 
     private fun launch() {
@@ -68,6 +84,8 @@ object PoTokenHelper {
         }
         runCatching { context.startActivity(intent) }.onFailure {
             pendingStart = false
+            suppressRelaunch = true
+            runCatching { SonoraCore.nativePoTokenFailed() }
         }
     }
 }

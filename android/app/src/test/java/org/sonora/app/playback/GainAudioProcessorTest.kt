@@ -64,6 +64,20 @@ class GainAudioProcessorTest {
     }
 
     @Test
+    fun `non-finite or negative gain values fall back to unity`() {
+        val processor = processor()
+
+        processor.setGain(Float.NaN)
+        assertEquals(1f, processor.gain(), 0.0001f)
+
+        processor.setGain(Float.POSITIVE_INFINITY)
+        assertEquals(1f, processor.gain(), 0.0001f)
+
+        processor.setGain(-2f)
+        assertEquals(1f, processor.gain(), 0.0001f)
+    }
+
+    @Test
     fun `a body that holds no whole sample is taken as it is`() {
         val processor = processor()
         val input = ByteBuffer.allocateDirect(1).order(ByteOrder.nativeOrder())
