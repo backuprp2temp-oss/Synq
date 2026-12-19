@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,12 +71,18 @@ fun ScrobbleCard(
     modifier: Modifier = Modifier,
 ) {
     var prompt by remember { mutableStateOf<ScrobbleService?>(null) }
+    var openedUrl by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
-    // The approval page is opened once, when the link starts.
+    // The approval page is opened once per link, even if the screen rotates while waiting.
     LaunchedEffect(state.waitingUrl) {
         val url = state.waitingUrl
-        if (!url.isNullOrEmpty()) openLink(context, url)
+        if (!url.isNullOrEmpty() && url != openedUrl) {
+            openedUrl = url
+            openLink(context, url)
+        } else if (url.isNullOrEmpty()) {
+            openedUrl = null
+        }
     }
 
     Card(modifier = modifier.fillMaxWidth()) {
@@ -321,9 +328,7 @@ private fun ScrobbleLinkDialog(
     val title = stringResource(scrobbleServiceName(service.id))
     val firstLabel = scrobbleFirstField(service.link)
     val secondLabel = scrobbleSecondField(service.link)
-    val firstMasked = service.link == ScrobbleLinkKind.TOKEN ||
-        service.link == ScrobbleLinkKind.SERVER ||
-        service.link == ScrobbleLinkKind.PASSWORD
+    val firstMasked = service.link == ScrobbleLinkKind.TOKEN
     val secondMasked = service.link != ScrobbleLinkKind.TOKEN
     // The server of a ListenBrainz token is its own, and the listener may leave it out.
     val secondNeeded = service.link != ScrobbleLinkKind.TOKEN

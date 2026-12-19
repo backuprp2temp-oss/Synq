@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,6 +89,8 @@ class PinActionsViewModel(application: Application) : AndroidViewModel(applicati
                 if (!pinned) {
                     mutableMessages.emit(PinMessage.Unpinned(pin.name))
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 Log.w("pins", "Cannot change the provider's pin", error)
                 store.setPinned(pin, !pinned)
@@ -123,6 +126,8 @@ class PinActionsViewModel(application: Application) : AndroidViewModel(applicati
         }
         try {
             store.absorb(coreClient.pinTargets())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             Log.w("pins", "Cannot read the provider's pins", error)
         }

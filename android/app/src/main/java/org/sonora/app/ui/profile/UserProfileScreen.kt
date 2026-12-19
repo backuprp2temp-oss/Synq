@@ -168,7 +168,10 @@ fun UserProfileScreen(
                                     .sonoraHeading(),
                             )
                         }
-                        itemsIndexed(profile.playlists, key = { _, it -> it.id ?: it.name }) { index, playlist ->
+                        itemsIndexed(
+                profile.playlists,
+                key = { index, playlist -> "${index}:${playlist.id ?: playlist.name}" },
+            ) { index, playlist ->
                             CatalogRow(
                                 name = playlist.name,
                                 detail = playlist.owner,

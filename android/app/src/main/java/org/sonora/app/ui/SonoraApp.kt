@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
@@ -305,6 +306,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     }
     val route = backStackEntry?.destination?.route
     val showBottomBar = route != SonoraRoutes.NOW_PLAYING && route != SonoraRoutes.LYRICS
+    val isTopLevelTab = AppDestination.entries.any { it.route == route }
     var immersivePlayer by rememberSaveable { mutableStateOf(false) }
     val navigationHistory = remember { NavigationHistory() }
     var historyRoutes by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -540,10 +542,12 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            if (showBottomBar && (canGoHistoryBack || canGoHistoryForward)) {
+            if (isTopLevelTab && (canGoHistoryBack || canGoHistoryForward)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1956,14 +1960,19 @@ private data class NotificationPermissionState(
 @Composable
 private fun rememberNotificationPermission(): NotificationPermissionState {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
     var requested by rememberSaveable { mutableStateOf(false) }
     var allowed by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) == PackageManager.PERMISSION_GRANTED &&
-                NotificationManagerCompat.from(context).areNotificationsEnabled(),
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                NotificationManagerCompat.from(context).areNotificationsEnabled()
+            } else {
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) == PackageManager.PERMISSION_GRANTED &&
+                    NotificationManagerCompat.from(context).areNotificationsEnabled()
+            },
         )
     }
     val launcher = rememberLauncherForActivityResult(
@@ -1978,12 +1987,13 @@ private fun rememberNotificationPermission(): NotificationPermissionState {
             allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
         } else if (
             requested &&
+            activity != null &&
             !ActivityCompat.shouldShowRequestPermissionRationale(
-                context as Activity,
+                activity,
                 Manifest.permission.POST_NOTIFICATIONS,
             )
         ) {
-            (context as Activity).startActivity(
+            activity.startActivity(
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                     putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                 },

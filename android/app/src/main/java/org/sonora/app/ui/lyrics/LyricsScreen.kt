@@ -242,7 +242,12 @@ internal fun karaokeLine(
             append(word.text)
         }
         if (index < line.words.lastIndex) {
-            append(" ")
+            val next = line.words[index + 1].text
+            val alreadySpaced = word.text.lastOrNull()?.isWhitespace() == true ||
+                next.firstOrNull()?.isWhitespace() == true
+            if (!alreadySpaced) {
+                append(" ")
+            }
         }
     }
 }

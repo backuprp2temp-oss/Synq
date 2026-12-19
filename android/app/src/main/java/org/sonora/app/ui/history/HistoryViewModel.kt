@@ -3,6 +3,7 @@ package org.sonora.app.ui.history
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,6 +71,8 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
             try {
                 val history = coreClient.history()
                 mutableState.value = HistoryUiState(loading = false, plays = history.plays)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableState.value = mutableState.value.copy(
                     loading = false,
@@ -93,6 +96,8 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                 }
                 mutableMessages.emit(HistoryMessage.Removed(play.track.name, token))
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(HistoryMessage.Failed(failureDetail(error)))
             }
@@ -105,6 +110,8 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
             try {
                 coreClient.restorePlay(token)
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(HistoryMessage.Failed(failureDetail(error)))
             }
@@ -118,6 +125,8 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                 coreClient.clearHistory()
                 mutableMessages.emit(HistoryMessage.Cleared)
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(HistoryMessage.Failed(failureDetail(error)))
             }

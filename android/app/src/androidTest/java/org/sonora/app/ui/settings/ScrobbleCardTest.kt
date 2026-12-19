@@ -3,6 +3,7 @@ package org.sonora.app.ui.settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -76,7 +77,7 @@ class ScrobbleCardTest {
             }
         }
 
-        compose.onNodeWithText("Connect").performClick()
+        compose.onAllNodesWithText("Connect")[0].performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("API key").assertIsDisplayed()
@@ -106,7 +107,7 @@ class ScrobbleCardTest {
         }
 
         compose.onNodeWithText("ListenBrainz").assertIsDisplayed()
-        compose.onNodeWithText("Connect").performClick()
+        compose.onAllNodesWithText("Connect")[1].performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("User token").assertIsDisplayed()
@@ -258,6 +259,6 @@ class ScrobbleCardTest {
             ),
         ),
         waiting = "librefm",
-        waitingUrl = "https://libre.fm/api/auth/",
+        waitingUrl = null,
     )
 }

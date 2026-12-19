@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.FilterChip
@@ -140,7 +140,10 @@ fun NewReleasesScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(state.albums, key = { it.id ?: it.name }) { album ->
+                itemsIndexed(
+                    state.albums,
+                    key = { index, album -> "${index}:${album.id ?: album.name}" },
+                ) { _, album ->
                     ShelfItemCard(
                         item = HomeItem(
                             kind = HomeItemKind.Album,

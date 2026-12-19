@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -157,11 +158,12 @@ fun NowPlayingScreen(
             url = track.cover,
             contentDescription = stringResource(R.string.common_artwork, track.name),
             modifier = Modifier
+                .widthIn(max = 280.dp)
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clickable(onClick = onToggleImmersive),
         )
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = track.name,
             modifier = Modifier.fillMaxWidth(),
@@ -202,7 +204,7 @@ fun NowPlayingScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         PlaybackSlider(
             positionMillis = state.positionMillis,
             durationMillis = state.durationMillis,
@@ -210,7 +212,7 @@ fun NowPlayingScreen(
             onSeek = onSeek,
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,

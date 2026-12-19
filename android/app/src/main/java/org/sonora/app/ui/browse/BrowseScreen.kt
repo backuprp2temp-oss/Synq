@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
@@ -103,10 +103,10 @@ fun BrowseScreen(
                         )
                     }
                 }
-                items(
+                itemsIndexed(
                     items = state.categories,
-                    key = { category -> category.id ?: category.name },
-                ) { category ->
+                    key = { index, category -> "${index}:${category.id ?: category.name}" },
+                ) { _, category ->
                     CategoryCard(
                         name = category.name,
                         cover = category.cover,

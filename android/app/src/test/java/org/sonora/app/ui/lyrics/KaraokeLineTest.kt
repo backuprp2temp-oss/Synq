@@ -58,4 +58,19 @@ class KaraokeLineTest {
     fun `the words are separated by a space`() {
         assertEquals("First second", karaokeLine(line, 0L, true, sung, current, pending).text)
     }
+
+    @Test
+    fun `words that already include whitespace are not double-spaced`() {
+        val spaced = LyricsLine(
+            startMs = 0L,
+            text = "I got this",
+            words = listOf(
+                LyricsWord(startMs = 0L, endMs = 100L, text = "I "),
+                LyricsWord(startMs = 100L, endMs = 200L, text = "got "),
+                LyricsWord(startMs = 200L, endMs = 300L, text = "this"),
+            ),
+        )
+
+        assertEquals("I got this", karaokeLine(spaced, 0L, true, sung, current, pending).text)
+    }
 }

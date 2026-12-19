@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -60,7 +60,10 @@ fun AddToPlaylistSheet(
                 )
             } else {
                 LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
-                    items(playlists, key = { playlist -> playlist.id ?: playlist.name }) { playlist ->
+                    itemsIndexed(
+                        playlists,
+                        key = { index, playlist -> "${index}:${playlist.id ?: playlist.name}" },
+                    ) { _, playlist ->
                         ListItem(
                             headlineContent = { Text(playlist.name) },
                             supportingContent = {

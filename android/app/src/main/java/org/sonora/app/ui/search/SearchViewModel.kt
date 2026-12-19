@@ -37,6 +37,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     private val mutableState = MutableStateFlow(SearchUiState())
     private var suggestJob: Job? = null
     private var searchJob: Job? = null
+    private var historyJob: Job? = null
 
     /** The current search state. */
     val state: StateFlow<SearchUiState> = mutableState.asStateFlow()
@@ -130,8 +131,15 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Reads the hits the listener chose out of earlier searches. */
     private fun loadHistory() {
-        viewModelScope.launch {
-            val history = runCatching { coreClient.searchHistory() }.getOrNull()
+        historyJob?.cancel()
+        historyJob = viewModelScope.launch {
+            val history = try {
+                coreClient.searchHistory()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
             mutableState.update { it.copy(history = history?.hits ?: emptyList()) }
         }
     }

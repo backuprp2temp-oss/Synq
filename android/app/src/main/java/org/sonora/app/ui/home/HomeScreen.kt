@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -154,10 +154,12 @@ private fun HomeFeedContent(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(
+                    itemsIndexed(
                         items = feed.quickPicks,
-                        key = { track -> track.id ?: "${track.name}:${track.artistNames}" },
-                    ) { track ->
+                        key = { index, track ->
+                            "${index}:${track.id ?: "${track.name}:${track.artistNames}"}"
+                        },
+                    ) { _, track ->
                         TrackCard(track = track, onClick = { onPlayTrack(track) })
                     }
                 }
@@ -171,10 +173,10 @@ private fun HomeFeedContent(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(
+                    itemsIndexed(
                         items = feed.listenAgain,
-                        key = { item -> "${item.kind}:${item.id ?: item.title}" },
-                    ) { item ->
+                        key = { index, item -> "${index}:${item.kind}:${item.id ?: item.title}" },
+                    ) { _, item ->
                         HomeItemCard(
                             item = item,
                             onClick = {
@@ -240,10 +242,12 @@ private fun HomeFeedContent(
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            items(
+                            itemsIndexed(
                                 items = items,
-                                key = { item -> "${item.kind}:${item.id ?: item.title}" },
-                            ) { item ->
+                                key = { itemIndex, item ->
+                                    "${itemIndex}:${item.kind}:${item.id ?: item.title}"
+                                },
+                            ) { _, item ->
                                 HomeItemCard(
                                     item = item,
                                     onClick = {

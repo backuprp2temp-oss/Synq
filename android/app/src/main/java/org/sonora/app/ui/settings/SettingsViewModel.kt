@@ -569,27 +569,55 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun findProfiles() {
         val cookieHeader = mutablePendingCookie.value
         if (cookieHeader.isBlank()) {
-            mutableState.value = AccountUiState(error = AccountError.REJECTED)
+            mutableState.update {
+                it.copy(
+                    busy = false,
+                    accounts = emptyList(),
+                    profileSource = null,
+                    error = AccountError.REJECTED,
+                    notice = null,
+                )
+            }
             return
         }
         viewModelScope.launch {
-            mutableState.value = AccountUiState(busy = true)
+            mutableState.update {
+                it.copy(
+                    busy = true,
+                    accounts = emptyList(),
+                    profileSource = null,
+                    error = null,
+                    notice = null,
+                )
+            }
             try {
                 val accounts = coreClient.discoverYouTubeAccounts(cookieHeader).accounts
-                mutableState.value = AccountUiState(
-                    accounts = accounts,
-                    profileSource = AccountProfileSource.MANUAL_IMPORT,
-                    notice = if (accounts.size == 1) {
-                        AccountNotice.OneProfileFound
-                    } else {
-                        AccountNotice.ProfilesFound
-                    },
-                )
+                mutableState.update {
+                    it.copy(
+                        busy = false,
+                        accounts = accounts,
+                        profileSource = AccountProfileSource.MANUAL_IMPORT,
+                        error = null,
+                        notice = if (accounts.size == 1) {
+                            AccountNotice.OneProfileFound
+                        } else {
+                            AccountNotice.ProfilesFound
+                        },
+                    )
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 mutablePendingCookie.value = ""
-                mutableState.value = AccountUiState(error = error.accountError())
+                mutableState.update {
+                    it.copy(
+                        busy = false,
+                        accounts = emptyList(),
+                        profileSource = null,
+                        error = error.accountError(),
+                        notice = null,
+                    )
+                }
             }
         }
     }
@@ -597,22 +625,42 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** Finds the profiles in the stored browser session. */
     fun loadStoredAccounts() {
         viewModelScope.launch {
-            mutableState.value = AccountUiState(busy = true)
+            mutableState.update {
+                it.copy(
+                    busy = true,
+                    accounts = emptyList(),
+                    profileSource = null,
+                    error = null,
+                    notice = null,
+                )
+            }
             try {
                 val accounts = coreClient.storedYouTubeAccounts()
-                mutableState.value = AccountUiState(
-                    accounts = accounts,
-                    profileSource = AccountProfileSource.STORED_SESSION,
-                    notice = if (accounts.size == 1) {
-                        AccountNotice.OneProfileFound
-                    } else {
-                        AccountNotice.ProfilesFound
-                    },
-                )
+                mutableState.update {
+                    it.copy(
+                        busy = false,
+                        accounts = accounts,
+                        profileSource = AccountProfileSource.STORED_SESSION,
+                        error = null,
+                        notice = if (accounts.size == 1) {
+                            AccountNotice.OneProfileFound
+                        } else {
+                            AccountNotice.ProfilesFound
+                        },
+                    )
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                mutableState.value = AccountUiState(error = error.accountError())
+                mutableState.update {
+                    it.copy(
+                        busy = false,
+                        accounts = emptyList(),
+                        profileSource = null,
+                        error = error.accountError(),
+                        notice = null,
+                    )
+                }
             }
         }
     }
@@ -622,24 +670,50 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val source = mutableState.value.profileSource ?: return
         val cookieHeader = mutablePendingCookie.value
         viewModelScope.launch {
-            mutableState.value = AccountUiState(busy = true)
+            mutableState.update {
+                it.copy(
+                    busy = true,
+                    accounts = emptyList(),
+                    profileSource = null,
+                    error = null,
+                    notice = null,
+                )
+            }
             try {
                 when (source) {
                     AccountProfileSource.MANUAL_IMPORT -> {
                         coreClient.signInYouTube(cookieHeader, accountId)
                         mutablePendingCookie.value = ""
-                        mutableState.value = AccountUiState(notice = AccountNotice.SignedIn)
+                        mutableState.update {
+                            it.copy(
+                                busy = false,
+                                error = null,
+                                notice = AccountNotice.SignedIn,
+                            )
+                        }
                     }
                     AccountProfileSource.STORED_SESSION -> {
                         coreClient.switchYouTubeAccount(accountId)
-                        mutableState.value = AccountUiState(notice = AccountNotice.Switched)
+                        mutableState.update {
+                            it.copy(
+                                busy = false,
+                                error = null,
+                                notice = AccountNotice.Switched,
+                            )
+                        }
                     }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 mutablePendingCookie.value = ""
-                mutableState.value = AccountUiState(error = error.accountError())
+                mutableState.update {
+                    it.copy(
+                        busy = false,
+                        error = error.accountError(),
+                        notice = null,
+                    )
+                }
             }
         }
     }
@@ -653,15 +727,35 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** Signs out and removes the encrypted browser session. */
     fun signOut() {
         viewModelScope.launch {
-            mutableState.value = AccountUiState(busy = true)
+            mutableState.update {
+                it.copy(
+                    busy = true,
+                    accounts = emptyList(),
+                    profileSource = null,
+                    error = null,
+                    notice = null,
+                )
+            }
             try {
                 coreClient.signOutYouTube()
                 mutablePendingCookie.value = ""
-                mutableState.value = AccountUiState(notice = AccountNotice.SignedOut)
+                mutableState.update {
+                    it.copy(
+                        busy = false,
+                        error = null,
+                        notice = AccountNotice.SignedOut,
+                    )
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                mutableState.value = AccountUiState(error = error.accountError())
+                mutableState.update {
+                    it.copy(
+                        busy = false,
+                        error = error.accountError(),
+                        notice = null,
+                    )
+                }
             }
         }
     }

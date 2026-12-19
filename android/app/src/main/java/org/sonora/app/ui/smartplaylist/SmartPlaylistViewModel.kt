@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -102,6 +103,8 @@ class SmartPlaylistViewModel(application: Application) : AndroidViewModel(applic
                     name = loaded.name,
                     rules = smartRulesEdit(loaded.rules),
                 )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableState.value = SmartPlaylistUiState(
                     loading = false,
@@ -188,6 +191,8 @@ class SmartPlaylistViewModel(application: Application) : AndroidViewModel(applic
                     mutableMessages.emit(SmartPlaylistMessage.Saved)
                 }
                 mutableState.value = mutableState.value.copy(saving = false)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 Log.w("smart-playlist", "The smart playlist could not be saved", error)
                 mutableState.value = mutableState.value.copy(saving = false)

@@ -43,6 +43,7 @@ import org.sonora.app.R
 import org.sonora.app.core.model.Album
 import org.sonora.app.core.model.Artist
 import org.sonora.app.core.model.DownloadState
+import org.sonora.app.core.model.LibraryShape
 import org.sonora.app.core.model.OutlineEntry
 import org.sonora.app.core.model.Pin
 import org.sonora.app.core.model.Playlist
@@ -101,7 +102,14 @@ fun LibraryScreen(
     pinnedSongIds: Set<String> = emptySet(),
     onTogglePin: ((Pin, Boolean) -> Unit)? = null,
 ) {
-    if (session == null) {
+    val showGuest = session == null || (
+        !session.authenticated &&
+            session.shape == LibraryShape.SAVED &&
+            !state.loading &&
+            state.error == null &&
+            (state.library == null || state.library.isEmpty)
+        )
+    if (showGuest) {
         GuestLibrary(
             onBrowseHome = onBrowseHome,
             onBrowseSearch = onBrowseSearch,
@@ -528,7 +536,7 @@ private fun TrackLibrary(
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         itemsIndexed(
             items = tracks,
-            key = { _, track -> track.id ?: "${track.name}:${track.artistNames}" },
+            key = { index, track -> "${index}:${track.id ?: "${track.name}:${track.artistNames}"}" },
         ) { index, track ->
             TrackRow(
                 track = track,
@@ -585,7 +593,7 @@ private fun AlbumLibrary(
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         itemsIndexed(
             items = albums,
-            key = { _, album -> album.id ?: album.name },
+            key = { index, album -> "${index}:${album.id ?: album.name}" },
         ) { index, album ->
             CatalogRow(
                 name = album.name,
@@ -657,7 +665,7 @@ private fun ArtistLibrary(
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         itemsIndexed(
             items = artists,
-            key = { _, artist -> artist.id ?: artist.name },
+            key = { index, artist -> "${index}:${artist.id ?: artist.name}" },
         ) { index, artist ->
             CatalogRow(
                 name = artist.name,
@@ -738,7 +746,7 @@ private fun PlaylistLibrary(
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         itemsIndexed(
             items = playlists,
-            key = { _, playlist -> playlist.id ?: playlist.name },
+            key = { index, playlist -> "${index}:${playlist.id ?: playlist.name}" },
         ) { index, playlist ->
             CatalogRow(
                 name = playlist.name,
@@ -844,7 +852,7 @@ private fun PlaylistLibrary(
         }
         itemsIndexed(
             items = folders,
-            key = { _, folder -> folder.id },
+            key = { index, folder -> "${index}:${folder.id}" },
         ) { index, folder ->
             CatalogRow(
                 name = folder.name,

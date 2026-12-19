@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -77,6 +78,7 @@ class DetailViewModel(
     private val id = savedStateHandle.get<String>("id").orEmpty()
     private val mutableState = MutableStateFlow(DetailUiState(kind = kind, id = id))
     private val mutableMessages = MutableSharedFlow<CommentMessage>(extraBufferCapacity = 4)
+    private val commentLikeSeq = mutableMapOf<String, Long>()
 
     /** The current detail-page state. */
     val state: StateFlow<DetailUiState> = mutableState.asStateFlow()
@@ -153,6 +155,8 @@ class DetailViewModel(
                         loadComments()
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableState.update {
                     it.copy(
@@ -172,7 +176,13 @@ class DetailViewModel(
      */
     private suspend fun loadAlbumCatalogue(album: AlbumDetail) {
         val artistId = album.album.artistRefs.firstNotNullOfOrNull { it.id }
-        val catalogue = runCatching { coreClient.albumCatalogue(id, artistId) }.getOrNull()
+        val catalogue = try {
+            coreClient.albumCatalogue(id, artistId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
         if (catalogue != null) {
             mutableState.update { it.copy(albumCatalogue = catalogue) }
         }
@@ -185,7 +195,13 @@ class DetailViewModel(
      * already on screen keeps it rather than turning into an error.
      */
     private suspend fun loadArtistCatalogue() {
-        val catalogue = runCatching { coreClient.artistCatalogue(id) }.getOrNull()
+        val catalogue = try {
+            coreClient.artistCatalogue(id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
         if (catalogue != null) {
             mutableState.update { it.copy(artistCatalogue = catalogue) }
         }
@@ -201,6 +217,8 @@ class DetailViewModel(
         try {
             val comments = coreClient.songComments(id)
             mutableState.update { it.copy(comments = comments, commentsFailed = false) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             mutableState.update { it.copy(commentsFailed = true) }
         }
@@ -215,6 +233,9 @@ class DetailViewModel(
     fun setCommentLiked(comment: Comment, liked: Boolean) {
         val trackId = id
         if (trackId.isBlank()) return
+        val prior = mutableState.value.comments?.comments?.firstOrNull { it.id == comment.id }
+        val seq = (commentLikeSeq[comment.id] ?: 0L) + 1L
+        commentLikeSeq[comment.id] = seq
         mutableState.update { state ->
             val comments = state.comments ?: return@update state
             state.copy(
@@ -237,7 +258,10 @@ class DetailViewModel(
         viewModelScope.launch {
             try {
                 coreClient.setCommentLiked(trackId, comment.id, liked)
-            } catch (error: Exception) {
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (commentLikeSeq[comment.id] != seq) return@launch
                 mutableState.update { state ->
                     val comments = state.comments ?: return@update state
                     state.copy(
@@ -247,10 +271,8 @@ class DetailViewModel(
                                     held
                                 } else {
                                     held.copy(
-                                        liked = !liked,
-                                        likes = held.likes?.let { count ->
-                                            if (liked) (count - 1).coerceAtLeast(0) else count + 1
-                                        },
+                                        liked = prior?.liked ?: !liked,
+                                        likes = prior?.likes ?: held.likes,
                                     )
                                 }
                             },
@@ -284,14 +306,20 @@ class DetailViewModel(
                     ),
                 )
                 mutableState.update { state ->
-                    val comments = state.comments ?: return@update state
-                    state.copy(
-                        postingComment = false,
-                        comments = comments.copy(
-                            comments = place(written, comments.comments),
-                        ),
-                    )
+                    val comments = state.comments
+                    if (comments == null) {
+                        state.copy(postingComment = false)
+                    } else {
+                        state.copy(
+                            postingComment = false,
+                            comments = comments.copy(
+                                comments = place(written, comments.comments),
+                            ),
+                        )
+                    }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 Log.w("comments", "Cannot write a comment", error)
                 mutableState.update {
@@ -319,6 +347,8 @@ class DetailViewModel(
         viewModelScope.launch {
             try {
                 coreClient.deleteComment(trackId, comment.id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 Log.w("comments", "Cannot delete a comment", error)
                 mutableMessages.emit(CommentMessage.DeleteFailed)
@@ -358,6 +388,8 @@ class DetailViewModel(
                 mutableState.update {
                     it.copy(cover = coverFound(url))
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 Log.w("covers", "Cannot look up a cover", error)
                 mutableState.update { it.copy(cover = CoverState.Failed(upload = false)) }
@@ -384,6 +416,8 @@ class DetailViewModel(
                 mutableState.update {
                     it.copy(cover = CoverState.Found(url, temporary = true))
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 Log.w("covers", "Cannot upload a cover", error)
                 mutableState.update { it.copy(cover = CoverState.Failed(upload = true)) }

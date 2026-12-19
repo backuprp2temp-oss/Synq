@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
@@ -1405,10 +1405,10 @@ private fun AlbumRail(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(
+            itemsIndexed(
                 items = albums,
-                key = { album -> album.id ?: album.name },
-            ) { album ->
+                key = { index, album -> "${index}:${album.id ?: album.name}" },
+            ) { _, album ->
                 AlbumCard(album = album, onClick = { album.id?.let(onOpenAlbum) })
             }
         }
@@ -1432,10 +1432,10 @@ private fun ArtistRail(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(
+            itemsIndexed(
                 items = artists,
-                key = { artist -> artist.id ?: artist.name },
-            ) { artist ->
+                key = { index, artist -> "${index}:${artist.id ?: artist.name}" },
+            ) { _, artist ->
                 ArtistCard(artist = artist, onClick = { artist.id?.let(onOpenArtist) })
             }
         }
@@ -1458,10 +1458,10 @@ private fun PlaylistRail(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(
+            itemsIndexed(
                 items = playlists,
-                key = { playlist -> playlist.id ?: playlist.name },
-            ) { playlist ->
+                key = { index, playlist -> "${index}:${playlist.id ?: playlist.name}" },
+            ) { _, playlist ->
                 PlaylistCard(playlist = playlist)
             }
         }

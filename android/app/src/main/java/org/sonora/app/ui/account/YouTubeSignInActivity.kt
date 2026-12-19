@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,7 +84,13 @@ private fun YouTubeSignInScreen(onFinished: () -> Unit) {
     val application = context.applicationContext as SonoraApplication
     val coreClient = application.coreClient
     val scope = rememberCoroutineScope()
-    val webView = remember { WebView(context) }
+    val webView = remember {
+        runCatching { WebView(context) }.getOrNull()
+    }
+    if (webView == null) {
+        LaunchedEffectUnavailable(context, onFinished)
+        return
+    }
     val rejectedMessage = stringResource(R.string.settings_account_rejected)
     var cookieHeader by remember { mutableStateOf("") }
     var handoffCookieHeader by remember { mutableStateOf("") }
@@ -92,7 +99,7 @@ private fun YouTubeSignInScreen(onFinished: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
 
     @SuppressLint("SetJavaScriptEnabled")
-    remember(webView) {
+    DisposableEffect(webView) {
         webView.layoutParams = ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -105,7 +112,13 @@ private fun YouTubeSignInScreen(onFinished: () -> Unit) {
             }
         }
         webView.loadUrl(SIGN_IN_URL)
-        webView
+        onDispose {
+            runCatching {
+                webView.stopLoading()
+                (webView.parent as? ViewGroup)?.removeView(webView)
+                webView.destroy()
+            }
+        }
     }
 
     BackHandler(enabled = !busy) {
@@ -208,7 +221,6 @@ private fun YouTubeSignInScreen(onFinished: () -> Unit) {
                                         cookieHeader = ""
                                         handoffCookieHeader = ""
                                         webView.stopLoading()
-                                        webView.destroy()
                                         (context as? Activity)?.setResult(
                                             Activity.RESULT_OK,
                                             Intent().putExtra(EXTRA_ACCOUNT_ID, account.id),
@@ -245,6 +257,22 @@ private fun YouTubeSignInScreen(onFinished: () -> Unit) {
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun LaunchedEffectUnavailable(
+    context: android.content.Context,
+    onFinished: () -> Unit,
+) {
+    DisposableEffect(Unit) {
+        Toast.makeText(
+            context,
+            R.string.account_browser_unavailable,
+            Toast.LENGTH_LONG,
+        ).show()
+        onFinished()
+        onDispose {}
     }
 }
 

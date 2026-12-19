@@ -3,6 +3,7 @@ package org.sonora.app.ui.browse
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -93,6 +94,8 @@ class GenreViewModel(application: Application) : AndroidViewModel(application) {
                     loading = false,
                     detail = detail,
                 )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableState.value = mutableState.value.copy(
                     loading = false,

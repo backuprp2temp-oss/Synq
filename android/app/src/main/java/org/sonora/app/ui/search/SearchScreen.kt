@@ -244,7 +244,9 @@ private fun SearchResultsContent(
             }
             itemsIndexed(
                 items = tracks,
-                key = { _, track -> "track:${track.id ?: "${track.name}:${track.artistNames}"}" },
+                key = { index, track ->
+                "track:${index}:${track.id ?: "${track.name}:${track.artistNames}"}"
+            },
             ) { index, track ->
                 TrackRow(
                     track = track,
@@ -286,7 +288,7 @@ private fun SearchResultsContent(
             }
             itemsIndexed(
                 items = albums,
-                key = { _, album -> "album:${album.id ?: album.name}" },
+                key = { index, album -> "album:${index}:${album.id ?: album.name}" },
             ) { index, album ->
                 AlbumResultRow(
                     album = album,
@@ -304,7 +306,7 @@ private fun SearchResultsContent(
             }
             itemsIndexed(
                 items = artists,
-                key = { _, artist -> "artist:${artist.id ?: artist.name}" },
+                key = { index, artist -> "artist:${index}:${artist.id ?: artist.name}" },
             ) { index, artist ->
                 ArtistResultRow(
                     artist = artist,
@@ -322,7 +324,7 @@ private fun SearchResultsContent(
             }
             itemsIndexed(
                 items = playlists,
-                key = { _, playlist -> "playlist:${playlist.id ?: playlist.name}" },
+                key = { index, playlist -> "playlist:${index}:${playlist.id ?: playlist.name}" },
             ) { index, playlist ->
                 PlaylistResultRow(
                     playlist = playlist,
@@ -422,7 +424,7 @@ private fun SearchHitList(
         }
         itemsIndexed(
             items = hits,
-            key = { _, hit -> "hit:${hit.key}" },
+            key = { index, hit -> "hit:${index}:${hit.key}" },
         ) { index, hit ->
             SearchHitRow(
                 hit = hit,

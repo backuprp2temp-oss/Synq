@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -225,6 +226,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                     smartConverts = readSmartConverts(),
                 )
                 mutablePlaylists.value = library.playlists
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableState.value = LibraryUiState(
                     loading = false,
@@ -250,6 +253,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
         if (!keeps) return false
         return try {
             coreClient.smartVocabulary().converts
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             Log.w("library", "Cannot read the provider's smart playlist rules", error)
             mutableState.value.smartConverts
@@ -268,6 +273,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
         if (!files) return emptyList()
         return try {
             coreClient.playlistOutline()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             Log.w("library", "Cannot read the playlist folders", error)
             mutableState.value.outline
@@ -301,6 +308,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 mutablePickerTrack.value = null
                 mutableMessages.emit(LibraryMessage.AddedToPlaylist(track.name, playlist.name))
                 mutableChanges.tryEmit(Unit)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -329,6 +338,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                     mutableMessages.emit(LibraryMessage.AddedToPlaylist(track.name, trimmed))
                 }
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -350,6 +361,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 mutableMessages.emit(LibraryMessage.RenamedPlaylist(trimmed))
                 mutableChanges.tryEmit(Unit)
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -364,6 +377,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 mutableMessages.emit(LibraryMessage.DeletedPlaylist)
                 mutableChanges.tryEmit(Unit)
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -384,6 +399,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 )
                 mutableChanges.tryEmit(Unit)
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -400,6 +417,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 )
                 mutableChanges.tryEmit(Unit)
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -416,6 +435,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 )
                 mutableChanges.tryEmit(Unit)
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -432,6 +453,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 )
                 mutableChanges.tryEmit(Unit)
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -445,6 +468,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 coreClient.setPlaylistPublic(playlistId, isPublic)
                 mutableMessages.emit(LibraryMessage.PlaylistVisibilityChanged(name, isPublic))
                 mutableChanges.tryEmit(Unit)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -479,6 +504,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 coreClient.editPlaylistAppearance(playlistId = playlistId, image = bytes)
                 mutableMessages.emit(LibraryMessage.PlaylistCoverChanged(name))
                 mutableChanges.tryEmit(Unit)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -492,6 +519,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 coreClient.editPlaylistAppearance(playlistId = playlistId, image = null)
                 mutableMessages.emit(LibraryMessage.PlaylistCoverRemoved(name))
                 mutableChanges.tryEmit(Unit)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -516,6 +545,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 mutableMessages.emit(LibraryMessage.FolderCreated(trimmed))
                 mutableChanges.tryEmit(Unit)
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -535,6 +566,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 mutableMessages.emit(LibraryMessage.FolderRenamed(trimmed))
                 mutableChanges.tryEmit(Unit)
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -549,6 +582,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 mutableMessages.emit(LibraryMessage.FolderDeleted)
                 mutableChanges.tryEmit(Unit)
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -572,6 +607,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 }
                 mutableChanges.tryEmit(Unit)
                 refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -585,6 +622,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                 coreClient.removeTrackFromPlaylist(playlistId, trackId)
                 mutableMessages.emit(LibraryMessage.RemovedFromPlaylist(name))
                 mutableChanges.tryEmit(Unit)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }
@@ -603,6 +642,8 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
                     ),
                 )
                 mutableChanges.tryEmit(Unit)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableMessages.emit(LibraryMessage.Failed(error.message ?: failureDetail(error)))
             }

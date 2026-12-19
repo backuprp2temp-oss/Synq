@@ -3,6 +3,7 @@ package org.sonora.app.ui.home
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val feed = coreClient.home()
                 mutableState.value = HomeUiState(loading = false, feed = feed)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableState.value = HomeUiState(
                     loading = false,

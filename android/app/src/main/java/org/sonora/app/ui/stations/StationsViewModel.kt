@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -93,6 +94,8 @@ class StationsViewModel(application: Application) : AndroidViewModel(application
                 val provider = coreClient.radioStations()
                     .map { station -> station.copy(keeper = StationKeeper.PROVIDER) }
                 mutableState.value = StationsUiState(stations = own + provider)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 Log.w("stations", "Cannot read the provider's stations", error)
                 mutableState.value = StationsUiState(
@@ -116,6 +119,8 @@ class StationsViewModel(application: Application) : AndroidViewModel(application
                 try {
                     coreClient.addRadioStation(draft)
                     refresh()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     Log.w("stations", "Cannot add the radio station", error)
                     mutableMessages.emit(StationMessage.NotSaved)
@@ -134,6 +139,8 @@ class StationsViewModel(application: Application) : AndroidViewModel(application
                 try {
                     coreClient.editRadioStation(station.id, draft)
                     refresh()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     Log.w("stations", "Cannot change the radio station", error)
                     mutableMessages.emit(StationMessage.NotSaved)
@@ -159,6 +166,8 @@ class StationsViewModel(application: Application) : AndroidViewModel(application
                 try {
                     coreClient.removeRadioStation(station.id)
                     refresh()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     Log.w("stations", "Cannot remove the radio station", error)
                     mutableMessages.emit(StationMessage.NotRemoved)
@@ -180,6 +189,8 @@ class StationsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val drafts = try {
                 coreClient.stationList(text)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 Log.w("stations", "Cannot read the station list", error)
                 mutableMessages.emit(StationMessage.NotImported)
@@ -195,6 +206,8 @@ class StationsViewModel(application: Application) : AndroidViewModel(application
                     for (draft in drafts) {
                         coreClient.addRadioStation(draft)
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     Log.w("stations", "Cannot import the radio stations", error)
                     mutableMessages.emit(StationMessage.NotImported)

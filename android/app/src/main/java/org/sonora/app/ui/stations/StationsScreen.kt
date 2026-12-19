@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material3.AlertDialog
@@ -83,7 +84,7 @@ fun StationsScreen(
             )
             IconButton(onClick = onImport) {
                 Icon(
-                    imageVector = Icons.Rounded.PlaylistAdd,
+                    imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
                     contentDescription = stringResource(R.string.stations_import),
                 )
             }
@@ -104,7 +105,7 @@ fun StationsScreen(
             else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                 itemsIndexed(
                     items = state.stations,
-                    key = { _, station -> station.key },
+                    key = { index, station -> "${index}:${station.key}" },
                 ) { index, station ->
                     CatalogRow(
                         name = station.name,
