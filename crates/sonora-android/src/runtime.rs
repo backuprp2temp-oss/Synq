@@ -325,14 +325,6 @@ pub(crate) fn api() -> Result<Arc<dyn MusicApi>> {
     Ok(active_session()?.catalog.api.clone())
 }
 
-/// The shape of the active provider's catalogue.
-///
-/// A provider with a saved library answers the songs the listener kept, while one with a
-/// fixed catalogue answers everything it serves.
-pub(crate) fn shape() -> Result<Shape> {
-    Ok(active_session()?.catalog.shape)
-}
-
 /// The play log of the app, which holds the plays made on this device.
 pub(crate) fn play_log() -> Result<Arc<crate::history::PlayLog>> {
     Ok(Arc::clone(&runtime()?.play_log))
