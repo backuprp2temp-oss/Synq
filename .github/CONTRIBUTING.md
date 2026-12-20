@@ -1,74 +1,45 @@
-# Contributing to Sonora
+# Contributing
 
-Before you build a feature, read the [vision](https://sonorahq.org/docs/vision) and the
-[roadmap](https://sonorahq.org/docs/roadmap). When unsure, please open an issue first.
-We hate closing pull requests for changes that don't align with the vision as much as
-you do.
+Thanks for contributing to Sonora Android. If you are planning a large change, open an issue first so scope and design stay aligned.
 
-## Building
+## Building & testing
 
-Use Nix where available. The dev shell has everything:
+On Windows, use the repository-local toolchain scripts:
 
-```sh
-nix develop          # or: direnv allow
-cargo run --locked --package sonora
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\android\setup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\android\build.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\android\test.ps1
 ```
 
-Without Nix you need [rustup](https://rustup.rs), which picks up `rust-toolchain.toml`, plus a
-C++ compiler, `cmake`, `pkg-config` and the development packages for ALSA, D-Bus,
-fontconfig, libxkbcommon, libxcb, libX11 and SQLite. Running it also needs a Vulkan driver. Install
-those from your package manager.
+See [`docs/ANDROID.md`](../docs/ANDROID.md) for architecture and toolchain details, and [`android/DESIGN.md`](../android/DESIGN.md) for UI tokens and design rules.
 
-For hot reload, start Sonora through `dx` from the dev shell instead of `cargo run`:
+Before opening a pull request, make sure these pass:
 
-```sh
-dx serve --hot-patch --package sonora --features hot-reload
-```
-
-Saving a file patches the running debug build, and every window renders again with the new code
-while the app keeps its state. Changing the fields of a struct that is already alive needs a full
-restart, so press `r` in the dx console. The `dx` version has to match the `subsecond` crate
-that gpui pins, currently 0.7.10.
-
-Run `cargo fmt`, `cargo test --workspace` and `cargo clippy --workspace --all-targets` before you
-open a pull request.
-
-## Pull requests
-
-Open them against `main`. Commits follow [Conventional Commits](https://www.conventionalcommits.org/)
-with no body, and any major user-facing changes should be mentioned under `## [Unreleased]` in
-`CHANGELOG.md`. Keep each entry to one line of about ten words at most about what users can now
-do, without implementation details.
-
-Screenshots are required for any non-trivial change to what users see: a new screen or element,
-a reworked layout, a new setting, a theme change, or anything a reviewer would only judge by
-looking at it. When you change something that already exists, show it before and after. A pull
-request without them will not be reviewed until they are added. A small spacing nudge or a
-change nobody can see needs none.
+- `cargo fmt --all --check`
+- `cargo clippy --locked --package sonora-android --all-targets -- -D warnings`
+- `cargo test --locked --package sonora-android`
+- `python3 scripts/android/generate-strings.py --check`
+- `android/gradlew --project-dir android testDebugUnitTest lintDebug --no-daemon`
 
 ## Translations
 
-English must be present for every key. Other locales can lag behind, since a missing key falls back to English.
-It's okay to machine-translate a language you don't speak. Run `scripts/i18n-coverage.py` afterwards to refresh
-the table in the README. `scripts/i18n-coverage.py ko` lists the keys Korean still lacks, and any key it keeps that
-English no longer has, grouped by file.
+Shared strings live in `assets/i18n/` (English in `en-US` is required for every key). Android-only strings live in `android/app/src/main/res/values/app_strings.xml`.
 
-## Accessibility
+After changing strings or `scripts/android/fluent-map.json`:
 
-Sonora must stay usable with screen readers. Every interactive element needs a stable id, an
-AccessKit role, and an accessible name resolved from Fluent in `render`; icon-only buttons take
-their name from their tooltip, and list rows expose position and size of set. Run
-`cargo test -p ui --test a11y_tree` and extend it when you add a primitive: it runs in CI on
-every pull request, so a missing role or name fails the build. Roles on composed views have no
-headless coverage yet, so new screens need a manual pass with a screen reader before merge.
+```sh
+python3 scripts/android/generate-strings.py
+python3 scripts/i18n-coverage.py
+```
 
-## AI
+## Pull requests
 
-Use whatever tools you like, but you must understand, review and test what you submit. PR descriptions,
-issues and replies in discussions must be your own words. A generated summary of a small change is fine,
-and so is AI proofreading or translation of text you wrote. Contributions that ignore this may be closed
-without comment.
+- Open pull requests against `main`.
+- Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat(android): ...`, `fix(android): ...`, `ci: ...`, `docs: ...`), lowercase, imperative, no trailing period.
+- Include screenshots (before and after for existing screens) for any noticeable UI change.
+- Follow the repository's accessibility rules: meaningful content descriptions, stable keys, and `>= 48.dp` touch targets.
 
 ## License
 
-Sonora is GPL-3.0-or-later, and your contributions are licensed under the same terms.
+Sonora Android is licensed under the [GPL-3.0-or-later](../COPYING). Contributions are submitted under the same license.

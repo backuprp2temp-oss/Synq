@@ -1,42 +1,36 @@
 name: Feature request
-description: Suggest something Sonora should do
-labels: [enhancement, needs triage]
+description: Suggest an improvement for Sonora Android
+labels: [enhancement]
 
 body:
   - type: textarea
     id: problem
     attributes:
-      label: The problem
-      description: What you are trying to do today and where Sonora gets in the way.
+      label: Problem
+      description: What are you trying to do today, and where does the app fall short?
     validations:
       required: true
 
   - type: textarea
     id: proposal
     attributes:
-      label: What you want instead
+      label: Proposed solution
     validations:
       required: true
-
-  - type: textarea
-    id: alternatives
-    attributes:
-      label: Alternatives you considered
-    validations:
-      required: false
 
   - type: dropdown
     id: area
     attributes:
       label: Area
       options:
-        - Playback
-        - Library and browsing
-        - Local music
+        - Playback & queue
+        - Home, browse & search
+        - Library & playlists
         - Lyrics
-        - Appearance and themes
+        - Design & theming
+        - Providers & accounts
+        - Local files & downloads
         - Settings
-        - Packaging and distribution
-        - Something else
+        - Other
     validations:
       required: true

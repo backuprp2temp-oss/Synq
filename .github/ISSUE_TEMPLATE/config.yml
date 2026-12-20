@@ -1,6 +1,9 @@
 blank_issues_enabled: false
 
 contact_links:
-  - name: Questions and general chat
-    url: https://discord.gg/a8N8Tx23rV
-    about: Ask in the Discord server. Issues are for bugs and feature requests.
+  - name: Releases and downloads
+    url: https://github.com/backuprp2temp-oss/sonora-android/releases
+    about: Grab the latest debug-signed Android APK and checksums.
+  - name: Build guide
+    url: https://github.com/backuprp2temp-oss/sonora-android/blob/main/docs/ANDROID.md
+    about: Toolchain setup, local builds, and troubleshooting.
