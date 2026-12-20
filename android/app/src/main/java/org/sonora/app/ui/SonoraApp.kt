@@ -659,7 +659,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         NavHost(
             navController = navController,
             startDestination = SonoraRoutes.HOME,
-            modifier = Modifier.padding(contentPadding),
+            modifier = if (showBottomBar) Modifier.padding(contentPadding) else Modifier,
         ) {
             composable(SonoraRoutes.HOME) {
                 val homeViewModel: HomeViewModel = viewModel()
