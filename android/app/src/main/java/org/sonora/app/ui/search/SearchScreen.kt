@@ -6,9 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,22 +20,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -50,20 +44,31 @@ import org.sonora.app.R
 import org.sonora.app.core.model.Album
 import org.sonora.app.core.model.Artist
 import org.sonora.app.core.model.DownloadState
+import org.sonora.app.core.model.MusicGenre
 import org.sonora.app.core.model.Playlist
 import org.sonora.app.core.model.SearchHit
 import org.sonora.app.core.model.Track
 import org.sonora.app.core.model.asSearchHit
+import org.sonora.app.ui.browse.InlineCategoryGrid
 import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
-import org.sonora.app.ui.components.LoadingState
+import org.sonora.app.ui.components.GridSkeleton
+import org.sonora.app.ui.components.ResonanceEyebrow
+import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.components.RowPosition
+import org.sonora.app.ui.components.ShelfTitle
+import org.sonora.app.ui.components.TrackListSkeleton
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.components.sonoraInputColors
 import org.sonora.app.ui.components.sonoraRow
 import org.sonora.app.ui.downloads.DownloadActions
-import org.sonora.app.ui.theme.rememberCoverTint
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
+import org.sonora.app.ui.theme.rememberCoverPalette
 
 /**
  * Searches the selected provider: quick suggestions while a query is typed, the whole answer
@@ -95,15 +100,26 @@ fun SearchScreen(
     downloads: DownloadActions? = null,
     onForgetHit: ((SearchHit) -> Unit)? = null,
     onOpenBrowse: (() -> Unit)? = null,
+    browseCategories: List<MusicGenre> = emptyList(),
+    browseLoading: Boolean = false,
+    onOpenCategory: ((String) -> Unit)? = null,
+    currentTrackId: String? = null,
+    playing: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
+    val colors = Resonance.colors
     Column(modifier = modifier.fillMaxSize()) {
         Text(
             text = stringResource(R.string.search_title),
             style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = colors.ink,
             modifier = Modifier
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp)
+                .padding(
+                    start = ResonanceSpacing.gutter,
+                    end = ResonanceSpacing.gutter,
+                    top = ResonanceSpacing.lg,
+                    bottom = 10.dp,
+                )
                 .sonoraHeading(),
         )
         OutlinedTextField(
@@ -111,48 +127,34 @@ fun SearchScreen(
             onValueChange = onQueryChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 6.dp),
+                .padding(horizontal = ResonanceSpacing.gutter, vertical = 4.dp),
             singleLine = true,
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(ResonanceRadii.pill),
             placeholder = {
                 Text(
                     text = stringResource(R.string.search_hint),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.inkMuted,
                 )
             },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                focusedBorderColor = MaterialTheme.colorScheme.outline,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                focusedLeadingIconColor = MaterialTheme.colorScheme.onSurface,
-                unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
+            colors = sonoraInputColors(),
             leadingIcon = {
-                Icon(imageVector = Icons.Rounded.Search, contentDescription = null)
+                Icon(
+                    painter = ResonanceIcons.search,
+                    contentDescription = null,
+                    modifier = Modifier.size(19.dp),
+                )
             },
             trailingIcon = {
-                Row {
-                    if (state.query.isNotEmpty()) {
-                        IconButton(onClick = {
-                            focusManager.clearFocus()
-                            onSubmit()
-                        }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = stringResource(R.string.search_submit),
-                            )
-                        }
-                        IconButton(onClick = onClear) {
-                            Icon(
-                                imageVector = Icons.Rounded.Clear,
-                                contentDescription = stringResource(R.string.search_clear),
-                            )
-                        }
+                if (state.query.isNotEmpty()) {
+                    IconButton(
+                        onClick = onClear,
+                        modifier = Modifier.size(ResonanceSizes.touchTarget),
+                    ) {
+                        Icon(
+                            painter = ResonanceIcons.close,
+                            contentDescription = stringResource(R.string.search_clear),
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
             },
@@ -165,41 +167,11 @@ fun SearchScreen(
             ),
         )
 
-        // The provider's own categories are browsed from here, the way the desktop's search
-        // screen offers them.
-        if (state.query.isBlank() && onOpenBrowse != null) {
-            Row(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .border(
-                        width = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
-                        shape = RoundedCornerShape(999.dp),
-                    )
-                    .clickable(onClick = onOpenBrowse)
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Explore,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = stringResource(R.string.browse_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
+        Spacer(modifier = Modifier.height(10.dp))
 
         Box(modifier = Modifier.weight(1f)) {
             when {
-                state.loading && state.results == null -> LoadingState()
+                state.loading && state.results == null -> TrackListSkeleton(count = 7)
                 state.error != null && state.results == null -> ErrorState(
                     message = state.error,
                     onRetry = onSubmit,
@@ -223,6 +195,8 @@ fun SearchScreen(
                     onShowSongDetails = onShowSongDetails,
                     onStartRadio = onStartRadio,
                     downloads = downloads,
+                    currentTrackId = currentTrackId,
+                    playing = playing,
                 )
                 state.query.isNotBlank() -> SearchHitList(
                     title = stringResource(R.string.search_suggestions),
@@ -231,13 +205,78 @@ fun SearchScreen(
                     onOpenHit = onOpenHit,
                     onForgetHit = null,
                 )
-                else -> SearchHitList(
-                    title = stringResource(R.string.search_recent),
-                    hits = state.history,
-                    empty = stringResource(R.string.search_no_history),
+                else -> IdleSearchContent(
+                    history = state.history,
+                    categories = browseCategories,
+                    categoriesLoading = browseLoading,
                     onOpenHit = onOpenHit,
                     onForgetHit = onForgetHit,
+                    onOpenBrowse = onOpenBrowse,
+                    onOpenCategory = onOpenCategory,
                 )
+            }
+        }
+    }
+}
+
+/** Idle Search view combining recent searches with the inline Moods & Genres discovery grid. */
+@Composable
+private fun IdleSearchContent(
+    history: List<SearchHit>,
+    categories: List<MusicGenre>,
+    categoriesLoading: Boolean,
+    onOpenHit: (SearchHit) -> Unit,
+    onForgetHit: ((SearchHit) -> Unit)?,
+    onOpenBrowse: (() -> Unit)?,
+    onOpenCategory: ((String) -> Unit)?,
+) {
+    if (history.isEmpty() && categories.isEmpty() && !categoriesLoading) {
+        EmptyState(
+            message = stringResource(R.string.search_empty),
+            icon = ResonanceIcons.search,
+        )
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        if (history.isNotEmpty()) {
+            item(key = "recent-header") {
+                ResonanceEyebrow(
+                    text = stringResource(R.string.search_recent),
+                    modifier = Modifier.padding(horizontal = ResonanceSpacing.gutter),
+                )
+            }
+            itemsIndexed(
+                items = history.take(5),
+                key = { index, hit -> "recent:${index}:${hit.key}" },
+            ) { index, hit ->
+                SearchHitRow(
+                    hit = hit,
+                    position = RowPosition(index, history.size.coerceAtMost(5)),
+                    onClick = { onOpenHit(hit) },
+                    onForget = onForgetHit?.let { action -> { action(hit) } },
+                )
+            }
+        }
+        if (categories.isNotEmpty() && onOpenCategory != null) {
+            item(key = "browse-header") {
+                ShelfTitle(
+                    title = stringResource(R.string.browse_title),
+                    onClick = onOpenBrowse,
+                )
+            }
+            item(key = "browse-grid") {
+                InlineCategoryGrid(
+                    categories = categories.take(16),
+                    onOpenCategory = onOpenCategory,
+                )
+            }
+        } else if (categoriesLoading) {
+            item(key = "browse-skeleton") {
+                GridSkeleton()
             }
         }
     }
@@ -263,6 +302,8 @@ private fun SearchResultsContent(
     onShowSongDetails: ((Track) -> Unit)?,
     onStartRadio: ((Track) -> Unit)?,
     downloads: DownloadActions?,
+    currentTrackId: String?,
+    playing: Boolean,
 ) {
     val results = state.results ?: return
     val best = results.best
@@ -298,8 +339,11 @@ private fun SearchResultsContent(
                 "track:${index}:${track.id ?: "${track.name}:${track.artistNames}"}"
             },
             ) { index, track ->
+                val isCurrent = track.id != null && track.id == currentTrackId
                 TrackRow(
                     track = track,
+                    isCurrent = isCurrent,
+                    playing = playing && isCurrent,
                     onPlay = {
                         onRememberHit(track.asSearchHit())
                         onPlayTrack(track)
@@ -396,23 +440,19 @@ private fun BestMatchCard(
     onOpen: () -> Unit,
     onPlay: (() -> Unit)?,
 ) {
-    val ambientTint = rememberCoverTint(hit.artwork)
-    val base = MaterialTheme.colorScheme.surfaceContainer
-    val shape = RoundedCornerShape(16.dp)
+    val colors = Resonance.colors
+    val ambient = rememberCoverPalette(hit.artwork)
+    val base = colors.surface
+    val shape = RoundedCornerShape(ResonanceRadii.group)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp)
+            .padding(horizontal = ResonanceSpacing.gutter, vertical = 10.dp)
             .clip(shape)
             .background(
                 Brush.horizontalGradient(
-                    colors = listOf(lerp(base, ambientTint, 0.35f), base),
+                    colors = listOf(lerp(base, ambient.primary, if (colors.isDark) 0.48f else 0.16f), base),
                 ),
-            )
-            .border(
-                width = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
-                shape = shape,
             )
             .clickable(onClick = onOpen),
     ) {
@@ -426,22 +466,21 @@ private fun BestMatchCard(
             Artwork(
                 url = hit.artwork,
                 contentDescription = null,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(ResonanceRadii.md),
                 modifier = Modifier.size(72.dp),
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(
+                ResonanceEyebrow(
                     text = stringResource(R.string.search_best_match),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.accent,
                 )
                 Text(
                     text = hit.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = colors.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -449,7 +488,7 @@ private fun BestMatchCard(
                     Text(
                         text = hit.detail,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.inkMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -459,14 +498,15 @@ private fun BestMatchCard(
                 FilledIconButton(
                     onClick = onPlay,
                     colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = colors.accent,
+                        contentColor = colors.onAccent,
                     ),
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
+                        painter = ResonanceIcons.play,
                         contentDescription = stringResource(R.string.common_play),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -550,10 +590,15 @@ private fun SearchHitRow(
             }
         }
         if (onForget != null) {
-            IconButton(onClick = onForget) {
+            IconButton(
+                onClick = onForget,
+                modifier = Modifier.size(ResonanceSizes.touchTarget),
+            ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    painter = ResonanceIcons.close,
                     contentDescription = stringResource(R.string.search_forget),
+                    tint = Resonance.colors.inkMuted,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -582,7 +627,7 @@ private fun AlbumResultRow(
         artwork = album.coverLarge ?: album.cover,
         title = album.name,
         subtitle = album.artistNames,
-        fallbackIcon = Icons.Rounded.Album,
+        fallbackIcon = ResonanceIcons.disc,
         tag = "album:${album.id ?: album.name}",
         position = position,
         onClick = onClick,
@@ -599,7 +644,7 @@ private fun ArtistResultRow(
         artwork = artist.artworkUrl,
         title = artist.name,
         subtitle = "",
-        fallbackIcon = Icons.Rounded.Person,
+        fallbackIcon = ResonanceIcons.user,
         tag = "artist:${artist.id ?: artist.name}",
         position = position,
         onClick = onClick,
@@ -617,7 +662,7 @@ private fun PlaylistResultRow(
         artwork = playlist.artworkUrl,
         title = playlist.name,
         subtitle = playlist.owner,
-        fallbackIcon = Icons.Rounded.LibraryMusic,
+        fallbackIcon = ResonanceIcons.queue,
         tag = "playlist:${playlist.id ?: playlist.name}",
         position = position,
         onClick = onClick,
@@ -629,18 +674,19 @@ private fun ResultRow(
     artwork: String?,
     title: String,
     subtitle: String,
-    fallbackIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    fallbackIcon: Painter,
     tag: String,
     position: RowPosition,
     onClick: () -> Unit,
-    artworkShape: Shape = RoundedCornerShape(10.dp),
+    artworkShape: Shape = RoundedCornerShape(ResonanceRadii.sm),
 ) {
+    val colors = Resonance.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .sonoraRow(position, tag)
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = ResonanceSpacing.gutter, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -656,13 +702,14 @@ private fun ResultRow(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(artworkShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    .background(colors.surfaceHigh),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = fallbackIcon,
+                    painter = fallbackIcon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = colors.inkMuted,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }

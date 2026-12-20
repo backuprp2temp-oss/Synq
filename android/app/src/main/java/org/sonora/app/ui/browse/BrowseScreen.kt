@@ -1,72 +1,71 @@
 package org.sonora.app.ui.browse
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
+import org.sonora.app.core.model.MusicGenre
 import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
-import org.sonora.app.ui.components.LoadingState
+import org.sonora.app.ui.components.GridSkeleton
+import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
+import org.sonora.app.ui.theme.pressScale
 
-/**
- * Muted accent stripes used when a provider returns mood or genre buttons without artwork
- * (for example YouTube Music's `FEmusic_moods_and_genres`).
- */
-private val CategoryAccents = listOf(
-    Color(0xFF7CA7E8),
-    Color(0xFF74C7B8),
-    Color(0xFFE09F67),
-    Color(0xFFB593E6),
-    Color(0xFFE2879B),
-    Color(0xFF8EC57B),
-    Color(0xFFD9C06C),
-    Color(0xFF6CBBD9),
+/** Curated low-saturation palette cycled by index so adjacent mood tiles never repeat hues. */
+internal val CategoryAccents = listOf(
+    Color(0xFF4F81B8), // slate blue
+    Color(0xFFB56E5D), // warm terracotta
+    Color(0xFF4E9484), // deep sage teal
+    Color(0xFF8C6FB0), // dusty plum
+    Color(0xFFB38E4E), // burnished ochre
+    Color(0xFF5E8F5F), // moss green
+    Color(0xFFA85F78), // muted rose
+    Color(0xFF4C8BA3), // steel cyan
 )
 
-/** Picks a deterministic accent color for a category label. */
-private fun categoryAccent(name: String): Color {
-    val index = (name.hashCode() and Int.MAX_VALUE) % CategoryAccents.size
-    return CategoryAccents[index]
-}
+internal fun categoryAccentAt(index: Int): Color =
+    CategoryAccents[(index and Int.MAX_VALUE) % CategoryAccents.size]
 
-/** The browse page, which lists the categories the selected provider offers. */
+/** The full browse page listing the categories the selected provider offers. */
 @Composable
 fun BrowseScreen(
     state: BrowseUiState,
@@ -85,13 +84,17 @@ fun BrowseScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(ResonanceSizes.touchTarget),
+            ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    painter = ResonanceIcons.chevronLeft,
                     contentDescription = stringResource(R.string.common_back),
+                    modifier = Modifier.size(22.dp),
                 )
             }
             Text(
@@ -103,20 +106,21 @@ fun BrowseScreen(
             )
         }
         when {
-            state.loading && state.categories.isEmpty() -> LoadingState()
+            state.loading && state.categories.isEmpty() -> GridSkeleton()
             state.error != null && state.categories.isEmpty() -> ErrorState(
                 message = state.error,
                 onRetry = onRetry,
             )
             state.categories.isEmpty() && !hasEditorsPicks && !hasNewReleases -> EmptyState(
                 message = stringResource(R.string.browse_empty),
+                icon = ResonanceIcons.grid,
             )
             else -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 152.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 20.dp,
-                    end = 20.dp,
+                    start = ResonanceSpacing.gutter,
+                    end = ResonanceSpacing.gutter,
                     top = 8.dp,
                     bottom = 28.dp,
                 ),
@@ -128,8 +132,9 @@ fun BrowseScreen(
                         CategoryCard(
                             name = stringResource(R.string.new_releases_title),
                             cover = null,
+                            accent = categoryAccentAt(0),
                             showArtworkGrid = hasAnyCover,
-                            badgeIcon = Icons.Rounded.NewReleases,
+                            badgeIcon = ResonanceIcons.disc,
                             onClick = onOpenNewReleases,
                         )
                     }
@@ -139,8 +144,9 @@ fun BrowseScreen(
                         CategoryCard(
                             name = stringResource(R.string.browse_editors_picks),
                             cover = null,
+                            accent = categoryAccentAt(1),
                             showArtworkGrid = hasAnyCover,
-                            badgeIcon = Icons.Rounded.AutoAwesome,
+                            badgeIcon = ResonanceIcons.sparkles,
                             onClick = onOpenEditorsPicks,
                         )
                     }
@@ -148,14 +154,13 @@ fun BrowseScreen(
                 itemsIndexed(
                     items = state.categories,
                     key = { index, category -> "${index}:${category.id ?: category.name}" },
-                ) { _, category ->
+                ) { index, category ->
                     CategoryCard(
                         name = category.name,
                         cover = category.cover,
+                        accent = categoryAccentAt(index + 2),
                         showArtworkGrid = hasAnyCover,
-                        onClick = {
-                            category.id?.let(onOpenCategory)
-                        },
+                        onClick = { category.id?.let(onOpenCategory) },
                     )
                 }
             }
@@ -163,65 +168,110 @@ fun BrowseScreen(
     }
 }
 
-/** One category of the provider's browse page. */
+/** Inline 2-column mood/genre grid embedded inside Search's idle state. */
 @Composable
-private fun CategoryCard(
+fun InlineCategoryGrid(
+    categories: List<MusicGenre>,
+    onOpenCategory: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = ResonanceSpacing.gutter),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        categories.chunked(2).forEachIndexed { rowIndex, pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                pair.forEachIndexed { colIndex, category ->
+                    val globalIndex = rowIndex * 2 + colIndex
+                    CategoryCard(
+                        name = category.name,
+                        cover = category.cover,
+                        accent = categoryAccentAt(globalIndex),
+                        showArtworkGrid = false,
+                        onClick = { category.id?.let(onOpenCategory) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (pair.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** Gradient-washed borderless category tile (or real artwork square when supplied). */
+@Composable
+internal fun CategoryCard(
     name: String,
     cover: String?,
+    accent: Color,
     showArtworkGrid: Boolean,
-    badgeIcon: ImageVector? = null,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    badgeIcon: Painter? = null,
 ) {
-    val accent = categoryAccent(name)
+    val colors = Resonance.colors
+    val shape = RoundedCornerShape(ResonanceRadii.md)
+    val interaction = remember { MutableInteractionSource() }
+
     if (!showArtworkGrid) {
-        val shape = RoundedCornerShape(12.dp)
-        Row(
-            modifier = Modifier
+        Box(
+            modifier = modifier
                 .fillMaxWidth()
-                .height(72.dp)
+                .height(78.dp)
+                .pressScale(interaction)
                 .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                .clickable(onClick = onClick),
-            verticalAlignment = Alignment.CenterVertically,
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            accent.copy(alpha = if (colors.isDark) 0.42f else 0.24f),
+                            accent.copy(alpha = if (colors.isDark) 0.14f else 0.10f),
+                            colors.surface,
+                        ),
+                        center = Offset(340f, 180f),
+                        radius = 360f,
+                    ),
+                )
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .padding(14.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .background(accent),
-            )
+            if (badgeIcon != null) {
+                Icon(
+                    painter = badgeIcon,
+                    contentDescription = null,
+                    tint = colors.ink.copy(alpha = 0.22f),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(28.dp),
+                )
+            }
             Text(
                 text = name,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = colors.ink,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 14.dp, end = if (badgeIcon != null) 8.dp else 14.dp),
+                    .align(Alignment.TopStart)
+                    .padding(end = if (badgeIcon != null) 28.dp else 0.dp),
             )
-            if (badgeIcon != null) {
-                Icon(
-                    imageVector = badgeIcon,
-                    contentDescription = null,
-                    tint = accent.copy(alpha = 0.85f),
-                    modifier = Modifier
-                        .padding(end = 14.dp)
-                        .size(20.dp),
-                )
-            }
         }
         return
     }
 
-    val shape = RoundedCornerShape(12.dp)
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .pressScale(interaction)
             .clip(shape)
-            .clickable(onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (!cover.isNullOrBlank()) {
@@ -239,16 +289,23 @@ private fun CategoryCard(
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .clip(shape)
-                    .background(accent.copy(alpha = 0.16f))
-                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                accent.copy(alpha = if (colors.isDark) 0.45f else 0.25f),
+                                colors.surface,
+                            ),
+                            center = Offset(260f, 260f),
+                            radius = 360f,
+                        ),
+                    )
                     .padding(14.dp),
-                contentAlignment = Alignment.BottomStart,
             ) {
                 if (badgeIcon != null) {
                     Icon(
-                        imageVector = badgeIcon,
+                        painter = badgeIcon,
                         contentDescription = null,
-                        tint = accent.copy(alpha = 0.85f),
+                        tint = colors.ink.copy(alpha = 0.35f),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .size(24.dp),
@@ -258,16 +315,17 @@ private fun CategoryCard(
                     text = name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = colors.ink,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
         }
         Text(
             text = name,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = colors.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

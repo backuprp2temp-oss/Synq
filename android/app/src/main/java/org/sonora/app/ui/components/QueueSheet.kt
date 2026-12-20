@@ -12,11 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,13 +22,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.playback.PlaybackQueueEntry
+import org.sonora.app.ui.theme.PlayingBarsIndicator
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
 
-/** The user-visible Media3 queue. */
+/** The user-visible playback queue styled in the Resonance design system. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueSheet(
@@ -49,51 +51,58 @@ fun QueueSheet(
     onClear: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val colors = Resonance.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = sonoraSheetContainerColor(),
         scrimColor = sonoraSheetScrimColor(),
+        shape = RoundedCornerShape(topStart = ResonanceRadii.sheet, topEnd = ResonanceRadii.sheet),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = ResonanceSpacing.gutter)
                 .padding(bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 text = stringResource(R.string.queue_title),
                 modifier = Modifier
                     .weight(1f)
                     .sonoraHeading(),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
+                color = colors.ink,
             )
             if (canAutoplay) {
                 val active = autoplay && autoplayAllowed
-                IconButton(
-                    onClick = onToggleAutoplay,
-                    enabled = autoplayAllowed,
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(ResonanceRadii.pill))
+                        .background(if (active) colors.accentSoft else colors.surfaceHigh)
+                        .clickable(enabled = autoplayAllowed, onClick = onToggleAutoplay)
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Radio,
+                        painter = ResonanceIcons.radio,
                         contentDescription = stringResource(
-                            if (active) {
-                                R.string.queue_autoplay_on
-                            } else {
-                                R.string.queue_autoplay_off
-                            },
+                            if (active) R.string.queue_autoplay_on else R.string.queue_autoplay_off,
                         ),
-                        tint = if (active) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        tint = if (active) colors.accent else colors.inkMuted.copy(
+                            alpha = if (autoplayAllowed) 1f else 0.45f,
+                        ),
+                        modifier = Modifier.size(15.dp),
                     )
                 }
             }
             if (queue.isNotEmpty()) {
                 TextButton(onClick = onClear) {
-                    Text(stringResource(R.string.queue_clear))
+                    Text(
+                        text = stringResource(R.string.queue_clear),
+                        color = colors.inkMuted,
+                    )
                 }
             }
         }
@@ -102,13 +111,13 @@ fun QueueSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(32.dp),
+                    .padding(36.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = stringResource(R.string.queue_empty),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.inkMuted,
                 )
             }
         } else {
@@ -126,16 +135,19 @@ fun QueueSheet(
                     key = { _, entry -> entry.occurrenceId },
                 ) { index, entry ->
                     if (index == firstSuggestedIndex) {
-                        Text(
+                        ResonanceEyebrow(
                             text = stringResource(R.string.queue_similar),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = colors.accent,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 10.dp)
+                                .padding(
+                                    start = ResonanceSpacing.gutter,
+                                    end = ResonanceSpacing.gutter,
+                                    top = 18.dp,
+                                    bottom = 6.dp,
+                                )
                                 .sonoraHeading(),
                         )
-                        SonoraDivider(modifier = Modifier.padding(horizontal = 20.dp))
                     }
                     QueueRow(
                         entry = entry,
@@ -150,7 +162,6 @@ fun QueueSheet(
                         onMoveDown = { onMoveDown(index) },
                         onRemove = { onRemove(index) },
                     )
-                    SonoraDivider(modifier = Modifier.padding(horizontal = 20.dp))
                 }
             }
         }
@@ -169,27 +180,39 @@ private fun QueueRow(
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    val rowTint = if (entry.isCurrent) {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-    } else {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0f)
-    }
+    val colors = Resonance.colors
+    val rowTint = if (entry.isCurrent) colors.accent.copy(alpha = 0.12f) else Color.Transparent
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(rowTint)
             .clickable(onClick = onPlay)
             .sonoraRow(position, songTag(entry.track))
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(start = ResonanceSpacing.gutter, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Artwork(
-            url = entry.track.cover,
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-            shape = RoundedCornerShape(10.dp),
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Artwork(
+                url = entry.track.cover,
+                contentDescription = null,
+                modifier = Modifier.size(46.dp),
+                shape = RoundedCornerShape(ResonanceRadii.sm),
+            )
+            if (entry.isCurrent) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .background(
+                            Color.Black.copy(alpha = 0.52f),
+                            RoundedCornerShape(ResonanceRadii.sm),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PlayingBarsIndicator(playing = true, height = 14.dp)
+                }
+            }
+        }
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -197,7 +220,7 @@ private fun QueueRow(
             Text(
                 text = entry.track.name,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (entry.isCurrent) colors.accent else colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -206,7 +229,7 @@ private fun QueueRow(
                     stringResource(R.string.common_unknown_artist)
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.inkMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -214,37 +237,37 @@ private fun QueueRow(
         IconButton(
             onClick = onMoveUp,
             enabled = canMoveUp,
+            modifier = Modifier.size(ResonanceSizes.touchTarget),
         ) {
             Icon(
-                imageVector = Icons.Rounded.ArrowUpward,
-                contentDescription = stringResource(
-                    R.string.queue_move_up,
-                    entry.track.name,
-                ),
+                painter = ResonanceIcons.chevronUp,
+                contentDescription = stringResource(R.string.queue_move_up, entry.track.name),
+                tint = if (canMoveUp) colors.inkMuted else colors.inkSubtle.copy(alpha = 0.35f),
+                modifier = Modifier.size(18.dp),
             )
         }
         IconButton(
             onClick = onMoveDown,
             enabled = canMoveDown,
+            modifier = Modifier.size(ResonanceSizes.touchTarget),
         ) {
             Icon(
-                imageVector = Icons.Rounded.ArrowDownward,
-                contentDescription = stringResource(
-                    R.string.queue_move_down,
-                    entry.track.name,
-                ),
+                painter = ResonanceIcons.chevronDown,
+                contentDescription = stringResource(R.string.queue_move_down, entry.track.name),
+                tint = if (canMoveDown) colors.inkMuted else colors.inkSubtle.copy(alpha = 0.35f),
+                modifier = Modifier.size(18.dp),
             )
         }
         IconButton(
             onClick = onRemove,
             enabled = canRemove,
+            modifier = Modifier.size(ResonanceSizes.touchTarget),
         ) {
             Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = stringResource(
-                    R.string.queue_remove,
-                    entry.track.name,
-                ),
+                painter = ResonanceIcons.close,
+                contentDescription = stringResource(R.string.queue_remove, entry.track.name),
+                tint = if (canRemove) colors.inkMuted else colors.inkSubtle.copy(alpha = 0.35f),
+                modifier = Modifier.size(17.dp),
             )
         }
     }

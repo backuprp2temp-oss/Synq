@@ -63,7 +63,10 @@ import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
 import org.sonora.app.ui.theme.SonoraColors
-import org.sonora.app.ui.theme.rememberCoverTint
+import androidx.compose.ui.geometry.Offset
+import org.sonora.app.ui.components.ResonanceIcons
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.rememberCoverPalette
 
 /** Full-screen Obsidian Listening Room lyrics sheet with ambient cover backdrop. */
 @Composable
@@ -80,20 +83,31 @@ fun LyricsScreen(
     trackArtist: String? = null,
     trackCover: String? = null,
 ) {
-    val ambientTint = rememberCoverTint(trackCover)
-    val canvas = MaterialTheme.colorScheme.background
+    val colors = Resonance.colors
+    val palette = rememberCoverPalette(trackCover)
 
     Box(
         modifier = modifier
             .fillMaxSize()
+            .background(colors.canvas)
             .background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to ambientTint.copy(alpha = 0.78f),
-                        0.45f to ambientTint.copy(alpha = 0.25f),
-                        0.88f to canvas,
-                        1f to canvas,
+                Brush.radialGradient(
+                    colors = listOf(
+                        palette.primary.copy(alpha = if (colors.isDark) 0.76f else 0.24f),
+                        Color.Transparent,
                     ),
+                    center = Offset(220f, 360f),
+                    radius = 1050f,
+                ),
+            )
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        palette.secondary.copy(alpha = if (colors.isDark) 0.58f else 0.18f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(860f, 1180f),
+                    radius = 960f,
                 ),
             ),
     ) {
@@ -116,7 +130,7 @@ fun LyricsScreen(
                 state.trackId == null -> EmptyState(
                     message = stringResource(R.string.lyrics_nothing),
                 )
-                state.loading -> LoadingState(Modifier.fillMaxSize())
+                state.loading -> LyricsLoadingPlaceholder(Modifier.fillMaxSize())
                 state.error != null -> ErrorState(
                     message = state.error,
                     onRetry = onRetry,
@@ -133,6 +147,25 @@ fun LyricsScreen(
                     onSelectSource = onSelectSource,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun LyricsLoadingPlaceholder(modifier: Modifier = Modifier) {
+    val lineColor = Resonance.colors.ink.copy(alpha = 0.12f)
+    Column(
+        modifier = modifier.padding(horizontal = 28.dp, vertical = 48.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp),
+    ) {
+        listOf(0.72f, 0.54f, 0.86f, 0.62f, 0.78f, 0.45f, 0.68f).forEach { fraction ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .padding(vertical = 2.dp)
+                    .background(lineColor, RoundedCornerShape(8.dp))
+                    .padding(vertical = 12.dp),
+            )
         }
     }
 }
@@ -155,10 +188,10 @@ private fun LyricsHeader(
     ) {
         IconButton(onClick = onBack) {
             Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
+                painter = ResonanceIcons.chevronDown,
                 contentDescription = stringResource(R.string.common_back),
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(28.dp),
+                tint = Resonance.colors.ink,
+                modifier = Modifier.size(24.dp),
             )
         }
         if (!trackTitle.isNullOrBlank()) {

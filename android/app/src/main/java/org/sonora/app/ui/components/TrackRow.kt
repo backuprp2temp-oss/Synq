@@ -1,5 +1,6 @@
 package org.sonora.app.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,24 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.BookmarkAdd
-import androidx.compose.material.icons.rounded.BookmarkRemove
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.DownloadDone
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.LowPriority
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PlaylistRemove
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -39,14 +24,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.Track
+import org.sonora.app.ui.theme.PlayingBarsIndicator
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
+import org.sonora.app.ui.theme.TabularNumberStyle
 
-/** A song row with artwork and accessible playback queue actions. */
+/** A polished track row with optional track number, playing visualizer, and accessible actions. */
 @Composable
 fun TrackRow(
     track: Track,
@@ -57,6 +50,10 @@ fun TrackRow(
     modifier: Modifier = Modifier,
     saved: Boolean = false,
     pinned: Boolean = false,
+    isCurrent: Boolean = false,
+    playing: Boolean = false,
+    trackNumber: Int? = null,
+    showArtwork: Boolean = true,
     onToggleSaved: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
@@ -73,25 +70,60 @@ fun TrackRow(
     position: RowPosition? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    // A file of the listener's own music is not in the provider's library, so the provider
-    // cannot save it, list it in a playlist, or grow a station from it. The pinned list
-    // belongs to a provider account too, so a file of the listener's own is not pinned.
     val providerTrack = !track.local
+    val colors = Resonance.colors
+    val rowBg = if (isCurrent) colors.accent.copy(alpha = 0.10f) else Color.Transparent
+
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .background(rowBg)
             .clickable(onClick = onPlay)
             .sonoraRow(position, songTag(track))
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(start = ResonanceSpacing.gutter, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Artwork(
-            url = track.cover,
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-            shape = RoundedCornerShape(10.dp),
-        )
+        if (trackNumber != null && !showArtwork) {
+            Box(
+                modifier = Modifier.width(28.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isCurrent) {
+                    PlayingBarsIndicator(playing = playing, height = 13.dp)
+                } else {
+                    Text(
+                        text = trackNumber.toString(),
+                        style = TabularNumberStyle,
+                        color = colors.inkSubtle,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        } else if (showArtwork) {
+            Box(contentAlignment = Alignment.Center) {
+                Artwork(
+                    url = track.cover,
+                    contentDescription = null,
+                    modifier = Modifier.size(ResonanceSizes.trackArt),
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
+                )
+                if (isCurrent) {
+                    Box(
+                        modifier = Modifier
+                            .size(ResonanceSizes.trackArt)
+                            .background(
+                                Color.Black.copy(alpha = 0.52f),
+                                RoundedCornerShape(ResonanceRadii.sm),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PlayingBarsIndicator(playing = playing, height = 14.dp)
+                    }
+                }
+            }
+        }
+
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -99,56 +131,82 @@ fun TrackRow(
             Text(
                 text = track.name,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (isCurrent) colors.accent else colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = track.artistNames.ifBlank {
-                    stringResource(R.string.common_unknown_artist)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (downloadState == DownloadState.DONE) {
+                    Icon(
+                        painter = ResonanceIcons.verified,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+                Text(
+                    text = track.artistNames.ifBlank {
+                        stringResource(R.string.common_unknown_artist)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
             if (!detail.isNullOrBlank()) {
                 Text(
                     text = detail,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkSubtle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
+
+        if (track.durationMillis > 0L) {
+            Text(
+                text = formatRowDuration(track.durationMillis),
+                style = TabularNumberStyle,
+                color = colors.inkSubtle,
+                maxLines = 1,
+            )
+        }
+
         Box {
-            IconButton(onClick = { menuExpanded = true }) {
+            IconButton(
+                onClick = { menuExpanded = true },
+                modifier = Modifier.size(ResonanceSizes.touchTarget),
+            ) {
                 Icon(
-                    imageVector = Icons.Rounded.MoreVert,
+                    painter = ResonanceIcons.more,
                     contentDescription = menuButtonName(
-                        stringResource(
-                            R.string.common_track_options,
-                            track.name,
-                        ),
+                        stringResource(R.string.common_track_options, track.name),
                         menuExpanded,
                     ),
-                    modifier = Modifier.sonoraMenuButton(menuExpanded),
+                    tint = colors.inkMuted,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .sonoraMenuButton(menuExpanded),
                 )
             }
             DropdownMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
+                containerColor = colors.surfaceHighest,
             ) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.common_queue)) },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                            contentDescription = stringResource(
-                                R.string.common_queue_track,
-                                track.name,
-                            ),
+                            painter = ResonanceIcons.listPlus,
+                            contentDescription = stringResource(R.string.common_queue_track, track.name),
+                            modifier = Modifier.size(18.dp),
                         )
                     },
                     onClick = {
@@ -160,11 +218,9 @@ fun TrackRow(
                     text = { Text(stringResource(R.string.common_play_next)) },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                            contentDescription = stringResource(
-                                R.string.common_play_next_track,
-                                track.name,
-                            ),
+                            painter = ResonanceIcons.listStart,
+                            contentDescription = stringResource(R.string.common_play_next_track, track.name),
+                            modifier = Modifier.size(18.dp),
                         )
                     },
                     onClick = {
@@ -176,11 +232,9 @@ fun TrackRow(
                     text = { Text(stringResource(R.string.common_play_last)) },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Rounded.LowPriority,
-                            contentDescription = stringResource(
-                                R.string.common_play_last_track,
-                                track.name,
-                            ),
+                            painter = ResonanceIcons.listEnd,
+                            contentDescription = stringResource(R.string.common_play_last_track, track.name),
+                            modifier = Modifier.size(18.dp),
                         )
                     },
                     onClick = {
@@ -189,32 +243,15 @@ fun TrackRow(
                     },
                 )
                 if (onToggleSaved != null && providerTrack) {
+                    val label = if (saved) R.string.common_remove_saved else R.string.common_save
                     DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(
-                                    if (saved) {
-                                        R.string.common_remove_saved
-                                    } else {
-                                        R.string.common_save
-                                    },
-                                ),
-                            )
-                        },
+                        text = { Text(stringResource(label)) },
                         leadingIcon = {
                             Icon(
-                                imageVector = if (saved) {
-                                    Icons.Rounded.BookmarkRemove
-                                } else {
-                                    Icons.Rounded.BookmarkAdd
-                                },
-                                contentDescription = stringResource(
-                                    if (saved) {
-                                        R.string.common_remove_saved
-                                    } else {
-                                        R.string.common_save
-                                    },
-                                ),
+                                painter = if (saved) ResonanceIcons.heartFilled else ResonanceIcons.heart,
+                                contentDescription = stringResource(label),
+                                tint = if (saved) colors.accent else colors.ink,
+                                modifier = Modifier.size(18.dp),
                             )
                         },
                         onClick = {
@@ -224,28 +261,15 @@ fun TrackRow(
                     )
                 }
                 if (onTogglePin != null && providerTrack) {
+                    val label = if (pinned) R.string.common_unpin else R.string.common_pin
                     DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(
-                                    if (pinned) {
-                                        R.string.common_unpin
-                                    } else {
-                                        R.string.common_pin
-                                    },
-                                ),
-                            )
-                        },
+                        text = { Text(stringResource(label)) },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Rounded.PushPin,
-                                contentDescription = stringResource(
-                                    if (pinned) {
-                                        R.string.common_unpin
-                                    } else {
-                                        R.string.common_pin
-                                    },
-                                ),
+                                painter = ResonanceIcons.pin,
+                                contentDescription = stringResource(label),
+                                tint = if (pinned) colors.accent else colors.ink,
+                                modifier = Modifier.size(18.dp),
                             )
                         },
                         onClick = {
@@ -259,10 +283,9 @@ fun TrackRow(
                         text = { Text(stringResource(R.string.common_add_to_playlist)) },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                                contentDescription = stringResource(
-                                    R.string.common_add_to_playlist,
-                                ),
+                                painter = ResonanceIcons.plus,
+                                contentDescription = stringResource(R.string.common_add_to_playlist),
+                                modifier = Modifier.size(18.dp),
                             )
                         },
                         onClick = {
@@ -276,10 +299,9 @@ fun TrackRow(
                         text = { Text(stringResource(R.string.common_remove_from_playlist)) },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Rounded.PlaylistRemove,
-                                contentDescription = stringResource(
-                                    R.string.common_remove_from_playlist,
-                                ),
+                                painter = ResonanceIcons.close,
+                                contentDescription = stringResource(R.string.common_remove_from_playlist),
+                                modifier = Modifier.size(18.dp),
                             )
                         },
                         onClick = {
@@ -293,11 +315,9 @@ fun TrackRow(
                         text = { Text(stringResource(R.string.common_move_up)) },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowUp,
-                                contentDescription = stringResource(
-                                    R.string.common_move_up_track,
-                                    track.name,
-                                ),
+                                painter = ResonanceIcons.chevronUp,
+                                contentDescription = stringResource(R.string.common_move_up_track, track.name),
+                                modifier = Modifier.size(18.dp),
                             )
                         },
                         onClick = {
@@ -311,11 +331,9 @@ fun TrackRow(
                         text = { Text(stringResource(R.string.common_move_down)) },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = stringResource(
-                                    R.string.common_move_down_track,
-                                    track.name,
-                                ),
+                                painter = ResonanceIcons.chevronDown,
+                                contentDescription = stringResource(R.string.common_move_down_track, track.name),
+                                modifier = Modifier.size(18.dp),
                             )
                         },
                         onClick = {
@@ -329,10 +347,9 @@ fun TrackRow(
                         text = { Text(stringResource(R.string.common_song_details)) },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = stringResource(
-                                    R.string.common_song_details,
-                                ),
+                                painter = ResonanceIcons.info,
+                                contentDescription = stringResource(R.string.common_song_details),
+                                modifier = Modifier.size(18.dp),
                             )
                         },
                         onClick = {
@@ -346,10 +363,9 @@ fun TrackRow(
                         text = { Text(stringResource(R.string.common_start_radio)) },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Rounded.Radio,
-                                contentDescription = stringResource(
-                                    R.string.common_start_radio,
-                                ),
+                                painter = ResonanceIcons.radio,
+                                contentDescription = stringResource(R.string.common_start_radio),
+                                modifier = Modifier.size(18.dp),
                             )
                         },
                         enabled = track.playable && track.id != null,
@@ -366,16 +382,17 @@ fun TrackRow(
                         DownloadState.DONE -> R.string.common_remove_download
                     }
                     val icon = when (downloadState) {
-                        DownloadState.NONE -> Icons.Rounded.Download
-                        DownloadState.RUNNING -> Icons.Rounded.Close
-                        DownloadState.DONE -> Icons.Rounded.DownloadDone
+                        DownloadState.NONE -> ResonanceIcons.download
+                        DownloadState.RUNNING -> ResonanceIcons.close
+                        DownloadState.DONE -> ResonanceIcons.verified
                     }
                     DropdownMenuItem(
                         text = { Text(stringResource(label)) },
                         leadingIcon = {
                             Icon(
-                                imageVector = icon,
+                                painter = icon,
                                 contentDescription = stringResource(label),
+                                modifier = Modifier.size(18.dp),
                             )
                         },
                         enabled = track.playable && track.id != null,
@@ -390,8 +407,10 @@ fun TrackRow(
                         text = { Text(removeLabel) },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Rounded.Delete,
+                                painter = ResonanceIcons.trash,
                                 contentDescription = removeLabel,
+                                tint = colors.error,
+                                modifier = Modifier.size(18.dp),
                             )
                         },
                         onClick = {
@@ -403,4 +422,11 @@ fun TrackRow(
             }
         }
     }
+}
+
+private fun formatRowDuration(durationMillis: Long): String {
+    val totalSeconds = durationMillis / 1_000L
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return "%d:%02d".format(minutes, seconds)
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -204,28 +205,21 @@ fun SettingsSearchField(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            focusedBorderColor = MaterialTheme.colorScheme.outline,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-            focusedTextColor = MaterialTheme.colorScheme.onSurface,
-            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-            focusedLeadingIconColor = MaterialTheme.colorScheme.onSurface,
-            unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
+        colors = org.sonora.app.ui.components.sonoraInputColors(),
         leadingIcon = {
             Icon(
-                imageVector = Icons.Rounded.Search,
+                painter = org.sonora.app.ui.components.ResonanceIcons.search,
                 contentDescription = null,
+                modifier = Modifier.size(18.dp),
             )
         },
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
                     Icon(
-                        imageVector = Icons.Rounded.Clear,
+                        painter = org.sonora.app.ui.components.ResonanceIcons.close,
                         contentDescription = stringResource(R.string.search_clear),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }

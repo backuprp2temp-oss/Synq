@@ -1,5 +1,6 @@
 package org.sonora.app.ui.detail
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +59,7 @@ import org.sonora.app.core.model.Playlist
 import org.sonora.app.core.model.Track
 import org.sonora.app.playback.RadioSeedKind
 import org.sonora.app.ui.components.Artwork
+import org.sonora.app.ui.components.DetailHeroSkeleton
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
@@ -552,9 +554,8 @@ fun DetailScreen(
                 }
             },
         )
-        SonoraDivider()
         when {
-            state.loading -> LoadingState()
+            state.loading -> DetailHeroSkeleton()
             state.error != null -> ErrorState(message = state.error, onRetry = onRetry)
             else -> DetailContent(
                 state = state,
@@ -711,9 +712,28 @@ private fun DetailContent(
                         },
                         subtitle = album.album.artistNames,
                         artwork = album.album.coverLarge ?: album.album.cover,
+                        eyebrow = stringResource(R.string.detail_album),
                     )
                 }
                 item { AlbumFacts(album) }
+                item {
+                    DetailActionStrip(
+                        firstTrack = album.tracks.firstOrNull(),
+                        onPlayFirst = album.tracks.firstOrNull()?.let { track ->
+                            { onPlayTrack(track) }
+                        },
+                        onStartRadio = if (onStartRadio != null && album.album.id != null) {
+                            { onStartRadio(RadioSeedKind.ALBUM, album.album.id) }
+                        } else {
+                            null
+                        },
+                        onDownloadAll = if (onDownloadAll != null && album.tracks.isNotEmpty()) {
+                            { onDownloadAll(album.tracks) }
+                        } else {
+                            null
+                        },
+                    )
+                }
                 item {
                     TrackList(
                         title = stringResource(R.string.detail_tracks),
@@ -771,9 +791,24 @@ private fun DetailContent(
                         subtitle = null,
                         artwork = artist.coverLarge ?: artist.banner,
                         circular = true,
+                        eyebrow = stringResource(R.string.detail_artist),
                     )
                 }
                 item { ArtistFacts(artist) }
+                item {
+                    DetailActionStrip(
+                        firstTrack = topTracks.firstOrNull(),
+                        onPlayFirst = topTracks.firstOrNull()?.let { track ->
+                            { onPlayTrack(track) }
+                        },
+                        onStartRadio = if (onStartRadio != null && artist.id != null && !artist.local) {
+                            { onStartRadio(RadioSeedKind.ARTIST, artist.id) }
+                        } else {
+                            null
+                        },
+                        onDownloadAll = null,
+                    )
+                }
                 if (hasArtistBios && !artist.local) {
                     item {
                         AboutArtistCard(
@@ -842,9 +877,28 @@ private fun DetailContent(
                         },
                         subtitle = playlist.playlist.owner,
                         artwork = playlist.playlist.artworkUrl,
+                        eyebrow = stringResource(R.string.detail_playlist),
                     )
                 }
                 item { PlaylistFacts(playlist.playlist) }
+                item {
+                    DetailActionStrip(
+                        firstTrack = playlist.tracks.firstOrNull(),
+                        onPlayFirst = playlist.tracks.firstOrNull()?.let { track ->
+                            { onPlayTrack(track) }
+                        },
+                        onStartRadio = if (onStartRadio != null && playlist.playlist.id != null) {
+                            { onStartRadio(RadioSeedKind.PLAYLIST, playlist.playlist.id) }
+                        } else {
+                            null
+                        },
+                        onDownloadAll = if (onDownloadAll != null && playlist.tracks.isNotEmpty()) {
+                            { onDownloadAll(playlist.tracks) }
+                        } else {
+                            null
+                        },
+                    )
+                }
                 item {
                     TrackList(
                         title = stringResource(R.string.detail_tracks),
@@ -1005,62 +1059,148 @@ private fun DetailHeader(
     subtitle: String?,
     artwork: String?,
     circular: Boolean = false,
+    eyebrow: String? = null,
 ) {
-    val ambientTint = rememberCoverTint(artwork)
-    val canvas = MaterialTheme.colorScheme.background
-    val artShape = if (circular) CircleShape else RoundedCornerShape(16.dp)
+    val colors = org.sonora.app.ui.theme.Resonance.colors
+    val palette = org.sonora.app.ui.theme.rememberCoverPalette(artwork)
+    val artShape = if (circular) CircleShape else RoundedCornerShape(18.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
                     colorStops = arrayOf(
-                        0f to ambientTint.copy(alpha = 0.72f),
-                        0.72f to ambientTint.copy(alpha = 0.16f),
-                        1f to canvas,
+                        0f to palette.primary.copy(alpha = if (colors.isDark) 0.78f else 0.24f),
+                        0.55f to palette.secondary.copy(alpha = if (colors.isDark) 0.28f else 0.10f),
+                        1f to colors.canvas,
                     ),
                 ),
             ),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            verticalAlignment = Alignment.Bottom,
+                .padding(horizontal = 20.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Artwork(
                 url = artwork,
                 contentDescription = stringResource(R.string.common_artist_artwork, title),
                 shape = artShape,
                 modifier = Modifier
-                    .size(144.dp)
+                    .size(216.dp)
                     .aspectRatio(1f)
                     .shadow(
-                        elevation = 16.dp,
+                        elevation = if (colors.isDark) 28.dp else 12.dp,
                         shape = artShape,
-                        ambientColor = ambientTint,
+                        ambientColor = palette.primary,
                         spotColor = Color.Black,
                     ),
             )
             Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                if (!eyebrow.isNullOrBlank()) {
+                    org.sonora.app.ui.components.ResonanceEyebrow(
+                        text = eyebrow,
+                        color = colors.accent,
+                    )
+                }
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 3,
+                    color = colors.ink,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.inkMuted,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Prominent Play / Radio / Download hero action strip on Album, Artist, and Playlist pages. */
+@Composable
+private fun DetailActionStrip(
+    firstTrack: Track?,
+    onPlayFirst: (() -> Unit)?,
+    onStartRadio: (() -> Unit)?,
+    onDownloadAll: (() -> Unit)?,
+) {
+    if (onPlayFirst == null && onStartRadio == null && onDownloadAll == null) return
+    val colors = org.sonora.app.ui.theme.Resonance.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onPlayFirst != null && firstTrack != null) {
+            Button(
+                onClick = onPlayFirst,
+                shape = RoundedCornerShape(999.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = colors.accent,
+                    contentColor = colors.onAccent,
+                ),
+                contentPadding = PaddingValues(horizontal = 26.dp, vertical = 12.dp),
+            ) {
+                Icon(
+                    painter = org.sonora.app.ui.components.ResonanceIcons.play,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = stringResource(R.string.common_play),
+                    modifier = Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+        if (onStartRadio != null) {
+            IconButton(
+                onClick = onStartRadio,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceHigh),
+            ) {
+                Icon(
+                    painter = org.sonora.app.ui.components.ResonanceIcons.radio,
+                    contentDescription = stringResource(R.string.common_start_radio),
+                    tint = colors.ink,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        if (onDownloadAll != null) {
+            IconButton(
+                onClick = onDownloadAll,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceHigh),
+            ) {
+                Icon(
+                    painter = org.sonora.app.ui.components.ResonanceIcons.download,
+                    contentDescription = stringResource(R.string.downloads_download_all),
+                    tint = colors.ink,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
     }

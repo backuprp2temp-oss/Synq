@@ -7,11 +7,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,13 +28,15 @@ import org.sonora.app.core.model.HomeItemKind
 import org.sonora.app.core.model.Track
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
-import org.sonora.app.ui.components.LoadingState
+import org.sonora.app.ui.components.HomeSkeleton
+import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.ShelfItemCard
 import org.sonora.app.ui.components.ShelfTitle
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.components.sonoraHeading
 import org.sonora.app.ui.downloads.DownloadActions
+import org.sonora.app.ui.theme.ResonanceSizes
 
 /**
  * One browse page of the selected provider.
@@ -71,10 +72,14 @@ fun GenreScreen(
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(ResonanceSizes.touchTarget),
+            ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    painter = ResonanceIcons.chevronLeft,
                     contentDescription = stringResource(R.string.common_back),
+                    modifier = Modifier.size(22.dp),
                 )
             }
             Text(
@@ -88,7 +93,7 @@ fun GenreScreen(
             )
         }
         when {
-            state.loading && detail == null -> LoadingState()
+            state.loading && detail == null -> HomeSkeleton()
             state.error != null && detail == null -> ErrorState(
                 message = state.error,
                 onRetry = onRetry,

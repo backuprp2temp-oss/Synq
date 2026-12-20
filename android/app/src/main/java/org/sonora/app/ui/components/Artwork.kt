@@ -4,8 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -18,13 +17,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import org.sonora.app.ui.theme.Resonance
 
 /**
- * Draws cover art with a clean dark placeholder, subtle hairline border, and crossfade loading.
- *
- * The picture is named only when it stands on its own. A picture beside the name of the
- * thing it shows repeats what the name already says, so it stays decorative there and a
- * screen reader reads the name once.
+ * Draws cover art with a clean tonal placeholder, whisper-soft edge separation, and smooth
+ * crossfade loading.
  */
 @Composable
 fun Artwork(
@@ -32,17 +29,17 @@ fun Artwork(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.small,
-    showBorder: Boolean = true,
+    showBorder: Boolean = false,
 ) {
     val context = LocalContext.current
-    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+    val colors = Resonance.colors
     Box(
         modifier = modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(colors.surfaceHigh)
             .then(
                 if (showBorder) {
-                    Modifier.border(width = 0.5.dp, color = borderColor, shape = shape)
+                    Modifier.border(width = 0.5.dp, color = colors.hairline, shape = shape)
                 } else {
                     Modifier
                 },
@@ -51,15 +48,16 @@ fun Artwork(
     ) {
         if (url.isNullOrBlank()) {
             Icon(
-                imageVector = Icons.Rounded.MusicNote,
+                painter = ResonanceIcons.music,
                 contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = colors.inkSubtle,
+                modifier = Modifier.size(22.dp),
             )
         } else {
             AsyncImage(
                 model = ImageRequest.Builder(context)
                     .data(url)
-                    .crossfade(true)
+                    .crossfade(220)
                     .build(),
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,

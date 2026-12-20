@@ -1,8 +1,8 @@
 package org.sonora.app.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,19 +17,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,25 +34,32 @@ import org.sonora.app.R
 import org.sonora.app.core.model.HomeItem
 import org.sonora.app.core.model.HomeItemKind
 import org.sonora.app.core.model.Track
+import org.sonora.app.ui.theme.PlayingBarsIndicator
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
+import org.sonora.app.ui.theme.pressScale
 
-/** The heading of a shelf, which opens the page of the whole shelf when it has one. */
+/** Section shelf heading with crisp Lucide chevron affordance when navigable. */
 @Composable
 fun ShelfTitle(
     title: String,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
+    val colors = Resonance.colors
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = ResonanceSpacing.gutter, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = colors.ink,
             modifier = Modifier
                 .weight(1f)
                 .sonoraHeading(),
@@ -65,45 +68,60 @@ fun ShelfTitle(
         )
         if (onClick != null) {
             Icon(
-                imageVector = Icons.Rounded.ChevronRight,
+                painter = ResonanceIcons.chevronRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
+                tint = colors.inkSubtle,
+                modifier = Modifier.size(18.dp),
             )
         }
     }
 }
 
-/** Compact rounded tile for the 2-column Quick Picks grid on Home. */
+/** Borderless tonal tile for the 2-column Quick Picks grid on Home with press spring. */
 @Composable
 fun QuickPickTile(
     track: Track,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isCurrent: Boolean = false,
+    playing: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val colors = Resonance.colors
+    val shape = RoundedCornerShape(ResonanceRadii.md)
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
-            .height(56.dp)
+            .height(ResonanceSizes.quickPickHeight)
+            .pressScale(interaction)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(
-                width = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
-                shape = shape,
-            )
-            .clickable(onClick = onClick),
+            .background(if (isCurrent) colors.accentSoft else colors.surface)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(
-            url = track.cover,
-            contentDescription = null,
-            shape = RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp),
-            showBorder = false,
-            modifier = Modifier
-                .size(56.dp)
-                .fillMaxHeight(),
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Artwork(
+                url = track.cover,
+                contentDescription = null,
+                shape = RoundedCornerShape(
+                    topStart = ResonanceRadii.md,
+                    bottomStart = ResonanceRadii.md,
+                ),
+                showBorder = false,
+                modifier = Modifier
+                    .size(ResonanceSizes.quickPickHeight)
+                    .fillMaxHeight(),
+            )
+            if (isCurrent) {
+                Box(
+                    modifier = Modifier
+                        .size(ResonanceSizes.quickPickHeight)
+                        .background(Color.Black.copy(alpha = 0.48f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PlayingBarsIndicator(playing = playing, height = 14.dp)
+                }
+            }
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -112,8 +130,10 @@ fun QuickPickTile(
         ) {
             Text(
                 text = track.name,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = MaterialTheme.typography.titleSmall.fontSize * 0.94f,
+                ),
+                color = if (isCurrent) colors.accent else colors.ink,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -128,17 +148,20 @@ fun ShelfTrackCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = Resonance.colors
+    val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .width(152.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .width(ResonanceSizes.shelfCardWidth)
+            .pressScale(interaction)
+            .clip(RoundedCornerShape(ResonanceRadii.md))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         Artwork(
             url = track.cover,
             contentDescription = null,
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(ResonanceRadii.md),
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
@@ -146,8 +169,8 @@ fun ShelfTrackCard(
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = track.name,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -156,7 +179,7 @@ fun ShelfTrackCard(
                     stringResource(R.string.common_unknown_artist)
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.inkMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -164,36 +187,39 @@ fun ShelfTrackCard(
     }
 }
 
-/** One card of a shelf that holds releases, playlists, circular artists, or categories. */
+/** One borderless card of a shelf that holds releases, playlists, circular artists, or categories. */
 @Composable
 fun ShelfItemCard(
     item: HomeItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = Resonance.colors
     val isArtist = item.kind == HomeItemKind.Artist
-    val shape = if (isArtist) CircleShape else RoundedCornerShape(12.dp)
+    val shape = if (isArtist) CircleShape else RoundedCornerShape(ResonanceRadii.md)
     val icon = when (item.kind) {
-        HomeItemKind.Track -> Icons.Rounded.MusicNote
-        HomeItemKind.Album -> Icons.Rounded.Album
-        HomeItemKind.Artist -> Icons.Rounded.Person
-        HomeItemKind.Playlist -> Icons.Rounded.LibraryMusic
-        HomeItemKind.Genre -> Icons.Rounded.MusicNote
+        HomeItemKind.Track -> ResonanceIcons.music
+        HomeItemKind.Album -> ResonanceIcons.disc
+        HomeItemKind.Artist -> ResonanceIcons.user
+        HomeItemKind.Playlist -> ResonanceIcons.queue
+        HomeItemKind.Genre -> ResonanceIcons.audioLines
     }
+    val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .width(152.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .width(ResonanceSizes.shelfCardWidth)
+            .pressScale(interaction)
+            .clip(RoundedCornerShape(ResonanceRadii.md))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .background(colors.surfaceHigh),
             contentAlignment = Alignment.Center,
         ) {
             if (item.cover != null) {
@@ -205,10 +231,10 @@ fun ShelfItemCard(
                 )
             } else {
                 Icon(
-                    imageVector = icon,
+                    painter = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(36.dp),
+                    tint = colors.inkSubtle,
+                    modifier = Modifier.size(32.dp),
                 )
             }
         }
@@ -218,8 +244,8 @@ fun ShelfItemCard(
         ) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
@@ -228,7 +254,7 @@ fun ShelfItemCard(
                 Text(
                     text = item.subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.inkMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,

@@ -1,44 +1,54 @@
-# Sonora — Obsidian Listening Room
+# Sonora — Resonance Design System
 
-Dark-first, OLED-friendly minimalism with crisp monochrome chrome where album artwork provides 100% of the color through soft ambient washes.
+Warm carbon OLED minimalism with restrained **Champagne Amber** jewelry accents, unified **Lucide** stroke iconography (`assets/icons/lucide/`), and dual-color radial ambient washes sampled from album artwork.
 
-Generated in Stitch project: `https://stitch.google.com/projects/13314754248932077181`
+## Core Principles
+
+- **Tonal elevation over wireframes:** Depth comes from value steps (`canvas` → `surfaceLow` → `surface` → `surfaceHigh`) and subtle radial light washes — never `0.5.dp` borders around every card.
+- **Accent is jewelry:** Champagne Amber (`#E8B968` dark / `#9A6D1F` light) marks only active playback, progress, selected tabs, active autoplay/repeat/shuffle states, and hero Play CTAs.
+- **Tight editorial typography:** Bundled **Inter** family with tight negative display tracking (`34.sp`, `-1.1.sp`), tracked uppercase `11.sp` micro-eyebrows, and tabular numerals (`tnum`) on all timestamps, counts, and bitrates.
+- **State completeness & comfort:** Shimmer skeletons during loads, calm empty states with action CTAs, spring press feedback, animated playing-bar equalizer indicator, and `≥ 48.dp` interactive touch targets.
 
 ## Colors
 
+### Dark (Warm Carbon)
 ```yaml
-surface: "#0B0B0D"
-surface-container: "#141418"
-surface-container-high: "#1C1C22"
-on-surface: "#F2F2F5"
-on-surface-variant: "#9A9AA6"
-primary: "#F2F2F5"
-on-primary: "#0B0B0D"
-primary-container: "#1C1C22"
-on-primary-container: "#F2F2F5"
-secondary: "#9A9AA6"
-on-secondary: "#0B0B0D"
-outline: "#3A3A46"
-outline-variant: "#26262E"
-error: "#F27474"
-on-error: "#0B0B0D"
-success: "#6EE7B7"
-on-success: "#0B0B0D"
+canvas: "#09090B"
+surface-lowest: "#050507"
+surface-low: "#0F0F12"
+surface: "#15151A"
+surface-high: "#1E1E25"
+surface-highest: "#292933"
+ink: "#F5F3EE"
+ink-muted: "#A6A39C"
+ink-subtle: "#817E77"
+accent: "#E8B968"
+accent-deep: "#C8943E"
+on-accent: "#161005"
+error: "#F07178"
+success: "#5FD39E"
 ```
 
-## Typography
+### Light (Warm Paper)
+```yaml
+canvas: "#F7F6F2"
+surface-low: "#F1EFE9"
+surface: "#FFFFFF"
+surface-high: "#ECEAE2"
+ink: "#171613"
+ink-muted: "#5B5850"
+ink-subtle: "#706C63"
+accent: "#9A6D1F"
+on-accent: "#FFFCF5"
+```
 
-- Bundled **Inter** family (`res/font/inter_*.ttf`) reused directly from `assets/fonts/`.
-- Tight negative tracking on display/headings/titles.
-- Tabular numerals (`fontFeatureSettings = "tnum"`) on playback timestamps and numeric counters.
+## Spacing & Radii
 
-## Shapes & Spacing
-
-- Page horizontal margin: `20.dp`
-- Section spacing: `28.dp`
-- Quick-pick thumbnails: `8.dp`
+- Horizontal page gutter: `20.dp`
+- Section rhythm: `28.dp`
+- Track thumbnails: `8.dp` (`48.dp` square)
 - Album / playlist artwork: `12.dp`
-- Hero cover artwork (Now Playing): `16.dp`
-- Artist avatars: circular (`CircleShape`)
-- Mini-player pill: `16.dp` rounded floating container with hairline border and `2.dp` bottom progress bar.
-- Hairline border: `0.5.dp`–`1.dp` in `#26262E`.
+- Hero Now Playing artwork: `20.dp`
+- Grouped containers: `20.dp`
+- Bottom sheets: `28.dp`
+- Internal hairlines: `0.5.dp` at `8%` ink/white alpha (inset only, never stacked outer boxes)

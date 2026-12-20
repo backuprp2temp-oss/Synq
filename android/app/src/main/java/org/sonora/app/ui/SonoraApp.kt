@@ -13,18 +13,25 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -40,7 +47,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -137,7 +149,10 @@ import org.sonora.app.ui.stations.StationEditorDialog
 import org.sonora.app.ui.stations.StationMessage
 import org.sonora.app.ui.stations.StationsScreen
 import org.sonora.app.ui.stations.StationsViewModel
-import org.sonora.app.ui.theme.rememberCoverTint
+import org.sonora.app.ui.components.ResonanceIcons
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceTransitions
+import org.sonora.app.ui.theme.rememberCoverPalette
 
 /** The responsive Material 3 shell and its navigation graph. */
 @Composable
@@ -514,62 +529,110 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         },
         bottomBar = {
             if (showBottomBar) {
-                val activeCoverTint = rememberCoverTint(playbackState.currentTrack?.cover)
+                val colors = Resonance.colors
+                val activePalette = rememberCoverPalette(playbackState.currentTrack?.cover)
                 val progress = if (playbackState.durationMillis > 0L) {
                     (playbackState.positionMillis.toFloat() / playbackState.durationMillis.toFloat())
                         .coerceIn(0f, 1f)
                 } else {
                     0f
                 }
-                Column {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0f to Color.Transparent,
+                                    0.32f to colors.canvas.copy(alpha = 0.88f),
+                                    0.65f to colors.canvas.copy(alpha = 0.97f),
+                                    1f to colors.canvas,
+                                ),
+                            ),
+                        )
+                        .navigationBarsPadding(),
+                ) {
                     NowPlayingBar(
                         track = playbackState.currentTrack,
                         playing = playbackState.playing,
                         progress = progress,
-                        ambientTint = activeCoverTint,
+                        ambientTint = activePalette.primary,
+                        ambientPalette = activePalette,
                         onPlayPause = playbackViewModel::togglePlayPause,
                         onOpenQueue = { queueOpen = true },
+                        onSkipNext = if (playbackState.hasNext) playbackViewModel::next else null,
+                        onSkipPrevious = if (playbackState.hasPrevious) {
+                            playbackViewModel::previous
+                        } else {
+                            null
+                        },
                         onOpenNowPlaying = {
                             navController.navigate(SonoraRoutes.NOW_PLAYING) {
                                 launchSingleTop = true
                             }
                         },
                     )
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
-                    )
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
-                        tonalElevation = 0.dp,
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(64.dp)
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AppDestination.entries.forEach { destination ->
-                            NavigationBarItem(
-                                selected = backStackEntry?.destination?.route == destination.route,
-                                onClick = {
-                                    navController.navigate(destination.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = destination.icon,
-                                        contentDescription = null,
+                            val selected = backStackEntry?.destination?.route == destination.route
+                            val interaction = remember { MutableInteractionSource() }
+                            val iconPainter = when (destination) {
+                                AppDestination.Home -> ResonanceIcons.home
+                                AppDestination.Search -> ResonanceIcons.search
+                                AppDestination.Library -> ResonanceIcons.library
+                                AppDestination.Settings -> ResonanceIcons.settings
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable(
+                                        interactionSource = interaction,
+                                        indication = null,
+                                        role = Role.Tab,
+                                        onClick = {
+                                            navController.navigate(destination.route) {
+                                                popUpTo(navController.graph.findStartDestination().id) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        },
                                     )
-                                },
-                                label = { Text(stringResource(destination.label)) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                                    indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                                ),
-                            )
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    painter = iconPainter,
+                                    contentDescription = null,
+                                    tint = if (selected) colors.accent else colors.inkMuted.copy(alpha = 0.72f),
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Text(
+                                    text = stringResource(destination.label),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        letterSpacing = androidx.compose.ui.unit.TextUnit(
+                                            0.15f,
+                                            androidx.compose.ui.unit.TextUnitType.Sp,
+                                        ),
+                                    ),
+                                    color = if (selected) colors.ink else colors.inkMuted.copy(alpha = 0.72f),
+                                    maxLines = 1,
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(4.dp)
+                                        .clip(CircleShape)
+                                        .background(if (selected) colors.accent else Color.Transparent),
+                                )
+                            }
                         }
                     }
                 }
@@ -579,6 +642,10 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         NavHost(
             navController = navController,
             startDestination = SonoraRoutes.HOME,
+            enterTransition = { ResonanceTransitions.tabEnter },
+            exitTransition = { ResonanceTransitions.tabExit },
+            popEnterTransition = { ResonanceTransitions.tabEnter },
+            popExitTransition = { ResonanceTransitions.tabExit },
             modifier = if (showBottomBar) Modifier.padding(contentPadding) else Modifier,
         ) {
             composable(SonoraRoutes.HOME) {
@@ -641,11 +708,30 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onOpenShelf = { id ->
                         navController.navigate(SonoraRoutes.shelf(id))
                     },
+                    currentTrackId = playbackState.currentTrack?.id,
+                    playing = playbackState.playing,
+                    ambientCoverUrl = playbackState.currentTrack?.cover,
+                    onOpenAccount = {
+                        navController.navigate(SonoraRoutes.SETTINGS) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                 )
             }
             composable(SonoraRoutes.SEARCH) {
                 val searchViewModel: SearchViewModel = viewModel()
+                val browseViewModel: BrowseViewModel = viewModel()
                 val state by searchViewModel.state.collectAsStateWithLifecycle()
+                val browseState by browseViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(session?.sessionEpoch) {
+                    if (session != null && browseState.categories.isEmpty() && !browseState.loading) {
+                        browseViewModel.refresh()
+                    }
+                }
                 SearchScreen(
                     state = state,
                     onQueryChange = searchViewModel::onQueryChange,
@@ -721,6 +807,13 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onOpenBrowse = {
                         navController.navigate(SonoraRoutes.BROWSE)
                     },
+                    browseCategories = browseState.categories,
+                    browseLoading = browseState.loading,
+                    onOpenCategory = { id ->
+                        navController.navigate(SonoraRoutes.category(id))
+                    },
+                    currentTrackId = playbackState.currentTrack?.id,
+                    playing = playbackState.playing,
                 )
             }
             composable(SonoraRoutes.LIBRARY) {

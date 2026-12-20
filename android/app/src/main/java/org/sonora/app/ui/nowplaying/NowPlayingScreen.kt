@@ -98,7 +98,13 @@ import org.sonora.app.ui.components.sonoraMenuButton
 import org.sonora.app.ui.components.sonoraState
 import org.sonora.app.ui.theme.SonoraColors
 import org.sonora.app.ui.theme.TabularNumberStyle
-import org.sonora.app.ui.theme.rememberCoverTint
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import org.sonora.app.ui.components.ResonanceIcons
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.rememberCoverPalette
 
 /** The full-screen Obsidian Listening Room playback screen with ambient cover wash. */
 @Composable
@@ -120,10 +126,11 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier,
 ) {
     val track = state.currentTrack
-    val ambientTint = rememberCoverTint(track?.cover)
-    val canvas = MaterialTheme.colorScheme.background
+    val colors = Resonance.colors
+    val palette = rememberCoverPalette(track?.cover)
+    val ambientTint = palette.primary
     val artScale by animateFloatAsState(
-        targetValue = if (state.playing) 1f else 0.92f,
+        targetValue = if (state.playing) 1f else 0.90f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow,
@@ -131,20 +138,47 @@ fun NowPlayingScreen(
         label = "now_playing_art_scale",
     )
     val horizontalPadding = if (immersive) 28.dp else 24.dp
+    var dismissDrag by remember { mutableStateOf(0f) }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .background(colors.canvas)
             .background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to ambientTint.copy(alpha = 0.88f),
-                        0.50f to ambientTint.copy(alpha = 0.28f),
-                        0.85f to canvas,
-                        1f to canvas,
+                Brush.radialGradient(
+                    colors = listOf(
+                        ambientTint.copy(alpha = if (colors.isDark) 0.85f else 0.28f),
+                        Color.Transparent,
                     ),
+                    center = Offset(260f, 340f),
+                    radius = 1100f,
                 ),
-            ),
+            )
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        palette.secondary.copy(alpha = if (colors.isDark) 0.65f else 0.20f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(860f, 920f),
+                    radius = 960f,
+                ),
+            )
+            .graphicsLayer { translationY = dismissDrag.coerceAtLeast(0f) * 0.45f }
+            .pointerInput(onBack) {
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        if (dismissDrag > 160f) onBack()
+                        dismissDrag = 0f
+                    },
+                    onDragCancel = { dismissDrag = 0f },
+                    onVerticalDrag = { _, amount ->
+                        if (amount > 0f || dismissDrag > 0f) {
+                            dismissDrag = (dismissDrag + amount).coerceAtLeast(0f)
+                        }
+                    },
+                )
+            },
     ) {
         val ultraCompact = maxHeight < 500.dp
         Column(
@@ -167,31 +201,33 @@ fun NowPlayingScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(ResonanceSizes.touchTarget),
+                ) {
                     Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        painter = ResonanceIcons.chevronDown,
                         contentDescription = stringResource(R.string.common_back),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(28.dp),
+                        tint = colors.ink,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
                 Text(
-                    text = stringResource(R.string.now_playing),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    text = stringResource(R.string.now_playing).uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.inkMuted,
                     modifier = Modifier
                         .weight(1f)
                         .padding(horizontal = 8.dp)
                         .sonoraHeading(),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
-                IconButton(onClick = onToggleImmersive) {
+                IconButton(
+                    onClick = onToggleImmersive,
+                    modifier = Modifier.size(ResonanceSizes.touchTarget),
+                ) {
                     Icon(
-                        imageVector = if (immersive) {
-                            Icons.Rounded.FullscreenExit
-                        } else {
-                            Icons.Rounded.Fullscreen
-                        },
+                        painter = if (immersive) ResonanceIcons.collapse else ResonanceIcons.expand,
                         contentDescription = stringResource(
                             if (immersive) {
                                 R.string.now_playing_exit_fullscreen
@@ -199,7 +235,8 @@ fun NowPlayingScreen(
                                 R.string.now_playing_enter_fullscreen
                             },
                         ),
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                        tint = colors.inkMuted,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -243,8 +280,8 @@ fun NowPlayingScreen(
                             scaleY = artScale
                         }
                         .shadow(
-                            elevation = if (state.playing) 28.dp else 12.dp,
-                            shape = RoundedCornerShape(16.dp),
+                            elevation = if (state.playing) 34.dp else 14.dp,
+                            shape = RoundedCornerShape(ResonanceRadii.hero),
                             ambientColor = ambientTint,
                             spotColor = Color.Black,
                         )
@@ -253,58 +290,47 @@ fun NowPlayingScreen(
                     Artwork(
                         url = track.cover,
                         contentDescription = stringResource(R.string.common_artwork, track.name),
-                        shape = RoundedCornerShape(16.dp),
-                        showBorder = true,
+                        shape = RoundedCornerShape(ResonanceRadii.hero),
+                        showBorder = false,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
+                Text(
+                    text = track.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = colors.ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = track.artistNames.ifBlank {
+                        stringResource(R.string.common_unknown_artist)
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (track.album.isNotBlank()) {
                     Text(
-                        text = track.name,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = track.artistNames.ifBlank {
-                            stringResource(R.string.common_unknown_artist)
-                        },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.now_playing_album,
-                            track.album.ifBlank { stringResource(R.string.common_unknown_album) },
-                        ),
+                        text = track.album,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        color = colors.inkSubtle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                }
-                val formatLabel = streamFormat(state)
-                if (formatLabel != null) {
-                    QualityBadge(label = formatLabel)
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             PlaybackSlider(
                 positionMillis = state.positionMillis,
                 durationMillis = state.durationMillis,
@@ -312,10 +338,10 @@ fun NowPlayingScreen(
                 onSeek = onSeek,
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(
@@ -324,39 +350,27 @@ fun NowPlayingScreen(
                     modifier = Modifier.requiredSize(56.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipPrevious,
+                        painter = ResonanceIcons.skipBack,
                         contentDescription = stringResource(R.string.now_playing_previous),
-                        tint = if (state.hasPrevious) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f)
-                        },
-                        modifier = Modifier.size(40.dp),
+                        tint = if (state.hasPrevious) colors.ink else colors.ink.copy(alpha = 0.28f),
+                        modifier = Modifier.size(30.dp),
                     )
                 }
                 Surface(
                     onClick = onPlayPause,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shadowElevation = 8.dp,
-                    modifier = Modifier.requiredSize(72.dp),
+                    color = colors.accent,
+                    contentColor = colors.onAccent,
+                    shadowElevation = 12.dp,
+                    modifier = Modifier.requiredSize(ResonanceSizes.playHeroButton),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (state.playing) {
-                                Icons.Rounded.Pause
-                            } else {
-                                Icons.Rounded.PlayArrow
-                            },
+                            painter = if (state.playing) ResonanceIcons.pause else ResonanceIcons.play,
                             contentDescription = stringResource(
-                                if (state.playing) {
-                                    R.string.now_playing_pause
-                                } else {
-                                    R.string.now_playing_play
-                                },
+                                if (state.playing) R.string.now_playing_pause else R.string.now_playing_play,
                             ),
-                            modifier = Modifier.size(38.dp),
+                            modifier = Modifier.size(28.dp),
                         )
                     }
                 }
@@ -366,65 +380,48 @@ fun NowPlayingScreen(
                     modifier = Modifier.requiredSize(56.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipNext,
+                        painter = ResonanceIcons.skipForward,
                         contentDescription = stringResource(R.string.now_playing_next),
-                        tint = if (state.hasNext) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f)
-                        },
-                        modifier = Modifier.size(40.dp),
+                        tint = if (state.hasNext) colors.ink else colors.ink.copy(alpha = 0.28f),
+                        modifier = Modifier.size(30.dp),
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(SonoraColors.ObsidianSurface.copy(alpha = 0.62f))
-                    .border(
-                        width = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f),
-                        shape = RoundedCornerShape(999.dp),
-                    )
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = { onShuffleChange(!state.shuffleEnabled) }) {
+                SecondaryControlButton(
+                    active = state.shuffleEnabled,
+                    onClick = { onShuffleChange(!state.shuffleEnabled) },
+                ) {
                     Icon(
-                        imageVector = Icons.Rounded.Shuffle,
+                        painter = ResonanceIcons.shuffle,
                         contentDescription = stringResource(
-                            if (state.shuffleEnabled) {
-                                R.string.now_playing_shuffle_on
-                            } else {
-                                R.string.now_playing_shuffle_off
-                            },
+                            if (state.shuffleEnabled) R.string.now_playing_shuffle_on else R.string.now_playing_shuffle_off,
                         ),
-                        modifier = Modifier.sonoraState(
-                            stringResource(
-                                if (state.shuffleEnabled) {
-                                    R.string.common_shuffle_on
-                                } else {
-                                    R.string.common_shuffle_off
-                                },
+                        modifier = Modifier
+                            .size(20.dp)
+                            .sonoraState(
+                                stringResource(
+                                    if (state.shuffleEnabled) R.string.common_shuffle_on else R.string.common_shuffle_off,
+                                ),
                             ),
-                        ),
-                        tint = if (state.shuffleEnabled) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        tint = if (state.shuffleEnabled) colors.accent else colors.inkMuted,
                     )
                 }
-                IconButton(onClick = onCycleRepeat) {
+                SecondaryControlButton(
+                    active = state.repeatMode != PlaybackRepeatMode.OFF,
+                    onClick = onCycleRepeat,
+                ) {
                     Icon(
-                        imageVector = if (state.repeatMode == PlaybackRepeatMode.ONE) {
-                            Icons.Rounded.RepeatOne
+                        painter = if (state.repeatMode == PlaybackRepeatMode.ONE) {
+                            ResonanceIcons.repeatOne
                         } else {
-                            Icons.Rounded.Repeat
+                            ResonanceIcons.repeat
                         },
                         contentDescription = stringResource(
                             when (state.repeatMode) {
@@ -433,26 +430,31 @@ fun NowPlayingScreen(
                                 PlaybackRepeatMode.ONE -> R.string.now_playing_repeat_one
                             },
                         ),
-                        tint = if (state.repeatMode == PlaybackRepeatMode.OFF) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
+                        tint = if (state.repeatMode == PlaybackRepeatMode.OFF) colors.inkMuted else colors.accent,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
-                IconButton(onClick = onOpenQueue) {
+                IconButton(
+                    onClick = onOpenQueue,
+                    modifier = Modifier.size(ResonanceSizes.touchTarget),
+                ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                        painter = ResonanceIcons.queue,
                         contentDescription = stringResource(R.string.now_playing_queue),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = colors.inkMuted,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 if (lyricsEnabled) {
-                    IconButton(onClick = onOpenLyrics) {
+                    IconButton(
+                        onClick = onOpenLyrics,
+                        modifier = Modifier.size(ResonanceSizes.touchTarget),
+                    ) {
                         Icon(
-                            imageVector = Icons.Rounded.Lyrics,
+                            painter = ResonanceIcons.lyrics,
                             contentDescription = stringResource(R.string.now_playing_lyrics),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = colors.inkMuted,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
@@ -460,6 +462,11 @@ fun NowPlayingScreen(
                     state = state.sleepTimer,
                     onSet = onSetSleepTimer,
                 )
+            }
+            val formatLabel = streamFormat(state)
+            if (formatLabel != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                QualityBadge(label = formatLabel)
             }
             if (state.sleepTimer.mode != SleepTimerMode.OFF) {
                 val activeLabel = when (state.sleepTimer.mode) {
@@ -483,23 +490,43 @@ fun NowPlayingScreen(
     }
 }
 
+/** Secondary transport button displaying a subtle accent dot when active. */
+@Composable
+private fun SecondaryControlButton(
+    active: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val colors = Resonance.colors
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.size(ResonanceSizes.touchTarget),
+        ) {
+            content()
+        }
+        Box(
+            modifier = Modifier
+                .size(4.dp)
+                .clip(CircleShape)
+                .background(if (active) colors.accent else Color.Transparent),
+        )
+    }
+}
+
 /** Pill badge naming the codec and bitrate of the active stream. */
 @Composable
 private fun QualityBadge(label: String) {
+    val colors = Resonance.colors
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(SonoraColors.ObsidianSurfaceHigh.copy(alpha = 0.72f))
-            .border(
-                width = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
-                shape = RoundedCornerShape(999.dp),
-            )
+            .clip(RoundedCornerShape(ResonanceRadii.pill))
+            .background(colors.ink.copy(alpha = 0.08f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Text(
             text = label,
-            style = TabularNumberStyle.copy(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)),
+            style = TabularNumberStyle.copy(color = colors.inkMuted),
             maxLines = 1,
         )
     }
@@ -524,9 +551,9 @@ private fun PlaybackSlider(
         totalText,
     )
     val colors = SliderDefaults.colors(
-        thumbColor = MaterialTheme.colorScheme.primary,
-        activeTrackColor = MaterialTheme.colorScheme.primary,
-        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+        thumbColor = Resonance.colors.accent,
+        activeTrackColor = Resonance.colors.accent,
+        inactiveTrackColor = Resonance.colors.ink.copy(alpha = 0.16f),
     )
     val rangeColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
 
@@ -551,7 +578,10 @@ private fun PlaybackSlider(
             enabled = durationMillis > 0L,
             colors = colors,
             track = { sliderState ->
-                Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
                     SliderDefaults.Track(
                         sliderState = sliderState,
                         colors = colors,
@@ -582,9 +612,9 @@ private fun PlaybackSlider(
             thumb = {
                 Box(
                     modifier = Modifier
-                        .size(if (dragging) 14.dp else 10.dp)
+                        .size(if (dragging) 16.dp else 12.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
+                        .background(Resonance.colors.accent),
                 )
             },
             modifier = Modifier
@@ -618,6 +648,7 @@ private fun SleepTimerControl(
     state: SleepTimerState,
     onSet: (SleepTimerMode, Int?) -> Unit,
 ) {
+    val colors = Resonance.colors
     var expanded by remember { mutableStateOf(false) }
     var showMinutesDialog by remember { mutableStateOf(false) }
     var minutesInput by remember { mutableStateOf("") }
@@ -633,17 +664,12 @@ private fun SleepTimerControl(
     Box {
         IconButton(onClick = { expanded = true }) {
             Icon(
-                imageVector = Icons.Rounded.Bedtime,
-                contentDescription = menuButtonName(
-                    status,
-                    expanded,
-                ),
-                tint = if (state.mode == SleepTimerMode.OFF) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-                modifier = Modifier.sonoraMenuButton(expanded),
+                painter = ResonanceIcons.sleep,
+                contentDescription = menuButtonName(status, expanded),
+                tint = if (state.mode == SleepTimerMode.OFF) colors.inkMuted else colors.accent,
+                modifier = Modifier
+                    .size(20.dp)
+                    .sonoraMenuButton(expanded),
             )
         }
         DropdownMenu(

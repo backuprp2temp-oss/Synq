@@ -26,7 +26,15 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
+import org.sonora.app.ui.components.ResonanceIcons
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSpacing
+import org.sonora.app.ui.theme.pressScale
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -197,13 +205,13 @@ private fun LibraryQuickTiles(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             LibraryShortcutTile(
-                icon = Icons.Rounded.PushPin,
+                icon = ResonanceIcons.pin,
                 label = stringResource(R.string.pins_title),
                 onClick = onOpenPins,
                 modifier = Modifier.weight(1f),
             )
             LibraryShortcutTile(
-                icon = Icons.Rounded.Radio,
+                icon = ResonanceIcons.radio,
                 label = stringResource(R.string.stations_title),
                 onClick = onOpenStations,
                 modifier = Modifier.weight(1f),
@@ -214,13 +222,13 @@ private fun LibraryQuickTiles(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             LibraryShortcutTile(
-                icon = Icons.Rounded.Download,
+                icon = ResonanceIcons.download,
                 label = stringResource(R.string.downloads_title),
                 onClick = onOpenDownloads,
                 modifier = Modifier.weight(1f),
             )
             LibraryShortcutTile(
-                icon = Icons.Rounded.History,
+                icon = ResonanceIcons.history,
                 label = stringResource(R.string.history_title),
                 onClick = onOpenHistory,
                 modifier = Modifier.weight(1f),
@@ -231,44 +239,42 @@ private fun LibraryQuickTiles(
 
 @Composable
 private fun LibraryShortcutTile(
-    icon: ImageVector,
+    icon: androidx.compose.ui.graphics.painter.Painter,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val colors = Resonance.colors
+    val shape = RoundedCornerShape(ResonanceRadii.lg)
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
+            .pressScale(interaction)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(
-                width = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
-                shape = shape,
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .background(colors.surface)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.accentSoft),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = icon,
+                painter = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(18.dp),
+                tint = colors.accent,
+                modifier = Modifier.size(17.dp),
             )
         }
         Text(
             text = label,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = colors.ink,
             maxLines = 1,
         )
     }
@@ -284,17 +290,18 @@ private fun GuestLibrary(
     onOpenDownloads: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = Resonance.colors
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(horizontal = ResonanceSpacing.gutter, vertical = ResonanceSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.xl),
     ) {
         Text(
             text = stringResource(R.string.library_title),
             style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = colors.ink,
             modifier = Modifier.sonoraHeading(),
         )
         LibraryQuickTiles(
@@ -306,63 +313,55 @@ private fun GuestLibrary(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .border(
-                    width = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
-                    shape = RoundedCornerShape(16.dp),
-                )
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .clip(RoundedCornerShape(ResonanceRadii.group))
+                .background(colors.surface)
+                .padding(horizontal = 20.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.surfaceHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = ResonanceIcons.library,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
             Text(
                 text = stringResource(R.string.library_guest_title),
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = colors.ink,
             )
             Text(
                 text = stringResource(R.string.library_guest_body),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.inkMuted,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                modifier = Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                FilledTonalButton(
+                Button(
                     onClick = onBrowseHome,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(ResonanceRadii.pill),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = colors.onAccent,
                     ),
-                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Home,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.library_browse_home),
-                        modifier = Modifier.padding(start = 8.dp),
-                        maxLines = 1,
-                    )
+                    Text(stringResource(R.string.library_browse_home), maxLines = 1)
                 }
-                OutlinedButton(
-                    onClick = onBrowseSearch,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
+                TextButton(onClick = onBrowseSearch) {
                     Text(
                         text = stringResource(R.string.library_browse_search),
-                        modifier = Modifier.padding(start = 8.dp),
+                        color = colors.ink,
                         maxLines = 1,
                     )
                 }

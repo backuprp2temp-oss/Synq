@@ -1,5 +1,6 @@
 package org.sonora.app.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -383,19 +384,61 @@ fun SettingsScreen(
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(
-                    onClick = onOpenSessions,
-                    modifier = Modifier.weight(1f),
+                org.sonora.app.ui.components.ResonanceGroup(
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClick = onOpenSessions),
                 ) {
-                    Text(stringResource(R.string.sessions_title))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            painter = org.sonora.app.ui.components.ResonanceIcons.headphones,
+                            contentDescription = null,
+                            tint = org.sonora.app.ui.theme.Resonance.colors.accent,
+                            modifier = Modifier.size(17.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.sessions_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = org.sonora.app.ui.theme.Resonance.colors.ink,
+                            maxLines = 1,
+                        )
+                    }
                 }
-                OutlinedButton(
-                    onClick = onOpenRemoteDevices,
-                    modifier = Modifier.weight(1f),
+                org.sonora.app.ui.components.ResonanceGroup(
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClick = onOpenRemoteDevices),
                 ) {
-                    Text(stringResource(R.string.remote_devices_title))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            painter = org.sonora.app.ui.components.ResonanceIcons.speaker,
+                            contentDescription = null,
+                            tint = org.sonora.app.ui.theme.Resonance.colors.accent,
+                            modifier = Modifier.size(17.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.remote_devices_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = org.sonora.app.ui.theme.Resonance.colors.ink,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
