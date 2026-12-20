@@ -275,6 +275,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         appSettings.setSkipAiMusic(enabled)
     }
 
+    /** Chooses whether similar tracks are queued automatically when the queue runs low. */
+    fun setAutoplay(enabled: Boolean) {
+        appSettings.setAutoplay(enabled)
+    }
+
     /** Chooses whether the display stays on while the music plays. */
     fun setStayAwake(enabled: Boolean) {
         appSettings.setStayAwake(enabled)

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +38,10 @@ import org.sonora.app.playback.PlaybackQueueEntry
 @Composable
 fun QueueSheet(
     queue: List<PlaybackQueueEntry>,
+    autoplay: Boolean = true,
+    canAutoplay: Boolean = false,
+    autoplayAllowed: Boolean = true,
+    onToggleAutoplay: () -> Unit = {},
     onPlay: (Int) -> Unit,
     onMoveUp: (Int) -> Unit,
     onMoveDown: (Int) -> Unit,
@@ -63,6 +68,29 @@ fun QueueSheet(
                     .sonoraHeading(),
                 style = MaterialTheme.typography.titleLarge,
             )
+            if (canAutoplay) {
+                val active = autoplay && autoplayAllowed
+                IconButton(
+                    onClick = onToggleAutoplay,
+                    enabled = autoplayAllowed,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Radio,
+                        contentDescription = stringResource(
+                            if (active) {
+                                R.string.queue_autoplay_on
+                            } else {
+                                R.string.queue_autoplay_off
+                            },
+                        ),
+                        tint = if (active) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
             if (queue.isNotEmpty()) {
                 TextButton(onClick = onClear) {
                     Text(stringResource(R.string.queue_clear))
@@ -85,11 +113,30 @@ fun QueueSheet(
             }
         } else {
             val currentIndex = queue.indexOfFirst { entry -> entry.isCurrent }
+            val firstSuggestedIndex = if (currentIndex >= 0) {
+                queue.indices.firstOrNull { index ->
+                    index > currentIndex && queue[index].suggested
+                } ?: -1
+            } else {
+                queue.indexOfFirst { entry -> entry.suggested }
+            }
             LazyColumn {
                 itemsIndexed(
                     items = queue,
                     key = { _, entry -> entry.occurrenceId },
                 ) { index, entry ->
+                    if (index == firstSuggestedIndex) {
+                        Text(
+                            text = stringResource(R.string.queue_similar),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 10.dp)
+                                .sonoraHeading(),
+                        )
+                        SonoraDivider(modifier = Modifier.padding(horizontal = 20.dp))
+                    }
                     QueueRow(
                         entry = entry,
                         position = RowPosition(index, queue.size),

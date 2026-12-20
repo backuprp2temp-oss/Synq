@@ -34,6 +34,8 @@ internal data class PlaybackSourcePayload(
 internal data class PlaybackStationItem(
     val track: Track,
     val source: PlaybackSourcePayload,
+    /** Whether autoplay added this song as a similar track after the listener's own queue. */
+    val suggested: Boolean = false,
 )
 
 /** One song of a queue kept across restarts, with the source it plays from again. */
@@ -45,6 +47,8 @@ internal data class PlaybackRestoreItem(
     val track: Track,
     /** The source the provider gave again. */
     val source: PlaybackSourcePayload,
+    /** Whether autoplay added this song as a similar track after the listener's own queue. */
+    val suggested: Boolean = false,
 )
 
 /** A queue kept across restarts, with the sources the provider gave again. */

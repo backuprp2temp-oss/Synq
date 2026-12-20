@@ -622,6 +622,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 occurrenceId = entry.occurrenceId,
                 track = entry.track,
                 source = PlaybackQueueCodec.sourcePayload(source),
+                suggested = entry.suggested,
             )
         }
         if (items.isEmpty()) return

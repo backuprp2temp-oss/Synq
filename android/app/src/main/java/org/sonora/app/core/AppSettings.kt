@@ -31,6 +31,7 @@ class AppSettings(context: Context) {
             language = preferences.getString(KEY_LANGUAGE, null),
             sponsorBlock = preferences.getBoolean(KEY_SPONSOR_BLOCK, false),
             skipAiMusic = preferences.getBoolean(KEY_SKIP_AI_MUSIC, false),
+            autoplay = preferences.getBoolean(KEY_AUTOPLAY, true),
             stayAwake = preferences.getBoolean(KEY_STAY_AWAKE, true),
             normalise = preferences.getBoolean(KEY_NORMALISE, false),
             keepTracks = preferences.getBoolean(KEY_KEEP_TRACKS, true),
@@ -109,6 +110,18 @@ class AppSettings(context: Context) {
     fun setSkipAiMusic(enabled: Boolean) {
         preferences.edit().putBoolean(KEY_SKIP_AI_MUSIC, enabled).apply()
         mutableState.value = mutableState.value.copy(skipAiMusic = enabled)
+    }
+
+    /**
+     * Chooses whether similar tracks are queued automatically when the queue runs low.
+     *
+     * The suggestions come from the active provider's track radio, so a provider without radio
+     * plays only what the listener queued. Repeat all also pauses suggestions so the queue can
+     * loop back to its start.
+     */
+    fun setAutoplay(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_AUTOPLAY, enabled).apply()
+        mutableState.value = mutableState.value.copy(autoplay = enabled)
     }
 
     /**
@@ -269,6 +282,9 @@ class AppSettings(context: Context) {
         /** The key that says whether the songs made by AI are left out of the queue. */
         const val KEY_SKIP_AI_MUSIC = "skip_ai_music"
 
+        /** The key that says whether similar tracks follow the queue automatically. */
+        const val KEY_AUTOPLAY = "autoplay"
+
         /** The key that says whether the display stays on while the music plays. */
         const val KEY_STAY_AWAKE = "stay_awake"
 
@@ -318,6 +334,8 @@ data class AppSettingsState(
     val sponsorBlock: Boolean = false,
     /** Whether the songs the provider marks as made by AI are left out of the queue. */
     val skipAiMusic: Boolean = false,
+    /** Whether similar tracks are queued automatically when the queue runs low. */
+    val autoplay: Boolean = true,
     /** Whether the display stays on while the music plays. */
     val stayAwake: Boolean = true,
     /** Whether every song plays at the same loudness. */

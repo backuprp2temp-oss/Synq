@@ -78,6 +78,7 @@ import org.sonora.app.core.model.Playlist
 import org.sonora.app.core.model.Station
 import org.sonora.app.core.model.StationDraft
 import org.sonora.app.core.readStationList
+import org.sonora.app.playback.PlaybackRepeatMode
 import org.sonora.app.playback.PlaybackViewModel
 import org.sonora.app.playback.QueueMoveDirection
 import org.sonora.app.ui.account.YouTubeSignInActivity
@@ -1031,6 +1032,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onStreamQualityChange = settingsViewModel::setStreamQuality,
                     onSponsorBlockChange = settingsViewModel::setSponsorBlock,
                     onSkipAiMusicChange = settingsViewModel::setSkipAiMusic,
+                    onAutoplayChange = settingsViewModel::setAutoplay,
                     onStayAwakeChange = settingsViewModel::setStayAwake,
                     onNormaliseChange = settingsViewModel::setNormalise,
                     onKeepTracksChange = settingsViewModel::setKeepTracks,
@@ -1834,8 +1836,16 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     }
 
     if (queueOpen) {
+        val currentTrackId = playbackState.currentTrack?.id
+        val isLiveStation = currentTrackId?.startsWith("station:") == true
         QueueSheet(
             queue = playbackState.queue,
+            autoplay = settings.autoplay,
+            canAutoplay = canStartRadio && !isLiveStation,
+            autoplayAllowed = playbackState.repeatMode != PlaybackRepeatMode.ALL,
+            onToggleAutoplay = {
+                application.appSettings.setAutoplay(!settings.autoplay)
+            },
             onPlay = { index ->
                 playbackViewModel.playQueueIndex(index)
                 queueOpen = false

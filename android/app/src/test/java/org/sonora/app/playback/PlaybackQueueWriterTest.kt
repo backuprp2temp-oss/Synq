@@ -633,6 +633,115 @@ class PlaybackQueueWriterTest {
         assertEquals(0L, fixture.timeline.positionMillis)
     }
 
+    @Test
+    fun `manual queue additions insert before autoplay suggestions`() {
+        val fixture = fixture()
+
+        fixture.writer.replace(fixture.owner, track("track-1"), source("source-1"))
+        fixture.writer.appendSuggested(
+            fixture.owner,
+            listOf(
+                track("track-2") to source("source-2"),
+                track("track-3") to source("source-3"),
+            ),
+        )
+        fixture.writer.insert(
+            fixture.owner,
+            track("track-4"),
+            source("source-4"),
+            QueuePlacement.APPEND,
+        )
+        fixture.writer.insert(
+            fixture.owner,
+            track("track-5"),
+            source("source-5"),
+            QueuePlacement.LAST,
+        )
+
+        val entries = fixture.writer.snapshot().entries
+        assertEquals(
+            listOf("track-1", "track-4", "track-5", "track-2", "track-3"),
+            entries.map { it.track.id },
+        )
+        assertEquals(
+            listOf(false, false, false, true, true),
+            entries.map { it.suggested },
+        )
+        assertEquals(2, fixture.writer.suggestedUpcomingCount())
+    }
+
+    @Test
+    fun `moving a suggested track ahead of user queue promotes it`() {
+        val fixture = fixture()
+
+        fixture.writer.replace(fixture.owner, track("track-1"), source("source-1"))
+        fixture.writer.insert(
+            fixture.owner,
+            track("track-2"),
+            source("source-2"),
+            QueuePlacement.APPEND,
+        )
+        fixture.writer.appendSuggested(
+            fixture.owner,
+            listOf(track("track-3") to source("source-3")),
+        )
+
+        assertTrue(fixture.writer.move(fixture.owner, 2, QueueMoveDirection.UP))
+
+        val entries = fixture.writer.snapshot().entries
+        assertEquals(listOf("track-1", "track-3", "track-2"), entries.map { it.track.id })
+        assertEquals(listOf(false, false, false), entries.map { it.suggested })
+    }
+
+    @Test
+    fun `clearing suggestions removes only upcoming autoplay rows and their sources`() {
+        val fixture = fixture()
+
+        fixture.writer.replace(fixture.owner, track("track-1"), source("source-1"))
+        fixture.writer.insert(
+            fixture.owner,
+            track("track-2"),
+            source("source-2"),
+            QueuePlacement.APPEND,
+        )
+        fixture.writer.appendSuggested(
+            fixture.owner,
+            listOf(
+                track("track-3") to source("source-3"),
+                track("track-4") to source("source-4"),
+            ),
+        )
+
+        assertTrue(fixture.writer.clearSuggested(fixture.owner))
+
+        val entries = fixture.writer.snapshot().entries
+        assertEquals(listOf("track-1", "track-2"), entries.map { it.track.id })
+        assertEquals(setOf("source-1", "source-2"), fixture.registry.sourceIds)
+        assertEquals(0, fixture.writer.suggestedUpcomingCount())
+        assertFalse(fixture.writer.clearSuggested(fixture.owner))
+    }
+
+    @Test
+    fun `playing a suggested track clears its suggested flag once current`() {
+        val fixture = fixture()
+
+        fixture.writer.replace(fixture.owner, track("track-1"), source("source-1"))
+        fixture.writer.appendSuggested(
+            fixture.owner,
+            listOf(
+                track("track-2") to source("source-2"),
+                track("track-3") to source("source-3"),
+            ),
+        )
+
+        val suggestedId = fixture.writer.snapshot().entries[1].occurrenceId
+        assertTrue(fixture.writer.play(fixture.owner, suggestedId))
+
+        val entries = fixture.writer.snapshot().entries
+        assertEquals(listOf(false, false, true), entries.map { it.suggested })
+        assertEquals(1, fixture.writer.suggestedUpcomingCount())
+    }
+
     private fun fixture(): Fixture {
         val registry = FakeSourceRegistry()
         val timeline = FakeTimeline()

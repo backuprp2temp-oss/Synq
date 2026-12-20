@@ -114,6 +114,7 @@ val SETTINGS: List<SettingEntry> = listOf(
     SettingEntry(R.string.settings_stream_quality, SettingsCard.PLAYBACK),
     SettingEntry(R.string.settings_sponsor_block, SettingsCard.PLAYBACK),
     SettingEntry(R.string.settings_skip_ai_music, SettingsCard.PLAYBACK),
+    SettingEntry(R.string.settings_autoplay, SettingsCard.PLAYBACK),
     SettingEntry(R.string.settings_stay_awake, SettingsCard.PLAYBACK),
     SettingEntry(R.string.settings_normalisation, SettingsCard.PLAYBACK),
     SettingEntry(R.string.settings_keep_tracks, SettingsCard.PLAYBACK),

@@ -57,6 +57,8 @@ import org.sonora.app.core.AppLocale
 import org.sonora.app.core.AppSettings
 import org.sonora.app.core.AppSettingsState
 import org.sonora.app.core.AppTheme
+import org.sonora.app.core.AndroidOperation
+import org.sonora.app.core.AndroidOperations
 import org.sonora.app.core.CoreState
 import org.sonora.app.core.CoreStatus
 import org.sonora.app.core.StoredAccount
@@ -114,6 +116,7 @@ fun SettingsScreen(
     onStreamQualityChange: (StreamQuality) -> Unit,
     onSponsorBlockChange: (Boolean) -> Unit,
     onSkipAiMusicChange: (Boolean) -> Unit,
+    onAutoplayChange: (Boolean) -> Unit = {},
     onStayAwakeChange: (Boolean) -> Unit,
     onNormaliseChange: (Boolean) -> Unit,
     onKeepTracksChange: (Boolean) -> Unit,
@@ -214,6 +217,7 @@ fun SettingsScreen(
                 quality = settings.streamQuality,
                 sponsorBlock = settings.sponsorBlock,
                 skipAiMusic = settings.skipAiMusic,
+                autoplay = settings.autoplay,
                 stayAwake = settings.stayAwake,
                 normalise = settings.normalise,
                 keepTracks = settings.keepTracks,
@@ -221,6 +225,7 @@ fun SettingsScreen(
                 onQualityChange = onStreamQualityChange,
                 onSponsorBlockChange = onSponsorBlockChange,
                 onSkipAiMusicChange = onSkipAiMusicChange,
+                onAutoplayChange = onAutoplayChange,
                 onStayAwakeChange = onStayAwakeChange,
                 onNormaliseChange = onNormaliseChange,
                 onKeepTracksChange = onKeepTracksChange,
@@ -1034,6 +1039,7 @@ private fun PlaybackCard(
     quality: StreamQuality?,
     sponsorBlock: Boolean,
     skipAiMusic: Boolean,
+    autoplay: Boolean,
     stayAwake: Boolean,
     normalise: Boolean,
     keepTracks: Boolean,
@@ -1041,6 +1047,7 @@ private fun PlaybackCard(
     onQualityChange: (StreamQuality) -> Unit,
     onSponsorBlockChange: (Boolean) -> Unit,
     onSkipAiMusicChange: (Boolean) -> Unit,
+    onAutoplayChange: (Boolean) -> Unit = {},
     onStayAwakeChange: (Boolean) -> Unit,
     onNormaliseChange: (Boolean) -> Unit,
     onKeepTracksChange: (Boolean) -> Unit,
@@ -1049,6 +1056,7 @@ private fun PlaybackCard(
     val offers = sessionQualities(session)
     val skipsSections = sessionSkipsSections(session)
     val marksAiMusic = sessionMarksAiMusic(session)
+    val supportsRadio = sessionSupportsRadio(session)
 
     val levels = offers.mapNotNull { offer -> StreamQuality.fromId(offer.quality) }
     val current = levels.takeIf { levels.isNotEmpty() }
@@ -1113,6 +1121,14 @@ private fun PlaybackCard(
                     detail = stringResource(R.string.settings_skip_ai_music_body),
                     checked = skipAiMusic,
                     onCheckedChange = onSkipAiMusicChange,
+                )
+            }
+            if (supportsRadio) {
+                ToggleRow(
+                    title = stringResource(R.string.settings_autoplay),
+                    detail = stringResource(R.string.settings_autoplay_body),
+                    checked = autoplay,
+                    onCheckedChange = onAutoplayChange,
                 )
             }
             ToggleRow(
@@ -1197,6 +1213,10 @@ private fun sessionSkipsSections(session: SessionSnapshot?): Boolean =
 /** Whether the active provider marks the songs it says were made by AI. */
 private fun sessionMarksAiMusic(session: SessionSnapshot?): Boolean =
     session?.providerCapabilities?.any { it.key == "ai_marks" } == true
+
+/** Whether the active provider can supply similar tracks for autoplay. */
+private fun sessionSupportsRadio(session: SessionSnapshot?): Boolean =
+    session != null && AndroidOperations.supports(session, AndroidOperation.RADIO)
 
 /**
  * The songs on the device, and the permission they are read under.

@@ -18,6 +18,8 @@ data class PlaybackQueueEntry(
     val codec: String = "",
     /** The bit rate the provider serves this song at, in bits per second. */
     val bitrate: Int = 0,
+    /** Whether autoplay added this song as a similar track after the listener's own queue. */
+    val suggested: Boolean = false,
 )
 
 /** The provider session that owns one semantic playback queue. */
@@ -102,6 +104,9 @@ object PlaybackTrackBoundary {
 
 /** How many songs of one stretch of a radio station are queued at a time. */
 internal const val MAX_STATION_TRACKS = 20
+
+/** How few upcoming songs may remain before autoplay fetches another batch of similar tracks. */
+internal const val AUTOPLAY_LOOKAHEAD = 10
 
 /** The direction of an accessible queue reorder action. */
 enum class QueueMoveDirection {

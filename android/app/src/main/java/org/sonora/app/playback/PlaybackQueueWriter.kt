@@ -23,6 +23,7 @@ internal data class PlaybackQueueItem(
     val occurrenceId: String,
     val track: Track,
     val source: StreamSource,
+    val suggested: Boolean = false,
 )
 
 /** A restorable semantic queue state used to roll back a failed projection. */
@@ -169,7 +170,8 @@ internal class PlaybackQueueStore(
         expectedOwner: PlaybackQueueOwner,
         track: Track,
         source: StreamSource,
-    ): PlaybackQueueItem = newItemWithId(expectedOwner, occurrenceIds(), track, source)
+        suggested: Boolean = false,
+    ): PlaybackQueueItem = newItemWithId(expectedOwner, occurrenceIds(), track, source, suggested)
 
     /**
      * Creates one queue occurrence with a known id, owned by [expectedOwner].
@@ -182,6 +184,7 @@ internal class PlaybackQueueStore(
         occurrenceId: String,
         track: Track,
         source: StreamSource,
+        suggested: Boolean = false,
     ): PlaybackQueueItem {
         require(source.scope == expectedOwner.scope) {
             "The resolved source does not belong to the queue owner"
@@ -199,6 +202,7 @@ internal class PlaybackQueueStore(
             occurrenceId = occurrenceId,
             track = track,
             source = source,
+            suggested = suggested,
         )
     }
 
@@ -228,6 +232,30 @@ internal class PlaybackQueueStore(
         val index = currentIndex()
         return if (index < 0) items.size else items.size - index - 1
     }
+
+    /** Returns how many autoplay suggestions are queued after the current track. */
+    fun suggestedUpcomingCount(): Int {
+        val index = currentIndex()
+        val start = if (index < 0) 0 else index + 1
+        return items.drop(start).count { item -> item.suggested }
+    }
+
+    /**
+     * Returns the index of the first upcoming autoplay suggestion, or [items.size] when there are
+     * none. Manual "Add to queue" insertions go here so user-queued tracks always play before
+     * autoplay suggestions, matching Spotify.
+     */
+    fun firstSuggestedUpcomingIndex(): Int {
+        val index = currentIndex()
+        val start = if (index < 0) 0 else index + 1
+        for (i in start until items.size) {
+            if (items[i].suggested) return i
+        }
+        return items.size
+    }
+
+    /** Returns the provider id of the last track in the queue, when one exists. */
+    fun lastTrackId(): String? = items.lastOrNull()?.track?.id
 
     /** Returns the provider ids of the songs the queue already holds. */
     fun heardTrackIds(): Set<String> = items.mapNotNullTo(mutableSetOf()) { item ->
@@ -340,8 +368,19 @@ internal class PlaybackQueueStore(
         require(fromIndex in items.indices) { "Cannot move queue item $fromIndex" }
         require(toIndex in items.indices) { "Cannot move queue item to $toIndex" }
         val next = items.toMutableList()
-        val item = next.removeAt(fromIndex)
-        next.add(toIndex, item)
+        val moved = next.removeAt(fromIndex)
+        val start = currentIndex().let { if (it < 0) 0 else it + 1 }
+        // Keep the queue partitioned into [played/current, user-queued, suggested]: moving a
+        // suggested song ahead of a user-queued song promotes it into the user queue.
+        val firstSuggestedAfterRemoval = (start until next.size).firstOrNull { index ->
+            next[index].suggested
+        } ?: next.size
+        val promoted = if (moved.suggested && toIndex < firstSuggestedAfterRemoval) {
+            moved.copy(suggested = false)
+        } else {
+            moved
+        }
+        next.add(toIndex, promoted)
         install(
             items = next,
             currentOccurrenceId = currentOccurrenceId,
@@ -402,12 +441,34 @@ internal class PlaybackQueueStore(
         )
     }
 
+    /** Removes upcoming autoplay suggestions while preserving the current and user-queued rows. */
+    fun clearSuggested(): List<Int> {
+        val start = currentIndex().let { if (it < 0) 0 else it + 1 }
+        val removedIndices = (start until items.size).filter { index -> items[index].suggested }
+        if (removedIndices.isEmpty()) return emptyList()
+        val next = items.filterIndexed { index, item -> index < start || !item.suggested }
+        install(
+            items = next,
+            currentOccurrenceId = currentOccurrenceId,
+            owner = owner,
+            revision = revision + 1L,
+        )
+        return removedIndices
+    }
+
     /** Records the occurrence selected by the Media3 timeline. */
     fun setCurrent(occurrenceId: String?) {
         require(occurrenceId == null || contains(occurrenceId)) {
             "Cannot select an occurrence outside the semantic queue"
         }
-        if (occurrenceId == currentOccurrenceId) return
+        val index = if (occurrenceId == null) -1 else indexOf(occurrenceId)
+        val clearedSuggested = if (index >= 0 && items[index].suggested) {
+            items[index] = items[index].copy(suggested = false)
+            true
+        } else {
+            false
+        }
+        if (occurrenceId == currentOccurrenceId && !clearedSuggested) return
         currentOccurrenceId = occurrenceId
         revision += 1L
     }
@@ -434,6 +495,7 @@ internal class PlaybackQueueStore(
                 isCurrent = item.occurrenceId == currentOccurrenceId,
                 codec = item.source.codec,
                 bitrate = item.source.bitrate,
+                suggested = item.suggested,
             )
         },
     )
@@ -518,7 +580,8 @@ internal class PlaybackQueueWriter(
         val index = when {
             wasEmpty -> 0
             placement == QueuePlacement.NEXT -> (currentIndex + 1).coerceAtMost(store.items().size)
-            else -> store.items().size
+            // Keep manual queue additions ahead of autoplay suggestions, just like Spotify.
+            else -> store.firstSuggestedUpcomingIndex()
         }
         val item = store.newItem(expectedOwner, track, source)
         mutate(
@@ -569,9 +632,23 @@ internal class PlaybackQueueWriter(
     fun append(
         expectedOwner: PlaybackQueueOwner,
         entries: List<Pair<Track, StreamSource>>,
+    ): List<PlaybackQueueItem> = appendItems(expectedOwner, entries, suggested = false)
+
+    /** Appends autoplay suggestions to the end of the queue. */
+    fun appendSuggested(
+        expectedOwner: PlaybackQueueOwner,
+        entries: List<Pair<Track, StreamSource>>,
+    ): List<PlaybackQueueItem> = appendItems(expectedOwner, entries, suggested = true)
+
+    private fun appendItems(
+        expectedOwner: PlaybackQueueOwner,
+        entries: List<Pair<Track, StreamSource>>,
+        suggested: Boolean,
     ): List<PlaybackQueueItem> {
         require(entries.isNotEmpty()) { "Cannot append an empty set of queue items" }
-        val newItems = entries.map { (track, source) -> store.newItem(expectedOwner, track, source) }
+        val newItems = entries.map { (track, source) ->
+            store.newItem(expectedOwner, track, source, suggested = suggested)
+        }
         mutate(
             semantic = {
                 store.append(expectedOwner, newItems)
@@ -670,8 +747,9 @@ internal class PlaybackQueueWriter(
         occurrenceId: String,
         track: Track,
         source: StreamSource,
+        suggested: Boolean = false,
     ): PlaybackQueueItem =
-        store.newItemWithId(expectedOwner, occurrenceId, track, source)
+        store.newItemWithId(expectedOwner, occurrenceId, track, source, suggested = suggested)
 
     /** Removes the whole queue after the provider session changes. */
     fun reset(nextOwner: PlaybackQueueOwner) {
@@ -718,6 +796,21 @@ internal class PlaybackQueueWriter(
                 }
             },
         )
+    }
+
+    /** Removes upcoming autoplay suggestions while preserving the current and user-queued rows. */
+    fun clearSuggested(expectedOwner: PlaybackQueueOwner): Boolean {
+        store.requireOwner(expectedOwner)
+        if (store.suggestedUpcomingCount() == 0) return false
+        val removed = mutate(
+            semantic = { store.clearSuggested() },
+            projection = { indices ->
+                for (index in indices.asReversed()) {
+                    timeline.remove(index)
+                }
+            },
+        )
+        return removed.isNotEmpty()
     }
 
     /** Selects one occurrence and starts it from its beginning. */
@@ -782,6 +875,12 @@ internal class PlaybackQueueWriter(
 
     /** Returns how many tracks are queued after the current one. */
     fun upcomingCount(): Int = store.upcomingCount()
+
+    /** Returns how many autoplay suggestions are queued after the current track. */
+    fun suggestedUpcomingCount(): Int = store.suggestedUpcomingCount()
+
+    /** Returns the provider id of the last track in the queue, when one exists. */
+    fun lastTrackId(): String? = store.lastTrackId()
 
     /** Returns the provider ids of the songs the queue already holds. */
     fun heardTrackIds(): Set<String> = store.heardTrackIds()

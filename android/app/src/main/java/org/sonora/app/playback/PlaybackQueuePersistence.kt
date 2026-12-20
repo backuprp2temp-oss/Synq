@@ -17,6 +17,8 @@ internal data class PlaybackSavedEntry(
     val occurrenceId: String,
     /** The song itself, which is enough to list it and to ask the provider for it again. */
     val track: Track,
+    /** Whether autoplay added this song as a similar track after the listener's own queue. */
+    val suggested: Boolean = false,
 )
 
 /**

@@ -28,6 +28,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -37,7 +38,10 @@ import kotlinx.serialization.builtins.ListSerializer
 import org.sonora.app.MainActivity
 import org.sonora.app.R
 import org.sonora.app.SonoraApplication
+import org.sonora.app.core.AndroidOperation
+import org.sonora.app.core.AndroidOperations
 import org.sonora.app.core.CoreJson
+import org.sonora.app.core.model.RadioContinuation
 import org.sonora.app.core.model.RadioRequest
 import org.sonora.app.core.model.SkipSegment
 import org.sonora.app.core.model.StreamQuality
@@ -108,6 +112,14 @@ class SonoraPlaybackService : MediaSessionService() {
     private var station: PlaybackStation? = null
     private var stationLookahead = 0
     private var toppingUp = false
+    private var autoplayJob: Job? = null
+    private var autoplayGeneration = 0L
+    private var autoplaySeededTrackId: String? = null
+    private var autoplayContinuation: RadioContinuation? = null
+    private var autoplayDry = 0
+    private var autoplayLookahead = AUTOPLAY_LOOKAHEAD
+    private var autoplaySuppressedForTrackId: String? = null
+    private val autoplayExhaustedSeeds = mutableSetOf<String>()
     /** The song the listening history already holds, so it is not recorded twice. */
     private var lastRecordedTrackId: String? = null
 
@@ -208,6 +220,22 @@ class SonoraPlaybackService : MediaSessionService() {
                 .map { settings -> settings.normalise }
                 .distinctUntilChanged()
                 .collect { applyLoudnessGain() }
+        }
+        serviceScope.launch {
+            // Turning autoplay off drops pending suggestions right away; turning it on fills
+            // similar tracks for the song currently playing.
+            appSettings.state
+                .map { settings -> settings.autoplay }
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    if (enabled) {
+                        autoplaySuppressedForTrackId = null
+                        autoplayExhaustedSeeds.clear()
+                        maybeTopUpAutoplay()
+                    } else {
+                        clearAutoplaySuggestions()
+                    }
+                }
         }
         // The listens are handed to the core in the order the player made them, so a song that
         // ends and the song that follows it never arrive out of order.
@@ -334,7 +362,12 @@ class SonoraPlaybackService : MediaSessionService() {
             if (PlaybackTrackBoundary.isTrackEnd(reason) && sleepTimer.trackEnded()) {
                 pauseForSleepTimer()
             }
+            val currentId = queueWriter?.currentTrack()?.id
+            if (currentId != autoplaySuppressedForTrackId) {
+                autoplaySuppressedForTrackId = null
+            }
             maybeTopUpStation()
+            maybeTopUpAutoplay()
             recordCurrentPlay()
             startSkipLookup()
         }
@@ -378,6 +411,11 @@ class SonoraPlaybackService : MediaSessionService() {
 
         override fun onRepeatModeChanged(repeatMode: Int) {
             updateMediaButtonPreferences()
+            if (repeatMode == Player.REPEAT_MODE_ALL) {
+                clearAutoplaySuggestions()
+            } else {
+                maybeTopUpAutoplay()
+            }
         }
     }
 
@@ -573,7 +611,7 @@ class SonoraPlaybackService : MediaSessionService() {
             currentOccurrenceId = snapshot.currentOccurrenceId,
             positionMillis = player?.currentPosition?.coerceAtLeast(0L) ?: 0L,
             entries = snapshot.entries.map { entry ->
-                PlaybackSavedEntry(entry.occurrenceId, entry.track)
+                PlaybackSavedEntry(entry.occurrenceId, entry.track, suggested = entry.suggested)
             },
         )
         targetScope.launch(Dispatchers.IO) { persistence.write(saved) }
@@ -614,7 +652,9 @@ class SonoraPlaybackService : MediaSessionService() {
         return mutateQueue(args) { writer, owner ->
             writer.replace(owner, track, source, position)
             forgetStation()
+            forgetAutoplay()
             startPlayback()
+            maybeTopUpAutoplay()
         }
     }
 
@@ -641,6 +681,7 @@ class SonoraPlaybackService : MediaSessionService() {
             ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
         return mutateQueue(args) { writer, owner ->
             writer.remove(owner, occurrenceId)
+            maybeTopUpAutoplay()
         }
     }
 
@@ -659,6 +700,8 @@ class SonoraPlaybackService : MediaSessionService() {
         mutateQueue(args) { writer, owner ->
             writer.clear(owner)
             forgetStation()
+            forgetAutoplay()
+            autoplaySuppressedForTrackId = writer.currentTrack()?.id
         }
 
     /**
@@ -681,6 +724,7 @@ class SonoraPlaybackService : MediaSessionService() {
                     item.occurrenceId,
                     item.track,
                     PlaybackQueueCodec.sourceFrom(item.source),
+                    suggested = item.suggested,
                 )
             }
             val current = restored.currentOccurrenceId
@@ -693,6 +737,7 @@ class SonoraPlaybackService : MediaSessionService() {
                 positionMillis = restored.positionMillis,
                 playWhenReady = false,
             )
+            maybeTopUpAutoplay()
         }
     }
 
@@ -700,6 +745,140 @@ class SonoraPlaybackService : MediaSessionService() {
     private fun forgetStation() {
         station = null
         stationLookahead = 0
+    }
+
+    /** Cancels any in-flight autoplay fetch and resets its continuation state. */
+    private fun forgetAutoplay() {
+        autoplayGeneration += 1L
+        autoplayJob?.cancel()
+        autoplayJob = null
+        autoplaySeededTrackId = null
+        autoplayContinuation = null
+        autoplayDry = 0
+        autoplayLookahead = AUTOPLAY_LOOKAHEAD
+        autoplaySuppressedForTrackId = null
+        autoplayExhaustedSeeds.clear()
+    }
+
+    /** Cancels pending autoplay work and removes upcoming suggested tracks from the queue. */
+    private fun clearAutoplaySuggestions() {
+        autoplayGeneration += 1L
+        autoplayJob?.cancel()
+        autoplayJob = null
+        autoplaySeededTrackId = null
+        autoplayContinuation = null
+        autoplayDry = 0
+        autoplayExhaustedSeeds.clear()
+        val writer = queueWriter ?: return
+        val owner = coreClient.withCurrentSession { session ->
+            session?.let { active -> PlaybackQueueOwner(active.scope, active.sessionEpoch) }
+        } ?: return
+        if (runCatching { writer.clearSuggested(owner) }.getOrDefault(false)) {
+            persistQueue()
+            publishSessionState()
+        }
+    }
+
+    /** Fetches similar tracks automatically when autoplay is enabled and the queue runs low. */
+    private fun maybeTopUpAutoplay() {
+        if (autoplayJob?.isActive == true) return
+        val writer = queueWriter ?: return
+        val session = coreClient.withCurrentSession { it } ?: return
+        val currentTrackId = writer.currentTrack()?.id
+        val repeatMode = player?.repeatMode ?: Player.REPEAT_MODE_OFF
+        val supportsRadio = AndroidOperations.supports(session, AndroidOperation.RADIO)
+        val canSuggest = AutoplayRules.canSuggest(
+            enabled = appSettings.state.value.autoplay,
+            repeatMode = repeatMode,
+            stationActive = station != null,
+            supportsRadio = supportsRadio,
+            currentTrackId = currentTrackId,
+            suppressedForTrackId = autoplaySuppressedForTrackId,
+        )
+        if (!canSuggest || currentTrackId == null) return
+        if (!AutoplayRules.needsFetch(
+                upcomingCount = writer.upcomingCount(),
+                suggestedCount = writer.suggestedUpcomingCount(),
+                lookahead = autoplayLookahead,
+            )
+        ) {
+            return
+        }
+        val seed = AutoplayRules.chooseSeed(
+            currentTrackId = currentTrackId,
+            lastUpcomingTrackId = writer.lastTrackId(),
+            seededTrackId = autoplaySeededTrackId,
+            continuation = autoplayContinuation,
+            dry = autoplayDry,
+            exhaustedSeeds = autoplayExhaustedSeeds,
+        ) ?: return
+        val owner = PlaybackQueueOwner(session.scope, session.sessionEpoch)
+        val generation = autoplayGeneration
+        autoplayJob = serviceScope.launch {
+            try {
+                topUpAutoplay(owner, generation, seed)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                Log.w("playback", "Cannot fetch autoplay similar tracks", error)
+            } finally {
+                if (autoplayGeneration == generation) {
+                    autoplayJob = null
+                }
+            }
+        }
+    }
+
+    /** Fetches one batch of similar tracks and appends them as upcoming autoplay suggestions. */
+    private suspend fun topUpAutoplay(
+        owner: PlaybackQueueOwner,
+        generation: Long,
+        seed: AutoplaySeed,
+    ) {
+        val writer = queueWriter ?: return
+        val request = RadioRequest(
+            continuation = seed.continuation,
+            dry = seed.dry,
+            heard = writer.heardTrackIds().toList(),
+        )
+        val next = coreClient.trackRadio(seed.trackId, request)
+        if (autoplayGeneration != generation) return
+        val session = coreClient.withCurrentSession { it } ?: return
+        val currentOwner = PlaybackQueueOwner(session.scope, session.sessionEpoch)
+        if (currentOwner != owner || station != null) return
+        if (!appSettings.state.value.autoplay) return
+        if (!AutoplayRules.isAllowedForRepeatMode(player?.repeatMode ?: Player.REPEAT_MODE_OFF)) {
+            return
+        }
+        autoplayLookahead = if (next.lookahead > 0) next.lookahead else AUTOPLAY_LOOKAHEAD
+        val entries = resolveStationEntries(next.tracks)
+        if (autoplayGeneration != generation) return
+        if (entries.isEmpty()) {
+            autoplayExhaustedSeeds.add(seed.trackId)
+            if (autoplaySeededTrackId == seed.trackId) {
+                autoplayContinuation = null
+                autoplayDry = 0
+            }
+            return
+        }
+        val stillOwner = coreClient.withCurrentSession { active ->
+            active?.let { PlaybackQueueOwner(it.scope, it.sessionEpoch) } == owner
+        }
+        if (!stillOwner || station != null) return
+        if (!appSettings.state.value.autoplay) return
+        if (!AutoplayRules.isAllowedForRepeatMode(player?.repeatMode ?: Player.REPEAT_MODE_OFF)) {
+            return
+        }
+        if (runCatching { writer.appendSuggested(owner, entries) }.isFailure) {
+            return
+        }
+        autoplaySeededTrackId = seed.trackId
+        autoplayContinuation = next.next
+        autoplayDry = next.dry
+        if (next.next == null) {
+            autoplayExhaustedSeeds.add(seed.trackId)
+        }
+        persistQueue()
+        publishSessionState()
     }
 
     private fun playQueue(args: Bundle): ListenableFuture<SessionResult> {
@@ -737,8 +916,10 @@ class SonoraPlaybackService : MediaSessionService() {
             // A station with nowhere to go on from has ended, so the queue is left to play out.
             this.station = station.takeIf { it.continuation != null }
             stationLookahead = station.lookahead
+            forgetAutoplay()
             startPlayback()
             maybeTopUpStation()
+            maybeTopUpAutoplay()
         }
     }
 
@@ -783,6 +964,7 @@ class SonoraPlaybackService : MediaSessionService() {
         val entries = resolveStationEntries(next.tracks)
         if (entries.isEmpty()) {
             station = null
+            maybeTopUpAutoplay()
             return
         }
         // The listener may have started another station while this stretch was on its way.
@@ -792,9 +974,12 @@ class SonoraPlaybackService : MediaSessionService() {
             station = null
             return
         }
-        // A station with nowhere to go on from has ended, so the queue is left to play out.
+        // A station with nowhere to go on from has ended, so autoplay can pick up after it.
         station = next.next?.let { continuation ->
             active.copy(continuation = continuation, dry = next.dry)
+        }
+        if (station == null) {
+            maybeTopUpAutoplay()
         }
         publishSessionState()
     }
@@ -886,6 +1071,7 @@ class SonoraPlaybackService : MediaSessionService() {
         if (writer.snapshot().owner == owner) return
         completedOperations.clear()
         forgetStation()
+        forgetAutoplay()
         try {
             writer.reset(owner)
         } catch (error: Exception) {

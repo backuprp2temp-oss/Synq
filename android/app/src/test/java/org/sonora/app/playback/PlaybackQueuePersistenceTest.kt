@@ -20,7 +20,11 @@ class PlaybackQueuePersistenceTest {
             positionMillis = 42_000L,
             entries = listOf(
                 PlaybackSavedEntry("occurrence-1", Track(id = "track-1", name = "First")),
-                PlaybackSavedEntry("occurrence-2", Track(id = "track-2", name = "Second")),
+                PlaybackSavedEntry(
+                    "occurrence-2",
+                    Track(id = "track-2", name = "Second"),
+                    suggested = true,
+                ),
             ),
         )
 
@@ -34,6 +38,7 @@ class PlaybackQueuePersistenceTest {
             listOf("occurrence-1", "occurrence-2"),
             read?.entries?.map { it.occurrenceId },
         )
+        assertEquals(listOf(false, true), read?.entries?.map { it.suggested })
         assertEquals(scope(), read?.scope)
     }
 

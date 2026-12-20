@@ -261,6 +261,12 @@
     <string name="queue_move_up">Move %1$s up</string>
     <string name="queue_move_down">Move %1$s down</string>
     <string name="queue_clear">Clear queue</string>
+    <string name="queue_similar">Similar tracks</string>
+    <string name="queue_autoplay_on">Autoplay similar tracks on</string>
+    <string name="queue_autoplay_off">Autoplay similar tracks off</string>
+
+    <string name="settings_autoplay">Autoplay similar tracks</string>
+    <string name="settings_autoplay_body">Keep playing similar songs when your queue runs low</string>
 
     <string name="history_removed">Removed %1$s from the history</string>
     <string name="history_cleared">The listening history was cleared</string>
