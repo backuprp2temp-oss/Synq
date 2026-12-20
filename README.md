@@ -63,7 +63,7 @@ matrix and Android adaptations.
 
 ## Installation
 
-Download the latest APK from [GitHub Releases](https://github.com/backuprp2temp-oss/sonora-android/releases) (latest tag: `android-v0.4.0`).
+Download the latest APK from [GitHub Releases](https://github.com/backuprp2temp-oss/sonora-android/releases) (latest tag: `android-v0.4.1`).
 
 - Releases are currently **debug-signed APKs** for testing, not Play Store builds.
 - Targets **Android 8.0 (API 26)+** with `arm64-v8a` and `x86_64` native libraries.
