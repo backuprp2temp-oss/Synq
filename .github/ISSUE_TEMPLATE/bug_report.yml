@@ -48,7 +48,7 @@ body:
     attributes:
       label: App version
       description: Found in Settings → About or on the downloaded APK filename.
-      placeholder: 0.4.1
+      placeholder: 0.5.0
     validations:
       required: true
 
