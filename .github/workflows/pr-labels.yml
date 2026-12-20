@@ -1,9 +1,10 @@
 name: pr labels
 
-# pull_request_target so a pull request from a fork can still be labelled. Nothing here checks
-# out or runs the contributor's code.
+# Use pull_request instead of pull_request_target because GitHub blocks pull_request_target
+# by default on public repositories unless explicitly allowed in Actions policy. Fork and
+# Dependabot PRs only receive a read-only token on pull_request, so skip the job for them.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -12,6 +13,7 @@ permissions:
 
 jobs:
   label:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
 
     steps:
