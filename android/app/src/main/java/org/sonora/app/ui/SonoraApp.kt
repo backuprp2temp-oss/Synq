@@ -10,25 +10,17 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -59,7 +51,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -118,7 +109,6 @@ import org.sonora.app.ui.lyrics.LyricsViewModel
 import org.sonora.app.ui.navigation.AppDestination
 import org.sonora.app.ui.navigation.BrowseKind
 import org.sonora.app.ui.navigation.DetailKind
-import org.sonora.app.ui.navigation.NavigationHistory
 import org.sonora.app.ui.navigation.SonoraRoutes
 import org.sonora.app.ui.nowplaying.NowPlayingScreen
 import org.sonora.app.ui.pins.PinActionsViewModel
@@ -313,48 +303,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     }
     val route = backStackEntry?.destination?.route
     val showBottomBar = route != SonoraRoutes.NOW_PLAYING && route != SonoraRoutes.LYRICS
-    val isTopLevelTab = AppDestination.entries.any { it.route == route }
     var immersivePlayer by rememberSaveable { mutableStateOf(false) }
-    val navigationHistory = remember { NavigationHistory() }
-    var historyRoutes by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var historyIndex by rememberSaveable { mutableStateOf(-1) }
-    var steppingHistory by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (historyRoutes.isNotEmpty() && navigationHistory.routes.isEmpty()) {
-            navigationHistory.restore(historyRoutes, historyIndex)
-        }
-    }
-    val currentResolvedRoute = backStackEntry?.let(::resolveBackStackRoute)
-    LaunchedEffect(currentResolvedRoute) {
-        val target = currentResolvedRoute ?: return@LaunchedEffect
-        if (steppingHistory) {
-            steppingHistory = false
-        } else {
-            navigationHistory.record(target)
-            historyRoutes = navigationHistory.routes
-            historyIndex = navigationHistory.currentIndex
-        }
-    }
-    val canGoHistoryBack = historyIndex > 0
-    val canGoHistoryForward = historyIndex >= 0 && historyIndex < historyRoutes.lastIndex
-    val stepHistoryBack: () -> Unit = {
-        val target = navigationHistory.stepBack()
-        if (target != null) {
-            steppingHistory = true
-            historyRoutes = navigationHistory.routes
-            historyIndex = navigationHistory.currentIndex
-            navController.navigate(target) { launchSingleTop = true }
-        }
-    }
-    val stepHistoryForward: () -> Unit = {
-        val target = navigationHistory.stepForward()
-        if (target != null) {
-            steppingHistory = true
-            historyRoutes = navigationHistory.routes
-            historyIndex = navigationHistory.currentIndex
-            navController.navigate(target) { launchSingleTop = true }
-        }
-    }
 
     val notificationPermission = rememberNotificationPermission()
 
@@ -561,36 +510,6 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                     actionColor = MaterialTheme.colorScheme.inversePrimary,
                 )
-            }
-        },
-        topBar = {
-            if (isTopLevelTab && (canGoHistoryBack || canGoHistoryForward)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.Start,
-                ) {
-                    IconButton(
-                        onClick = stepHistoryBack,
-                        enabled = canGoHistoryBack,
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.nav_history_back),
-                        )
-                    }
-                    IconButton(
-                        onClick = stepHistoryForward,
-                        enabled = canGoHistoryForward,
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = stringResource(R.string.nav_history_forward),
-                        )
-                    }
-                }
             }
         },
         bottomBar = {
@@ -2122,18 +2041,4 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
-}
-
-/**
- * Reconstructs the concrete route string (with URL-encoded arguments) from a navigation
- * back stack entry so history stepping returns to the exact item visited.
- */
-private fun resolveBackStackRoute(entry: NavBackStackEntry): String? {
-    val template = entry.destination.route ?: return null
-    val args: Bundle = entry.arguments ?: return template
-    return Regex("\\{([^}]+)\\}").replace(template) { match ->
-        val name = match.groupValues[1]
-        val value = args.getString(name) ?: return@replace match.value
-        Uri.encode(value)
-    }
 }
