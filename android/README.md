@@ -1,77 +1,52 @@
-# Sonora Android
+# Sonora Android app
 
-A native Android shell for the YouTube Music guest MVP. It uses Kotlin, Jetpack Compose, Material 3,
-and Media3. The Rust core remains the source of catalog and stream truth; Android does not call a
-provider web API directly.
+The native Android application in this directory uses **Kotlin**, **Jetpack Compose**, **Media3**, and the **Resonance** design system (see [`DESIGN.md`](DESIGN.md)). All provider catalog, session, lyrics, scrobbling, and stream-resolution logic lives in the Rust `cdylib` (`crates/sonora-android/`), loaded through JNI.
+
+## Key paths
+
+- `app/src/main/java/org/sonora/app/core/SonoraCore.kt` — JNI bindings to `libsonora_android.so`
+- `app/src/main/java/org/sonora/app/playback/` — Media3 foreground service, persistent queue, autoplay rules, and audio effects
+- `app/src/main/java/org/sonora/app/ui/` — Compose screens, Resonance theme tokens, icons, and shared components
+- `app/src/main/res/values*/strings.xml` — generated from `assets/i18n/` by `scripts/android/generate-strings.py` (do not edit by hand)
+- `app/src/main/res/values/app_strings.xml` — Android-only string resources maintained by hand
+- `fdroid/` — starter F-Droid recipe
 
 ## Requirements
 
 - JDK 17
-- Android SDK 35
-- Gradle 8.10.2 (the checked-in wrapper downloads it)
-- Rust 1.100 with the `aarch64-linux-android` and `x86_64-linux-android` targets
+- Android SDK 35 & NDK r27c
+- Gradle 8.10.2 (via `./gradlew`)
+- Rust toolchain from `rust-toolchain.toml` with `aarch64-linux-android` and `x86_64-linux-android` targets
 
-The repository-local build script configures the Android linker, builds both Rust
-ABIs, and assembles the APK:
+## Common commands
+
+On Windows, use the repository-local scripts:
 
 ```powershell
+# Set up the local toolchain under .android-toolchain/
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\android\setup.ps1
+
+# Build both ABIs (arm64-v8a, x86_64) and assemble the debug APK
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\android\build.ps1
+
+# Run unit tests, lint, and Rust checks
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\android\test.ps1
 ```
 
-See [`docs/ANDROID.md`](../docs/ANDROID.md) for the complete toolchain setup and
-checks.
+Or run Gradle directly once native libraries are placed under `app/src/main/jniLibs/<abi>/libsonora_android.so`:
 
-## Native library
-
-The Gradle project has no dependency on a local or unpublished native artifact. Put release ABI
-libraries here before building:
-
-```text
-app/src/main/jniLibs/arm64-v8a/libsonora_android.so
-app/src/main/jniLibs/x86_64/libsonora_android.so
+```sh
+bash android/gradlew --project-dir android testDebugUnitTest lintDebug assembleDebug --no-daemon
 ```
 
-`org.sonora.app.core.SonoraCore` declares the JNI surface and loads `sonora_android`. The Rust
-library must implement these static methods with the exact names and signatures:
+## Native bridge contract
 
-```text
-nativeInitialize(cacheDir: String, context: Context): String
-nativeSearch(query: String): String
-nativeHome(): String
-nativePlaylist(id: String): String
-nativeAlbum(id: String): String
-nativeArtist(id: String): String
-nativeStreamSource(trackId: String): String
-nativeTakePoTokenRequest(): String?
-nativeGivePoToken(binding: String, token: String)
-nativePoTokenFailed()
-nativeHasPoToken(binding: String): Boolean
-```
+Responses from `org.sonora.app.core.SonoraCore` use the JSON envelope `{ "ok": true, "value": ... }` or `{ "ok": false, "error": "..." }`. `SonoraCoreClient` decodes every response before it reaches the UI and surfaces errors cleanly.
 
-Every native response uses the envelope `{ "ok": true, "value": ... }` or
-`{ "ok": false, "error": "..." }`. `SonoraCoreClient` decodes the envelope before any model reaches
-Compose and turns native failures into visible error states.
-
-The Kotlin models follow Sonora's Rust model names and tolerate omitted fields. They also read the
-common Rust representation of ids (`"id"`, `{"provider":"id"}`, or a tagged object) and durations
-(seconds, milliseconds, or `{secs,nanos}`).
-
-## Proof-of-origin helper
-
-`PoTokenMinterActivity` loads YouTube's embed page in a one-pixel translucent, non-cancelable
-WebView. `app/src/main/assets/potoken.js` adapts the desktop `potoken.js` behavior: it finds
-YouTube's `wpc` minter, calls `mws({c: binding, mc: false, me: false})`, and returns the token to
-`nativeGivePoToken` through a JavaScript bridge. A failed mint calls `nativePoTokenFailed`.
-If the device has no WebView provider, the helper reports that failure without crashing and native
-playback tries the cold-start stream instead.
+See [`docs/ANDROID.md`](../docs/ANDROID.md) for architecture and toolchain details, and [`docs/ANDROID_RELEASE.md`](../docs/ANDROID_RELEASE.md) for signed APK/AAB packaging.
 
 ## Current boundaries
 
-- YouTube Music is guest-only. Browse and search work; the account library is deliberately absent.
-- Playback uses Media3 foreground playback, lock-screen controls, audio focus, and a local queue.
-- Sign-in, account library, downloads, lyrics, offline playback, and queue persistence are not in
-  this vertical slice.
-- YouTube proof-of-origin behavior depends on Google's current embed client and can change without
-  notice.
-- The native `.so` is not checked in, so an APK assembled without one can render the shell but
-  cannot load native catalog or playback data.
+- Widevine CDM is never shipped or downloaded by the repository or APK.
+- Release builds are currently distributed as debug-signed prerelease APKs on GitHub Releases.
+- Embedded WebView sign-in for YouTube Music depends on Google's current sign-in flow; manual cookie-header import remains available as a fallback.
