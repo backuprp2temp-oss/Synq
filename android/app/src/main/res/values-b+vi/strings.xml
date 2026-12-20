@@ -135,7 +135,6 @@
     <string name="history_remove">Xóa khỏi lịch sử</string>
     <string name="history_title">Lịch sử</string>
     <string name="home_quick_picks">Lựa chọn nhanh</string>
-    <string name="home_title">Trang chủ</string>
     <string name="library_cover_changed">Đã đổi ảnh bìa danh sách phát</string>
     <string name="library_cover_removed">Đã xóa ảnh bìa danh sách phát</string>
     <string name="library_cover_too_large">Ảnh này lớn hơn 40 MB</string>
@@ -188,7 +187,6 @@
     <string name="search_forget">Xóa khỏi lịch sử</string>
     <string name="search_hint">Bạn muốn nghe gì?</string>
     <string name="search_recent">Tìm kiếm gần đây</string>
-    <string name="search_submit">Tìm kiếm</string>
     <string name="search_title">Tìm kiếm</string>
     <string name="settings_about">Giới thiệu</string>
     <string name="settings_account_sign_out">Đăng xuất</string>
@@ -297,7 +295,6 @@
     <string name="settings_writing_system_korean">Tiếng Hàn</string>
     <string name="settings_writing_system_other">Hệ chữ viết khác</string>
     <string name="sleep_timer_end_track">Hết bài hát</string>
-    <string name="sleep_timer_title">Hẹn giờ tắt</string>
     <string name="smart_rules_add_condition">Thêm điều kiện</string>
     <string name="smart_rules_create_title">Danh sách phát thông minh mới</string>
     <string name="smart_rules_created">Smart playlist created</string>

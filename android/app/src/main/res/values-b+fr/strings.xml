@@ -153,7 +153,6 @@
     <string name="history_remove">Retirer de l\'historique</string>
     <string name="history_title">Historique</string>
     <string name="home_quick_picks">Sélection rapide</string>
-    <string name="home_title">Accueil</string>
     <string name="library_cover_changed">Couverture de la playlist modifiée</string>
     <string name="library_cover_removed">Couverture de la playlist retirée</string>
     <string name="library_cover_too_large">Cette image dépasse 40 Mo</string>
@@ -206,7 +205,6 @@
     <string name="search_forget">Retirer de l\'historique</string>
     <string name="search_hint">Que voulez-vous écouter ?</string>
     <string name="search_recent">Recherches récentes</string>
-    <string name="search_submit">Rechercher</string>
     <string name="search_title">Rechercher</string>
     <string name="settings_about">À propos</string>
     <string name="settings_account_sign_out">Se déconnecter</string>
@@ -315,7 +313,6 @@
     <string name="settings_writing_system_korean">Coréen</string>
     <string name="settings_writing_system_other">Autres systèmes d\'écriture</string>
     <string name="sleep_timer_end_track">Fin du titre</string>
-    <string name="sleep_timer_title">Minuteur de veille</string>
     <string name="smart_rules_add_condition">Ajouter une condition</string>
     <string name="smart_rules_create_title">Nouvelle playlist intelligente</string>
     <string name="smart_rules_created">Smart playlist created</string>

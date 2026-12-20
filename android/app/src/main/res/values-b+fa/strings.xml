@@ -144,7 +144,6 @@
     <string name="history_remove">حذف از تاریخچه</string>
     <string name="history_title">تاریخچه</string>
     <string name="home_quick_picks">انتخاب‌های سریع</string>
-    <string name="home_title">خانه</string>
     <string name="library_cover_changed">جلد لیست پخش تغییر کرد</string>
     <string name="library_cover_removed">جلد لیست پخش حذف شد</string>
     <string name="library_cover_too_large">این تصویر بزرگ‌تر از ۴۰ مگابایت است</string>
@@ -197,7 +196,6 @@
     <string name="search_forget">حذف از تاریخچه</string>
     <string name="search_hint">چه می‌خواهید گوش دهید؟</string>
     <string name="search_recent">جست‌وجوهای اخیر</string>
-    <string name="search_submit">جست‌وجو</string>
     <string name="search_title">جست‌وجو</string>
     <string name="settings_about">درباره</string>
     <string name="settings_account_sign_out">خروج</string>
@@ -306,7 +304,6 @@
     <string name="settings_writing_system_korean">کره‌ای</string>
     <string name="settings_writing_system_other">سایر سیستم‌های نوشتاری</string>
     <string name="sleep_timer_end_track">پایان آهنگ</string>
-    <string name="sleep_timer_title">تایمر خواب</string>
     <string name="smart_rules_add_condition">افزودن شرط</string>
     <string name="smart_rules_create_title">لیست پخش هوشمند جدید</string>
     <string name="smart_rules_created">Smart playlist created</string>

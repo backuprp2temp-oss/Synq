@@ -153,7 +153,6 @@
     <string name="history_remove">Quitar del historial</string>
     <string name="history_title">Historial</string>
     <string name="home_quick_picks">Selección rápida</string>
-    <string name="home_title">Inicio</string>
     <string name="library_cover_changed">Portada de la lista cambiada</string>
     <string name="library_cover_removed">Portada de la lista quitada</string>
     <string name="library_cover_too_large">Esta imagen pesa más de 40 MB</string>
@@ -206,7 +205,6 @@
     <string name="search_forget">Quitar del historial</string>
     <string name="search_hint">¿Qué quieres escuchar?</string>
     <string name="search_recent">Búsquedas recientes</string>
-    <string name="search_submit">Buscar</string>
     <string name="search_title">Buscar</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_account_sign_out">Cerrar sesión</string>
@@ -315,7 +313,6 @@
     <string name="settings_writing_system_korean">Coreano</string>
     <string name="settings_writing_system_other">Otros sistemas de escritura</string>
     <string name="sleep_timer_end_track">Fin de pista</string>
-    <string name="sleep_timer_title">Temporizador</string>
     <string name="smart_rules_add_condition">Añadir condición</string>
     <string name="smart_rules_create_title">Nueva lista inteligente</string>
     <string name="smart_rules_created">Smart playlist created</string>

@@ -135,7 +135,6 @@
     <string name="history_remove">从历史记录中移除</string>
     <string name="history_title">历史记录</string>
     <string name="home_quick_picks">快速推荐</string>
-    <string name="home_title">首页</string>
     <string name="library_cover_changed">播放列表封面已更换</string>
     <string name="library_cover_removed">播放列表封面已移除</string>
     <string name="library_cover_too_large">这张图片超过 40 MB</string>
@@ -188,7 +187,6 @@
     <string name="search_forget">从历史记录中移除</string>
     <string name="search_hint">你想听什么？</string>
     <string name="search_recent">最近搜索</string>
-    <string name="search_submit">搜索</string>
     <string name="search_title">搜索</string>
     <string name="settings_about">关于</string>
     <string name="settings_account_sign_out">退出登录</string>
@@ -297,7 +295,6 @@
     <string name="settings_writing_system_korean">韩语</string>
     <string name="settings_writing_system_other">其他书写系统</string>
     <string name="sleep_timer_end_track">歌曲结束后</string>
-    <string name="sleep_timer_title">睡眠定时器</string>
     <string name="smart_rules_add_condition">添加条件</string>
     <string name="smart_rules_create_title">新建智能播放列表</string>
     <string name="smart_rules_created">Smart playlist created</string>

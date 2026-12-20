@@ -153,7 +153,6 @@
     <string name="history_remove">Treu de l\'historial</string>
     <string name="history_title">Historial</string>
     <string name="home_quick_picks">Selecció ràpida</string>
-    <string name="home_title">Inici</string>
     <string name="library_cover_changed">S\'ha canviat la portada de la llista de reproducció</string>
     <string name="library_cover_removed">S\'ha tret la portada de la llista de reproducció</string>
     <string name="library_cover_too_large">Aquesta imatge supera els 40 MB</string>
@@ -206,7 +205,6 @@
     <string name="search_forget">Treu de l\'historial</string>
     <string name="search_hint">Què vols escoltar?</string>
     <string name="search_recent">Cerques recents</string>
-    <string name="search_submit">Cerca</string>
     <string name="search_title">Cerca</string>
     <string name="settings_about">Quant a Sonora</string>
     <string name="settings_account_sign_out">Tanca la sessió</string>
@@ -315,7 +313,6 @@
     <string name="settings_writing_system_korean">Coreà</string>
     <string name="settings_writing_system_other">Altres sistemes d\'escriptura</string>
     <string name="sleep_timer_end_track">Al final de la pista</string>
-    <string name="sleep_timer_title">Temporitzador de repòs</string>
     <string name="smart_rules_add_condition">Afegeix una condició</string>
     <string name="smart_rules_create_title">Llista de reproducció intel·ligent nova</string>
     <string name="smart_rules_created">Smart playlist created</string>

@@ -144,7 +144,6 @@
     <string name="history_remove">Geçmişten kaldır</string>
     <string name="history_title">Geçmiş</string>
     <string name="home_quick_picks">Hızlı seçimler</string>
-    <string name="home_title">Ana sayfa</string>
     <string name="library_cover_changed">Çalma listesinin kapağı değişti</string>
     <string name="library_cover_removed">Çalma listesinin kapağı kaldırıldı</string>
     <string name="library_cover_too_large">Bu resim 40 MB’tan büyük</string>
@@ -197,7 +196,6 @@
     <string name="search_forget">Geçmişten kaldır</string>
     <string name="search_hint">Ne dinlemek istersin?</string>
     <string name="search_recent">Son aramalar</string>
-    <string name="search_submit">Ara</string>
     <string name="search_title">Ara</string>
     <string name="settings_about">Hakkında</string>
     <string name="settings_account_sign_out">Oturumu kapat</string>
@@ -306,7 +304,6 @@
     <string name="settings_writing_system_korean">Korece</string>
     <string name="settings_writing_system_other">Diğer yazı sistemleri</string>
     <string name="sleep_timer_end_track">Parçanın sonunda</string>
-    <string name="sleep_timer_title">Uyku zamanlayıcısı</string>
     <string name="smart_rules_add_condition">Koşul ekle</string>
     <string name="smart_rules_create_title">Yeni akıllı çalma listesi</string>
     <string name="smart_rules_created">Smart playlist created</string>

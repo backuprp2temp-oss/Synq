@@ -135,7 +135,6 @@
     <string name="history_remove">Hapus dari riwayat</string>
     <string name="history_title">Riwayat</string>
     <string name="home_quick_picks">Pilihan cepat</string>
-    <string name="home_title">Beranda</string>
     <string name="library_cover_changed">Sampul playlist diganti</string>
     <string name="library_cover_removed">Sampul playlist dihapus</string>
     <string name="library_cover_too_large">Gambar ini lebih besar dari 40 MB</string>
@@ -188,7 +187,6 @@
     <string name="search_forget">Hapus dari riwayat</string>
     <string name="search_hint">Apa yang ingin Anda dengarkan?</string>
     <string name="search_recent">Pencarian terbaru</string>
-    <string name="search_submit">Cari</string>
     <string name="search_title">Cari</string>
     <string name="settings_about">Tentang</string>
     <string name="settings_account_sign_out">Keluar</string>
@@ -297,7 +295,6 @@
     <string name="settings_writing_system_korean">Korea</string>
     <string name="settings_writing_system_other">Sistem aksara lainnya</string>
     <string name="sleep_timer_end_track">Akhir lagu ini</string>
-    <string name="sleep_timer_title">Pengatur waktu tidur</string>
     <string name="smart_rules_add_condition">Tambahkan kondisi</string>
     <string name="smart_rules_create_title">Daftar putar pintar baru</string>
     <string name="smart_rules_created">Smart playlist created</string>

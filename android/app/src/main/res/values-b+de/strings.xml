@@ -144,7 +144,6 @@
     <string name="history_remove">Aus dem Verlauf entfernen</string>
     <string name="history_title">Verlauf</string>
     <string name="home_quick_picks">Schnellauswahl</string>
-    <string name="home_title">Start</string>
     <string name="library_cover_changed">Playlist-Cover geändert</string>
     <string name="library_cover_removed">Playlist-Cover entfernt</string>
     <string name="library_cover_too_large">Dieses Bild ist größer als 40 MB</string>
@@ -197,7 +196,6 @@
     <string name="search_forget">Aus dem Verlauf entfernen</string>
     <string name="search_hint">Was möchtest du hören?</string>
     <string name="search_recent">Letzte Suchen</string>
-    <string name="search_submit">Suchen</string>
     <string name="search_title">Suchen</string>
     <string name="settings_about">Über</string>
     <string name="settings_account_sign_out">Abmelden</string>
@@ -306,7 +304,6 @@
     <string name="settings_writing_system_korean">Koreanisch</string>
     <string name="settings_writing_system_other">Andere Schriftsysteme</string>
     <string name="sleep_timer_end_track">Ende des Titels</string>
-    <string name="sleep_timer_title">Sleeptimer</string>
     <string name="smart_rules_add_condition">Bedingung hinzufügen</string>
     <string name="smart_rules_create_title">Neue intelligente Playlist</string>
     <string name="smart_rules_created">Smart playlist created</string>

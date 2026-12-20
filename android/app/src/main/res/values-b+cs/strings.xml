@@ -162,7 +162,6 @@
     <string name="history_remove">Odebrat z historie</string>
     <string name="history_title">Historie</string>
     <string name="home_quick_picks">Rychlý výběr</string>
-    <string name="home_title">Domů</string>
     <string name="library_cover_changed">Obal playlistu změněn</string>
     <string name="library_cover_removed">Obal playlistu odebrán</string>
     <string name="library_cover_too_large">Tento obrázek je větší než 40 MB</string>
@@ -215,7 +214,6 @@
     <string name="search_forget">Odebrat z historie</string>
     <string name="search_hint">Co chceš poslouchat?</string>
     <string name="search_recent">Nedávná hledání</string>
-    <string name="search_submit">Hledat</string>
     <string name="search_title">Hledat</string>
     <string name="settings_about">O aplikaci</string>
     <string name="settings_account_sign_out">Odhlásit se</string>
@@ -324,7 +322,6 @@
     <string name="settings_writing_system_korean">Korejština</string>
     <string name="settings_writing_system_other">Ostatní písmové systémy</string>
     <string name="sleep_timer_end_track">Na konci skladby</string>
-    <string name="sleep_timer_title">Časovač usnutí</string>
     <string name="smart_rules_add_condition">Přidat podmínku</string>
     <string name="smart_rules_create_title">Nový chytrý playlist</string>
     <string name="smart_rules_created">Smart playlist created</string>

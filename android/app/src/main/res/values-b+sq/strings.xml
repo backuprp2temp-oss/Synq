@@ -144,7 +144,6 @@
     <string name="history_remove">Hiqe nga historiku</string>
     <string name="history_title">Historiku</string>
     <string name="home_quick_picks">Zgjedhje të shpejta</string>
-    <string name="home_title">Kryefaqja</string>
     <string name="library_cover_changed">Kopertina e listës së luajtjes u ndryshua</string>
     <string name="library_cover_removed">Kopertina e listës së luajtjes u hoq</string>
     <string name="library_cover_too_large">Kjo figurë është më e madhe se 40 MB</string>
@@ -197,7 +196,6 @@
     <string name="search_forget">Hiqe nga historiku</string>
     <string name="search_hint">Çfarë do të dëgjosh?</string>
     <string name="search_recent">Kërkimet e fundit</string>
-    <string name="search_submit">Kërko</string>
     <string name="search_title">Kërko</string>
     <string name="settings_about">Rreth</string>
     <string name="settings_account_sign_out">Dil</string>
@@ -306,7 +304,6 @@
     <string name="settings_writing_system_korean">Koreanisht</string>
     <string name="settings_writing_system_other">Sisteme të tjera shkrimi</string>
     <string name="sleep_timer_end_track">Në fund të këngës</string>
-    <string name="sleep_timer_title">Kohëmatësi i gjumit</string>
     <string name="smart_rules_add_condition">Shto kusht</string>
     <string name="smart_rules_create_title">Listë e re inteligjente</string>
     <string name="smart_rules_created">Smart playlist created</string>

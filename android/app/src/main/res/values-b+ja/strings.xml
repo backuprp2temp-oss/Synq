@@ -135,7 +135,6 @@
     <string name="history_remove">履歴から削除</string>
     <string name="history_title">履歴</string>
     <string name="home_quick_picks">クイックピック</string>
-    <string name="home_title">ホーム</string>
     <string name="library_cover_changed">プレイリストのカバーを変更しました</string>
     <string name="library_cover_removed">プレイリストのカバーを削除しました</string>
     <string name="library_cover_too_large">この画像は 40 MB を超えています</string>
@@ -188,7 +187,6 @@
     <string name="search_forget">履歴から削除</string>
     <string name="search_hint">何を聴きたいですか？</string>
     <string name="search_recent">最近の検索</string>
-    <string name="search_submit">検索</string>
     <string name="search_title">検索</string>
     <string name="settings_about">情報</string>
     <string name="settings_account_sign_out">サインアウト</string>
@@ -297,7 +295,6 @@
     <string name="settings_writing_system_korean">韓国語</string>
     <string name="settings_writing_system_other">その他の文字体系</string>
     <string name="sleep_timer_end_track">曲の終わり</string>
-    <string name="sleep_timer_title">スリープタイマー</string>
     <string name="smart_rules_add_condition">条件を追加</string>
     <string name="smart_rules_create_title">新しいスマートプレイリスト</string>
     <string name="smart_rules_created">Smart playlist created</string>

@@ -135,7 +135,6 @@
     <string name="history_remove">기록에서 제거</string>
     <string name="history_title">재생 기록</string>
     <string name="home_quick_picks">빠른 선곡</string>
-    <string name="home_title">홈</string>
     <string name="library_cover_changed">플레이리스트 커버가 변경되었습니다.</string>
     <string name="library_cover_removed">플레이리스트 커버가 제거되었습니다.</string>
     <string name="library_cover_too_large">이 사진은 40 MB보다 큽니다.</string>
@@ -188,7 +187,6 @@
     <string name="search_forget">기록에서 제거</string>
     <string name="search_hint">어떤 음악을 듣고 싶으신가요?</string>
     <string name="search_recent">최근 검색어</string>
-    <string name="search_submit">검색</string>
     <string name="search_title">검색</string>
     <string name="settings_about">정보</string>
     <string name="settings_account_sign_out">로그아웃</string>
@@ -297,7 +295,6 @@
     <string name="settings_writing_system_korean">한국어</string>
     <string name="settings_writing_system_other">기타 문자 체계</string>
     <string name="sleep_timer_end_track">현재 트랙 종료 시</string>
-    <string name="sleep_timer_title">취침 타이머</string>
     <string name="smart_rules_add_condition">조건 추가</string>
     <string name="smart_rules_create_title">새 스마트 플레이리스트</string>
     <string name="smart_rules_created">Smart playlist created</string>

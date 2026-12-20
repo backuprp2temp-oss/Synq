@@ -162,7 +162,6 @@
     <string name="history_remove">Видалити з історії</string>
     <string name="history_title">Історія</string>
     <string name="home_quick_picks">Швидкий вибір</string>
-    <string name="home_title">Головна</string>
     <string name="library_cover_changed">Обкладинку плейлиста змінено</string>
     <string name="library_cover_removed">Обкладинку плейлиста прибрано</string>
     <string name="library_cover_too_large">Зображення більше за 40 МБ</string>
@@ -215,7 +214,6 @@
     <string name="search_forget">Видалити з історії</string>
     <string name="search_hint">Що хочете послухати?</string>
     <string name="search_recent">Нещодавні запити</string>
-    <string name="search_submit">Знайти</string>
     <string name="search_title">Пошук</string>
     <string name="settings_about">Про застосунок</string>
     <string name="settings_account_sign_out">Вийти</string>
@@ -324,7 +322,6 @@
     <string name="settings_writing_system_korean">Корейська</string>
     <string name="settings_writing_system_other">Інші системи письма</string>
     <string name="sleep_timer_end_track">Наприкінці треку</string>
-    <string name="sleep_timer_title">Таймер сну</string>
     <string name="smart_rules_add_condition">Додати умову</string>
     <string name="smart_rules_create_title">Новий розумний плейлист</string>
     <string name="smart_rules_created">Smart playlist created</string>
