@@ -43,10 +43,10 @@ import androidx.compose.ui.unit.dp
 /** Shared calm easing curve and duration tokens used across every animation in Resonance. */
 object ResonanceMotionTokens {
     val easeOut: Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-    const val FEEDBACK_MS: Int = 150
-    const val MENU_MS: Int = 180
-    const val ENTER_MS: Int = 300
-    const val EXIT_MS: Int = 200
+    const val FEEDBACK_MS: Int = 120
+    const val MENU_MS: Int = 150
+    const val ENTER_MS: Int = 240
+    const val EXIT_MS: Int = 160
     const val PRESS_SCALE: Float = 0.975f
 }
 
@@ -153,36 +153,39 @@ fun PlayingBarsIndicator(
     color: Color = Resonance.colors.accent,
     height: Dp = 12.dp,
 ) {
-    val transition = rememberInfiniteTransition(label = "playing_bars")
-    val bar1 by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 480, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "bar_1",
-    )
-    val bar2 by transition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 0.22f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 390, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "bar_2",
-    )
-    val bar3 by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.88f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 540, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "bar_3",
-    )
-
-    val levels = if (playing) listOf(bar1, bar2, bar3) else listOf(0.32f, 0.56f, 0.32f)
+    val levels = if (playing) {
+        val transition = rememberInfiniteTransition(label = "playing_bars")
+        val bar1 by transition.animateFloat(
+            initialValue = 0.25f,
+            targetValue = 0.95f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 480, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "bar_1",
+        )
+        val bar2 by transition.animateFloat(
+            initialValue = 0.85f,
+            targetValue = 0.22f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 390, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "bar_2",
+        )
+        val bar3 by transition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 0.88f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 540, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "bar_3",
+        )
+        listOf(bar1, bar2, bar3)
+    } else {
+        listOf(0.32f, 0.56f, 0.32f)
+    }
     Row(
         modifier = modifier.height(height),
         horizontalArrangement = Arrangement.spacedBy(2.dp),

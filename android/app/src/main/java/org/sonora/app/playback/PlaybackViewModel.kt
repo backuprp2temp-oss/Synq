@@ -64,6 +64,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private val connectedController = MutableStateFlow<MediaController?>(null)
     private var controller: MediaController? = null
     private val queueSnapshots = PlaybackQueueSnapshotTracker()
+    private var lastMappedGeneration: Long = Long.MIN_VALUE
+    private var mappedCurrentTrack: Track? = null
+    private var mappedQueue: List<PlaybackQueueEntry> = emptyList()
     private var connectionAttempt = 0
     private var reconnectJob: Job? = null
 
@@ -97,7 +100,10 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         // A cover the listener chose for a song is the cover the player shows, so the
         // player is redrawn when one is chosen.
         viewModelScope.launch {
-            coverStore.covers.collect { refreshState() }
+            coverStore.covers.collect {
+                lastMappedGeneration = Long.MIN_VALUE
+                refreshState()
+            }
         }
     }
 
@@ -586,11 +592,25 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 }
         }
         viewModelScope.launch {
+            var tick = 0
             while (isActive) {
                 delay(500L)
-                syncQueueSnapshot()
-                refreshState()
-                applyAiFilter()
+                val active = controller
+                if (active == null) continue
+                val isPlaying = active.playWhenReady &&
+                    active.playbackState != Player.STATE_IDLE &&
+                    active.playbackState != Player.STATE_ENDED
+                if (isPlaying) {
+                    refreshState()
+                }
+                // Queue mutations already return the latest snapshot; poll only periodically as a
+                // safety net instead of serializing the entire queue over Binder every 500ms.
+                tick += 1
+                if (tick >= 10) {
+                    tick = 0
+                    syncQueueSnapshot()
+                    applyAiFilter()
+                }
             }
         }
     }
@@ -819,6 +839,12 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         val current = snapshot.entries.firstOrNull { entry ->
             entry.occurrenceId == snapshot.currentOccurrenceId
         }
+        val cacheKey = snapshot.generation * 31L + snapshot.currentOccurrenceId.hashCode()
+        if (cacheKey != lastMappedGeneration) {
+            mappedCurrentTrack = current?.track?.withPublicCover()
+            mappedQueue = snapshot.entries.map { entry -> entry.withPublicCover() }
+            lastMappedGeneration = cacheKey
+        }
         val duration = mediaController.duration
             .takeIf { it > 0L }
             ?: current?.track?.durationMillis
@@ -829,8 +855,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 playing = mediaController.playWhenReady &&
                     mediaController.playbackState != Player.STATE_IDLE &&
                     mediaController.playbackState != Player.STATE_ENDED,
-                currentTrack = current?.track?.withPublicCover(),
-                queue = snapshot.entries.map { entry -> entry.withPublicCover() },
+                currentTrack = mappedCurrentTrack,
+                queue = mappedQueue,
                 streamCodec = current?.codec.orEmpty(),
                 streamBitrate = current?.bitrate ?: 0,
                 positionMillis = mediaController.currentPosition.coerceAtLeast(0L),

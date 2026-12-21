@@ -85,12 +85,12 @@ fun rememberCoverPalette(artworkUrl: String?): AmbientPalette {
 
     val animatedPrimary by animateColorAsState(
         targetValue = target.primary,
-        animationSpec = tween(durationMillis = 550),
+        animationSpec = tween(durationMillis = 320, easing = ResonanceMotionTokens.easeOut),
         label = "cover_ambient_primary",
     )
     val animatedSecondary by animateColorAsState(
         targetValue = target.secondary,
-        animationSpec = tween(durationMillis = 650),
+        animationSpec = tween(durationMillis = 380, easing = ResonanceMotionTokens.easeOut),
         label = "cover_ambient_secondary",
     )
     return AmbientPalette(primary = animatedPrimary, secondary = animatedSecondary)

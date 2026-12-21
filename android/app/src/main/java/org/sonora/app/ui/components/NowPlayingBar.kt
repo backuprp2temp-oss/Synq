@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -161,6 +162,7 @@ fun NowPlayingBar(
                             url = active.cover,
                             contentDescription = null,
                             shape = RoundedCornerShape(ResonanceRadii.sm),
+                            targetSize = ResonanceSizes.miniPlayerArt,
                             modifier = Modifier.size(ResonanceSizes.miniPlayerArt),
                         )
                         Column(
@@ -220,8 +222,12 @@ fun NowPlayingBar(
                 if (clampedProgress > 0f) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(clampedProgress)
+                            .fillMaxWidth()
                             .height(2.dp)
+                            .graphicsLayer {
+                                scaleX = clampedProgress
+                                transformOrigin = TransformOrigin(0f, 0.5f)
+                            }
                             .background(colors.accent),
                     )
                 }

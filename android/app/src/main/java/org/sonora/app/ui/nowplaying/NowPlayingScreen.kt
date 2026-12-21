@@ -150,29 +150,31 @@ fun NowPlayingScreen(
         val widthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val heightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
         val maxDim = maxOf(widthPx, heightPx)
+        val primaryBrush = remember(ambientTint, colors.isDark, widthPx, heightPx, maxDim) {
+            Brush.radialGradient(
+                colors = listOf(
+                    ambientTint.copy(alpha = if (colors.isDark) 0.56f else 0.20f),
+                    Color.Transparent,
+                ),
+                center = Offset(widthPx * 0.25f, heightPx * 0.24f),
+                radius = maxDim * 0.72f,
+            )
+        }
+        val secondaryBrush = remember(palette.secondary, colors.isDark, widthPx, heightPx, maxDim) {
+            Brush.radialGradient(
+                colors = listOf(
+                    palette.secondary.copy(alpha = if (colors.isDark) 0.40f else 0.14f),
+                    Color.Transparent,
+                ),
+                center = Offset(widthPx * 0.80f, heightPx * 0.62f),
+                radius = maxDim * 0.64f,
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            ambientTint.copy(alpha = if (colors.isDark) 0.56f else 0.20f),
-                            Color.Transparent,
-                        ),
-                        center = Offset(widthPx * 0.25f, heightPx * 0.24f),
-                        radius = maxDim * 0.72f,
-                    ),
-                )
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            palette.secondary.copy(alpha = if (colors.isDark) 0.40f else 0.14f),
-                            Color.Transparent,
-                        ),
-                        center = Offset(widthPx * 0.80f, heightPx * 0.62f),
-                        radius = maxDim * 0.64f,
-                    ),
-                ),
+                .background(primaryBrush)
+                .background(secondaryBrush),
         )
         val ultraCompact = maxHeight < 500.dp
         Column(
@@ -289,6 +291,7 @@ fun NowPlayingScreen(
                         contentDescription = stringResource(R.string.common_artwork, track.name),
                         shape = RoundedCornerShape(ResonanceRadii.hero),
                         showBorder = false,
+                        highRes = true,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
