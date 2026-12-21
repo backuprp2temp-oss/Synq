@@ -161,19 +161,17 @@ Invoke-CheckedNativeCommand `
     ) `
     -Description "Gradle assembleDebug"
 
-$apkPath = Join-Path $androidProject "app\build\outputs\apk\debug\app-debug.apk"
-if (-not (Test-Path -LiteralPath $apkPath -PathType Leaf)) {
-    $outputRoot = Join-Path $androidProject "app\build\outputs"
-    $apkFiles = @()
-    if (Test-Path -LiteralPath $outputRoot -PathType Container) {
-        $apkFiles = @(Get-ChildItem -LiteralPath $outputRoot -Filter "*.apk" -File -Recurse -ErrorAction SilentlyContinue)
-    }
-    $foundNames = ($apkFiles | ForEach-Object { $_.FullName }) -join ", "
-    throw "Gradle completed but the expected debug APK is missing at '$apkPath'. Found APKs: $foundNames"
+$apkDir = Join-Path $androidProject "app\build\outputs\apk\debug"
+$apkFiles = @()
+if (Test-Path -LiteralPath $apkDir -PathType Container) {
+    $apkFiles = @(Get-ChildItem -LiteralPath $apkDir -Filter "*.apk" -File | Sort-Object Name)
+}
+if ($apkFiles.Count -eq 0) {
+    throw "Gradle completed but no debug APKs were found under '$apkDir'."
 }
 
-$apkInfo = Get-Item -LiteralPath $apkPath
 Write-Host ""
-Write-Host "Android debug APK is ready: $apkPath" -ForegroundColor Green
-Write-Host ("APK size: {0:N1} MiB" -f ($apkInfo.Length / 1MB))
-Write-Host "Native ABIs: arm64-v8a, x86_64"
+Write-Host "Android debug APKs are ready:" -ForegroundColor Green
+foreach ($apkFile in $apkFiles) {
+    Write-Host ("  - {0} ({1:N1} MiB)" -f $apkFile.FullName, ($apkFile.Length / 1MB))
+}

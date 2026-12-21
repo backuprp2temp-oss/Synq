@@ -14,12 +14,6 @@ on:
       - "crates/provider-session/**"
       - "crates/storage/**"
       - "crates/sound/**"
-      - "crates/subsonic/**"
-      - "crates/jellyfin/**"
-      - "crates/plex/**"
-      - "crates/tidal/**"
-      - "crates/soundcloud/**"
-      - "crates/deezer/**"
       - "crates/local/**"
       - "crates/widevine/**"
       - "scripts/android/**"
@@ -38,12 +32,6 @@ on:
       - "crates/provider-session/**"
       - "crates/storage/**"
       - "crates/sound/**"
-      - "crates/subsonic/**"
-      - "crates/jellyfin/**"
-      - "crates/plex/**"
-      - "crates/tidal/**"
-      - "crates/soundcloud/**"
-      - "crates/deezer/**"
       - "crates/local/**"
       - "crates/widevine/**"
       - "scripts/android/**"
@@ -104,23 +92,11 @@ jobs:
           cargo clippy --locked --package logic --all-targets -- -D warnings
           cargo clippy --locked --package provider-session --all-targets -- -D warnings
           cargo clippy --locked --package youtube --no-default-features --features android --all-targets -- -D warnings
-          cargo clippy --locked --package subsonic --no-default-features --features android --all-targets -- -D warnings
-          cargo clippy --locked --package jellyfin --no-default-features --features android --all-targets -- -D warnings
-          cargo clippy --locked --package plex --no-default-features --features android --all-targets -- -D warnings
-          cargo clippy --locked --package tidal --no-default-features --features android --all-targets -- -D warnings
-          cargo clippy --locked --package soundcloud --no-default-features --features android --all-targets -- -D warnings
-          cargo clippy --locked --package deezer --no-default-features --features android --all-targets -- -D warnings
           cargo clippy --locked --package local --no-default-features --features android --all-targets -- -D warnings
           cargo test --locked --package sonora-android
           cargo test --locked --package logic
           cargo test --locked --package provider-session
           cargo test --locked --package youtube --no-default-features --features android
-          cargo test --locked --package subsonic --no-default-features --features android
-          cargo test --locked --package jellyfin --no-default-features --features android
-          cargo test --locked --package plex --no-default-features --features android
-          cargo test --locked --package tidal --no-default-features --features android
-          cargo test --locked --package soundcloud --no-default-features --features android
-          cargo test --locked --package deezer --no-default-features --features android
           cargo test --locked --package local --no-default-features --features android
           python3 scripts/android/generate-strings.py --check
           bash android/gradlew --project-dir android testDebugUnitTest lintDebug --no-daemon --stacktrace
@@ -164,19 +140,24 @@ jobs:
           emulator-boot-timeout: 1800
           script: bash android/gradlew --project-dir android connectedDebugAndroidTest --no-daemon --stacktrace
 
-      - name: inspect APK
+      - name: inspect APKs
         run: |
           set -euo pipefail
-          apk=android/app/build/outputs/apk/debug/app-debug.apk
-          test -s "$apk"
-          ( cd "$(dirname "$apk")" && sha256sum "$(basename "$apk")" | tee "$(basename "$apk").sha256" )
+          out=android/app/build/outputs/apk/debug
+          shopt -s nullglob
+          apks=("$out"/app-*-debug.apk)
+          test "${#apks[@]}" -gt 0
+          for apk in "${apks[@]}"; do
+            test -s "$apk"
+            ( cd "$out" && sha256sum "$(basename "$apk")" | tee "$(basename "$apk").sha256" )
+          done
 
       - uses: actions/upload-artifact@v7
         with:
-          name: sonora-android-debug-apk
+          name: sonora-android-debug-apks
           path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/apk/debug/app-debug.apk.sha256
+            android/app/build/outputs/apk/debug/app-*-debug.apk
+            android/app/build/outputs/apk/debug/app-*-debug.apk.sha256
           if-no-files-found: error
 
   release:
@@ -187,56 +168,44 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v8
         with:
-          name: sonora-android-debug-apk
-          path: release
+          name: sonora-android-debug-apks
+          path: release-raw
 
       - name: publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
-          # The release job never checks the repository out, so the GitHub CLI
-          # needs to be told which repository the release belongs to.
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
           version="${tag#android-}"
-          apk="$(find release -type f -name app-debug.apk -print -quit)"
-          checksum="${apk}.sha256"
-          test -s "$apk"
-          test -s "$checksum"
-          cp "$apk" "release/sonora-android-${version}-debug.apk"
-          ( cd release && sha256sum "sonora-android-${version}-debug.apk" \
-            > "sonora-android-${version}-debug.apk.sha256" )
-          cat > release/notes.md <<EOF
-          This is an Android prerelease of Sonora.
+          mkdir -p release
 
-          ### Download
+          for apk in release-raw/app-*-debug.apk; do
+            base="$(basename "$apk")"
+            abi="${base#app-}"
+            abi="${abi%-debug.apk}"
+            dest="release/sonora-android-${version}-${abi}-debug.apk"
+            cp "$apk" "$dest"
+            ( cd release && sha256sum "$(basename "$dest")" > "$(basename "$dest").sha256" )
+          done
 
-          - \`sonora-android-${version}-debug.apk\`
-          - \`sonora-android-${version}-debug.apk.sha256\`
+          python3 scripts/android/generate-release-notes.py \
+            --tag "$tag" \
+            --repo "$GH_REPO" \
+            --sha "$GITHUB_SHA" \
+            --assets-dir release \
+            --out release/notes.md
 
-          ### Included
-
-          - YouTube Music guest home, search, albums, artists, and playlists
-          - Signed-in YouTube profile selection and saved library tabs
-          - Native Media3 playback with a persistent, reorderable queue
-          - Foreground notification, lock-screen, media-key, Bluetooth, and headset controls
-          - Android 8.0 (API 26) and newer
-          - \`arm64-v8a\` and \`x86_64\`
-
-          ### Important
-
-          This is a **debug-signed prerelease** for testing, not a Play Store release.
-          Google may reject sign-in through an embedded WebView; manual cookie-header
-          import remains available as a fallback.
-
-          Source commit: [\`${GITHUB_SHA}\`](https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA})
-          EOF
           gh release create "$tag" \
-            "release/sonora-android-${version}-debug.apk" \
-            "release/sonora-android-${version}-debug.apk.sha256" \
-            --title "Android ${version}" \
+            release/sonora-android-"${version}"-*-debug.apk \
+            release/sonora-android-"${version}"-*-debug.apk.sha256 \
+            --title "Sonora Android ${version#v}" \
             --notes-file release/notes.md \
             --prerelease
