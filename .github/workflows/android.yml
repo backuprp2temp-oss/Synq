@@ -242,6 +242,6 @@ jobs:
           gh release create "$tag" \
             release/sonora-android-"${version}"-*-"${suffix}".apk \
             release/sonora-android-"${version}"-*-"${suffix}".apk.sha256 \
-            --title "Sonora Android ${version#v}" \
+            --title "VYBE ${version#v}" \
             --notes-file release/notes.md \
             "${extra_flags[@]}"

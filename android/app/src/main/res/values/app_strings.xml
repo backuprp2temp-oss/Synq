@@ -7,7 +7,7 @@
     locale. A word that joins the catalogue leaves this file.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Sonora</string>
+    <string name="app_name">VYBE</string>
 
     <string name="home_guest_label">YouTube Music guest</string>
     <string name="home_intro">Browse public YouTube Music recommendations without an account.</string>
@@ -129,7 +129,7 @@
     <string name="settings_local_files_scan">Scan this device</string>
     <string name="settings_limitations">Current scope</string>
     <string name="settings_limitations_body">The shell supports guest and signed-in browse, search, saved libraries, detail pages, queueing, background playback, lyrics, and songs you download to play them with no network.</string>
-    <string name="settings_po_token_body">Some YouTube streams need a proof-of-origin token. Sonora uses a one-pixel WebView helper to ask YouTube for it; Google may change that flow at any time.</string>
+    <string name="settings_po_token_body">Some YouTube streams need a proof-of-origin token. VYBE uses an embedded WebView helper to ask YouTube for it; Google may change that flow at any time.</string>
     <string name="settings_native_ready">Ready</string>
     <string name="settings_native_failed">Unavailable: %1$s</string>
 
@@ -143,7 +143,7 @@
     <string name="settings_dynamic_color">Wallpaper colors</string>
     <string name="settings_dynamic_color_body">Take the colors from the device wallpaper. Android offers them from version 12.</string>
 
-    <string name="settings_about_body">Sonora is a native music player for YouTube Music on Android. The code, the builds, and the issues live on GitHub.</string>
+    <string name="settings_about_body">VYBE is a native music player for YouTube Music on Android. The code, the builds, and the issues live on GitHub.</string>
     <string name="settings_check_updates">Check for updates</string>
     <string name="settings_checking_updates">Checking for updates…</string>
     <string name="settings_up_to_date">You are on the latest version</string>
@@ -151,7 +151,7 @@
     <string name="settings_update_download">Download update</string>
     <string name="settings_update_downloading">Downloading update (%1$d%%)</string>
     <string name="settings_update_install">Install update</string>
-    <string name="settings_update_permission_needed">Allow Sonora to install updates in system settings, then tap Install update</string>
+    <string name="settings_update_permission_needed">Allow VYBE to install updates in system settings, then tap Install update</string>
     <string name="settings_update_open_release">View release</string>
     <string name="settings_update_failed">Could not update: %1$s</string>
     <string name="settings_update_ready">Update downloaded and verified</string>
@@ -289,9 +289,9 @@
     <string name="history_failed_unknown">The listening history could not be changed</string>
 
     <string name="notification_permission_title">Playback notifications</string>
-    <string name="notification_permission_body">Allow notifications so Sonora can show playback controls on the lock screen.</string>
+    <string name="notification_permission_body">Allow notifications so VYBE can show playback controls on the lock screen.</string>
 
-    <string name="playback_channel_name">Sonora playback</string>
+    <string name="playback_channel_name">VYBE playback</string>
     <string name="playback_error">Cannot play this track: %1$s</string>
     <string name="playback_missing_id">The track has no id</string>
     <string name="detail_missing_id">The detail route is missing an id</string>
@@ -304,7 +304,7 @@
     <string name="potoken_page_title">YouTube proof-of-origin helper</string>
 
     <string name="account_sign_in_title">Sign in to YouTube Music</string>
-    <string name="account_sign_in_body">Sign in with Google in this private browser. Sonora passes the cookies directly to its native provider and stores them encrypted.</string>
+    <string name="account_sign_in_body">Sign in with Google in this private browser. VYBE passes the cookies directly to its native provider and stores them encrypted.</string>
     <string name="account_sign_in_continue">Continue with this browser</string>
     <string name="account_sign_in_fallback">If Google blocks this browser, close it and use Paste cookie header in Settings.</string>
     <string name="account_browser_unavailable">This device has no browser engine. Use Paste cookie header in Settings instead.</string>

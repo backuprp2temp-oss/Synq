@@ -185,7 +185,7 @@ def render_notes(
 ) -> str:
     version = tag.removeprefix("android-")
     lines: list[str] = [
-        f"Sonora for Android **{version}** — native YouTube Music and local audio player powered by Rust and Media3.",
+        f"VYBE for Android **{version}** — native YouTube Music and local audio player powered by Rust and Media3.",
         "",
     ]
 
