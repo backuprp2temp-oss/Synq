@@ -111,6 +111,7 @@ fun TrackRow(
                 Artwork(
                     url = track.cover,
                     contentDescription = null,
+                    targetSize = ResonanceSizes.trackArt,
                     modifier = Modifier.size(ResonanceSizes.trackArt),
                     shape = RoundedCornerShape(ResonanceRadii.sm),
                 )

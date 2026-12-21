@@ -111,6 +111,7 @@ fun QuickPickTile(
             Artwork(
                 url = track.cover,
                 contentDescription = null,
+                targetSize = ResonanceSizes.quickPickHeight,
                 shape = RoundedCornerShape(
                     topStart = ResonanceRadii.md,
                     bottomStart = ResonanceRadii.md,
