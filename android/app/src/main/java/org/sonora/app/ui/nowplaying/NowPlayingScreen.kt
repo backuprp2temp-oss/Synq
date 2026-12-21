@@ -1,6 +1,9 @@
 package org.sonora.app.ui.nowplaying
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -47,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +63,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToLong
+import kotlinx.coroutines.launch
 import org.sonora.app.R
 import org.sonora.app.core.model.SkipSegment
 import org.sonora.app.playback.PlaybackRepeatMode
@@ -124,29 +130,59 @@ fun NowPlayingScreen(
         label = "now_playing_art_scale",
     )
     val horizontalPadding = if (immersive) ResonanceSpacing.section else ResonanceSpacing.xl
-    var dismissDrag by remember { mutableStateOf(0f) }
+    val dismissOffsetY = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val dismissDistancePx = remember(density) { with(density) { 120.dp.toPx() } }
+    val dismissVelocityPx = remember(density) { with(density) { 720.dp.toPx() } }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(colors.canvas)
-            .graphicsLayer { translationY = dismissDrag.coerceAtLeast(0f) * 0.45f }
-            .pointerInput(onBack) {
+            .graphicsLayer { translationY = dismissOffsetY.value }
+            .pointerInput(onBack, dismissDistancePx, dismissVelocityPx) {
+                val velocityTracker = VelocityTracker()
                 detectVerticalDragGestures(
+                    onDragStart = { velocityTracker.resetTracking() },
                     onDragEnd = {
-                        if (dismissDrag > 160f) onBack()
-                        dismissDrag = 0f
+                        val velocityY = velocityTracker.calculateVelocity().y
+                        if (dismissOffsetY.value > dismissDistancePx || velocityY > dismissVelocityPx) {
+                            onBack()
+                        } else {
+                            scope.launch {
+                                dismissOffsetY.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                )
+                            }
+                        }
                     },
-                    onDragCancel = { dismissDrag = 0f },
-                    onVerticalDrag = { _, amount ->
-                        if (amount > 0f || dismissDrag > 0f) {
-                            dismissDrag = (dismissDrag + amount).coerceAtLeast(0f)
+                    onDragCancel = {
+                        scope.launch {
+                            dismissOffsetY.animateTo(
+                                targetValue = 0f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                            )
+                        }
+                    },
+                    onVerticalDrag = { change, amount ->
+                        velocityTracker.addPosition(change.uptimeMillis, change.position)
+                        val next = (dismissOffsetY.value + amount).coerceAtLeast(0f)
+                        if (next != dismissOffsetY.value) {
+                            change.consume()
+                            scope.launch { dismissOffsetY.snapTo(next) }
                         }
                     },
                 )
             },
     ) {
-        val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val heightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
         val maxDim = maxOf(widthPx, heightPx)
