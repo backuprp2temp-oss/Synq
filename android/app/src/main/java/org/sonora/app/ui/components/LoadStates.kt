@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.ui.theme.Resonance
 import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
 import org.sonora.app.ui.theme.ResonanceSpacing
 import org.sonora.app.ui.theme.rememberShimmerBrush
 
@@ -50,19 +52,19 @@ fun HomeSkeleton(modifier: Modifier = Modifier) {
             .padding(horizontal = ResonanceSpacing.gutter, vertical = ResonanceSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.section),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.md)) {
             Box(
                 modifier = Modifier
                     .width(120.dp)
                     .height(28.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(ResonanceRadii.sm))
                     .background(brush),
             )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm)) {
                 repeat(3) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
                     ) {
                         repeat(2) {
                             Box(
@@ -78,19 +80,19 @@ fun HomeSkeleton(modifier: Modifier = Modifier) {
             }
         }
         repeat(2) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.md)) {
                 Box(
                     modifier = Modifier
                         .width(156.dp)
                         .height(20.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(ResonanceRadii.xs))
                         .background(brush),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md)) {
                     repeat(3) {
                         Column(
                             modifier = Modifier.width(148.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
                         ) {
                             Box(
                                 modifier = Modifier
@@ -102,15 +104,15 @@ fun HomeSkeleton(modifier: Modifier = Modifier) {
                             Box(
                                 modifier = Modifier
                                     .width(104.dp)
-                                    .height(14.dp)
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .height(12.dp)
+                                    .clip(RoundedCornerShape(ResonanceRadii.xs))
                                     .background(brush),
                             )
                             Box(
                                 modifier = Modifier
                                     .width(72.dp)
-                                    .height(11.dp)
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .height(12.dp)
+                                    .clip(RoundedCornerShape(ResonanceRadii.xs))
                                     .background(brush),
                             )
                         }
@@ -126,13 +128,15 @@ fun HomeSkeleton(modifier: Modifier = Modifier) {
 fun TrackListSkeleton(
     modifier: Modifier = Modifier,
     count: Int = 8,
+    fillHeight: Boolean = true,
 ) {
     val brush = rememberShimmerBrush()
     Column(
         modifier = modifier
-            .fillMaxSize()
+            .then(if (fillHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+            .clipToBounds()
             .padding(horizontal = ResonanceSpacing.gutter, vertical = ResonanceSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.lg),
     ) {
         repeat(count) {
             Row(
@@ -148,20 +152,20 @@ fun TrackListSkeleton(
                 )
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.62f)
-                            .height(14.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .height(12.dp)
+                            .clip(RoundedCornerShape(ResonanceRadii.xs))
                             .background(brush),
                     )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.38f)
-                            .height(11.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .height(12.dp)
+                            .clip(RoundedCornerShape(ResonanceRadii.xs))
                             .background(brush),
                     )
                 }
@@ -179,7 +183,7 @@ fun DetailHeroSkeleton(modifier: Modifier = Modifier) {
             .fillMaxSize()
             .padding(horizontal = ResonanceSpacing.gutter, vertical = ResonanceSpacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.lg),
     ) {
         Box(
             modifier = Modifier
@@ -189,20 +193,61 @@ fun DetailHeroSkeleton(modifier: Modifier = Modifier) {
         )
         Box(
             modifier = Modifier
-                .width(190.dp)
+                .width(192.dp)
                 .height(24.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(ResonanceRadii.xs))
                 .background(brush),
         )
         Box(
             modifier = Modifier
-                .width(130.dp)
-                .height(14.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .width(128.dp)
+                .height(12.dp)
+                .clip(RoundedCornerShape(ResonanceRadii.xs))
                 .background(brush),
         )
-        Spacer(modifier = Modifier.height(4.dp))
-        TrackListSkeleton(count = 5)
+        Spacer(modifier = Modifier.height(ResonanceSpacing.xs))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clipToBounds(),
+        ) {
+            repeat(5) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = ResonanceSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(ResonanceSizes.trackArt)
+                            .clip(RoundedCornerShape(ResonanceRadii.sm))
+                            .background(brush),
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.62f)
+                                .height(12.dp)
+                                .clip(RoundedCornerShape(ResonanceRadii.xs))
+                                .background(brush),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.38f)
+                                .height(12.dp)
+                                .clip(RoundedCornerShape(ResonanceRadii.xs))
+                                .background(brush),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -214,18 +259,18 @@ fun GridSkeleton(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = ResonanceSpacing.gutter, vertical = ResonanceSpacing.sm),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
     ) {
         repeat(4) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
             ) {
                 repeat(2) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(74.dp)
+                            .height(72.dp)
                             .clip(RoundedCornerShape(ResonanceRadii.md))
                             .background(brush),
                     )
@@ -235,7 +280,7 @@ fun GridSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** A calm, retryable error state with tonal icon disc and accent retry pill. */
+/** A calm, retryable error state with tonal icon disc and quiet primary action. */
 @Composable
 fun ErrorState(
     message: String,
@@ -246,7 +291,7 @@ fun ErrorState(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(ResonanceSpacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -261,30 +306,30 @@ fun ErrorState(
                 painter = ResonanceIcons.alert,
                 contentDescription = null,
                 tint = colors.error,
-                modifier = Modifier.size(26.dp),
+                modifier = Modifier.size(24.dp),
             )
         }
         Text(
             text = stringResource(R.string.common_error_title),
-            modifier = Modifier.padding(top = 16.dp),
+            modifier = Modifier.padding(top = ResonanceSpacing.lg),
             style = MaterialTheme.typography.titleMedium,
             color = colors.ink,
         )
         Text(
             text = message,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = ResonanceSpacing.sm),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.inkMuted,
             textAlign = TextAlign.Center,
         )
         Button(
             onClick = onRetry,
-            shape = RoundedCornerShape(ResonanceRadii.pill),
+            shape = RoundedCornerShape(ResonanceRadii.sm),
             colors = ButtonDefaults.buttonColors(
-                containerColor = colors.accent,
-                contentColor = colors.onAccent,
+                containerColor = colors.ink,
+                contentColor = colors.canvas,
             ),
-            modifier = Modifier.padding(top = 20.dp),
+            modifier = Modifier.padding(top = ResonanceSpacing.gutter),
         ) {
             Text(stringResource(R.string.common_retry))
         }
@@ -304,7 +349,7 @@ fun EmptyState(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(ResonanceSpacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -323,7 +368,7 @@ fun EmptyState(
                     modifier = Modifier.size(24.dp),
                 )
             }
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(ResonanceSpacing.lg))
         }
         Text(
             text = message,
@@ -334,12 +379,12 @@ fun EmptyState(
         if (!actionLabel.isNullOrBlank() && onAction != null) {
             Button(
                 onClick = onAction,
-                shape = RoundedCornerShape(ResonanceRadii.pill),
+                shape = RoundedCornerShape(ResonanceRadii.sm),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent,
+                    containerColor = colors.ink,
+                    contentColor = colors.canvas,
                 ),
-                modifier = Modifier.padding(top = 18.dp),
+                modifier = Modifier.padding(top = ResonanceSpacing.gutter),
             ) {
                 Text(actionLabel)
             }

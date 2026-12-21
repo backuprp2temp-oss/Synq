@@ -28,8 +28,8 @@ object SonoraColors {
     val ObsidianSurface = ResonanceDarkPalette.surface
     val ObsidianSurfaceHigh = ResonanceDarkPalette.surfaceHigh
     val ObsidianSurfaceHighest = ResonanceDarkPalette.surfaceHighest
-    val ObsidianHairline = Color(0xFF23232A)
-    val ObsidianOutline = Color(0xFF393944)
+    val ObsidianHairline = ResonanceDarkPalette.hairline
+    val ObsidianOutline = ResonanceDarkPalette.outline
     val ObsidianInk = ResonanceDarkPalette.ink
     val ObsidianInkMuted = ResonanceDarkPalette.inkMuted
     val ObsidianInkSubtle = ResonanceDarkPalette.inkSubtle
@@ -69,13 +69,13 @@ private val ResonanceDarkColorScheme = darkColorScheme(
     surfaceContainer = ResonanceDarkPalette.surface,
     surfaceContainerHigh = ResonanceDarkPalette.surfaceHigh,
     surfaceContainerHighest = ResonanceDarkPalette.surfaceHighest,
-    outline = Color(0xFF393944),
-    outlineVariant = Color(0xFF24242C),
-    inverseSurface = ResonanceDarkPalette.surfaceHighest,
-    inverseOnSurface = ResonanceDarkPalette.ink,
+    outline = ResonanceDarkPalette.outline,
+    outlineVariant = ResonanceDarkPalette.outlineVariant,
+    inverseSurface = ResonanceDarkPalette.inverseSurface,
+    inverseOnSurface = ResonanceDarkPalette.inverseOnSurface,
     inversePrimary = ResonanceDarkPalette.accentDeep,
     error = ResonanceDarkPalette.error,
-    onError = ResonanceDarkPalette.canvas,
+    onError = ResonanceDarkPalette.onError,
 )
 
 private val ResonanceLightColorScheme = lightColorScheme(
@@ -84,7 +84,7 @@ private val ResonanceLightColorScheme = lightColorScheme(
     primaryContainer = ResonanceLightPalette.accentSoft,
     onPrimaryContainer = ResonanceLightPalette.accent,
     secondary = ResonanceLightPalette.inkMuted,
-    onSecondary = Color(0xFFFFFFFF),
+    onSecondary = ResonanceLightPalette.onError,
     secondaryContainer = ResonanceLightPalette.surfaceHigh,
     onSecondaryContainer = ResonanceLightPalette.ink,
     tertiary = ResonanceLightPalette.accentDeep,
@@ -100,71 +100,71 @@ private val ResonanceLightColorScheme = lightColorScheme(
     surfaceContainer = ResonanceLightPalette.surface,
     surfaceContainerHigh = ResonanceLightPalette.surfaceHigh,
     surfaceContainerHighest = ResonanceLightPalette.surfaceHighest,
-    outline = Color(0xFFC5C1B6),
-    outlineVariant = Color(0xFFE3DFD6),
-    inverseSurface = Color(0xFF262420),
-    inverseOnSurface = Color(0xFFF5F3EE),
+    outline = ResonanceLightPalette.outline,
+    outlineVariant = ResonanceLightPalette.outlineVariant,
+    inverseSurface = ResonanceLightPalette.inverseSurface,
+    inverseOnSurface = ResonanceLightPalette.inverseOnSurface,
     inversePrimary = ResonanceDarkPalette.accent,
     error = ResonanceLightPalette.error,
-    onError = Color(0xFFFFFFFF),
+    onError = ResonanceLightPalette.onError,
 )
 
-/** Editorial grotesk scale pairing tight display headlines with calm UI copy. */
+/** Calm grotesk scale driven by size and tonal contrast rather than heavy weights. */
 val SonoraTypography: Typography = Typography(
     displaySmall = TextStyle(
         fontFamily = SonoraInterFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 34.sp,
-        lineHeight = 38.sp,
-        letterSpacing = (-1.1).sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 32.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.64).sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = SonoraInterFamily,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         fontSize = 26.sp,
-        lineHeight = 31.sp,
-        letterSpacing = (-0.65).sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.4).sp,
     ),
     headlineSmall = TextStyle(
         fontFamily = SonoraInterFamily,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         fontSize = 22.sp,
-        lineHeight = 27.sp,
-        letterSpacing = (-0.45).sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.2).sp,
     ),
     titleLarge = TextStyle(
         fontFamily = SonoraInterFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         fontSize = 20.sp,
-        lineHeight = 25.sp,
-        letterSpacing = (-0.35).sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.1).sp,
     ),
     titleMedium = TextStyle(
         fontFamily = SonoraInterFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
-        lineHeight = 21.sp,
-        letterSpacing = (-0.15).sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp,
     ),
     titleSmall = TextStyle(
         fontFamily = SonoraInterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.5.sp,
-        lineHeight = 19.sp,
-        letterSpacing = (-0.1).sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp,
     ),
     bodyLarge = TextStyle(
         fontFamily = SonoraInterFamily,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 21.sp,
-        letterSpacing = (-0.05).sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp,
     ),
     bodyMedium = TextStyle(
         fontFamily = SonoraInterFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.5.sp,
-        lineHeight = 19.sp,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
         letterSpacing = 0.sp,
     ),
     bodySmall = TextStyle(
@@ -172,28 +172,28 @@ val SonoraTypography: Typography = Typography(
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.05.sp,
+        letterSpacing = 0.1.sp,
     ),
     labelLarge = TextStyle(
         fontFamily = SonoraInterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.05.sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp,
     ),
     labelMedium = TextStyle(
         fontFamily = SonoraInterFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.15.sp,
+        letterSpacing = 0.1.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = SonoraInterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.9.sp,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.1.sp,
     ),
 )
 
@@ -207,12 +207,7 @@ val SonoraShapes: Shapes = Shapes(
 )
 
 /** Text style helper for timestamps, counts, and bitrates so digits never jitter. */
-val TabularNumberStyle: TextStyle = TextStyle(
-    fontFamily = SonoraInterFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 12.sp,
-    lineHeight = 16.sp,
-    letterSpacing = 0.2.sp,
+val TabularNumberStyle: TextStyle = SonoraTypography.bodySmall.copy(
     fontFeatureSettings = "tnum",
 )
 

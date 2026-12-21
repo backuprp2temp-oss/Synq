@@ -12,22 +12,22 @@
     <string name="home_guest_label">YouTube Music guest</string>
     <string name="home_intro">Browse public YouTube Music recommendations without an account.</string>
     <string name="home_listen_again">Listen again</string>
-    <string name="home_empty">No guest recommendations are available right now.</string>
+    <string name="home_empty">No guest recommendations are available right now</string>
 
-    <string name="browse_empty">This provider offers no categories to browse.</string>
+    <string name="browse_empty">This provider offers no categories to browse</string>
 
-    <string name="search_empty">Search YouTube Music for something to play.</string>
-    <string name="search_no_results">No results found for “%1$s”.</string>
+    <string name="search_empty">Search YouTube Music for something to play</string>
+    <string name="search_no_results">No results found for “%1$s”</string>
     <string name="search_clear">Clear search</string>
     <string name="search_suggestions">Suggestions</string>
-    <string name="search_no_suggestions">Nothing is suggested for this search yet.</string>
-    <string name="search_no_history">The searches you choose are kept here.</string>
+    <string name="search_no_suggestions">Nothing is suggested for this search yet</string>
+    <string name="search_no_history">Searches you choose are kept here</string>
 
     <string name="library_guest_title">YouTube Music guest mode</string>
     <string name="library_guest_body">Guest browse and search work. Your saved songs, playlists, subscriptions, and account sync are not connected yet, but the songs you play are kept in the listening history on this device.</string>
     <string name="library_browse_home">Browse home</string>
     <string name="library_browse_search">Search the catalog</string>
-    <string name="library_empty_tab">Nothing is saved in this section yet.</string>
+    <string name="library_empty_tab">Nothing is saved in this section yet</string>
     <string name="library_filter_all">All</string>
     <string name="library_filter_local">Local files</string>
     <string name="library_filter_streaming">Streaming</string>
@@ -46,7 +46,7 @@
     <string name="library_failed_track_order">That song cannot be moved in this playlist</string>
 
     <string name="playlist_picker_title">Add %1$s to a playlist</string>
-    <string name="playlist_picker_empty">You have no playlists yet.</string>
+    <string name="playlist_picker_empty">You have no playlists yet</string>
     <string name="playlist_rename">Rename playlist</string>
     <string name="playlist_visibility_public">public</string>
     <string name="playlist_visibility_private">private</string>
@@ -127,7 +127,7 @@
     <string name="settings_local_files_empty">No songs were found on this device.</string>
     <string name="settings_local_files_allow">Allow access to the songs</string>
     <string name="settings_local_files_scan">Scan this device</string>
-    <string name="settings_limitations">MVP limitations</string>
+    <string name="settings_limitations">Current scope</string>
     <string name="settings_limitations_body">The shell supports guest and signed-in browse, search, saved libraries, detail pages, queueing, background playback, lyrics, and songs you download to play them with no network.</string>
     <string name="settings_po_token_body">Some YouTube streams need a proof-of-origin token. Sonora uses a one-pixel WebView helper to ask YouTube for it; Google may change that flow at any time.</string>
     <string name="settings_native_ready">Ready</string>
@@ -140,14 +140,14 @@
     <string name="settings_lyrics_source_move_up">Move %1$s up</string>
     <string name="settings_lyrics_source_move_down">Move %1$s down</string>
 
-    <string name="settings_dynamic_color">Wallpaper colours</string>
-    <string name="settings_dynamic_color_body">Take the colours from the device wallpaper. Android offers them from version 12.</string>
+    <string name="settings_dynamic_color">Wallpaper colors</string>
+    <string name="settings_dynamic_color_body">Take the colors from the device wallpaper. Android offers them from version 12.</string>
 
     <string name="settings_about_body">Sonora is a native music player for YouTube Music on Android. The code, the builds, and the issues live on GitHub.</string>
 
     <string name="detail_top_tracks">Top tracks</string>
     <string name="detail_unknown_title">Unknown title</string>
-    <string name="detail_empty">This page has no tracks to show.</string>
+    <string name="detail_empty">This page has no tracks to show</string>
     <string name="detail_by_artist">By %1$s</string>
     <string name="detail_release_date">Released %1$s</string>
     <string name="detail_label">Label: %1$s</string>
@@ -208,10 +208,10 @@
 
     <string name="new_releases_title">New releases</string>
     <string name="new_releases_appearances">Appearances</string>
-    <string name="new_releases_empty">No recent releases from followed artists.</string>
+    <string name="new_releases_empty">No recent releases from followed artists</string>
 
     <string name="user_profile_title">Profile</string>
-    <string name="user_profile_empty">Profile details are not available.</string>
+    <string name="user_profile_empty">Profile details are not available</string>
     <string name="user_profile_followers">%1$d followers</string>
     <string name="user_profile_following">%1$d following</string>
     <string name="user_profile_playlists">Public playlists</string>
@@ -220,7 +220,7 @@
 
     <string name="isrc_lookup_action">Find matching recordings</string>
     <string name="isrc_lookup_title">Matches for %1$s</string>
-    <string name="isrc_lookup_empty">No matching recordings found on this provider.</string>
+    <string name="isrc_lookup_empty">No matching recordings found on this provider</string>
 
     <string name="sessions_title">Listening sessions</string>
     <string name="sessions_display_name">Your name</string>
@@ -236,9 +236,9 @@
     <string name="sessions_kick">Remove %1$s</string>
 
     <string name="remote_devices_title">Remote devices</string>
-    <string name="remote_devices_unsupported">The active provider does not offer remote control.</string>
+    <string name="remote_devices_unsupported">The active provider does not offer remote control</string>
     <string name="remote_devices_enable">Enable remote control</string>
-    <string name="remote_devices_empty">No controllable devices discovered yet.</string>
+    <string name="remote_devices_empty">No controllable devices discovered yet</string>
     <string name="remote_devices_transfer">Transfer</string>
     <string name="remote_jam_title">Spotify Jam</string>
     <string name="remote_jam_start">Start Jam</string>
@@ -246,8 +246,8 @@
     <string name="remote_jam_link">Jam invite link</string>
     <string name="remote_jam_leave">Leave Jam</string>
 
-    <string name="lyrics_empty">No lyrics were found for this song.</string>
-    <string name="lyrics_nothing">Nothing is playing.</string>
+    <string name="lyrics_empty">No lyrics were found for this song</string>
+    <string name="lyrics_nothing">Nothing is playing</string>
     <string name="lyrics_source_again">%1$s (%2$d)</string>
 
     <string name="sleep_timer_off">Sleep timer off</string>

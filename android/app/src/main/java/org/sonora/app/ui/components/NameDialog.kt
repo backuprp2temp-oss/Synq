@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import org.sonora.app.R
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
 
 /** A dialog that asks for one name, used to create and to rename a playlist. */
 @Composable
@@ -29,12 +31,15 @@ fun NameDialog(
     initialValue: String = "",
 ) {
     var value by rememberSaveable(initialValue) { mutableStateOf(initialValue) }
+    val colors = Resonance.colors
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = colors.surface,
+        titleContentColor = colors.ink,
+        textContentColor = colors.inkMuted,
         tonalElevation = 0.dp,
-        shape = RoundedCornerShape(20.dp),
-        title = { Text(title) },
+        shape = RoundedCornerShape(ResonanceRadii.group),
+        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
@@ -42,7 +47,7 @@ fun NameDialog(
                     onValueChange = { value = it },
                     label = { Text(label) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
                     colors = sonoraInputColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -52,13 +57,17 @@ fun NameDialog(
             TextButton(
                 onClick = { onConfirm(value) },
                 enabled = value.isNotBlank(),
+                shape = RoundedCornerShape(ResonanceRadii.sm),
             ) {
                 Text(confirmLabel)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel))
+            TextButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(ResonanceRadii.sm),
+            ) {
+                Text(stringResource(R.string.common_cancel), color = colors.inkMuted)
             }
         },
     )

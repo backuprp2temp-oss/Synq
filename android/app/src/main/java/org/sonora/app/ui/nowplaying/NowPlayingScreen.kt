@@ -1,12 +1,11 @@
 package org.sonora.app.ui.nowplaying
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,22 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.TimerOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -75,10 +58,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.util.Locale
@@ -92,18 +78,18 @@ import org.sonora.app.playback.SleepTimerMode
 import org.sonora.app.playback.SleepTimerState
 import org.sonora.app.playback.StreamFormat
 import org.sonora.app.ui.components.Artwork
+import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.components.menuButtonName
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.components.sonoraInputColors
 import org.sonora.app.ui.components.sonoraMenuButton
 import org.sonora.app.ui.components.sonoraState
-import org.sonora.app.ui.theme.SonoraColors
-import org.sonora.app.ui.theme.TabularNumberStyle
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceMotionTokens
 import org.sonora.app.ui.theme.ResonanceRadii
 import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
+import org.sonora.app.ui.theme.TabularNumberStyle
 import org.sonora.app.ui.theme.rememberCoverPalette
 
 /** The full-screen Obsidian Listening Room playback screen with ambient cover wash. */
@@ -130,40 +116,20 @@ fun NowPlayingScreen(
     val palette = rememberCoverPalette(track?.cover)
     val ambientTint = palette.primary
     val artScale by animateFloatAsState(
-        targetValue = if (state.playing) 1f else 0.90f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow,
+        targetValue = if (state.playing) 1f else 0.94f,
+        animationSpec = tween(
+            durationMillis = ResonanceMotionTokens.ENTER_MS,
+            easing = ResonanceMotionTokens.easeOut,
         ),
         label = "now_playing_art_scale",
     )
-    val horizontalPadding = if (immersive) 28.dp else 24.dp
+    val horizontalPadding = if (immersive) ResonanceSpacing.section else ResonanceSpacing.xl
     var dismissDrag by remember { mutableStateOf(0f) }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(colors.canvas)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        ambientTint.copy(alpha = if (colors.isDark) 0.85f else 0.28f),
-                        Color.Transparent,
-                    ),
-                    center = Offset(260f, 340f),
-                    radius = 1100f,
-                ),
-            )
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        palette.secondary.copy(alpha = if (colors.isDark) 0.65f else 0.20f),
-                        Color.Transparent,
-                    ),
-                    center = Offset(860f, 920f),
-                    radius = 960f,
-                ),
-            )
             .graphicsLayer { translationY = dismissDrag.coerceAtLeast(0f) * 0.45f }
             .pointerInput(onBack) {
                 detectVerticalDragGestures(
@@ -180,6 +146,34 @@ fun NowPlayingScreen(
                 )
             },
     ) {
+        val density = LocalDensity.current
+        val widthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+        val heightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+        val maxDim = maxOf(widthPx, heightPx)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            ambientTint.copy(alpha = if (colors.isDark) 0.56f else 0.20f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(widthPx * 0.25f, heightPx * 0.24f),
+                        radius = maxDim * 0.72f,
+                    ),
+                )
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            palette.secondary.copy(alpha = if (colors.isDark) 0.40f else 0.14f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(widthPx * 0.80f, heightPx * 0.62f),
+                        radius = maxDim * 0.64f,
+                    ),
+                ),
+        )
         val ultraCompact = maxHeight < 500.dp
         Column(
             modifier = Modifier
@@ -194,7 +188,10 @@ fun NowPlayingScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = horizontalPadding)
-                .padding(top = if (immersive) 12.dp else 4.dp, bottom = 16.dp),
+                .padding(
+                    top = if (immersive) ResonanceSpacing.md else ResonanceSpacing.xs,
+                    bottom = ResonanceSpacing.lg,
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
@@ -209,18 +206,18 @@ fun NowPlayingScreen(
                         painter = ResonanceIcons.chevronDown,
                         contentDescription = stringResource(R.string.common_back),
                         tint = colors.ink,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(ResonanceSizes.iconXl),
                     )
                 }
                 Text(
-                    text = stringResource(R.string.now_playing).uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
+                    text = stringResource(R.string.now_playing),
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.inkMuted,
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 8.dp)
+                        .padding(horizontal = ResonanceSpacing.sm)
                         .sonoraHeading(),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    textAlign = TextAlign.Center,
                 )
                 IconButton(
                     onClick = onToggleImmersive,
@@ -236,7 +233,7 @@ fun NowPlayingScreen(
                             },
                         ),
                         tint = colors.inkMuted,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(ResonanceSizes.iconLg),
                     )
                 }
             }
@@ -250,7 +247,7 @@ fun NowPlayingScreen(
                 Text(
                     text = stringResource(R.string.now_playing_nothing),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.inkMuted,
                 )
                 if (!ultraCompact) {
                     Spacer(modifier = Modifier.weight(1f))
@@ -268,7 +265,7 @@ fun NowPlayingScreen(
                             Modifier.weight(1f)
                         },
                     )
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = ResonanceSpacing.md),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -280,10 +277,10 @@ fun NowPlayingScreen(
                             scaleY = artScale
                         }
                         .shadow(
-                            elevation = if (state.playing) 34.dp else 14.dp,
+                            elevation = if (state.playing) 12.dp else 4.dp,
                             shape = RoundedCornerShape(ResonanceRadii.hero),
-                            ambientColor = ambientTint,
-                            spotColor = Color.Black,
+                            ambientColor = Color.Black.copy(alpha = 0.28f),
+                            spotColor = Color.Black.copy(alpha = 0.28f),
                         )
                         .clickable(onClick = onToggleImmersive),
                 ) {
@@ -297,11 +294,11 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(ResonanceSpacing.md))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.xs),
             ) {
                 Text(
                     text = track.name,
@@ -330,7 +327,7 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(ResonanceSpacing.lg))
             PlaybackSlider(
                 positionMillis = state.positionMillis,
                 durationMillis = state.durationMillis,
@@ -338,10 +335,10 @@ fun NowPlayingScreen(
                 onSeek = onSeek,
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(ResonanceSpacing.md))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.section, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(
@@ -353,7 +350,7 @@ fun NowPlayingScreen(
                         painter = ResonanceIcons.skipBack,
                         contentDescription = stringResource(R.string.now_playing_previous),
                         tint = if (state.hasPrevious) colors.ink else colors.ink.copy(alpha = 0.28f),
-                        modifier = Modifier.size(30.dp),
+                        modifier = Modifier.size(ResonanceSizes.iconXl),
                     )
                 }
                 Surface(
@@ -361,7 +358,7 @@ fun NowPlayingScreen(
                     shape = CircleShape,
                     color = colors.accent,
                     contentColor = colors.onAccent,
-                    shadowElevation = 12.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.requiredSize(ResonanceSizes.playHeroButton),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -383,12 +380,12 @@ fun NowPlayingScreen(
                         painter = ResonanceIcons.skipForward,
                         contentDescription = stringResource(R.string.now_playing_next),
                         tint = if (state.hasNext) colors.ink else colors.ink.copy(alpha = 0.28f),
-                        modifier = Modifier.size(30.dp),
+                        modifier = Modifier.size(ResonanceSizes.iconXl),
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(ResonanceSpacing.lg))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -404,7 +401,7 @@ fun NowPlayingScreen(
                             if (state.shuffleEnabled) R.string.now_playing_shuffle_on else R.string.now_playing_shuffle_off,
                         ),
                         modifier = Modifier
-                            .size(20.dp)
+                            .size(ResonanceSizes.iconLg)
                             .sonoraState(
                                 stringResource(
                                     if (state.shuffleEnabled) R.string.common_shuffle_on else R.string.common_shuffle_off,
@@ -431,7 +428,7 @@ fun NowPlayingScreen(
                             },
                         ),
                         tint = if (state.repeatMode == PlaybackRepeatMode.OFF) colors.inkMuted else colors.accent,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(ResonanceSizes.iconLg),
                     )
                 }
                 IconButton(
@@ -442,7 +439,7 @@ fun NowPlayingScreen(
                         painter = ResonanceIcons.queue,
                         contentDescription = stringResource(R.string.now_playing_queue),
                         tint = colors.inkMuted,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(ResonanceSizes.iconLg),
                     )
                 }
                 if (lyricsEnabled) {
@@ -454,7 +451,7 @@ fun NowPlayingScreen(
                             painter = ResonanceIcons.lyrics,
                             contentDescription = stringResource(R.string.now_playing_lyrics),
                             tint = colors.inkMuted,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(ResonanceSizes.iconLg),
                         )
                     }
                 }
@@ -465,7 +462,7 @@ fun NowPlayingScreen(
             }
             val formatLabel = streamFormat(state)
             if (formatLabel != null) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(ResonanceSpacing.sm))
                 QualityBadge(label = formatLabel)
             }
             if (state.sleepTimer.mode != SleepTimerMode.OFF) {
@@ -479,11 +476,11 @@ fun NowPlayingScreen(
                     }
                     SleepTimerMode.OFF -> ""
                 }
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(ResonanceSpacing.sm))
                 Text(
                     text = activeLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.inkMuted,
                 )
             }
         }
@@ -498,31 +495,38 @@ private fun SecondaryControlButton(
     content: @Composable () -> Unit,
 ) {
     val colors = Resonance.colors
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(
+        modifier = Modifier.size(ResonanceSizes.touchTarget),
+        contentAlignment = Alignment.Center,
+    ) {
         IconButton(
             onClick = onClick,
             modifier = Modifier.size(ResonanceSizes.touchTarget),
         ) {
             content()
         }
-        Box(
-            modifier = Modifier
-                .size(4.dp)
-                .clip(CircleShape)
-                .background(if (active) colors.accent else Color.Transparent),
-        )
+        if (active) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = ResonanceSpacing.xs)
+                    .size(4.dp)
+                    .clip(CircleShape)
+                    .background(colors.accent),
+            )
+        }
     }
 }
 
-/** Pill badge naming the codec and bitrate of the active stream. */
+/** Quiet meta tag naming the codec and bitrate of the active stream. */
 @Composable
 private fun QualityBadge(label: String) {
     val colors = Resonance.colors
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(ResonanceRadii.pill))
+            .clip(RoundedCornerShape(ResonanceRadii.xs))
             .background(colors.ink.copy(alpha = 0.08f))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = ResonanceSpacing.sm, vertical = ResonanceSpacing.xs),
     ) {
         Text(
             text = label,
@@ -555,7 +559,7 @@ private fun PlaybackSlider(
         activeTrackColor = Resonance.colors.accent,
         inactiveTrackColor = Resonance.colors.ink.copy(alpha = 0.16f),
     )
-    val rangeColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+    val rangeColor = Resonance.colors.ink.copy(alpha = 0.45f)
 
     LaunchedEffect(positionMillis, durationMillis) {
         if (!dragging) {
@@ -626,18 +630,18 @@ private fun PlaybackSlider(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = ResonanceSpacing.xs),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = currentText,
                 style = TabularNumberStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Resonance.colors.inkMuted,
             )
             Text(
                 text = totalText,
                 style = TabularNumberStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Resonance.colors.inkMuted,
             )
         }
     }
@@ -662,26 +666,31 @@ private fun SleepTimerControl(
     }
 
     Box {
-        IconButton(onClick = { expanded = true }) {
+        IconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.size(ResonanceSizes.touchTarget),
+        ) {
             Icon(
                 painter = ResonanceIcons.sleep,
                 contentDescription = menuButtonName(status, expanded),
                 tint = if (state.mode == SleepTimerMode.OFF) colors.inkMuted else colors.accent,
                 modifier = Modifier
-                    .size(20.dp)
+                    .size(ResonanceSizes.iconLg)
                     .sonoraMenuButton(expanded),
             )
         }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            containerColor = colors.surfaceHighest,
         ) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.sleep_timer_off)) },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Rounded.TimerOff,
-                        contentDescription = stringResource(R.string.sleep_timer_off),
+                        painter = ResonanceIcons.close,
+                        contentDescription = null,
+                        modifier = Modifier.size(ResonanceSizes.iconMd),
                     )
                 },
                 onClick = {
@@ -693,8 +702,9 @@ private fun SleepTimerControl(
                 text = { Text(stringResource(R.string.sleep_timer_end_track)) },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = stringResource(R.string.sleep_timer_end_track),
+                        painter = ResonanceIcons.skipForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(ResonanceSizes.iconMd),
                     )
                 },
                 onClick = {
@@ -706,8 +716,9 @@ private fun SleepTimerControl(
                 text = { Text(stringResource(R.string.sleep_timer_set_minutes)) },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Rounded.Timer,
-                        contentDescription = stringResource(R.string.sleep_timer_set_minutes),
+                        painter = ResonanceIcons.clock,
+                        contentDescription = null,
+                        modifier = Modifier.size(ResonanceSizes.iconMd),
                     )
                 },
                 onClick = {
@@ -723,10 +734,17 @@ private fun SleepTimerControl(
         val minutes = minutesInput.toIntOrNull()
         AlertDialog(
             onDismissRequest = { showMinutesDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = colors.surface,
+            titleContentColor = colors.ink,
+            textContentColor = colors.inkMuted,
             tonalElevation = 0.dp,
-            shape = RoundedCornerShape(20.dp),
-            title = { Text(stringResource(R.string.sleep_timer_set_minutes)) },
+            shape = RoundedCornerShape(ResonanceRadii.group),
+            title = {
+                Text(
+                    stringResource(R.string.sleep_timer_set_minutes),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
             text = {
                 OutlinedTextField(
                     value = minutesInput,
@@ -736,6 +754,8 @@ private fun SleepTimerControl(
                     label = { Text(stringResource(R.string.sleep_timer_minutes)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
+                    colors = sonoraInputColors(),
                 )
             },
             confirmButton = {
@@ -745,13 +765,17 @@ private fun SleepTimerControl(
                         onSet(SleepTimerMode.COUNTDOWN, minutes)
                     },
                     enabled = minutes != null && minutes > 0,
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
                 ) {
                     Text(stringResource(R.string.sleep_timer_set))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showMinutesDialog = false }) {
-                    Text(stringResource(R.string.common_cancel))
+                TextButton(
+                    onClick = { showMinutesDialog = false },
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
+                ) {
+                    Text(stringResource(R.string.common_cancel), color = colors.inkMuted)
                 }
             },
         )

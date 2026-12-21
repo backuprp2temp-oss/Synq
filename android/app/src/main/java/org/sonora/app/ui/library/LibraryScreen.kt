@@ -1,11 +1,13 @@
 package org.sonora.app.ui.library
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,35 +18,17 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.TextButton
-import org.sonora.app.ui.components.ResonanceIcons
-import org.sonora.app.ui.theme.Resonance
-import org.sonora.app.ui.theme.ResonanceRadii
-import org.sonora.app.ui.theme.ResonanceSpacing
-import org.sonora.app.ui.theme.pressScale
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,8 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.core.model.Album
@@ -71,11 +56,16 @@ import org.sonora.app.ui.components.CatalogRow
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.LoadingState
+import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.components.sonoraHeading
-import org.sonora.app.ui.components.sonoraRow
 import org.sonora.app.ui.downloads.DownloadActions
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
+import org.sonora.app.ui.theme.pressScale
 
 /** The saved library for a signed-in account, with a guest explanation otherwise. */
 @Composable
@@ -239,13 +229,13 @@ private fun LibraryQuickTiles(
 
 @Composable
 private fun LibraryShortcutTile(
-    icon: androidx.compose.ui.graphics.painter.Painter,
+    icon: Painter,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = Resonance.colors
-    val shape = RoundedCornerShape(ResonanceRadii.lg)
+    val shape = RoundedCornerShape(ResonanceRadii.md)
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
@@ -253,22 +243,22 @@ private fun LibraryShortcutTile(
             .clip(shape)
             .background(colors.surface)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
+            .padding(horizontal = ResonanceSpacing.md, vertical = ResonanceSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.accentSoft),
+                .size(32.dp)
+                .clip(RoundedCornerShape(ResonanceRadii.xs))
+                .background(colors.surfaceHigh),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = icon,
                 contentDescription = null,
-                tint = colors.accent,
-                modifier = Modifier.size(17.dp),
+                tint = colors.inkMuted,
+                modifier = Modifier.size(ResonanceSizes.iconMd),
             )
         }
         Text(
@@ -315,22 +305,22 @@ private fun GuestLibrary(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(ResonanceRadii.group))
                 .background(colors.surface)
-                .padding(horizontal = 20.dp, vertical = 22.dp),
+                .padding(ResonanceSpacing.gutter),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
         ) {
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(ResonanceRadii.md))
                     .background(colors.surfaceHigh),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = ResonanceIcons.library,
                     contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(22.dp),
+                    tint = colors.inkMuted,
+                    modifier = Modifier.size(ResonanceSizes.iconLg),
                 )
             }
             Text(
@@ -342,23 +332,26 @@ private fun GuestLibrary(
                 text = stringResource(R.string.library_guest_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.inkMuted,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                textAlign = TextAlign.Center,
             )
             Row(
-                modifier = Modifier.padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(top = ResonanceSpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
             ) {
                 Button(
                     onClick = onBrowseHome,
-                    shape = RoundedCornerShape(ResonanceRadii.pill),
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.accent,
-                        contentColor = colors.onAccent,
+                        containerColor = colors.ink,
+                        contentColor = colors.canvas,
                     ),
                 ) {
                     Text(stringResource(R.string.library_browse_home), maxLines = 1)
                 }
-                TextButton(onClick = onBrowseSearch) {
+                TextButton(
+                    onClick = onBrowseSearch,
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
+                ) {
                     Text(
                         text = stringResource(R.string.library_browse_search),
                         color = colors.ink,
@@ -370,6 +363,7 @@ private fun GuestLibrary(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SignedInLibrary(
     session: SessionSnapshot,
@@ -409,6 +403,7 @@ private fun SignedInLibrary(
     onTogglePin: ((Pin, Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val colors = Resonance.colors
     val library = state.library
     var selectedTab by remember { mutableIntStateOf(0) }
     var filter by remember { mutableStateOf(LibraryFilter.DEFAULT) }
@@ -423,8 +418,13 @@ private fun SignedInLibrary(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(
+                    start = ResonanceSpacing.gutter,
+                    end = ResonanceSpacing.gutter,
+                    top = ResonanceSpacing.lg,
+                    bottom = ResonanceSpacing.md,
+                ),
+            verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -434,13 +434,13 @@ private fun SignedInLibrary(
                     Text(
                         text = stringResource(R.string.library_title),
                         style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = colors.ink,
                         modifier = Modifier.sonoraHeading(),
                     )
                     Text(
                         text = session.profile.displayName,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.inkMuted,
                     )
                 }
             }
@@ -450,47 +450,67 @@ private fun SignedInLibrary(
                 onOpenDownloads = onOpenDownloads,
                 onOpenHistory = onOpenHistory,
             )
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
             ) {
-            if (onCreateFolder != null) {
-                FilledTonalButton(onClick = onCreateFolder) {
+                if (onCreateFolder != null) {
+                    FilledTonalButton(
+                        onClick = onCreateFolder,
+                        shape = RoundedCornerShape(ResonanceRadii.sm),
+                    ) {
+                        Icon(
+                            painter = ResonanceIcons.folderPlus,
+                            contentDescription = null,
+                            modifier = Modifier.size(ResonanceSizes.iconSm),
+                        )
+                        Text(
+                            text = stringResource(R.string.folder_new),
+                            modifier = Modifier.padding(start = ResonanceSpacing.sm),
+                        )
+                    }
+                }
+                if (onCreateSmartPlaylist != null) {
+                    FilledTonalButton(
+                        onClick = onCreateSmartPlaylist,
+                        shape = RoundedCornerShape(ResonanceRadii.sm),
+                    ) {
+                        Icon(
+                            painter = ResonanceIcons.listPlus,
+                            contentDescription = null,
+                            modifier = Modifier.size(ResonanceSizes.iconSm),
+                        )
+                        Text(
+                            text = stringResource(R.string.smart_rules_create_title),
+                            modifier = Modifier.padding(start = ResonanceSpacing.sm),
+                        )
+                    }
+                }
+                FilledTonalButton(
+                    onClick = onCreatePlaylist,
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
+                ) {
                     Icon(
-                        imageVector = Icons.Rounded.CreateNewFolder,
+                        painter = ResonanceIcons.plus,
                         contentDescription = null,
+                        modifier = Modifier.size(ResonanceSizes.iconSm),
                     )
                     Text(
-                        text = stringResource(R.string.folder_new),
-                        modifier = Modifier.padding(start = 8.dp),
+                        text = stringResource(R.string.library_new_playlist),
+                        modifier = Modifier.padding(start = ResonanceSpacing.sm),
                     )
                 }
-            }
-            if (onCreateSmartPlaylist != null) {
-                FilledTonalButton(onClick = onCreateSmartPlaylist) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                        contentDescription = null,
-                    )
-                    Text(
-                        text = stringResource(R.string.smart_rules_create_title),
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-            }
-            FilledTonalButton(onClick = onCreatePlaylist) {
-                Icon(imageVector = Icons.Rounded.Add, contentDescription = null)
-                Text(
-                    text = stringResource(R.string.library_new_playlist),
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
             }
         }
         if (!session.authenticated) {
-            GuestNotice(modifier = Modifier.padding(horizontal = 16.dp))
+            GuestNotice(modifier = Modifier.padding(horizontal = ResonanceSpacing.gutter))
         }
-        TabRow(selectedTabIndex = selectedTab) {
+        TabRow(
+            selectedTabIndex = selectedTab,
+            containerColor = colors.canvas,
+            contentColor = colors.ink,
+        ) {
             tabs.forEachIndexed { index, label ->
                 Tab(
                     selected = selectedTab == index,
@@ -567,29 +587,25 @@ private fun SignedInLibrary(
  */
 @Composable
 private fun GuestNotice(modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(16.dp)
+    val colors = Resonance.colors
+    val shape = RoundedCornerShape(ResonanceRadii.lg)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(
-                width = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
-                shape = shape,
-            )
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .background(colors.surface)
+            .padding(ResonanceSpacing.gutter),
+        verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
     ) {
         Text(
             text = stringResource(R.string.library_guest_title),
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = colors.ink,
         )
         Text(
             text = stringResource(R.string.library_guest_body),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = colors.inkMuted,
         )
     }
 }
@@ -613,13 +629,14 @@ private fun LibraryFilterRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = ResonanceSpacing.gutter, vertical = ResonanceSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
     ) {
         choices.forEach { (choice, label) ->
             FilterChip(
                 selected = filter == choice,
                 onClick = { onFilter(choice) },
+                shape = RoundedCornerShape(ResonanceRadii.sm),
                 label = { Text(stringResource(label)) },
             )
         }

@@ -2,14 +2,14 @@ package org.sonora.app.ui.theme
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,45 +32,83 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Shared navigation transitions keeping screen changes fluid and unhurried. */
-object ResonanceTransitions {
-    val tabEnter: EnterTransition = fadeIn(animationSpec = tween(220))
-    val tabExit: ExitTransition = fadeOut(animationSpec = tween(160))
-
-    val pushEnter: EnterTransition = fadeIn(animationSpec = tween(220)) +
-        slideInHorizontally(animationSpec = tween(260), initialOffsetX = { it / 14 })
-    val pushExit: ExitTransition = fadeOut(animationSpec = tween(180)) +
-        slideOutHorizontally(animationSpec = tween(220), targetOffsetX = { -it / 18 })
-    val popEnter: EnterTransition = fadeIn(animationSpec = tween(200)) +
-        slideInHorizontally(animationSpec = tween(240), initialOffsetX = { -it / 18 })
-    val popExit: ExitTransition = fadeOut(animationSpec = tween(180)) +
-        slideOutHorizontally(animationSpec = tween(240), targetOffsetX = { it / 14 })
-
-    val sheetEnter: EnterTransition = fadeIn(animationSpec = tween(220)) +
-        slideInVertically(animationSpec = tween(280), initialOffsetY = { it / 6 })
-    val sheetExit: ExitTransition = fadeOut(animationSpec = tween(180)) +
-        slideOutVertically(animationSpec = tween(220), targetOffsetY = { it / 6 })
+/** Shared calm easing curve and duration tokens used across every animation in Resonance. */
+object ResonanceMotionTokens {
+    val easeOut: Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    const val FEEDBACK_MS: Int = 150
+    const val MENU_MS: Int = 180
+    const val ENTER_MS: Int = 300
+    const val EXIT_MS: Int = 200
+    const val PRESS_SCALE: Float = 0.975f
 }
 
-/** Tactile spring scale feedback driven by a [MutableInteractionSource] press state. */
+/** Shared navigation transitions keeping screen changes calm and unhurried. */
+object ResonanceTransitions {
+    val tabEnter: EnterTransition = fadeIn(
+        animationSpec = tween(ResonanceMotionTokens.MENU_MS, easing = ResonanceMotionTokens.easeOut),
+    )
+    val tabExit: ExitTransition = fadeOut(
+        animationSpec = tween(ResonanceMotionTokens.FEEDBACK_MS, easing = ResonanceMotionTokens.easeOut),
+    )
+
+    val pushEnter: EnterTransition = fadeIn(
+        animationSpec = tween(ResonanceMotionTokens.MENU_MS, easing = ResonanceMotionTokens.easeOut),
+    ) + slideInHorizontally(
+        animationSpec = tween(ResonanceMotionTokens.ENTER_MS, easing = ResonanceMotionTokens.easeOut),
+        initialOffsetX = { it / 16 },
+    )
+    val pushExit: ExitTransition = fadeOut(
+        animationSpec = tween(ResonanceMotionTokens.FEEDBACK_MS, easing = ResonanceMotionTokens.easeOut),
+    ) + slideOutHorizontally(
+        animationSpec = tween(ResonanceMotionTokens.EXIT_MS, easing = ResonanceMotionTokens.easeOut),
+        targetOffsetX = { -it / 20 },
+    )
+    val popEnter: EnterTransition = fadeIn(
+        animationSpec = tween(ResonanceMotionTokens.MENU_MS, easing = ResonanceMotionTokens.easeOut),
+    ) + slideInHorizontally(
+        animationSpec = tween(ResonanceMotionTokens.ENTER_MS, easing = ResonanceMotionTokens.easeOut),
+        initialOffsetX = { -it / 20 },
+    )
+    val popExit: ExitTransition = fadeOut(
+        animationSpec = tween(ResonanceMotionTokens.FEEDBACK_MS, easing = ResonanceMotionTokens.easeOut),
+    ) + slideOutHorizontally(
+        animationSpec = tween(ResonanceMotionTokens.EXIT_MS, easing = ResonanceMotionTokens.easeOut),
+        targetOffsetX = { it / 16 },
+    )
+
+    val sheetEnter: EnterTransition = fadeIn(
+        animationSpec = tween(ResonanceMotionTokens.MENU_MS, easing = ResonanceMotionTokens.easeOut),
+    ) + slideInVertically(
+        animationSpec = tween(ResonanceMotionTokens.ENTER_MS, easing = ResonanceMotionTokens.easeOut),
+        initialOffsetY = { it / 8 },
+    )
+    val sheetExit: ExitTransition = fadeOut(
+        animationSpec = tween(ResonanceMotionTokens.FEEDBACK_MS, easing = ResonanceMotionTokens.easeOut),
+    ) + slideOutVertically(
+        animationSpec = tween(ResonanceMotionTokens.EXIT_MS, easing = ResonanceMotionTokens.easeOut),
+        targetOffsetY = { it / 8 },
+    )
+}
+
+/** Tactile ease-out press feedback driven by a [MutableInteractionSource] press state. */
 fun Modifier.pressScale(
     interactionSource: MutableInteractionSource,
-    pressedScale: Float = 0.965f,
+    pressedScale: Float = ResonanceMotionTokens.PRESS_SCALE,
 ): Modifier = composed {
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
+        animationSpec = tween(
+            durationMillis = ResonanceMotionTokens.FEEDBACK_MS,
+            easing = ResonanceMotionTokens.easeOut,
         ),
         label = "press_scale",
     )
@@ -107,24 +145,13 @@ fun rememberShimmerBrush(): Brush {
     )
 }
 
-/** Subtle top specular rim highlighting floating containers against dark OLED surfaces. */
-fun Modifier.topRimHighlight(color: Color, strokeWidth: Float = 1f): Modifier = drawWithContent {
-    drawContent()
-    drawLine(
-        color = color,
-        start = Offset(x = size.width * 0.08f, y = strokeWidth / 2f),
-        end = Offset(x = size.width * 0.92f, y = strokeWidth / 2f),
-        strokeWidth = strokeWidth,
-    )
-}
-
 /** Compact 3-bar equalizer visualizer shown inside the currently playing track row. */
 @Composable
 fun PlayingBarsIndicator(
     playing: Boolean,
     modifier: Modifier = Modifier,
     color: Color = Resonance.colors.accent,
-    height: Dp = 14.dp,
+    height: Dp = 12.dp,
 ) {
     val transition = rememberInfiniteTransition(label = "playing_bars")
     val bar1 by transition.animateFloat(
@@ -162,11 +189,16 @@ fun PlayingBarsIndicator(
         verticalAlignment = Alignment.Bottom,
     ) {
         levels.forEach { level ->
+            val clamped = level.coerceIn(0.2f, 1f)
             Box(
                 modifier = Modifier
                     .width(2.5.dp)
-                    .height(height * level.coerceIn(0.2f, 1f))
-                    .clip(RoundedCornerShape(999.dp))
+                    .height(height)
+                    .graphicsLayer {
+                        scaleY = clamped
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                    }
+                    .clip(RoundedCornerShape(ResonanceRadii.pill))
                     .background(color),
             )
         }

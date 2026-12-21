@@ -22,7 +22,10 @@ data class ResonanceColors(
     val surfaceHigh: Color,
     val surfaceHighest: Color,
     val hairline: Color,
-    val rimHighlight: Color,
+    val outline: Color,
+    val outlineVariant: Color,
+    val inverseSurface: Color,
+    val inverseOnSurface: Color,
     val ink: Color,
     val inkMuted: Color,
     val inkSubtle: Color,
@@ -31,6 +34,7 @@ data class ResonanceColors(
     val accentSoft: Color,
     val onAccent: Color,
     val error: Color,
+    val onError: Color,
     val success: Color,
     val isDark: Boolean,
 )
@@ -44,7 +48,10 @@ internal val ResonanceDarkPalette = ResonanceColors(
     surfaceHigh = Color(0xFF1E1E25),
     surfaceHighest = Color(0xFF292933),
     hairline = Color(0x14FFFFFF), // 8% white internal divider
-    rimHighlight = Color(0x1AFFFFFF), // 10% subtle top rim on floating glass/pills
+    outline = Color(0xFF393944),
+    outlineVariant = Color(0xFF24242C),
+    inverseSurface = Color(0xFF292933),
+    inverseOnSurface = Color(0xFFF5F3EE),
     ink = Color(0xFFF5F3EE), // warm alabaster
     inkMuted = Color(0xFFA6A39C), // ~7.6:1 contrast on canvas
     inkSubtle = Color(0xFF817E77), // ~4.9:1 contrast on canvas (WCAG AA)
@@ -53,6 +60,7 @@ internal val ResonanceDarkPalette = ResonanceColors(
     accentSoft = Color(0x24E8B968), // 14% amber wash
     onAccent = Color(0xFF161005),
     error = Color(0xFFF07178),
+    onError = Color(0xFF09090B),
     success = Color(0xFF5FD39E),
     isDark = true,
 )
@@ -66,7 +74,10 @@ internal val ResonanceLightPalette = ResonanceColors(
     surfaceHigh = Color(0xFFECEAE2),
     surfaceHighest = Color(0xFFE2DFD6),
     hairline = Color(0x14141210), // 8% warm ink divider
-    rimHighlight = Color(0x24FFFFFF),
+    outline = Color(0xFFC5C1B6),
+    outlineVariant = Color(0xFFE3DFD6),
+    inverseSurface = Color(0xFF262420),
+    inverseOnSurface = Color(0xFFF5F3EE),
     ink = Color(0xFF171613),
     inkMuted = Color(0xFF5B5850),
     inkSubtle = Color(0xFF706C63),
@@ -75,6 +86,7 @@ internal val ResonanceLightPalette = ResonanceColors(
     accentSoft = Color(0x1F9A6D1F),
     onAccent = Color(0xFFFFFCF5),
     error = Color(0xFFC73842),
+    onError = Color(0xFFFFFFFF),
     success = Color(0xFF1C875A),
     isDark = false,
 )
@@ -98,23 +110,23 @@ object ResonanceSpacing {
     val gutter = 20.dp
     val xl = 24.dp
     val section = 28.dp
-    val xxl = 36.dp
+    val xxl = 32.dp
 }
 
-/** Shared corner radii obeying concentric nesting rules. */
+/** Shared corner radii obeying concentric nesting rules on the 4dp scale. */
 object ResonanceRadii {
-    val xs = 6.dp
+    val xs = 4.dp
     val sm = 8.dp
     val md = 12.dp
     val lg = 16.dp
-    val card = 18.dp
+    val card = 16.dp
     val group = 20.dp
     val hero = 20.dp
     val sheet = 28.dp
     val pill = 999.dp
 }
 
-/** Shared sizing constants enforcing >= 48dp touch targets and stable rhythm. */
+/** Shared sizing constants enforcing >= 48dp touch targets and stable icon/art rhythm. */
 object ResonanceSizes {
     val touchTarget = 48.dp
     val trackArt = 48.dp
@@ -122,4 +134,8 @@ object ResonanceSizes {
     val shelfCardWidth = 156.dp
     val miniPlayerArt = 44.dp
     val playHeroButton = 72.dp
+    val iconSm = 16.dp
+    val iconMd = 18.dp
+    val iconLg = 20.dp
+    val iconXl = 24.dp
 }

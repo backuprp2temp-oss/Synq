@@ -59,7 +59,7 @@ fun SonoraDivider(modifier: Modifier = Modifier) {
     )
 }
 
-/** Uppercase tracked micro-eyebrow heading placed above grouped sections and queues. */
+/** Sentence-case section eyebrow heading placed above grouped sections and queues. */
 @Composable
 fun ResonanceEyebrow(
     text: String,
@@ -67,8 +67,8 @@ fun ResonanceEyebrow(
     color: Color = Resonance.colors.inkSubtle,
 ) {
     Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
         color = color,
         modifier = modifier,
     )

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,8 +53,16 @@ fun ShelfTitle(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = ResonanceSpacing.gutter, vertical = 6.dp),
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .heightIn(min = ResonanceSizes.touchTarget)
+                        .clickable(onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = ResonanceSpacing.gutter, vertical = ResonanceSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -71,7 +80,7 @@ fun ShelfTitle(
                 painter = ResonanceIcons.chevronRight,
                 contentDescription = null,
                 tint = colors.inkSubtle,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(ResonanceSizes.iconMd),
             )
         }
     }
@@ -125,14 +134,12 @@ fun QuickPickTile(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 10.dp),
+                .padding(horizontal = ResonanceSpacing.md),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 text = track.name,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = MaterialTheme.typography.titleSmall.fontSize * 0.94f,
-                ),
+                style = MaterialTheme.typography.titleSmall,
                 color = if (isCurrent) colors.accent else colors.ink,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -156,7 +163,7 @@ fun ShelfTrackCard(
             .pressScale(interaction)
             .clip(RoundedCornerShape(ResonanceRadii.md))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(9.dp),
+        verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
     ) {
         Artwork(
             url = track.cover,
@@ -212,7 +219,7 @@ fun ShelfItemCard(
             .clip(RoundedCornerShape(ResonanceRadii.md))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(9.dp),
+        verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
     ) {
         Box(
             modifier = Modifier

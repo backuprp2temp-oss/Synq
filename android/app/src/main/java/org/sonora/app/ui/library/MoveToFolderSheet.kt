@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -29,8 +26,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
+import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.components.sonoraSheetContainerColor
 import org.sonora.app.ui.components.sonoraSheetScrimColor
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
 
 /**
  * The sheet that puts one playlist or folder into one of the listener's folders.
@@ -46,21 +48,24 @@ internal fun MoveToFolderSheet(
     onMove: (String?, String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val colors = Resonance.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = sonoraSheetContainerColor(),
         scrimColor = sonoraSheetScrimColor(),
+        shape = RoundedCornerShape(topStart = ResonanceRadii.sheet, topEnd = ResonanceRadii.sheet),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
+                .padding(horizontal = ResonanceSpacing.gutter)
+                .padding(bottom = ResonanceSpacing.xl),
         ) {
             Text(
                 text = stringResource(R.string.folder_move_to),
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(bottom = 8.dp),
+                color = colors.ink,
+                modifier = Modifier.padding(bottom = ResonanceSpacing.sm),
             )
             LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                 item(key = "top") {
@@ -70,20 +75,22 @@ internal fun MoveToFolderSheet(
                             Text(
                                 text = stringResource(R.string.folder_top),
                                 style = MaterialTheme.typography.titleSmall,
+                                color = colors.ink,
                             )
                         },
                         leadingContent = {
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                    .clip(RoundedCornerShape(ResonanceRadii.sm))
+                                    .background(colors.surfaceHigh),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Folder,
+                                    painter = ResonanceIcons.folder,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    tint = colors.inkMuted,
+                                    modifier = Modifier.size(ResonanceSizes.iconMd),
                                 )
                             }
                         },
@@ -97,20 +104,22 @@ internal fun MoveToFolderSheet(
                             Text(
                                 text = folder.label,
                                 style = MaterialTheme.typography.titleSmall,
+                                color = colors.ink,
                             )
                         },
                         leadingContent = {
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                    .clip(RoundedCornerShape(ResonanceRadii.sm))
+                                    .background(colors.surfaceHigh),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.CreateNewFolder,
+                                    painter = ResonanceIcons.folderPlus,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    tint = colors.inkMuted,
+                                    modifier = Modifier.size(ResonanceSizes.iconMd),
                                 )
                             }
                         },

@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import org.sonora.app.R
 import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.Track
@@ -72,7 +73,7 @@ fun TrackRow(
     var menuExpanded by remember { mutableStateOf(false) }
     val providerTrack = !track.local
     val colors = Resonance.colors
-    val rowBg = if (isCurrent) colors.accent.copy(alpha = 0.10f) else Color.Transparent
+    val rowBg = if (isCurrent) colors.surfaceHigh else Color.Transparent
 
     Row(
         modifier = modifier
@@ -80,9 +81,14 @@ fun TrackRow(
             .background(rowBg)
             .clickable(onClick = onPlay)
             .sonoraRow(position, songTag(track))
-            .padding(start = ResonanceSpacing.gutter, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            .padding(
+                start = ResonanceSpacing.gutter,
+                end = ResonanceSpacing.sm,
+                top = ResonanceSpacing.sm,
+                bottom = ResonanceSpacing.sm,
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
     ) {
         if (trackNumber != null && !showArtwork) {
             Box(
@@ -191,7 +197,7 @@ fun TrackRow(
                     ),
                     tint = colors.inkMuted,
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(ResonanceSizes.iconLg)
                         .sonoraMenuButton(menuExpanded),
                 )
             }
@@ -205,8 +211,8 @@ fun TrackRow(
                     leadingIcon = {
                         Icon(
                             painter = ResonanceIcons.listPlus,
-                            contentDescription = stringResource(R.string.common_queue_track, track.name),
-                            modifier = Modifier.size(18.dp),
+                            contentDescription = null,
+                            modifier = Modifier.size(ResonanceSizes.iconMd),
                         )
                     },
                     onClick = {
@@ -219,8 +225,8 @@ fun TrackRow(
                     leadingIcon = {
                         Icon(
                             painter = ResonanceIcons.listStart,
-                            contentDescription = stringResource(R.string.common_play_next_track, track.name),
-                            modifier = Modifier.size(18.dp),
+                            contentDescription = null,
+                            modifier = Modifier.size(ResonanceSizes.iconMd),
                         )
                     },
                     onClick = {
@@ -233,8 +239,8 @@ fun TrackRow(
                     leadingIcon = {
                         Icon(
                             painter = ResonanceIcons.listEnd,
-                            contentDescription = stringResource(R.string.common_play_last_track, track.name),
-                            modifier = Modifier.size(18.dp),
+                            contentDescription = null,
+                            modifier = Modifier.size(ResonanceSizes.iconMd),
                         )
                     },
                     onClick = {
@@ -249,9 +255,9 @@ fun TrackRow(
                         leadingIcon = {
                             Icon(
                                 painter = if (saved) ResonanceIcons.heartFilled else ResonanceIcons.heart,
-                                contentDescription = stringResource(label),
+                                contentDescription = null,
                                 tint = if (saved) colors.accent else colors.ink,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(ResonanceSizes.iconMd),
                             )
                         },
                         onClick = {
@@ -267,9 +273,9 @@ fun TrackRow(
                         leadingIcon = {
                             Icon(
                                 painter = ResonanceIcons.pin,
-                                contentDescription = stringResource(label),
+                                contentDescription = null,
                                 tint = if (pinned) colors.accent else colors.ink,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(ResonanceSizes.iconMd),
                             )
                         },
                         onClick = {
@@ -284,8 +290,8 @@ fun TrackRow(
                         leadingIcon = {
                             Icon(
                                 painter = ResonanceIcons.plus,
-                                contentDescription = stringResource(R.string.common_add_to_playlist),
-                                modifier = Modifier.size(18.dp),
+                                contentDescription = null,
+                                modifier = Modifier.size(ResonanceSizes.iconMd),
                             )
                         },
                         onClick = {
@@ -300,8 +306,8 @@ fun TrackRow(
                         leadingIcon = {
                             Icon(
                                 painter = ResonanceIcons.close,
-                                contentDescription = stringResource(R.string.common_remove_from_playlist),
-                                modifier = Modifier.size(18.dp),
+                                contentDescription = null,
+                                modifier = Modifier.size(ResonanceSizes.iconMd),
                             )
                         },
                         onClick = {
@@ -316,8 +322,8 @@ fun TrackRow(
                         leadingIcon = {
                             Icon(
                                 painter = ResonanceIcons.chevronUp,
-                                contentDescription = stringResource(R.string.common_move_up_track, track.name),
-                                modifier = Modifier.size(18.dp),
+                                contentDescription = null,
+                                modifier = Modifier.size(ResonanceSizes.iconMd),
                             )
                         },
                         onClick = {
@@ -332,8 +338,8 @@ fun TrackRow(
                         leadingIcon = {
                             Icon(
                                 painter = ResonanceIcons.chevronDown,
-                                contentDescription = stringResource(R.string.common_move_down_track, track.name),
-                                modifier = Modifier.size(18.dp),
+                                contentDescription = null,
+                                modifier = Modifier.size(ResonanceSizes.iconMd),
                             )
                         },
                         onClick = {
@@ -348,8 +354,8 @@ fun TrackRow(
                         leadingIcon = {
                             Icon(
                                 painter = ResonanceIcons.info,
-                                contentDescription = stringResource(R.string.common_song_details),
-                                modifier = Modifier.size(18.dp),
+                                contentDescription = null,
+                                modifier = Modifier.size(ResonanceSizes.iconMd),
                             )
                         },
                         onClick = {
@@ -364,8 +370,8 @@ fun TrackRow(
                         leadingIcon = {
                             Icon(
                                 painter = ResonanceIcons.radio,
-                                contentDescription = stringResource(R.string.common_start_radio),
-                                modifier = Modifier.size(18.dp),
+                                contentDescription = null,
+                                modifier = Modifier.size(ResonanceSizes.iconMd),
                             )
                         },
                         enabled = track.playable && track.id != null,
@@ -391,8 +397,8 @@ fun TrackRow(
                         leadingIcon = {
                             Icon(
                                 painter = icon,
-                                contentDescription = stringResource(label),
-                                modifier = Modifier.size(18.dp),
+                                contentDescription = null,
+                                modifier = Modifier.size(ResonanceSizes.iconMd),
                             )
                         },
                         enabled = track.playable && track.id != null,
@@ -408,9 +414,9 @@ fun TrackRow(
                         leadingIcon = {
                             Icon(
                                 painter = ResonanceIcons.trash,
-                                contentDescription = removeLabel,
+                                contentDescription = null,
                                 tint = colors.error,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(ResonanceSizes.iconMd),
                             )
                         },
                         onClick = {
@@ -428,5 +434,5 @@ private fun formatRowDuration(durationMillis: Long): String {
     val totalSeconds = durationMillis / 1_000L
     val minutes = totalSeconds / 60L
     val seconds = totalSeconds % 60L
-    return "%d:%02d".format(minutes, seconds)
+    return String.format(Locale.getDefault(), "%d:%02d", minutes, seconds)
 }

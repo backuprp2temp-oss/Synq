@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -62,9 +63,9 @@ fun QueueSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ResonanceSpacing.gutter)
-                .padding(bottom = 12.dp),
+                .padding(bottom = ResonanceSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
         ) {
             Text(
                 text = stringResource(R.string.queue_title),
@@ -76,14 +77,13 @@ fun QueueSheet(
             )
             if (canAutoplay) {
                 val active = autoplay && autoplayAllowed
-                Row(
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(ResonanceRadii.pill))
-                        .background(if (active) colors.accentSoft else colors.surfaceHigh)
-                        .clickable(enabled = autoplayAllowed, onClick = onToggleAutoplay)
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        .size(ResonanceSizes.touchTarget)
+                        .clip(RoundedCornerShape(ResonanceRadii.sm))
+                        .background(if (active) colors.accentSoft else Color.Transparent)
+                        .clickable(enabled = autoplayAllowed, onClick = onToggleAutoplay),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         painter = ResonanceIcons.radio,
@@ -93,12 +93,15 @@ fun QueueSheet(
                         tint = if (active) colors.accent else colors.inkMuted.copy(
                             alpha = if (autoplayAllowed) 1f else 0.45f,
                         ),
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(ResonanceSizes.iconMd),
                     )
                 }
             }
             if (queue.isNotEmpty()) {
-                TextButton(onClick = onClear) {
+                TextButton(
+                    onClick = onClear,
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
+                ) {
                     Text(
                         text = stringResource(R.string.queue_clear),
                         color = colors.inkMuted,
@@ -111,7 +114,7 @@ fun QueueSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(36.dp),
+                    .padding(ResonanceSpacing.xxl),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -137,14 +140,14 @@ fun QueueSheet(
                     if (index == firstSuggestedIndex) {
                         ResonanceEyebrow(
                             text = stringResource(R.string.queue_similar),
-                            color = colors.accent,
+                            color = colors.inkMuted,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(
                                     start = ResonanceSpacing.gutter,
                                     end = ResonanceSpacing.gutter,
-                                    top = 18.dp,
-                                    bottom = 6.dp,
+                                    top = ResonanceSpacing.lg,
+                                    bottom = ResonanceSpacing.sm,
                                 )
                                 .sonoraHeading(),
                         )
@@ -181,35 +184,40 @@ private fun QueueRow(
     onRemove: () -> Unit,
 ) {
     val colors = Resonance.colors
-    val rowTint = if (entry.isCurrent) colors.accent.copy(alpha = 0.12f) else Color.Transparent
+    val rowTint = if (entry.isCurrent) colors.surfaceHigh else Color.Transparent
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(rowTint)
             .clickable(onClick = onPlay)
             .sonoraRow(position, songTag(entry.track))
-            .padding(start = ResonanceSpacing.gutter, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            .padding(
+                start = ResonanceSpacing.gutter,
+                end = ResonanceSpacing.sm,
+                top = ResonanceSpacing.sm,
+                bottom = ResonanceSpacing.sm,
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Artwork(
                 url = entry.track.cover,
                 contentDescription = null,
-                modifier = Modifier.size(46.dp),
+                modifier = Modifier.size(ResonanceSizes.trackArt),
                 shape = RoundedCornerShape(ResonanceRadii.sm),
             )
             if (entry.isCurrent) {
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(ResonanceSizes.trackArt)
                         .background(
                             Color.Black.copy(alpha = 0.52f),
                             RoundedCornerShape(ResonanceRadii.sm),
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    PlayingBarsIndicator(playing = true, height = 14.dp)
+                    PlayingBarsIndicator(playing = true, height = 12.dp)
                 }
             }
         }
@@ -234,41 +242,48 @@ private fun QueueRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(
-            onClick = onMoveUp,
-            enabled = canMoveUp,
-            modifier = Modifier.size(ResonanceSizes.touchTarget),
-        ) {
-            Icon(
-                painter = ResonanceIcons.chevronUp,
-                contentDescription = stringResource(R.string.queue_move_up, entry.track.name),
-                tint = if (canMoveUp) colors.inkMuted else colors.inkSubtle.copy(alpha = 0.35f),
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        IconButton(
-            onClick = onMoveDown,
-            enabled = canMoveDown,
-            modifier = Modifier.size(ResonanceSizes.touchTarget),
-        ) {
-            Icon(
-                painter = ResonanceIcons.chevronDown,
-                contentDescription = stringResource(R.string.queue_move_down, entry.track.name),
-                tint = if (canMoveDown) colors.inkMuted else colors.inkSubtle.copy(alpha = 0.35f),
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        IconButton(
-            onClick = onRemove,
-            enabled = canRemove,
-            modifier = Modifier.size(ResonanceSizes.touchTarget),
-        ) {
-            Icon(
-                painter = ResonanceIcons.close,
-                contentDescription = stringResource(R.string.queue_remove, entry.track.name),
-                tint = if (canRemove) colors.inkMuted else colors.inkSubtle.copy(alpha = 0.35f),
-                modifier = Modifier.size(17.dp),
-            )
+        if (canMoveUp || canMoveDown || canRemove) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (canMoveUp) {
+                    IconButton(
+                        onClick = onMoveUp,
+                        modifier = Modifier.size(ResonanceSizes.touchTarget),
+                    ) {
+                        Icon(
+                            painter = ResonanceIcons.chevronUp,
+                            contentDescription = stringResource(R.string.queue_move_up, entry.track.name),
+                            tint = colors.inkMuted,
+                            modifier = Modifier.size(ResonanceSizes.iconMd),
+                        )
+                    }
+                }
+                if (canMoveDown) {
+                    IconButton(
+                        onClick = onMoveDown,
+                        modifier = Modifier.size(ResonanceSizes.touchTarget),
+                    ) {
+                        Icon(
+                            painter = ResonanceIcons.chevronDown,
+                            contentDescription = stringResource(R.string.queue_move_down, entry.track.name),
+                            tint = colors.inkMuted,
+                            modifier = Modifier.size(ResonanceSizes.iconMd),
+                        )
+                    }
+                }
+                if (canRemove) {
+                    IconButton(
+                        onClick = onRemove,
+                        modifier = Modifier.size(ResonanceSizes.touchTarget),
+                    ) {
+                        Icon(
+                            painter = ResonanceIcons.close,
+                            contentDescription = stringResource(R.string.queue_remove, entry.track.name),
+                            tint = colors.inkMuted,
+                            modifier = Modifier.size(ResonanceSizes.iconMd),
+                        )
+                    }
+                }
+            }
         }
     }
 }

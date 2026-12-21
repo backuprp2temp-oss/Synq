@@ -5,11 +5,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -20,15 +19,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.core.model.OutlineEntry
 import org.sonora.app.core.model.Playlist
 import org.sonora.app.ui.components.CatalogRow
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.MoreActionsMenu
+import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.components.RowPosition
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
 
 /**
  * One folder of playlists: the folders and the playlists that sit directly inside it.
@@ -49,33 +52,47 @@ fun FolderScreen(
     onMoveToFolder: ((String, String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val colors = Resonance.colors
     val name = folder?.name.orEmpty()
     Column(modifier = modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = ResonanceSpacing.sm, vertical = ResonanceSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(ResonanceSizes.touchTarget),
+            ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    painter = ResonanceIcons.chevronLeft,
                     contentDescription = stringResource(R.string.common_back),
+                    tint = colors.ink,
+                    modifier = Modifier.size(ResonanceSizes.iconXl),
                 )
             }
             Text(
                 text = name,
                 style = MaterialTheme.typography.headlineMedium,
+                color = colors.ink,
                 modifier = Modifier
                     .weight(1f)
                     .sonoraHeading(),
             )
             if (onCreateFolder != null) {
-                FilledTonalButton(onClick = onCreateFolder) {
-                    Icon(imageVector = Icons.Rounded.CreateNewFolder, contentDescription = null)
+                FilledTonalButton(
+                    onClick = onCreateFolder,
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
+                ) {
+                    Icon(
+                        painter = ResonanceIcons.folderPlus,
+                        contentDescription = null,
+                        modifier = Modifier.size(ResonanceSizes.iconSm),
+                    )
                     Text(
                         text = stringResource(R.string.folder_new),
-                        modifier = Modifier.padding(start = 8.dp),
+                        modifier = Modifier.padding(start = ResonanceSpacing.sm),
                     )
                 }
             }

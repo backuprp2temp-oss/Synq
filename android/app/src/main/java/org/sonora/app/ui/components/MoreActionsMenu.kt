@@ -1,8 +1,7 @@
 package org.sonora.app.ui.components
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -12,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceSizes
 
 /**
  * A menu button that opens the actions one row offers.
@@ -25,17 +26,25 @@ fun MoreActionsMenu(
     actions: @Composable (dismiss: () -> Unit) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val colors = Resonance.colors
     Box {
-        IconButton(onClick = { expanded = true }) {
+        IconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.size(ResonanceSizes.touchTarget),
+        ) {
             Icon(
-                imageVector = Icons.Rounded.MoreVert,
+                painter = ResonanceIcons.more,
                 contentDescription = menuButtonName(contentDescription, expanded),
-                modifier = Modifier.sonoraMenuButton(expanded),
+                tint = colors.inkMuted,
+                modifier = Modifier
+                    .size(ResonanceSizes.iconLg)
+                    .sonoraMenuButton(expanded),
             )
         }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            containerColor = colors.surfaceHighest,
         ) {
             actions { expanded = false }
         }

@@ -17,6 +17,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
 
 /**
  * One row of a catalogue: a name, what else is known about it, and its picture.
@@ -34,25 +38,35 @@ fun CatalogRow(
     onClick: () -> Unit,
     actions: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
 ) {
+    val colors = Resonance.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .sonoraRow(position, tag)
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(
+                start = ResonanceSpacing.gutter,
+                end = ResonanceSpacing.sm,
+                top = ResonanceSpacing.sm,
+                bottom = ResonanceSpacing.sm,
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
     ) {
         Artwork(
             url = cover,
             contentDescription = null,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.size(48.dp),
+            shape = RoundedCornerShape(ResonanceRadii.sm),
+            modifier = Modifier.size(ResonanceSizes.trackArt),
         )
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             Text(
                 text = name,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -60,7 +74,7 @@ fun CatalogRow(
                 Text(
                     text = detail,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.inkMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

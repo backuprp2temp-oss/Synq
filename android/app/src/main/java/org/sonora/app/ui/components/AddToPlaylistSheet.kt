@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -30,6 +31,10 @@ import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.core.model.Playlist
 import org.sonora.app.core.model.Track
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
 
 /** The sheet that puts one song into one of the listener's playlists. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,28 +46,31 @@ fun AddToPlaylistSheet(
     onCreatePlaylist: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val colors = Resonance.colors
     var newName by rememberSaveable { mutableStateOf("") }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = sonoraSheetContainerColor(),
         scrimColor = sonoraSheetScrimColor(),
+        shape = RoundedCornerShape(topStart = ResonanceRadii.sheet, topEnd = ResonanceRadii.sheet),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = ResonanceSpacing.gutter)
+                .padding(bottom = ResonanceSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
         ) {
             Text(
                 text = stringResource(R.string.playlist_picker_title, track.name),
                 style = MaterialTheme.typography.titleLarge,
+                color = colors.ink,
             )
             if (playlists.isEmpty()) {
                 Text(
                     text = stringResource(R.string.playlist_picker_empty),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.inkMuted,
                 )
             } else {
                 LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
@@ -76,6 +84,7 @@ fun AddToPlaylistSheet(
                                 Text(
                                     text = playlist.name,
                                     style = MaterialTheme.typography.titleSmall,
+                                    color = colors.ink,
                                 )
                             },
                             supportingContent = {
@@ -83,6 +92,7 @@ fun AddToPlaylistSheet(
                                     Text(
                                         text = playlist.owner,
                                         style = MaterialTheme.typography.bodySmall,
+                                        color = colors.inkMuted,
                                     )
                                 }
                             },
@@ -93,8 +103,8 @@ fun AddToPlaylistSheet(
                                         R.string.common_artwork,
                                         playlist.name,
                                     ),
-                                    modifier = Modifier.size(48.dp),
-                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.size(ResonanceSizes.trackArt),
+                                    shape = RoundedCornerShape(ResonanceRadii.sm),
                                 )
                             },
                             modifier = Modifier.clickable { onAddToPlaylist(playlist) },
@@ -108,7 +118,7 @@ fun AddToPlaylistSheet(
                 onValueChange = { newName = it },
                 label = { Text(stringResource(R.string.playlist_new_name)) },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(ResonanceRadii.sm),
                 colors = sonoraInputColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -118,7 +128,11 @@ fun AddToPlaylistSheet(
                     newName = ""
                 },
                 enabled = newName.isNotBlank(),
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(ResonanceRadii.sm),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.ink,
+                    contentColor = colors.canvas,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.playlist_create))

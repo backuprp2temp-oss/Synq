@@ -1,14 +1,13 @@
 package org.sonora.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -33,10 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,17 +43,18 @@ import org.sonora.app.core.model.Track
 import org.sonora.app.ui.theme.AmbientPalette
 import org.sonora.app.ui.theme.DefaultAmbientPalette
 import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceMotionTokens
 import org.sonora.app.ui.theme.ResonanceRadii
 import org.sonora.app.ui.theme.ResonanceSizes
-import org.sonora.app.ui.theme.topRimHighlight
+import org.sonora.app.ui.theme.ResonanceSpacing
 
 private const val SWIPE_SKIP_THRESHOLD_PX = 120f
 
 /**
- * Floating borderless player pill tinted by the active track's dual ambient palette.
+ * Quiet floating player dock with hairline separation and Champagne Amber playback progress.
  *
- * Supports horizontal swipe to skip to the previous/next track with spring snap-back and uses
- * full `48.dp` accessible touch targets for all controls.
+ * Supports horizontal swipe to skip to the previous/next track with calm ease-out snap-back and
+ * uses full `48.dp` accessible touch targets for all controls.
  */
 @Composable
 fun NowPlayingBar(
@@ -76,19 +74,15 @@ fun NowPlayingBar(
 
     val colors = Resonance.colors
     val shape = RoundedCornerShape(ResonanceRadii.card)
-    val baseSurface = if (colors.isDark) colors.surfaceHigh else colors.surface
-    val leftTint = lerp(baseSurface, ambientTint, if (colors.isDark) 0.56f else 0.14f)
-        .copy(alpha = 0.97f)
-    val rightTint = lerp(baseSurface, ambientPalette.secondary, if (colors.isDark) 0.36f else 0.08f)
-        .copy(alpha = 0.97f)
+    val dockSurface = if (colors.isDark) colors.surfaceHigh else colors.surface
     val clampedProgress = progress.coerceIn(0f, 1f)
 
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val animatedOffset by animateFloatAsState(
         targetValue = dragOffset,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
+        animationSpec = tween(
+            durationMillis = ResonanceMotionTokens.MENU_MS,
+            easing = ResonanceMotionTokens.easeOut,
         ),
         label = "mini_player_drag",
     )
@@ -96,18 +90,23 @@ fun NowPlayingBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = ResonanceSpacing.md, vertical = ResonanceSpacing.xs)
             .graphicsLayer { translationX = animatedOffset * 0.25f }
-            .shadow(
-                elevation = if (colors.isDark) 18.dp else 8.dp,
-                shape = shape,
-                ambientColor = ambientTint,
-                spotColor = Color.Black,
-                clip = false,
+            .then(
+                if (colors.isDark) {
+                    Modifier
+                } else {
+                    Modifier.shadow(
+                        elevation = 4.dp,
+                        shape = shape,
+                        ambientColor = Color.Black.copy(alpha = 0.08f),
+                        spotColor = Color.Black.copy(alpha = 0.08f),
+                    )
+                },
             )
             .clip(shape)
-            .background(Brush.horizontalGradient(colors = listOf(leftTint, rightTint)))
-            .topRimHighlight(colors.rimHighlight)
+            .background(dockSurface)
+            .border(width = 0.5.dp, color = colors.hairline, shape = shape)
             .pointerInput(track.id, onSkipNext, onSkipPrevious) {
                 if (onSkipNext == null && onSkipPrevious == null) return@pointerInput
                 detectHorizontalDragGestures(
@@ -133,31 +132,40 @@ fun NowPlayingBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
+                    .padding(
+                        start = ResonanceSpacing.sm,
+                        end = ResonanceSpacing.xs,
+                        top = ResonanceSpacing.sm,
+                        bottom = ResonanceSpacing.sm,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
             ) {
                 AnimatedContent(
                     targetState = track,
                     transitionSpec = {
-                        fadeIn(tween(220)) togetherWith fadeOut(tween(150))
+                        fadeIn(
+                            tween(ResonanceMotionTokens.MENU_MS, easing = ResonanceMotionTokens.easeOut),
+                        ) togetherWith fadeOut(
+                            tween(ResonanceMotionTokens.FEEDBACK_MS, easing = ResonanceMotionTokens.easeOut),
+                        )
                     },
                     modifier = Modifier.weight(1f),
                     label = "mini_player_track",
                 ) { active ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
                     ) {
                         Artwork(
                             url = active.cover,
                             contentDescription = null,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(ResonanceRadii.sm),
                             modifier = Modifier.size(ResonanceSizes.miniPlayerArt),
                         )
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Text(
                                 text = active.name,
@@ -188,7 +196,7 @@ fun NowPlayingBar(
                             if (playing) R.string.now_playing_pause else R.string.now_playing_play,
                         ),
                         tint = colors.ink,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(ResonanceSizes.iconLg),
                     )
                 }
                 IconButton(
@@ -199,22 +207,21 @@ fun NowPlayingBar(
                         painter = ResonanceIcons.queue,
                         contentDescription = stringResource(R.string.now_playing_queue),
                         tint = colors.inkMuted,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(ResonanceSizes.iconLg),
                     )
                 }
             }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.5.dp)
-                    .background(colors.ink.copy(alpha = 0.08f)),
+                    .height(2.dp)
+                    .background(colors.hairline),
             ) {
                 if (clampedProgress > 0f) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(clampedProgress)
-                            .height(2.5.dp)
-                            .clip(RoundedCornerShape(topEnd = 999.dp, bottomEnd = 999.dp))
+                            .height(2.dp)
                             .background(colors.accent),
                     )
                 }
