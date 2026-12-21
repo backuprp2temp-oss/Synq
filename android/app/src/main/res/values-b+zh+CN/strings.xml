@@ -262,9 +262,6 @@
     <string name="settings_search">搜索设置</string>
     <string name="settings_search_none">无匹配结果</string>
     <string name="settings_search_results">搜索结果</string>
-    <string name="settings_server_address">服务器地址</string>
-    <string name="settings_server_password">密码</string>
-    <string name="settings_server_username">用户名</string>
     <string name="settings_skip_ai_music">Block AI music</string>
     <string name="settings_skip_ai_music_body">Takes songs your streaming service or a community list marks as made by AI out of the queue and radio. A song you start yourself still plays</string>
     <string name="settings_source_repository">源代码</string>

@@ -289,9 +289,6 @@
     <string name="settings_search">Поиск по настройкам</string>
     <string name="settings_search_none">Ничего не найдено</string>
     <string name="settings_search_results">Результаты поиска</string>
-    <string name="settings_server_address">Адрес сервера</string>
-    <string name="settings_server_password">Пароль</string>
-    <string name="settings_server_username">Имя пользователя</string>
     <string name="settings_skip_ai_music">Block AI music</string>
     <string name="settings_skip_ai_music_body">Takes songs your streaming service or a community list marks as made by AI out of the queue and radio. A song you start yourself still plays</string>
     <string name="settings_source_repository">Исходный код</string>

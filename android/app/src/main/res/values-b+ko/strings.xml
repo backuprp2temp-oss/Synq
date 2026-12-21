@@ -262,9 +262,6 @@
     <string name="settings_search">설정 검색</string>
     <string name="settings_search_none">일치하는 항목 없음</string>
     <string name="settings_search_results">검색 결과</string>
-    <string name="settings_server_address">서버 주소</string>
-    <string name="settings_server_password">비밀번호</string>
-    <string name="settings_server_username">사용자 이름</string>
     <string name="settings_skip_ai_music">AI 음악 차단</string>
     <string name="settings_skip_ai_music_body">스트리밍 서비스나 커뮤니티 목록에서 AI가 만든 것으로 표시된 곡을 재생 목록과 라디오에서 제외합니다. 직접 재생을 시작한 곡은 그대로 재생됩니다.</string>
     <string name="settings_source_repository">소스 코드</string>

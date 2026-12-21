@@ -271,9 +271,6 @@
     <string name="settings_search">Ayarlarda ara</string>
     <string name="settings_search_none">Eşleşme yok</string>
     <string name="settings_search_results">Arama sonuçları</string>
-    <string name="settings_server_address">Sunucu adresi</string>
-    <string name="settings_server_password">Parola</string>
-    <string name="settings_server_username">Kullanıcı adı</string>
     <string name="settings_skip_ai_music">Yapay zekâ müziğini engelle</string>
     <string name="settings_skip_ai_music_body">Yayın servisinin ya da bir topluluk listesinin yapay zekâ yapımı olarak işaretlediği şarkıları sıradan ve radyodan çıkarır. Kendi başlattığın bir şarkı yine çalar</string>
     <string name="settings_source_repository">Kaynak kodu</string>

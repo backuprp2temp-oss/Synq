@@ -262,9 +262,6 @@
     <string name="settings_search">Cari pengaturan</string>
     <string name="settings_search_none">Tidak ada hasil yang cocok</string>
     <string name="settings_search_results">Hasil pencarian</string>
-    <string name="settings_server_address">Alamat server</string>
-    <string name="settings_server_password">Kata sandi</string>
-    <string name="settings_server_username">Nama pengguna</string>
     <string name="settings_skip_ai_music">Blokir musik AI</string>
     <string name="settings_skip_ai_music_body">Menghapus lagu yang ditandai dibuat oleh AI oleh layanan streaming Anda atau daftar komunitas dari antrean dan radio. Lagu yang Anda putar sendiri tetap diputar</string>
     <string name="settings_source_repository">Kode sumber</string>

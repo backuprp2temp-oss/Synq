@@ -289,9 +289,6 @@
     <string name="settings_search">Hledat v nastavení</string>
     <string name="settings_search_none">Žádné výsledky</string>
     <string name="settings_search_results">Výsledky hledání</string>
-    <string name="settings_server_address">Adresa serveru</string>
-    <string name="settings_server_password">Heslo</string>
-    <string name="settings_server_username">Uživatelské jméno</string>
     <string name="settings_skip_ai_music">Block AI music</string>
     <string name="settings_skip_ai_music_body">Takes songs your streaming service or a community list marks as made by AI out of the queue and radio. A song you start yourself still plays</string>
     <string name="settings_source_repository">Zdrojový kód</string>

@@ -271,9 +271,6 @@
     <string name="settings_search">Kërko te cilësimet</string>
     <string name="settings_search_none">Asnjë përputhje</string>
     <string name="settings_search_results">Rezultatet e kërkimit</string>
-    <string name="settings_server_address">Adresa e serverit</string>
-    <string name="settings_server_password">Fjalëkalimi</string>
-    <string name="settings_server_username">Emri i përdoruesit</string>
     <string name="settings_skip_ai_music">Block AI music</string>
     <string name="settings_skip_ai_music_body">Takes songs your streaming service or a community list marks as made by AI out of the queue and radio. A song you start yourself still plays</string>
     <string name="settings_source_repository">Kodi burimor</string>

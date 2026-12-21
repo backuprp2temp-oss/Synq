@@ -280,9 +280,6 @@
     <string name="settings_search">Pesquisar nas definições</string>
     <string name="settings_search_none">Nenhum resultado</string>
     <string name="settings_search_results">Resultados da pesquisa</string>
-    <string name="settings_server_address">Endereço do servidor</string>
-    <string name="settings_server_password">Palavra-passe</string>
-    <string name="settings_server_username">Utilizador</string>
     <string name="settings_skip_ai_music">Block AI music</string>
     <string name="settings_skip_ai_music_body">Takes songs your streaming service or a community list marks as made by AI out of the queue and radio. A song you start yourself still plays</string>
     <string name="settings_source_repository">Código-fonte</string>

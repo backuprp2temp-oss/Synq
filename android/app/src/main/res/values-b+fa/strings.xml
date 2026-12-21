@@ -271,9 +271,6 @@
     <string name="settings_search">جست‌وجو در تنظیمات</string>
     <string name="settings_search_none">نتیجه‌ای نیست</string>
     <string name="settings_search_results">نتایج جست‌وجو</string>
-    <string name="settings_server_address">آدرس سرور</string>
-    <string name="settings_server_password">رمز عبور</string>
-    <string name="settings_server_username">نام کاربری</string>
     <string name="settings_skip_ai_music">Block AI music</string>
     <string name="settings_skip_ai_music_body">Takes songs your streaming service or a community list marks as made by AI out of the queue and radio. A song you start yourself still plays</string>
     <string name="settings_source_repository">کد منبع</string>
