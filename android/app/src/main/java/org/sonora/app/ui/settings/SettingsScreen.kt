@@ -1443,13 +1443,13 @@ internal fun openLink(context: Context, url: String) {
 }
 
 /** Where the app's source lives. */
-private const val REPOSITORY_URL = "https://github.com/backuprp2temp-oss/sonora-android"
+private const val REPOSITORY_URL = "https://github.com/backuprp2temp-oss/vybe"
 
 /** Where the notes of every build of the Android app live. */
-private const val RELEASES_URL = "https://github.com/backuprp2temp-oss/sonora-android/releases"
+private const val RELEASES_URL = "https://github.com/backuprp2temp-oss/vybe/releases"
 
 /** Where the licences of the code the app uses are written down. */
-private const val LICENSES_URL = "https://github.com/backuprp2temp-oss/sonora-android/blob/main/docs/THIRD-PARTY.md"
+private const val LICENSES_URL = "https://github.com/backuprp2temp-oss/vybe/blob/main/docs/THIRD-PARTY.md"
 
 @Composable
 private fun ManualCookieDialog(

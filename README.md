@@ -7,13 +7,13 @@
 <p>A minimalist native Android music client for YouTube Music and local audio, powered by Rust and Media3.</p>
 
 <p>
-  <a href="https://github.com/backuprp2temp-oss/sonora-android/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/backuprp2temp-oss/sonora-android/android.yml?branch=main&style=flat-square&label=build" alt="Android build status"></a>
-  <a href="https://github.com/backuprp2temp-oss/sonora-android/releases"><img src="https://img.shields.io/github/v/release/backuprp2temp-oss/sonora-android?include_prereleases&style=flat-square&label=release" alt="Latest release"></a>
-  <a href="./COPYING"><img src="https://img.shields.io/github/license/backuprp2temp-oss/sonora-android?style=flat-square&label=license" alt="GPL-3.0-or-later license"></a>
+  <a href="https://github.com/backuprp2temp-oss/vybe/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/backuprp2temp-oss/vybe/android.yml?branch=main&style=flat-square&label=build" alt="Android build status"></a>
+  <a href="https://github.com/backuprp2temp-oss/vybe/releases"><img src="https://img.shields.io/github/v/release/backuprp2temp-oss/vybe?include_prereleases&style=flat-square&label=release" alt="Latest release"></a>
+  <a href="./COPYING"><img src="https://img.shields.io/github/license/backuprp2temp-oss/vybe?style=flat-square&label=license" alt="GPL-3.0-or-later license"></a>
 </p>
 
 <p>
-  <a href="https://github.com/backuprp2temp-oss/sonora-android/releases">Releases</a>
+  <a href="https://github.com/backuprp2temp-oss/vybe/releases">Releases</a>
   ·
   <a href="#screenshots">Screenshots</a>
   ·
@@ -46,7 +46,7 @@ VYBE pairs a native **Kotlin / Jetpack Compose** interface with a **Rust core** 
 
 ## Installation
 
-Download the latest release-signed APK from [GitHub Releases](https://github.com/backuprp2temp-oss/sonora-android/releases).
+Download the latest release-signed APK from [GitHub Releases](https://github.com/backuprp2temp-oss/vybe/releases).
 
 - Pick **`arm64-v8a`** for most modern Android phones (`x86_64` for emulators, or `universal` if unsure).
 - Requires **Android 8.0 (API 26)+**.

@@ -18,7 +18,7 @@ import kotlinx.serialization.json.Json
 
 /** Where the Android app looks for published releases. */
 internal const val GITHUB_RELEASES_API =
-    "https://api.github.com/repos/backuprp2temp-oss/sonora-android/releases?per_page=10"
+    "https://api.github.com/repos/backuprp2temp-oss/vybe/releases?per_page=10"
 
 /** Tag prefix used exclusively by Android releases in this repository. */
 internal const val ANDROID_TAG_PREFIX = "android-v"
