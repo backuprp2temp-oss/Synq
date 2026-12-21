@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.sonora.app.core.AppLocale
+import org.sonora.app.playback.PoTokenHelper
 import org.sonora.app.ui.SonoraApp
 import org.sonora.app.ui.theme.SonoraTheme
 
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         volumeControlStream = AudioManager.STREAM_MUSIC
         enableEdgeToEdge()
+        PoTokenHelper.attachHost(this)
         navigationRequest = consumeNavigationRequest(intent)
         setContent {
             val settings by (application as SonoraApplication).appSettings.state
@@ -40,6 +42,11 @@ class MainActivity : ComponentActivity() {
                 SonoraApp(navigationRequest)
             }
         }
+    }
+
+    override fun onDestroy() {
+        PoTokenHelper.detachHost()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
