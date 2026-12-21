@@ -52,8 +52,6 @@ import org.sonora.app.core.model.PlaylistAppearance
 import org.sonora.app.core.model.PlaylistDetail
 import org.sonora.app.core.model.PlaylistOrderRequest
 import org.sonora.app.core.model.PlayedTrackRequest
-import org.sonora.app.core.model.PlexLink
-import org.sonora.app.core.model.PlexSignIn
 import org.sonora.app.core.model.Providers
 import org.sonora.app.core.model.PublicCover
 import org.sonora.app.core.model.RadioRequest
@@ -85,8 +83,6 @@ import org.sonora.app.core.model.Station
 import org.sonora.app.core.model.StationDraft
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.StreamSource
-import org.sonora.app.core.model.TidalLink
-import org.sonora.app.core.model.TidalSignIn
 import org.sonora.app.core.model.Track
 import org.sonora.app.core.model.TrackDetail
 import org.sonora.app.core.model.UserDetail
@@ -101,6 +97,9 @@ private const val PLEX = "plex"
 
 /** The provider id of the Tidal provider, which signs in with a device code. */
 private const val TIDAL = "tidal"
+
+/** The provider id of the Spotify provider, which signs in via browser/PKCE OAuth. */
+private const val SPOTIFY = "spotify"
 
 /** The lifecycle of the native Rust core. */
 sealed interface CoreState {
@@ -643,97 +642,6 @@ class SonoraCoreClient(
         }
     }
 
-    /**
-     * Starts a Tidal sign-in and answers with the code and the address it is approved at.
-     *
-     * The listener approves the code in a browser, so the app opens the address and asks the
-     * native runtime again until the account is claimed.
-     */
-    suspend fun startTidalSignIn(): TidalLink = call(
-        nativeCall = { SonoraCore.nativeStartTidalSignIn() },
-        serializer = TidalLink.serializer(),
-        fallback = null,
-    )
-
-    /** Answers where the Tidal sign-in stands. */
-    suspend fun tidalSignInStatus(): TidalSignIn = call(
-        nativeCall = { SonoraCore.nativeTidalSignInStatus() },
-        serializer = TidalSignIn.serializer(),
-        fallback = null,
-    )
-
-    /**
-     * Leaves the Tidal sign-in, which lets the code the listener never approved expire.
-     *
-     * The listener may close the sign-in without approving the code, and the runtime keeps the
-     * sign-in so the app can come back to it. Closing it says the listener is done with it.
-     */
-    suspend fun discardTidalSignIn() {
-        try {
-            withContext(ioDispatcher) {
-                CoreJson.envelopeValue(SonoraCore.nativeDiscardTidalSignIn())
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            Log.w("account", "The Tidal sign-in could not be left", failure)
-        }
-    }
-
-    /**
-     * Keeps the Tidal credential encrypted and makes the account the active session.
-     *
-     * The native runtime has already opened the account, so the credential only has to be kept
-     * before the session is made active.
-     */
-    suspend fun signInTidal(ready: TidalSignIn.Ready): SessionSnapshot {
-        initialize()
-        return sessionMutex.withLock {
-            val store = accountStore(TIDAL)
-            val account = StoredAccount(
-                provider = TIDAL,
-                server = "",
-                username = ready.account,
-                password = "",
-                deviceId = "",
-                device = "",
-                credential = ready.credential,
-            )
-            withContext(NonCancellable) {
-                try {
-                    withContext(ioDispatcher) {
-                        store.write(account)
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    discardPreparedAccountSession(TIDAL)
-                    throw SonoraCoreException(
-                        message = "The signed-in Tidal account could not be stored",
-                        cause = error,
-                        code = "storage",
-                    )
-                }
-                val outcome = nativeSessionCommitOutcome(
-                    nativeCall = { SonoraCore.nativeCommitAccountSession(TIDAL) },
-                    expected = SessionExpectation(
-                        provider = TIDAL,
-                        account = TIDAL,
-                        authenticated = true,
-                    ),
-                )
-                val session = when (outcome) {
-                    is SessionCommitOutcome.Committed -> outcome.session
-                    is SessionCommitOutcome.Failed -> {
-                        discardPreparedAccountSession(TIDAL)
-                        throw outcome.error
-                    }
-                }
-                markSessionTransition()
-                publishSession(session)
-            }
-        }
-    }
 
     /**
      * The credential one provider's session holds now.
@@ -758,93 +666,6 @@ class SonoraCoreClient(
         }
     }
 
-    /**
-     * Starts a Plex sign-in and answers with the pin and the address it is approved at.
-     *
-     * The listener approves the pin in a browser, so the app opens the address and asks the
-     * native runtime again until the account is claimed.
-     */
-    suspend fun startPlexSignIn(device: String): PlexLink = call(
-        nativeCall = { SonoraCore.nativeStartPlexSignIn(device) },
-        serializer = PlexLink.serializer(),
-        fallback = null,
-    )
-
-    /** Answers where the Plex sign-in stands. */
-    suspend fun plexSignInStatus(): PlexSignIn = call(
-        nativeCall = { SonoraCore.nativePlexSignInStatus() },
-        serializer = PlexSignIn.serializer(),
-        fallback = null,
-    )
-
-    /** Chooses the server the Plex account is read from. */
-    suspend fun choosePlexServer(id: String): PlexSignIn = call(
-        nativeCall = { SonoraCore.nativeChoosePlexServer(id) },
-        serializer = PlexSignIn.serializer(),
-        fallback = null,
-    )
-
-    /** Chooses the music library the Plex account shows. */
-    suspend fun choosePlexSection(key: String): PlexSignIn = call(
-        nativeCall = { SonoraCore.nativeChoosePlexSection(key) },
-        serializer = PlexSignIn.serializer(),
-        fallback = null,
-    )
-
-    /**
-     * Keeps the Plex credential encrypted and makes the account the active session.
-     *
-     * The native runtime has already opened the account, so the credential only has to be kept
-     * before the session is made active.
-     */
-    suspend fun signInPlex(ready: PlexSignIn.Ready): SessionSnapshot {
-        initialize()
-        return sessionMutex.withLock {
-            val store = accountStore(PLEX)
-            val account = StoredAccount(
-                provider = PLEX,
-                server = ready.server,
-                username = ready.account,
-                password = "",
-                deviceId = "",
-                device = "",
-                credential = ready.credential,
-            )
-            withContext(NonCancellable) {
-                try {
-                    withContext(ioDispatcher) {
-                        store.write(account)
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    discardPreparedAccountSession(PLEX)
-                    throw SonoraCoreException(
-                        message = "The signed-in Plex account could not be stored",
-                        cause = error,
-                        code = "storage",
-                    )
-                }
-                val outcome = nativeSessionCommitOutcome(
-                    nativeCall = { SonoraCore.nativeCommitAccountSession(PLEX) },
-                    expected = SessionExpectation(
-                        provider = PLEX,
-                        account = PLEX,
-                        authenticated = true,
-                    ),
-                )
-                val session = when (outcome) {
-                    is SessionCommitOutcome.Committed -> outcome.session
-                    is SessionCommitOutcome.Failed -> {
-                        discardPreparedAccountSession(PLEX)
-                        throw outcome.error
-                    }
-                }
-                markSessionTransition()
-                publishSession(session)
-            }
-        }
-    }
 
     /**
      * Keeps the credential one provider's session holds now.

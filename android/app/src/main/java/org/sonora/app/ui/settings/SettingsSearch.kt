@@ -40,9 +40,6 @@ enum class SettingsCard(val title: Int) {
     /** The account the app plays with. */
     ACCOUNT(R.string.settings_account),
 
-    /** The providers the app can sign in to. */
-    PROVIDERS(R.string.settings_providers),
-
     /** The native bridge and the music source in use. */
     STATUS(R.string.settings_native_status),
 
@@ -104,11 +101,6 @@ val SETTINGS: List<SettingEntry> = listOf(
     SettingEntry(R.string.settings_account_sign_in, SettingsCard.ACCOUNT),
     SettingEntry(R.string.settings_account_sign_out, SettingsCard.ACCOUNT),
     SettingEntry(R.string.settings_account_paste_cookie, SettingsCard.ACCOUNT),
-    SettingEntry(R.string.settings_providers, SettingsCard.PROVIDERS),
-    SettingEntry(R.string.settings_provider_sign_in_browser, SettingsCard.PROVIDERS),
-    SettingEntry(R.string.settings_provider_import_cookies, SettingsCard.PROVIDERS),
-    SettingEntry(R.string.settings_server_sign_in, SettingsCard.PROVIDERS),
-    SettingEntry(R.string.settings_provider_use_stored, SettingsCard.PROVIDERS),
     SettingEntry(R.string.settings_source, SettingsCard.STATUS),
     SettingEntry(R.string.settings_native_status, SettingsCard.STATUS),
     SettingEntry(R.string.settings_playback, SettingsCard.PLAYBACK),

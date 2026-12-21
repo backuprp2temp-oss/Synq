@@ -990,8 +990,6 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 val settingsViewModel: SettingsViewModel = viewModel()
                 val accountState by settingsViewModel.state.collectAsStateWithLifecycle()
                 val pendingCookie by settingsViewModel.pendingCookie.collectAsStateWithLifecycle()
-                val plexState by settingsViewModel.plexState.collectAsStateWithLifecycle()
-                val tidalState by settingsViewModel.tidalState.collectAsStateWithLifecycle()
                 val localState by settingsViewModel.localState.collectAsStateWithLifecycle()
                 val scrobbleState by settingsViewModel.scrobbleState.collectAsStateWithLifecycle()
                 val localPermission = rememberLocalAudioPermission()
@@ -1029,13 +1027,6 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onSignInCookieAccount = settingsViewModel::signInCookieAccount,
                     onSignOutAccount = settingsViewModel::signOutAccount,
                     onUseStoredAccount = settingsViewModel::useStoredAccount,
-                    plexState = plexState,
-                    onSignInBrowser = settingsViewModel::startBrowserSignIn,
-                    onChoosePlexServer = settingsViewModel::choosePlexServer,
-                    onChoosePlexSection = settingsViewModel::choosePlexSection,
-                    onCancelPlexSignIn = settingsViewModel::cancelPlexSignIn,
-                    tidalState = tidalState,
-                    onCancelTidalSignIn = settingsViewModel::cancelTidalSignIn,
                     localState = localState,
                     localPermissionRequired = localPermission.required,
                     localPermissionAllowed = localPermission.allowed,

@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::Duration;
@@ -12,7 +12,7 @@ use provider_session::{
     ProviderBackend, ProviderDescriptor, ProviderId, ProviderRegistry, SessionManager,
     SessionServices, SignInMethod,
 };
-use tokio::sync::{Mutex as AsyncMutex, OwnedRwLockReadGuard, RwLock as AsyncRwLock};
+use tokio::sync::{OwnedRwLockReadGuard, RwLock as AsyncRwLock};
 use youtube::{AuthenticatedClient, GuestClient, YouTubeAccount};
 
 use crate::dto::{
@@ -33,14 +33,6 @@ pub(crate) struct ProviderRuntime {
     prepared: Mutex<Option<PreparedYouTubeSession>>,
     /// The account sessions waiting for Android's durable credential commit.
     prepared_accounts: Mutex<HashMap<String, PreparedAccountSession>>,
-    /// How this installation is known to plex.tv, which the sign-in may name better.
-    plex_identity: Arc<Mutex<crate::plex::PlexIdentity>>,
-    /// The Plex sign-in in progress, waiting for the listener's approval and their choices.
-    plex_link: AsyncMutex<Option<crate::plex::PlexLink>>,
-    /// The Tidal sign-in in progress, waiting for the listener to approve the code.
-    tidal_sign_in: AsyncMutex<Option<crate::tidal::TidalSignIn>>,
-    /// The app's private data directory, where the runtime keeps what it owns.
-    data_root: PathBuf,
     /// The listener's own music, as the platform's media index knows it.
     local: Mutex<Arc<local::catalogue::LocalCatalogue>>,
     /// The songs each artist page already showed, so the catalogue read can rank around them.
@@ -129,137 +121,7 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
             signed_in: Arc::clone(&signed_in),
         }))
         .context("cannot register the YouTube provider")?;
-    let mut accounts: HashMap<String, Arc<crate::account::ProviderAccount>> = HashMap::new();
-    for (provider, name, opener) in [
-        (
-            "subsonic",
-            "Subsonic",
-            Arc::new(crate::subsonic::SubsonicOpener) as Arc<dyn crate::account::AccountOpener>,
-        ),
-        (
-            "jellyfin",
-            "Jellyfin",
-            Arc::new(crate::jellyfin::JellyfinOpener) as Arc<dyn crate::account::AccountOpener>,
-        ),
-    ] {
-        let account = Arc::new(crate::account::ProviderAccount::new(
-            crate::account::key(provider)?,
-            ProviderId::new(provider)?,
-            name.to_owned(),
-            opener,
-        ));
-        registry
-            .register(Arc::new(crate::account::AccountProviderBackend::new(
-                Arc::clone(&account),
-                SignInMethod::Credentials,
-            )))
-            .with_context(|| format!("cannot register the {name} provider"))?;
-        accounts.insert(provider.to_owned(), account);
-    }
-    // Plex signs in through plex.tv, so the app drives its own approval and the runtime only
-    // opens the account the app comes back with.
-    let plex_identity = Arc::new(Mutex::new(crate::plex::read_identity(Path::new(
-        data_root,
-    ))?));
-    let plex_account = Arc::new(crate::account::ProviderAccount::new(
-        crate::account::key(crate::plex::PROVIDER)?,
-        ProviderId::new(crate::plex::PROVIDER)?,
-        crate::plex::NAME.to_owned(),
-        Arc::new(crate::plex::PlexOpener::new(Arc::clone(&plex_identity))),
-    ));
-    registry
-        .register(Arc::new(crate::account::AccountProviderBackend::new(
-            Arc::clone(&plex_account),
-            SignInMethod::Default,
-        )))
-        .context("cannot register the Plex provider")?;
-    accounts.insert(crate::plex::PROVIDER.to_owned(), plex_account);
-    // Tidal signs in with a device code, so the app drives its own approval and the runtime
-    // opens the account the app comes back with.
-    let tidal_credential = Arc::new(Mutex::new(None));
-    let tidal_account = Arc::new(crate::account::ProviderAccount::new(
-        crate::account::key(crate::tidal::PROVIDER)?,
-        ProviderId::new(crate::tidal::PROVIDER)?,
-        crate::tidal::NAME.to_owned(),
-        Arc::new(crate::tidal::TidalOpener::new(Arc::clone(
-            &tidal_credential,
-        ))),
-    ));
-    registry
-        .register(Arc::new(crate::account::AccountProviderBackend::new(
-            Arc::clone(&tidal_account),
-            SignInMethod::Default,
-        )))
-        .context("cannot register the Tidal provider")?;
-    accounts.insert(crate::tidal::PROVIDER.to_owned(), tidal_account);
-    // SoundCloud signs in with the cookies of a browser session, so the app hands them over
-    // and the runtime opens the account they belong to.
-    let soundcloud_credential = Arc::new(Mutex::new(None));
-    let soundcloud_account = Arc::new(crate::account::ProviderAccount::new(
-        crate::account::key(crate::soundcloud::PROVIDER)?,
-        ProviderId::new(crate::soundcloud::PROVIDER)?,
-        crate::soundcloud::NAME.to_owned(),
-        Arc::new(crate::soundcloud::SoundCloudOpener::new(Arc::clone(
-            &soundcloud_credential,
-        ))),
-    ));
-    registry
-        .register(Arc::new(crate::account::AccountProviderBackend::new(
-            Arc::clone(&soundcloud_account),
-            SignInMethod::Cookie,
-        )))
-        .context("cannot register the SoundCloud provider")?;
-    accounts.insert(crate::soundcloud::PROVIDER.to_owned(), soundcloud_account);
-    // Deezer signs in with the cookies of a browser session too, so the app hands them over
-    // and the runtime opens the account they belong to.
-    let deezer_credential = Arc::new(Mutex::new(None));
-    let deezer_account = Arc::new(crate::account::ProviderAccount::new(
-        crate::account::key(crate::deezer::PROVIDER)?,
-        ProviderId::new(crate::deezer::PROVIDER)?,
-        crate::deezer::NAME.to_owned(),
-        Arc::new(crate::deezer::DeezerOpener::new(Arc::clone(
-            &deezer_credential,
-        ))),
-    ));
-    registry
-        .register(Arc::new(crate::account::AccountProviderBackend::new(
-            Arc::clone(&deezer_account),
-            SignInMethod::Cookie,
-        )))
-        .context("cannot register the Deezer provider")?;
-    accounts.insert(crate::deezer::PROVIDER.to_owned(), deezer_account);
-    // Apple Music signs in with the `media-user-token` cookie and plays protected streams
-    // through Android's built-in MediaDrm (Widevine).
-    let apple_account = Arc::new(crate::account::ProviderAccount::new(
-        crate::account::key(crate::apple::PROVIDER)?,
-        ProviderId::new(crate::apple::PROVIDER)?,
-        crate::apple::NAME.to_owned(),
-        Arc::new(crate::apple::AppleOpener),
-    ));
-    registry
-        .register(Arc::new(crate::account::AccountProviderBackend::new(
-            Arc::clone(&apple_account),
-            SignInMethod::Cookie,
-        )))
-        .context("cannot register the Apple Music provider")?;
-    accounts.insert(crate::apple::PROVIDER.to_owned(), apple_account);
-    // Spotify signs in via OAuth credential JSON (never the Spotify Web API) and attaches
-    // Connect + Jam through the shared provider-neutral RemoteHandle.
-    let spotify_account = Arc::new(crate::account::ProviderAccount::new(
-        crate::account::key(crate::spotify::PROVIDER)?,
-        ProviderId::new(crate::spotify::PROVIDER)?,
-        crate::spotify::NAME.to_owned(),
-        Arc::new(crate::spotify::SpotifyOpener::new(
-            PathBuf::from(data_root).join("spotify"),
-        )),
-    ));
-    registry
-        .register(Arc::new(crate::account::AccountProviderBackend::new(
-            Arc::clone(&spotify_account),
-            SignInMethod::Cookie,
-        )))
-        .context("cannot register the Spotify provider")?;
-    accounts.insert(crate::spotify::PROVIDER.to_owned(), spotify_account);
+    let accounts: HashMap<String, Arc<crate::account::ProviderAccount>> = HashMap::new();
     let manager = SessionManager::new(registry);
     manager
         .activate(
@@ -280,10 +142,6 @@ pub(crate) fn initialize(cache_root: &str, data_root: &str) -> Result<()> {
         transition: Arc::new(AsyncRwLock::new(())),
         prepared: Mutex::new(None),
         prepared_accounts: Mutex::new(HashMap::new()),
-        plex_identity,
-        plex_link: AsyncMutex::new(None),
-        tidal_sign_in: AsyncMutex::new(None),
-        data_root: PathBuf::from(data_root),
         local: Mutex::new(Arc::new(local::catalogue::LocalCatalogue::default())),
         artist_pages: Mutex::new(HashMap::new()),
         play_log: Arc::new(crate::history::PlayLog::at(
@@ -425,20 +283,6 @@ pub(crate) fn provider_slug() -> Result<&'static str> {
     let active = active_session()?;
     match active.account.provider.as_str() {
         "youtube" => Ok("youtube"),
-        "subsonic" => Ok("subsonic"),
-        "jellyfin" => Ok("jellyfin"),
-        // Plex keeps its own words beside the files, but the Android build has no source for
-        // them, so a Plex song's lyrics come from the public sources like any other.
-        "plex" => Ok("plex"),
-        // Tidal's own catalogue has no lyrics of its own, so its songs are looked up by their
-        // Tidal id, which the sources that know Tidal understand.
-        "tidal" => Ok("tidal"),
-        // SoundCloud's own catalogue has no lyrics of its own either, so its songs are looked up
-        // by their SoundCloud id.
-        "soundcloud" => Ok("soundcloud"),
-        // Deezer's own catalogue has no lyrics of its own, so its songs are looked up by their
-        // Deezer id.
-        "deezer" => Ok("deezer"),
         other => Err(anyhow::anyhow!(
             "the provider {other} has no lyrics source yet"
         )),
@@ -818,192 +662,6 @@ fn provider_account(
         .get(provider)
         .cloned()
         .with_context(|| format!("the provider {provider} has no account"))
-}
-
-/// Starts a Plex sign-in and answers with the pin and the address it is approved at.
-///
-/// The sign-in is the listener's own browser, so the app opens the address and asks the runtime
-/// again until the pin is approved.
-pub(crate) async fn start_plex_sign_in(device: &str) -> Result<crate::dto::PlexLinkDto> {
-    let active = runtime()?;
-    let _transition = active.transition.write().await;
-    let identity = {
-        let mut identity = active
-            .plex_identity
-            .lock()
-            .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?;
-        // The phone names itself, so the server's device list says what this installation is.
-        if !device.trim().is_empty() && identity.device != device {
-            identity.device = device.to_owned();
-            crate::plex::write_identity(&active.data_root, &identity)?;
-        }
-        identity.clone()
-    };
-    let (link, dto) = crate::plex::PlexLink::start(&identity).await?;
-    *active.plex_link.lock().await = Some(link);
-    Ok(dto)
-}
-
-/// Where the Plex sign-in stands.
-pub(crate) async fn plex_sign_in_status() -> Result<crate::dto::PlexSignInDto> {
-    let active = runtime()?;
-    let _transition = active.transition.write().await;
-    let mut pending = active.plex_link.lock().await;
-    let link = pending
-        .as_mut()
-        .context("there is no plex sign-in in progress")?;
-    advance_plex_link(&active, link).await
-}
-
-/// The listener chose the server the Plex account is read from.
-pub(crate) async fn choose_plex_server(id: &str) -> Result<crate::dto::PlexSignInDto> {
-    let active = runtime()?;
-    let _transition = active.transition.write().await;
-    let mut pending = active.plex_link.lock().await;
-    let link = pending
-        .as_mut()
-        .context("there is no plex sign-in in progress")?;
-    link.choose_server(id)?;
-    advance_plex_link(&active, link).await
-}
-
-/// The listener chose the music library the Plex account shows.
-pub(crate) async fn choose_plex_section(key: &str) -> Result<crate::dto::PlexSignInDto> {
-    let active = runtime()?;
-    let _transition = active.transition.write().await;
-    let mut pending = active.plex_link.lock().await;
-    let link = pending
-        .as_mut()
-        .context("there is no plex sign-in in progress")?;
-    link.choose_section(key)?;
-    advance_plex_link(&active, link).await
-}
-
-/// Moves the Plex sign-in on and answers where it stands.
-///
-/// An account that is open waits for the app to keep its credential before it is made active,
-/// which is the same two-step the other servers go through.
-async fn advance_plex_link(
-    active: &Arc<ProviderRuntime>,
-    link: &mut crate::plex::PlexLink,
-) -> Result<crate::dto::PlexSignInDto> {
-    let identity = active
-        .plex_identity
-        .lock()
-        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
-        .clone();
-    match link.status(&identity).await? {
-        crate::plex::PlexState::Pending => Ok(crate::dto::PlexSignInDto::Pending {
-            code: link.code().to_owned(),
-        }),
-        crate::plex::PlexState::ChooseServer(servers) => {
-            Ok(crate::dto::PlexSignInDto::ChooseServer { servers })
-        }
-        crate::plex::PlexState::ChooseSection(sections) => {
-            Ok(crate::dto::PlexSignInDto::ChooseSection { sections })
-        }
-        crate::plex::PlexState::Ready(claimed) => {
-            let opened =
-                crate::plex::opened(claimed.profile.clone(), Arc::new(claimed.client.clone()));
-            let session = session_dto(
-                &crate::account::key(crate::plex::PROVIDER)?,
-                &opened.catalog,
-            );
-            active
-                .prepared_accounts
-                .lock()
-                .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
-                .insert(
-                    crate::plex::PROVIDER.to_owned(),
-                    PreparedAccountSession { session, opened },
-                );
-            let credential = serde_json::to_string(&claimed.credentials)
-                .context("cannot serialize the plex credential")?;
-            Ok(crate::dto::PlexSignInDto::Ready(Box::new(
-                crate::dto::PlexReadyDto {
-                    credential,
-                    server: claimed.server,
-                    account: claimed.account,
-                },
-            )))
-        }
-    }
-}
-
-/// Starts a Tidal sign-in and answers with the code and the address it is approved at.
-///
-/// The sign-in is the listener's own browser, so the app opens the address and asks the runtime
-/// again until the code is approved.
-pub(crate) async fn start_tidal_sign_in() -> Result<crate::dto::TidalLinkDto> {
-    let active = runtime()?;
-    let _transition = active.transition.write().await;
-    let (sign_in, dto) = crate::tidal::TidalSignIn::start().await?;
-    *active.tidal_sign_in.lock().await = Some(sign_in);
-    Ok(dto)
-}
-
-/// Where the Tidal sign-in stands.
-///
-/// The listener leaves the app to approve the code, so the sign-in outlives the screen that
-/// started it. A sign-in that is no longer running answers with nothing to wait for, and the
-/// app asks again whenever it comes back.
-pub(crate) async fn tidal_sign_in_status() -> Result<crate::dto::TidalSignInDto> {
-    let active = runtime()?;
-    let _transition = active.transition.write().await;
-    let mut pending = active.tidal_sign_in.lock().await;
-    let Some(sign_in) = pending.as_mut() else {
-        return Ok(crate::dto::TidalSignInDto::Idle);
-    };
-    let state = advance_tidal_sign_in(&active, sign_in).await?;
-    // A sign-in that is ready is kept until the app makes the account active, so the
-    // credential it holds is not lost while the app is away.
-    Ok(state)
-}
-
-/// Leaves the Tidal sign-in, which lets the code the listener never approved expire.
-pub(crate) async fn discard_tidal_sign_in() -> Result<()> {
-    let active = runtime()?;
-    let _transition = active.transition.write().await;
-    *active.tidal_sign_in.lock().await = None;
-    Ok(())
-}
-
-/// Moves the Tidal sign-in on and answers where it stands.
-///
-/// An account that is open waits for the app to keep its credential before it is made active,
-/// which is the same two-step the other providers go through.
-async fn advance_tidal_sign_in(
-    active: &Arc<ProviderRuntime>,
-    sign_in: &mut crate::tidal::TidalSignIn,
-) -> Result<crate::dto::TidalSignInDto> {
-    let Some(credentials) = sign_in.approved().await? else {
-        return Ok(crate::dto::TidalSignInDto::Pending {
-            code: sign_in.code().to_owned(),
-            url: sign_in.url().to_owned(),
-        });
-    };
-    let json =
-        serde_json::to_string(&credentials).context("cannot serialize the tidal credential")?;
-    let account = provider_account(active, crate::tidal::PROVIDER)?;
-    let opened = account
-        .open(&crate::account::AccountCredential::token(&json))
-        .await?;
-    let name = opened.catalog.profile.display_name.clone();
-    let session = session_dto(account.key(), &opened.catalog);
-    active
-        .prepared_accounts
-        .lock()
-        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
-        .insert(
-            crate::tidal::PROVIDER.to_owned(),
-            PreparedAccountSession { session, opened },
-        );
-    Ok(crate::dto::TidalSignInDto::Ready(Box::new(
-        crate::dto::TidalReadyDto {
-            credential: json,
-            account: name,
-        },
-    )))
 }
 
 /// The credential one provider's session holds now.
@@ -1435,66 +1093,7 @@ mod tests {
         let listed = providers().unwrap();
 
         let ids: Vec<&str> = listed.providers.iter().map(|p| p.id.as_str()).collect();
-        assert_eq!(
-            ids,
-            vec![
-                "apple",
-                "deezer",
-                "jellyfin",
-                "plex",
-                "soundcloud",
-                "spotify",
-                "subsonic",
-                "tidal",
-                "youtube"
-            ]
-        );
-        let subsonic = listed
-            .providers
-            .iter()
-            .find(|provider| provider.id == "subsonic")
-            .unwrap();
-        assert_eq!(subsonic.sign_in_methods, vec!["credentials"]);
-        assert!(!subsonic.protected);
-        let jellyfin = listed
-            .providers
-            .iter()
-            .find(|provider| provider.id == "jellyfin")
-            .unwrap();
-        assert_eq!(jellyfin.sign_in_methods, vec!["credentials"]);
-        assert!(!jellyfin.protected);
-        // Plex signs in through plex.tv, so the app opens a browser for it.
-        let plex = listed
-            .providers
-            .iter()
-            .find(|provider| provider.id == "plex")
-            .unwrap();
-        assert_eq!(plex.sign_in_methods, vec!["default"]);
-        assert!(!plex.protected);
-        // Tidal signs in with a device code, so the app opens a browser for it too.
-        let tidal = listed
-            .providers
-            .iter()
-            .find(|provider| provider.id == "tidal")
-            .unwrap();
-        assert_eq!(tidal.sign_in_methods, vec!["default"]);
-        assert!(!tidal.protected);
-        // SoundCloud signs in with the cookies of a browser session, which the listener pastes.
-        let soundcloud = listed
-            .providers
-            .iter()
-            .find(|provider| provider.id == "soundcloud")
-            .unwrap();
-        assert_eq!(soundcloud.sign_in_methods, vec!["cookie"]);
-        assert!(!soundcloud.protected);
-        // Deezer signs in with the cookies of a browser session too, which the listener pastes.
-        let deezer = listed
-            .providers
-            .iter()
-            .find(|provider| provider.id == "deezer")
-            .unwrap();
-        assert_eq!(deezer.sign_in_methods, vec!["cookie"]);
-        assert!(!deezer.protected);
+        assert_eq!(ids, vec!["youtube"]);
     }
 
     #[test]
@@ -1514,14 +1113,6 @@ mod tests {
         assert_eq!(
             slots,
             vec![
-                ("apple".to_owned(), "apple".to_owned()),
-                ("deezer".to_owned(), "deezer".to_owned()),
-                ("jellyfin".to_owned(), "jellyfin".to_owned()),
-                ("plex".to_owned(), "plex".to_owned()),
-                ("soundcloud".to_owned(), "soundcloud".to_owned()),
-                ("spotify".to_owned(), "spotify".to_owned()),
-                ("subsonic".to_owned(), "subsonic".to_owned()),
-                ("tidal".to_owned(), "tidal".to_owned()),
                 ("youtube".to_owned(), "youtube".to_owned()),
                 ("youtube".to_owned(), "youtube-guest".to_owned()),
             ]
@@ -1546,49 +1137,12 @@ mod tests {
     /// The credential one unreachable server is asked with.
     fn unreachable() -> String {
         serde_json::json!({
-            "provider": "subsonic",
+            "provider": "youtube",
             "server": "http://127.0.0.1:9",
             "username": "listener",
             "password": "secret",
         })
         .to_string()
-    }
-
-    #[tokio::test]
-    async fn a_server_that_cannot_be_reached_leaves_the_guest_session_active() {
-        let _root = started();
-
-        let error = match prepare_account_session("subsonic", &unreachable()).await {
-            Ok(_) => panic!("a server that cannot be reached must not open a session"),
-            Err(error) => error,
-        };
-
-        assert!(
-            error
-                .chain()
-                .any(|cause| cause.downcast_ref::<music::SignInFailure>().is_some())
-        );
-        let session = session().unwrap();
-        assert_eq!(session.scope.provider, "youtube");
-        assert_eq!(session.scope.account, "youtube-guest");
-    }
-
-    #[tokio::test]
-    async fn a_jellyfin_server_that_cannot_be_reached_leaves_the_guest_session_active() {
-        let _root = started();
-
-        let error = match prepare_account_session("jellyfin", &unreachable()).await {
-            Ok(_) => panic!("a server that cannot be reached must not open a session"),
-            Err(error) => error,
-        };
-
-        assert!(
-            error
-                .chain()
-                .any(|cause| cause.downcast_ref::<music::SignInFailure>().is_some())
-        );
-        let session = session().unwrap();
-        assert_eq!(session.scope.account, "youtube-guest");
     }
 
     #[tokio::test]
@@ -1607,12 +1161,12 @@ mod tests {
     async fn committing_an_account_session_that_was_never_prepared_fails() {
         let _root = started();
 
-        let error = match commit_prepared_account_session("subsonic").await {
+        let error = match commit_prepared_account_session("other").await {
             Ok(_) => panic!("a session that was never prepared must not be committed"),
             Err(error) => error,
         };
 
-        assert!(error.to_string().contains("no prepared subsonic session"));
+        assert!(error.to_string().contains("has no account"));
         let session = session().unwrap();
         assert_eq!(session.scope.account, "youtube-guest");
     }
@@ -1621,7 +1175,7 @@ mod tests {
     async fn discarding_an_account_session_leaves_the_active_session_alone() {
         let _root = started();
 
-        discard_prepared_account_session("subsonic").await.unwrap();
+        discard_prepared_account_session("other").await.unwrap();
 
         let session = session().unwrap();
         assert_eq!(session.scope.provider, "youtube");
@@ -1629,21 +1183,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn signing_out_of_the_account_returns_to_the_guest_session() {
+    async fn signing_out_of_an_unregistered_account_is_refused() {
         let _root = started();
 
-        let session = sign_out_account("subsonic").await.unwrap();
+        let error = match sign_out_account("other").await {
+            Ok(_) => panic!("an unregistered provider account must not sign out"),
+            Err(error) => error,
+        };
 
-        assert_eq!(session.scope.provider, "youtube");
-        assert_eq!(session.scope.account, "youtube-guest");
-    }
-
-    #[tokio::test]
-    async fn signing_out_of_the_jellyfin_account_returns_to_the_guest_session() {
-        let _root = started();
-
-        let session = sign_out_account("jellyfin").await.unwrap();
-
+        assert!(error.to_string().contains("has no account"));
+        let session = session().unwrap();
         assert_eq!(session.scope.provider, "youtube");
         assert_eq!(session.scope.account, "youtube-guest");
     }

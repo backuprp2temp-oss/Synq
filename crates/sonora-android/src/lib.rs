@@ -4,25 +4,17 @@
 //! is turned into a Java exception, so the Kotlin side always receives a value it can decode.
 
 mod account;
-mod apple;
 mod core;
-mod deezer;
 mod dto;
 mod history;
-mod jellyfin;
 mod local;
 mod lyrics;
-mod plex;
 mod radio;
 mod remote;
 mod runtime;
 mod scrobble;
 mod search;
 mod sessions;
-mod soundcloud;
-mod spotify;
-mod subsonic;
-mod tidal;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -193,102 +185,6 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePrepareAccountS
             let payload = read_java_string(env, &payload)?;
             core::block_on(core::prepare_account_session(&provider, &payload))
         });
-        java_string(env, body)
-    })
-}
-
-/// Starts a Plex sign-in and answers with the pin and the address it is approved at.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeStartPlexSignIn<'local>(
-    env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    device: JString<'local>,
-) -> jstring {
-    with_jni_env(env, |env| {
-        let body = json_operation(|| {
-            let device = read_java_string(env, &device)?;
-            core::block_on(core::start_plex_sign_in(&device))
-        });
-        java_string(env, body)
-    })
-}
-
-/// Where the Plex sign-in stands.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativePlexSignInStatus<'local>(
-    env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-) -> jstring {
-    with_jni_env(env, |env| {
-        let body = json_operation(|| core::block_on(core::plex_sign_in_status()));
-        java_string(env, body)
-    })
-}
-
-/// The listener chose the server the Plex account is read from.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeChoosePlexServer<'local>(
-    env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    id: JString<'local>,
-) -> jstring {
-    with_jni_env(env, |env| {
-        let body = json_operation(|| {
-            let id = read_java_string(env, &id)?;
-            core::block_on(core::choose_plex_server(&id))
-        });
-        java_string(env, body)
-    })
-}
-
-/// The listener chose the music library the Plex account shows.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeChoosePlexSection<'local>(
-    env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    key: JString<'local>,
-) -> jstring {
-    with_jni_env(env, |env| {
-        let body = json_operation(|| {
-            let key = read_java_string(env, &key)?;
-            core::block_on(core::choose_plex_section(&key))
-        });
-        java_string(env, body)
-    })
-}
-
-/// Starts a Tidal sign-in and answers with the code and the address it is approved at.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeStartTidalSignIn<'local>(
-    env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-) -> jstring {
-    with_jni_env(env, |env| {
-        let body = json_operation(|| core::block_on(core::start_tidal_sign_in()));
-        java_string(env, body)
-    })
-}
-
-/// Where the Tidal sign-in stands.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeTidalSignInStatus<'local>(
-    env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-) -> jstring {
-    with_jni_env(env, |env| {
-        let body = json_operation(|| core::block_on(core::tidal_sign_in_status()));
-        java_string(env, body)
-    })
-}
-
-/// Leaves the Tidal sign-in, which lets the code the listener never approved expire.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeDiscardTidalSignIn<'local>(
-    env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-) -> jstring {
-    with_jni_env(env, |env| {
-        let body = json_operation(|| core::block_on(core::discard_tidal_sign_in()));
         java_string(env, body)
     })
 }
@@ -2502,93 +2398,6 @@ mod tests {
         };
 
         assert!(hit.to_hit().is_err());
-    }
-
-    /// The Plex sign-in answers with the state it stands in, which the app reads by name.
-    #[test]
-    fn a_plex_sign_in_says_which_state_it_stands_in() {
-        let pending = serde_json::to_value(crate::dto::PlexSignInDto::Pending {
-            code: "ABCD".to_owned(),
-        })
-        .unwrap();
-        assert_eq!(pending["state"], serde_json::json!("pending"));
-        assert_eq!(pending["code"], serde_json::json!("ABCD"));
-
-        let choose = serde_json::to_value(crate::dto::PlexSignInDto::ChooseServer {
-            servers: vec![crate::dto::PlexServerDto {
-                id: "machine-1".to_owned(),
-                name: "Living Room".to_owned(),
-                detail: None,
-            }],
-        })
-        .unwrap();
-        assert_eq!(choose["state"], serde_json::json!("choose_server"));
-        assert_eq!(choose["servers"][0]["id"], serde_json::json!("machine-1"));
-
-        let ready = serde_json::to_value(crate::dto::PlexSignInDto::Ready(Box::new(
-            crate::dto::PlexReadyDto {
-                credential: "{\"token\":\"plex-token\"}".to_owned(),
-                server: "Living Room".to_owned(),
-                account: "listener".to_owned(),
-            },
-        )))
-        .unwrap();
-        assert_eq!(ready["state"], serde_json::json!("ready"));
-        assert_eq!(
-            ready["credential"],
-            serde_json::json!("{\"token\":\"plex-token\"}")
-        );
-        assert_eq!(ready["server"], serde_json::json!("Living Room"));
-        assert_eq!(ready["account"], serde_json::json!("listener"));
-    }
-
-    /// The Tidal sign-in answers with the state it stands in, which the app reads by name.
-    #[test]
-    fn a_tidal_sign_in_says_which_state_it_stands_in() {
-        let idle = serde_json::to_value(crate::dto::TidalSignInDto::Idle).unwrap();
-        assert_eq!(idle["state"], serde_json::json!("idle"));
-
-        let pending = serde_json::to_value(crate::dto::TidalSignInDto::Pending {
-            code: "ABCD".to_owned(),
-            url: "https://link.tidal.com/ABCD".to_owned(),
-        })
-        .unwrap();
-        assert_eq!(pending["state"], serde_json::json!("pending"));
-        assert_eq!(pending["code"], serde_json::json!("ABCD"));
-        assert_eq!(
-            pending["url"],
-            serde_json::json!("https://link.tidal.com/ABCD")
-        );
-
-        let ready = serde_json::to_value(crate::dto::TidalSignInDto::Ready(Box::new(
-            crate::dto::TidalReadyDto {
-                credential: "{\"refresh_token\":\"refresh\"}".to_owned(),
-                account: "listener".to_owned(),
-            },
-        )))
-        .unwrap();
-        assert_eq!(ready["state"], serde_json::json!("ready"));
-        assert_eq!(
-            ready["credential"],
-            serde_json::json!("{\"refresh_token\":\"refresh\"}")
-        );
-        assert_eq!(ready["account"], serde_json::json!("listener"));
-    }
-
-    /// The code a Tidal sign-in waits for is the one the app shows the listener.
-    #[test]
-    fn a_tidal_sign_in_carries_the_code_and_the_address() {
-        let link = serde_json::to_value(crate::dto::TidalLinkDto {
-            code: "ABCD".to_owned(),
-            url: "https://link.tidal.com/ABCD".to_owned(),
-        })
-        .unwrap();
-
-        assert_eq!(link["code"], serde_json::json!("ABCD"));
-        assert_eq!(
-            link["url"],
-            serde_json::json!("https://link.tidal.com/ABCD")
-        );
     }
 
     #[test]

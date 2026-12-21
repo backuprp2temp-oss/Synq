@@ -115,26 +115,6 @@ pub(crate) async fn prepare_account_session(provider: &str, payload: &str) -> Re
     crate::runtime::prepare_account_session(provider, payload).await
 }
 
-/// Starts a Plex sign-in and answers with the pin and the address it is approved at.
-pub(crate) async fn start_plex_sign_in(device: &str) -> Result<crate::dto::PlexLinkDto> {
-    crate::runtime::start_plex_sign_in(device).await
-}
-
-/// Where the Plex sign-in stands.
-pub(crate) async fn plex_sign_in_status() -> Result<crate::dto::PlexSignInDto> {
-    crate::runtime::plex_sign_in_status().await
-}
-
-/// The listener chose the server the Plex account is read from.
-pub(crate) async fn choose_plex_server(id: &str) -> Result<crate::dto::PlexSignInDto> {
-    crate::runtime::choose_plex_server(id).await
-}
-
-/// The listener chose the music library the Plex account shows.
-pub(crate) async fn choose_plex_section(key: &str) -> Result<crate::dto::PlexSignInDto> {
-    crate::runtime::choose_plex_section(key).await
-}
-
 /// Makes the prepared account active after Android persists its credential.
 pub(crate) async fn commit_prepared_account_session(provider: &str) -> Result<SessionDto> {
     crate::runtime::commit_prepared_account_session(provider).await
@@ -148,21 +128,6 @@ pub(crate) async fn discard_prepared_account_session(provider: &str) -> Result<(
 /// Signs out of one provider account and returns to the YouTube guest session.
 pub(crate) async fn sign_out_account(provider: &str) -> Result<SessionDto> {
     crate::runtime::sign_out_account(provider).await
-}
-
-/// Starts a Tidal sign-in and answers with the code and the address it is approved at.
-pub(crate) async fn start_tidal_sign_in() -> Result<crate::dto::TidalLinkDto> {
-    crate::runtime::start_tidal_sign_in().await
-}
-
-/// Where the Tidal sign-in stands.
-pub(crate) async fn tidal_sign_in_status() -> Result<crate::dto::TidalSignInDto> {
-    crate::runtime::tidal_sign_in_status().await
-}
-
-/// Leaves the Tidal sign-in, which lets the code the listener never approved expire.
-pub(crate) async fn discard_tidal_sign_in() -> Result<()> {
-    crate::runtime::discard_tidal_sign_in().await
 }
 
 /// The credential one provider's session holds now.
@@ -2185,13 +2150,7 @@ pub(crate) async fn resolve_link(raw: &str) -> Result<Option<crate::dto::Resolve
 }
 
 fn parse_provider_link(text: &str) -> Option<(&'static str, music::link::Linked)> {
-    youtube::read_link(text)
-        .map(|linked| ("youtube", linked))
-        .or_else(|| tidal::read_link(text).map(|linked| ("tidal", linked)))
-        .or_else(|| soundcloud::read_link(text).map(|linked| ("soundcloud", linked)))
-        .or_else(|| deezer::read_link(text).map(|linked| ("deezer", linked)))
-        .or_else(|| apple::read_link(text).map(|linked| ("apple", linked)))
-        .or_else(|| spotify::read_link(text).map(|linked| ("spotify", linked)))
+    youtube::read_link(text).map(|linked| ("youtube", linked))
 }
 
 fn link_dto(provider: &str, linked: music::link::Linked) -> crate::dto::ResolvedLinkDto {
@@ -3032,14 +2991,9 @@ mod tests {
         assert_eq!(yt.0, "youtube");
         assert_eq!(yt.1, music::link::Linked::Track("dQw4w9WgXcQ".to_owned()));
 
-        let tidal = parse_provider_link("https://tidal.com/browse/album/12345").unwrap();
-        assert_eq!(tidal.0, "tidal");
-        assert_eq!(tidal.1, music::link::Linked::Album("12345".to_owned()));
-
-        let deezer = parse_provider_link("https://www.deezer.com/en/track/987654").unwrap();
-        assert_eq!(deezer.0, "deezer");
-        assert_eq!(deezer.1, music::link::Linked::Track("987654".to_owned()));
-
+        assert!(parse_provider_link("https://tidal.com/browse/album/12345").is_none());
+        assert!(parse_provider_link("https://www.deezer.com/en/track/987654").is_none());
+        assert!(parse_provider_link("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC").is_none());
         assert!(parse_provider_link("https://example.test/nothing").is_none());
     }
 
