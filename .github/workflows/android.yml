@@ -123,8 +123,31 @@ jobs:
           cp target/x86_64-linux-android/release/libsonora_android.so \
             android/app/src/main/jniLibs/x86_64/libsonora_android.so
 
-      - name: assemble debug APK
-        run: bash android/gradlew --project-dir android assembleDebug --no-daemon --stacktrace
+      - name: assemble APKs
+        shell: bash
+        env:
+          SONORA_KEYSTORE_BASE64: ${{ secrets.SONORA_KEYSTORE_BASE64 }}
+          SONORA_KEYSTORE_PASSWORD: ${{ secrets.SONORA_KEYSTORE_PASSWORD }}
+          SONORA_KEY_ALIAS: ${{ secrets.SONORA_KEY_ALIAS }}
+          SONORA_KEY_PASSWORD: ${{ secrets.SONORA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          rm -rf android/release-apks
+          mkdir -p android/release-apks
+          if [[ -n "${SONORA_KEYSTORE_BASE64}" && -n "${SONORA_KEYSTORE_PASSWORD}" && -n "${SONORA_KEY_ALIAS}" && -n "${SONORA_KEY_PASSWORD}" ]]; then
+            echo "Release signing secrets detected — assembling signed release APKs"
+            export SONORA_KEYSTORE_PATH="${RUNNER_TEMP}/sonora-release.keystore"
+            echo "${SONORA_KEYSTORE_BASE64}" | base64 -d > "${SONORA_KEYSTORE_PATH}"
+            bash android/gradlew --project-dir android assembleRelease --no-daemon --stacktrace
+            rm -f "${SONORA_KEYSTORE_PATH}"
+            cp android/app/build/outputs/apk/release/app-*-release.apk android/release-apks/
+            echo "signed" > android/release-apks/channel.txt
+          else
+            echo "No release signing secrets configured — assembling debug APKs"
+            bash android/gradlew --project-dir android assembleDebug --no-daemon --stacktrace
+            cp android/app/build/outputs/apk/debug/app-*-debug.apk android/release-apks/
+            echo "unsigned" > android/release-apks/channel.txt
+          fi
 
       - name: API 26 instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
@@ -143,9 +166,9 @@ jobs:
       - name: inspect APKs
         run: |
           set -euo pipefail
-          out=android/app/build/outputs/apk/debug
+          out=android/release-apks
           shopt -s nullglob
-          apks=("$out"/app-*-debug.apk)
+          apks=("$out"/app-*.apk)
           test "${#apks[@]}" -gt 0
           for apk in "${apks[@]}"; do
             test -s "$apk"
@@ -154,14 +177,15 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: sonora-android-debug-apks
+          name: sonora-android-apks
           path: |
-            android/app/build/outputs/apk/debug/app-*-debug.apk
-            android/app/build/outputs/apk/debug/app-*-debug.apk.sha256
+            android/release-apks/app-*.apk
+            android/release-apks/app-*.apk.sha256
+            android/release-apks/channel.txt
           if-no-files-found: error
 
   release:
-    name: publish Android prerelease
+    name: publish Android release
     needs: build
     if: startsWith(github.ref, 'refs/tags/android-v')
     runs-on: ubuntu-22.04
@@ -174,7 +198,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: sonora-android-debug-apks
+          name: sonora-android-apks
           path: release-raw
 
       - name: publish release assets
@@ -185,13 +209,24 @@ jobs:
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
           version="${tag#android-}"
+          channel="$(cat release-raw/channel.txt | tr -d '[:space:]')"
           mkdir -p release
 
-          for apk in release-raw/app-*-debug.apk; do
+          if [[ "$channel" == "signed" ]]; then
+            suffix="release"
+            extra_flags=()
+            notes_flags=(--signed)
+          else
+            suffix="debug"
+            extra_flags=(--prerelease)
+            notes_flags=()
+          fi
+
+          for apk in release-raw/app-*-"${suffix}".apk; do
             base="$(basename "$apk")"
             abi="${base#app-}"
-            abi="${abi%-debug.apk}"
-            dest="release/sonora-android-${version}-${abi}-debug.apk"
+            abi="${abi%-${suffix}.apk}"
+            dest="release/sonora-android-${version}-${abi}-${suffix}.apk"
             cp "$apk" "$dest"
             ( cd release && sha256sum "$(basename "$dest")" > "$(basename "$dest").sha256" )
           done
@@ -201,11 +236,12 @@ jobs:
             --repo "$GH_REPO" \
             --sha "$GITHUB_SHA" \
             --assets-dir release \
+            "${notes_flags[@]}" \
             --out release/notes.md
 
           gh release create "$tag" \
-            release/sonora-android-"${version}"-*-debug.apk \
-            release/sonora-android-"${version}"-*-debug.apk.sha256 \
+            release/sonora-android-"${version}"-*-"${suffix}".apk \
+            release/sonora-android-"${version}"-*-"${suffix}".apk.sha256 \
             --title "Sonora Android ${version#v}" \
             --notes-file release/notes.md \
-            --prerelease
+            "${extra_flags[@]}"

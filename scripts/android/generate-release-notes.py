@@ -180,6 +180,7 @@ def render_notes(
     repo: str,
     sha: str | None,
     assets_dir: Path | None,
+    signed: bool = False,
     downloads_table: list[str] | None = None,
 ) -> str:
     version = tag.removeprefix("android-")
@@ -206,13 +207,18 @@ def render_notes(
                 lines.append(f"- {entry}")
             lines.append("")
 
+    signing_note = (
+        "- **Signing:** Release-signed — installs directly over previous release-signed versions without losing your data"
+        if signed
+        else "- **Signing:** Debug-signed prerelease for testing — Google may occasionally block embedded WebView sign-in; manual cookie-header import is available in Settings"
+    )
     lines.extend(
         [
             "### Requirements & Notes",
             "",
             "- **Android 8.0 (API 26)** or newer",
             "- **Sources:** YouTube Music (guest or signed-in) and local device files",
-            "- **Signing:** Debug-signed prerelease for testing — Google may occasionally block embedded WebView sign-in; manual cookie-header import is available in Settings",
+            signing_note,
             "",
         ]
     )
@@ -244,6 +250,7 @@ def main() -> int:
     )
     parser.add_argument("--sha", default=os.environ.get("GITHUB_SHA"), help="Release commit SHA")
     parser.add_argument("--assets-dir", type=Path, default=None, help="Directory with APK/.sha256 assets")
+    parser.add_argument("--signed", action="store_true", help="Mark notes as a persistent release-signed build")
     parser.add_argument("--out", type=Path, required=True, help="Output Markdown path")
     args = parser.parse_args()
 
@@ -254,6 +261,7 @@ def main() -> int:
         repo=args.repo,
         sha=args.sha,
         assets_dir=args.assets_dir,
+        signed=args.signed,
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(markdown, encoding="utf-8")
