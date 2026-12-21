@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="./.github/readme-icon.svg" alt="Sonora logo" width="64" height="64">
+<img src="./.github/readme-icon.svg" alt="VYBE logo" width="64" height="64">
 
-<h1>Sonora Android</h1>
+<h1>VYBE</h1>
 
-<p>A minimalist native Android music client powered by Sonora's Rust core.</p>
+<p>A minimalist native Android music client for YouTube Music and local audio, powered by Rust and Media3.</p>
 
 <p>
   <a href="https://github.com/backuprp2temp-oss/sonora-android/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/backuprp2temp-oss/sonora-android/android.yml?branch=main&style=flat-square&label=build" alt="Android build status"></a>
@@ -36,20 +36,21 @@
 
 ## Overview
 
-Sonora Android pairs a native **Kotlin / Jetpack Compose** interface with **Sonora's Rust core** (`cdylib` over JNI), keeping catalog, provider, and playback logic shared without calling provider web APIs directly from Kotlin.
+VYBE pairs a native **Kotlin / Jetpack Compose** interface with a **Rust core** (`cdylib` over JNI), keeping catalog, session, and playback logic shared without calling provider web APIs directly from Kotlin.
 
 - **Resonance design system** — warm carbon dark and warm paper light palettes, Champagne Amber accents, bundled Inter typography, Lucide icons, and cover-derived ambient washes (see [`android/DESIGN.md`](android/DESIGN.md)).
-- **10 music sources** — YouTube Music, Spotify, Apple Music, Tidal, Deezer, SoundCloud, Subsonic, Jellyfin, Plex, and local MediaStore files.
+- **YouTube Music + local files** — guest browse, search, albums, artists, playlists, signed-in YouTube profile sync, and local MediaStore playback.
 - **Native Media3 playback** — background service, lock-screen and notification controls, media keys, Bluetooth/headset routing, sleep timer, loudness normalisation, and Android audio-effect equalizer.
-- **Smart queue & discovery** — persistent reorderable queue, shuffle, repeat, Spotify-style autoplay for similar tracks, radio, synced lyrics, downloads, and scrobbling.
-- **Device support** — Android 8.0 (API 26) and newer, packaged for `arm64-v8a` and `x86_64`.
+- **Smart queue & discovery** — persistent reorderable queue, shuffle, repeat, autoplay for similar tracks, radio, synced lyrics, downloads, scrobbling, and automatic in-app update prompts.
+- **Device support** — Android 8.0 (API 26) and newer, with `arm64-v8a`, `x86_64`, and universal APKs.
 
 ## Installation
 
-Download the latest APK from [GitHub Releases](https://github.com/backuprp2temp-oss/sonora-android/releases).
+Download the latest release-signed APK from [GitHub Releases](https://github.com/backuprp2temp-oss/sonora-android/releases).
 
-- Published APKs are currently **debug-signed prereleases** for testing, not Play Store builds.
-- Requires **Android 8.0 (API 26)+** (`arm64-v8a` or `x86_64`).
+- Pick **`arm64-v8a`** for most modern Android phones (`x86_64` for emulators, or `universal` if unsure).
+- Requires **Android 8.0 (API 26)+**.
+- New releases automatically prompt inside the app so you can download, verify, and update in place without losing your data.
 - If Google rejects embedded WebView sign-in for YouTube Music, manual cookie-header import is available in Settings.
 
 ## Building from source
@@ -105,8 +106,8 @@ Translations are shared with desktop Sonora in `assets/i18n/` and converted into
 
 ## Project notes
 
-- **Independent project:** This is an independent Android port based on [Sonora](https://github.com/sonorahq/sonora), maintained by [backuprp2temp-oss](https://github.com/backuprp2temp-oss). It is not an official Sonora release.
-- **Not a piracy tool:** Sonora does not export decrypted streams, DRM licenses, or content keys, and does not circumvent subscriptions or platform restrictions. The Widevine CDM is never shipped or bundled.
+- **Independent project:** VYBE is an independent Android app based on upstream [Sonora](https://github.com/sonorahq/sonora), maintained by [backuprp2temp-oss](https://github.com/backuprp2temp-oss).
+- **Not a piracy tool:** VYBE does not export decrypted streams, DRM licenses, or content keys, and does not circumvent subscriptions or platform restrictions. The Widevine CDM is never shipped or bundled.
 - **Privacy:** Network destinations and third-party requests are documented in [`docs/PRIVACY.md`](docs/PRIVACY.md).
 
 ## License & credits

@@ -3,7 +3,7 @@ blank_issues_enabled: false
 contact_links:
   - name: Releases and downloads
     url: https://github.com/backuprp2temp-oss/sonora-android/releases
-    about: Grab the latest debug-signed Android APK and checksums.
+    about: Grab the latest signed VYBE APK and checksums.
   - name: Build guide
     url: https://github.com/backuprp2temp-oss/sonora-android/blob/main/docs/ANDROID.md
     about: Toolchain setup, local builds, and troubleshooting.

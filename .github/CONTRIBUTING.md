@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for contributing to Sonora Android. If you are planning a large change, open an issue first so scope and design stay aligned.
+Thanks for contributing to VYBE. If you are planning a large change, open an issue first so scope and design stay aligned.
 
 ## Building & testing
 
@@ -42,4 +42,4 @@ python3 scripts/i18n-coverage.py
 
 ## License
 
-Sonora Android is licensed under the [GPL-3.0-or-later](../COPYING). Contributions are submitted under the same license.
+VYBE is licensed under the [GPL-3.0-or-later](../COPYING). Contributions are submitted under the same license.

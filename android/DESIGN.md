@@ -1,4 +1,4 @@
-# Sonora — Resonance Design System
+# VYBE — Resonance Design System
 
 Warm carbon OLED minimalism with restrained **Champagne Amber** jewelry accents, unified **Lucide** stroke iconography (`assets/icons/lucide/`), and dual-color radial ambient washes sampled from album artwork.
 

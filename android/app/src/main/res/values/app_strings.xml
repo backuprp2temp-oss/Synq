@@ -58,7 +58,7 @@
     <string name="settings_account_guest">Guest</string>
     <string name="settings_account_sign_in">Sign in in browser</string>
     <string name="settings_account_paste_cookie">Paste cookie header</string>
-    <string name="settings_account_paste_cookie_body">Paste the Cookie request header from a signed-in music.youtube.com request. Sonora validates it with YouTube before storing it.</string>
+    <string name="settings_account_paste_cookie_body">Paste the Cookie request header from a signed-in music.youtube.com request. VYBE validates it with YouTube before storing it.</string>
     <string name="settings_account_cookie_label">Cookie header</string>
     <string name="settings_account_find_profiles">Find profiles</string>
     <string name="settings_account_choose_profile">Choose a YouTube profile</string>
@@ -82,11 +82,11 @@
     <string name="settings_server_sign_in">Connect a server</string>
     <string name="settings_provider_sign_in_browser">Sign in in your browser</string>
     <string name="settings_provider_import_cookies">Import browser cookies</string>
-    <string name="settings_provider_import_cookies_body">Sign in on the website of the provider, then paste the Cookie request header of that session. Sonora asks the provider before it keeps anything.</string>
+    <string name="settings_provider_import_cookies_body">Sign in on the website of the provider, then paste the Cookie request header of that session. VYBE asks the provider before it keeps anything.</string>
     <string name="settings_provider_sign_in">Sign in</string>
     <string name="settings_provider_use_stored">Use the stored account</string>
     <string name="settings_server_sign_in_title">Connect a music server</string>
-    <string name="settings_server_sign_in_body">Enter the address of your music server with an account name and password. Sonora keeps the password encrypted on this device.</string>
+    <string name="settings_server_sign_in_body">Enter the address of your music server with an account name and password. VYBE keeps the password encrypted on this device.</string>
     <string name="settings_provider_signed_in">Signed in</string>
     <string name="settings_provider_signed_out">Signed out</string>
     <string name="settings_provider_error_network">The provider could not be reached. Check the connection and try again.</string>
@@ -94,13 +94,13 @@
     <string name="settings_provider_error_storage">The account could not be stored securely on this device.</string>
     <string name="settings_provider_error_unknown">The account could not be changed.</string>
     <string name="settings_plex_title">Sign in to Plex</string>
-    <string name="settings_plex_body">Sonora opens Plex in your browser. Approve the code there, then choose your server and music library. The account is kept encrypted on this device.</string>
+    <string name="settings_plex_body">VYBE opens Plex in your browser. Approve the code there, then choose your server and music library. The account is kept encrypted on this device.</string>
     <string name="settings_plex_code">Your Plex code is %1$s</string>
     <string name="settings_plex_open_again">Open Plex again</string>
     <string name="settings_plex_choose_server">Choose a Plex server</string>
     <string name="settings_plex_choose_section">Choose a music library</string>
     <string name="settings_tidal_title">Sign in to Tidal</string>
-    <string name="settings_tidal_body">Sonora opens Tidal in your browser. Approve the code there to sign in. The account is kept encrypted on this device.</string>
+    <string name="settings_tidal_body">VYBE opens Tidal in your browser. Approve the code there to sign in. The account is kept encrypted on this device.</string>
     <string name="settings_tidal_code">Your Tidal code is %1$s</string>
     <string name="settings_tidal_open_again">Open Tidal again</string>
     <string name="settings_native_status">Native bridge</string>
@@ -110,7 +110,7 @@
     <string name="settings_notifications_unavailable">Not required on this Android version</string>
     <string name="settings_enable_notifications">Allow notifications</string>
     <string name="settings_local_files">Local files</string>
-    <string name="settings_local_files_permission">Allow Sonora to read the songs on this device, so they show up beside your streaming library.</string>
+    <string name="settings_local_files_permission">Allow VYBE to read the songs on this device, so they show up beside your streaming library.</string>
     <string name="settings_local_files_count">%1$s, %2$s and %3$s on this device</string>
     <plurals name="settings_local_files_songs">
         <item quantity="one">%1$d song</item>

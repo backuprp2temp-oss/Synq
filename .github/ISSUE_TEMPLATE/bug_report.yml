@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a bug in Sonora Android
+description: Report a bug in VYBE
 labels: [bug]
 
 body:
@@ -30,16 +30,8 @@ body:
       multiple: true
       options:
         - YouTube Music
-        - Spotify
-        - Apple Music
-        - Tidal
-        - Deezer
-        - SoundCloud
-        - Subsonic / Navidrome
-        - Jellyfin
-        - Plex
         - Local files
-        - Not provider-specific
+        - General
     validations:
       required: true
 
@@ -48,7 +40,7 @@ body:
     attributes:
       label: App version
       description: Found in Settings → About or on the downloaded APK filename.
-      placeholder: 0.5.0
+      placeholder: 1.0.0
     validations:
       required: true
 

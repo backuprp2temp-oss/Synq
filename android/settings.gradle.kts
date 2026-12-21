@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SonoraAndroid"
+rootProject.name = "VYBE"
 include(":app")

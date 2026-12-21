@@ -1,4 +1,4 @@
-# Sonora Android app
+# VYBE Android app
 
 The native Android application in this directory uses **Kotlin**, **Jetpack Compose**, **Media3**, and the **Resonance** design system (see [`DESIGN.md`](DESIGN.md)). All provider catalog, session, lyrics, scrobbling, and stream-resolution logic lives in the Rust `cdylib` (`crates/sonora-android/`), loaded through JNI.
 
@@ -48,5 +48,5 @@ See [`docs/ANDROID.md`](../docs/ANDROID.md) for architecture and toolchain detai
 ## Current boundaries
 
 - Widevine CDM is never shipped or downloaded by the repository or APK.
-- Release builds are currently distributed as debug-signed prerelease APKs on GitHub Releases.
+- Release builds are published as signed `arm64-v8a`, `x86_64`, and universal APKs on GitHub Releases.
 - Embedded WebView sign-in for YouTube Music depends on Google's current sign-in flow; manual cookie-header import remains available as a fallback.
