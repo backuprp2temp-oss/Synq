@@ -2,6 +2,7 @@ package org.sonora.app.ui.settings
 
 import android.app.Application
 import android.util.Log
+import java.io.File
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -12,11 +13,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.sonora.app.BuildConfig
 import org.sonora.app.SonoraApplication
+import org.sonora.app.core.AppReleaseAsset
+import org.sonora.app.core.AppReleaseInfo
 import org.sonora.app.core.AppSettingsState
 import org.sonora.app.core.AppTheme
+import org.sonora.app.core.AppUpdater
 import org.sonora.app.core.SonoraCoreException
 import org.sonora.app.core.StoredAccount
+import org.sonora.app.core.UpdateCheckResult
 import org.sonora.app.core.model.LyricsPreferences
 import org.sonora.app.core.model.LocalLibrary
 import org.sonora.app.core.model.Providers
@@ -137,6 +143,44 @@ data class ScrobbleUiState(
     val error: String? = null,
 )
 
+/** The state of the in-app GitHub Releases updater in Settings. */
+sealed interface UpdateUiState {
+    /** No update check has run yet. */
+    data object Idle : UpdateUiState
+
+    /** Querying GitHub Releases for a newer version. */
+    data object Checking : UpdateUiState
+
+    /** The installed build is already up to date. */
+    data object UpToDate : UpdateUiState
+
+    /** A newer release is available to download. */
+    data class Available(
+        val release: AppReleaseInfo,
+        val apk: AppReleaseAsset,
+        val checksum: AppReleaseAsset?,
+    ) : UpdateUiState
+
+    /** Downloading and verifying the update APK. */
+    data class Downloading(
+        val release: AppReleaseInfo,
+        val progress: Float,
+    ) : UpdateUiState
+
+    /** The APK is downloaded and verified, ready to pass to Android's installer. */
+    data class ReadyToInstall(
+        val release: AppReleaseInfo,
+        val file: File,
+        val permissionNeeded: Boolean = false,
+    ) : UpdateUiState
+
+    /** Checking, downloading, or verifying the update failed. */
+    data class Error(
+        val message: String,
+        val releaseUrl: String? = null,
+    ) : UpdateUiState
+}
+
 /** Coordinates the native YouTube session with Android's encrypted credential store. */
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val coreClient = (application as SonoraApplication).coreClient
@@ -148,6 +192,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         LocalUiState(library = localLibrary.state.value),
     )
     private val mutableScrobbleState = MutableStateFlow(ScrobbleUiState())
+    private val mutableUpdateState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
     private var scrobblePolling: Job? = null
 
     /** The current account operation state. */
@@ -161,6 +206,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     /** The scrobbling services, as the Settings screen shows them. */
     val scrobbleState: StateFlow<ScrobbleUiState> = mutableScrobbleState.asStateFlow()
+
+    /** The in-app updater state shown inside the About card. */
+    val updateState: StateFlow<UpdateUiState> = mutableUpdateState.asStateFlow()
 
     /**
      * The app's own settings.
@@ -857,6 +905,65 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }
             }
         }
+    }
+
+    /** Queries GitHub Releases for a newer Android version. */
+    fun checkForUpdates() {
+        if (mutableUpdateState.value is UpdateUiState.Checking ||
+            mutableUpdateState.value is UpdateUiState.Downloading
+        ) {
+            return
+        }
+        mutableUpdateState.value = UpdateUiState.Checking
+        viewModelScope.launch {
+            mutableUpdateState.value = when (val result = AppUpdater.checkForUpdate(BuildConfig.VERSION_NAME)) {
+                is UpdateCheckResult.UpToDate -> UpdateUiState.UpToDate
+                is UpdateCheckResult.Available -> UpdateUiState.Available(
+                    release = result.release,
+                    apk = result.apk,
+                    checksum = result.checksum,
+                )
+                is UpdateCheckResult.Failed -> UpdateUiState.Error(message = result.message)
+            }
+        }
+    }
+
+    /** Downloads and verifies the pending update APK into app cache. */
+    fun downloadUpdate() {
+        val current = mutableUpdateState.value as? UpdateUiState.Available ?: return
+        mutableUpdateState.value = UpdateUiState.Downloading(release = current.release, progress = 0f)
+        viewModelScope.launch {
+            try {
+                val file = AppUpdater.downloadAndVerify(
+                    context = getApplication(),
+                    apk = current.apk,
+                    checksum = current.checksum,
+                    onProgress = { progress ->
+                        mutableUpdateState.value = UpdateUiState.Downloading(
+                            release = current.release,
+                            progress = progress,
+                        )
+                    },
+                )
+                mutableUpdateState.value = UpdateUiState.ReadyToInstall(
+                    release = current.release,
+                    file = file,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableUpdateState.value = UpdateUiState.Error(
+                    message = error.message ?: "Download failed",
+                    releaseUrl = current.release.htmlUrl,
+                )
+            }
+        }
+    }
+
+    /** Records whether Android asked for unknown-app install permission first. */
+    fun setInstallPermissionNeeded(needed: Boolean) {
+        val current = mutableUpdateState.value as? UpdateUiState.ReadyToInstall ?: return
+        mutableUpdateState.value = current.copy(permissionNeeded = needed)
     }
 
     /** Maps a native or local account failure to a stable screen category. */

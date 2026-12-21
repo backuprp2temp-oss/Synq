@@ -22,6 +22,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -58,6 +59,8 @@ import org.sonora.app.core.AppLocale
 import org.sonora.app.core.AppSettings
 import org.sonora.app.core.AppSettingsState
 import org.sonora.app.core.AppTheme
+import org.sonora.app.core.AppUpdater
+import org.sonora.app.core.InstallLaunchResult
 import org.sonora.app.core.AndroidOperation
 import org.sonora.app.core.AndroidOperations
 import org.sonora.app.core.CoreState
@@ -128,6 +131,10 @@ fun SettingsScreen(
     onScrobbleEnabledChange: (String, Boolean) -> Unit = { _, _ -> },
     onScrobblePercentChange: (Int) -> Unit = {},
     onScrobbleFullPlayChange: (Boolean) -> Unit = {},
+    updateState: UpdateUiState = UpdateUiState.Idle,
+    onCheckForUpdates: () -> Unit = {},
+    onDownloadUpdate: () -> Unit = {},
+    onInstallPermissionNeeded: (Boolean) -> Unit = {},
     onScrobbleProviderChange: (String, Boolean) -> Unit = { _, _ -> },
     onThemeChange: (AppTheme) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
@@ -274,7 +281,12 @@ fun SettingsScreen(
             )
         },
         SettingsCard.ABOUT to {
-            AboutCard()
+            AboutCard(
+                updateState = updateState,
+                onCheckForUpdates = onCheckForUpdates,
+                onDownloadUpdate = onDownloadUpdate,
+                onInstallPermissionNeeded = onInstallPermissionNeeded,
+            )
         },
         SettingsCard.NOTIFICATIONS to {
             ObsidianCard(modifier = Modifier.fillMaxWidth()) {
@@ -1259,7 +1271,12 @@ private fun dynamicColorAvailable(): Boolean =
 
 /** The version of the app, its source, and the licences of the code it uses. */
 @Composable
-private fun AboutCard() {
+private fun AboutCard(
+    updateState: UpdateUiState,
+    onCheckForUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onInstallPermissionNeeded: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     ObsidianCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -1276,6 +1293,23 @@ private fun AboutCard() {
                 value = BuildConfig.VERSION_NAME,
             )
             SonoraDivider()
+            UpdateSection(
+                updateState = updateState,
+                onCheckForUpdates = onCheckForUpdates,
+                onDownloadUpdate = onDownloadUpdate,
+                onInstall = { file ->
+                    when (val result = AppUpdater.launchInstaller(context, file)) {
+                        is InstallLaunchResult.Started -> onInstallPermissionNeeded(false)
+                        is InstallLaunchResult.NeedsPermission -> {
+                            onInstallPermissionNeeded(true)
+                            runCatching { context.startActivity(result.settingsIntent) }
+                        }
+                        is InstallLaunchResult.Failed -> Unit
+                    }
+                },
+                onOpenRelease = { url -> openLink(context, url) },
+            )
+            SonoraDivider()
             Text(
                 text = stringResource(R.string.settings_about_body),
                 style = MaterialTheme.typography.bodyMedium,
@@ -1289,6 +1323,113 @@ private fun AboutCard() {
             }
             TextButton(onClick = { openLink(context, LICENSES_URL) }) {
                 Text(stringResource(R.string.settings_licenses))
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateSection(
+    updateState: UpdateUiState,
+    onCheckForUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onInstall: (java.io.File) -> Unit,
+    onOpenRelease: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (updateState) {
+            UpdateUiState.Idle -> {
+                FilledTonalButton(onClick = onCheckForUpdates) {
+                    Text(stringResource(R.string.settings_check_updates))
+                }
+            }
+            UpdateUiState.Checking -> {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(
+                        text = stringResource(R.string.settings_checking_updates),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            UpdateUiState.UpToDate -> {
+                Text(
+                    text = stringResource(R.string.settings_up_to_date),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = onCheckForUpdates) {
+                    Text(stringResource(R.string.settings_check_updates))
+                }
+            }
+            is UpdateUiState.Available -> {
+                Text(
+                    text = stringResource(
+                        R.string.settings_update_available,
+                        updateState.release.version,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onDownloadUpdate) {
+                        Text(stringResource(R.string.settings_update_download))
+                    }
+                    if (updateState.release.htmlUrl.isNotBlank()) {
+                        TextButton(onClick = { onOpenRelease(updateState.release.htmlUrl) }) {
+                            Text(stringResource(R.string.settings_update_open_release))
+                        }
+                    }
+                }
+            }
+            is UpdateUiState.Downloading -> {
+                val percent = (updateState.progress * 100f).toInt().coerceIn(0, 100)
+                Text(
+                    text = stringResource(R.string.settings_update_downloading, percent),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LinearProgressIndicator(
+                    progress = { updateState.progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            is UpdateUiState.ReadyToInstall -> {
+                Text(
+                    text = stringResource(
+                        if (updateState.permissionNeeded) {
+                            R.string.settings_update_permission_needed
+                        } else {
+                            R.string.settings_update_ready
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(onClick = { onInstall(updateState.file) }) {
+                    Text(stringResource(R.string.settings_update_install))
+                }
+            }
+            is UpdateUiState.Error -> {
+                Text(
+                    text = stringResource(R.string.settings_update_failed, updateState.message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onCheckForUpdates) {
+                        Text(stringResource(R.string.settings_check_updates))
+                    }
+                    if (!updateState.releaseUrl.isNullOrBlank()) {
+                        TextButton(onClick = { onOpenRelease(updateState.releaseUrl) }) {
+                            Text(stringResource(R.string.settings_update_open_release))
+                        }
+                    }
+                }
             }
         }
     }

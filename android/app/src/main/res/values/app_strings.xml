@@ -144,6 +144,17 @@
     <string name="settings_dynamic_color_body">Take the colors from the device wallpaper. Android offers them from version 12.</string>
 
     <string name="settings_about_body">Sonora is a native music player for YouTube Music on Android. The code, the builds, and the issues live on GitHub.</string>
+    <string name="settings_check_updates">Check for updates</string>
+    <string name="settings_checking_updates">Checking for updates…</string>
+    <string name="settings_up_to_date">You are on the latest version</string>
+    <string name="settings_update_available">Version %1$s is available</string>
+    <string name="settings_update_download">Download update</string>
+    <string name="settings_update_downloading">Downloading update (%1$d%%)</string>
+    <string name="settings_update_install">Install update</string>
+    <string name="settings_update_permission_needed">Allow Sonora to install updates in system settings, then tap Install update</string>
+    <string name="settings_update_open_release">View release</string>
+    <string name="settings_update_failed">Could not update: %1$s</string>
+    <string name="settings_update_ready">Update downloaded and verified</string>
 
     <string name="detail_top_tracks">Top tracks</string>
     <string name="detail_unknown_title">Unknown title</string>

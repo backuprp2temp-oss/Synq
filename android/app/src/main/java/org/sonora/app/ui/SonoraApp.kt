@@ -992,6 +992,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 val pendingCookie by settingsViewModel.pendingCookie.collectAsStateWithLifecycle()
                 val localState by settingsViewModel.localState.collectAsStateWithLifecycle()
                 val scrobbleState by settingsViewModel.scrobbleState.collectAsStateWithLifecycle()
+                val updateState by settingsViewModel.updateState.collectAsStateWithLifecycle()
                 val localPermission = rememberLocalAudioPermission()
                 LaunchedEffect(Unit) {
                     settingsViewModel.loadProviders()
@@ -1058,6 +1059,10 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         }
                     },
                     onLyricsChange = settingsViewModel::setLyrics,
+                    updateState = updateState,
+                    onCheckForUpdates = settingsViewModel::checkForUpdates,
+                    onDownloadUpdate = settingsViewModel::downloadUpdate,
+                    onInstallPermissionNeeded = settingsViewModel::setInstallPermissionNeeded,
                     scrobbleState = scrobbleState,
                     onScrobbleConnect = settingsViewModel::connectScrobble,
                     onScrobbleDisconnect = settingsViewModel::disconnectScrobble,

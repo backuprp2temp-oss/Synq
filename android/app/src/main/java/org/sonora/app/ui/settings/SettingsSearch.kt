@@ -141,6 +141,7 @@ val SETTINGS: List<SettingEntry> = listOf(
     SettingEntry(R.string.settings_language_system, SettingsCard.LANGUAGE),
     SettingEntry(R.string.settings_about, SettingsCard.ABOUT),
     SettingEntry(R.string.settings_version, SettingsCard.ABOUT),
+    SettingEntry(R.string.settings_check_updates, SettingsCard.ABOUT),
     SettingEntry(R.string.settings_source_repository, SettingsCard.ABOUT),
     SettingEntry(R.string.settings_licenses, SettingsCard.ABOUT),
     SettingEntry(R.string.settings_release_notes, SettingsCard.ABOUT),
