@@ -327,6 +327,10 @@ pub(crate) struct PlaylistDto {
 ///
 /// The app keeps it encrypted and sends it here, so the native runtime never writes one itself.
 /// The provider is named beside it, since one shape serves every server that has a password.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "kept for provider-neutral wire contract")
+)]
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub(crate) struct PasswordCredential {
     /// The server's address.
@@ -1025,6 +1029,7 @@ pub(crate) enum StreamSourceDto {
         loudness: Option<LoudnessDto>,
     },
     /// A DRM-protected stream played via Android `MediaDrm` (e.g. Widevine CENC).
+    #[expect(dead_code, reason = "kept for provider-neutral wire contract")]
     Protected {
         scope: ProviderScopeDto,
         source_id: String,
@@ -1046,6 +1051,10 @@ pub(crate) enum StreamSourceDto {
     /// The cipher names the scheme the body is encrypted in, so the Android side picks the
     /// source adapter that opens it. The key is what decrypts it, and it lives as long as the
     /// source does.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "kept for provider-neutral wire contract")
+    )]
     Encrypted {
         scope: ProviderScopeDto,
         source_id: String,

@@ -2993,7 +2993,9 @@ mod tests {
 
         assert!(parse_provider_link("https://tidal.com/browse/album/12345").is_none());
         assert!(parse_provider_link("https://www.deezer.com/en/track/987654").is_none());
-        assert!(parse_provider_link("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC").is_none());
+        assert!(
+            parse_provider_link("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC").is_none()
+        );
         assert!(parse_provider_link("https://example.test/nothing").is_none());
     }
 

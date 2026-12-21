@@ -21,6 +21,10 @@ use provider_session::{
 /// A provider either signs in with an address, a name and a password, or hands out a token
 /// after the listener approves a sign-in in a browser. The credential is the provider's own, so
 /// a provider that comes later needs no change to the bridge.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "kept for provider-neutral account contract")
+)]
 #[derive(Clone, Debug)]
 pub(crate) enum AccountCredential {
     /// An account that signs in with an address, a name and a password.
@@ -37,6 +41,7 @@ pub(crate) enum AccountCredential {
         device: String,
     },
     /// An account that a browser sign-in handed a token for, as the provider's own json.
+    #[expect(dead_code, reason = "kept for provider-neutral account contract")]
     Token {
         /// The credential the provider wrote, read back the way that provider wrote it.
         json: String,
@@ -67,6 +72,10 @@ impl AccountCredential {
     ///
     /// The payload is the app's own shape, so the runtime reads it here and the provider never
     /// has to know how the app keeps it.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "kept for provider-neutral account contract")
+    )]
     pub(crate) fn password(payload: &str) -> Result<Self> {
         let request: crate::dto::PasswordCredential =
             serde_json::from_str(payload).context("cannot read the account credential")?;
@@ -83,6 +92,7 @@ impl AccountCredential {
     ///
     /// The json is the provider's own, so the runtime reads it the way that provider writes it
     /// and the app never has to know what is inside it.
+    #[expect(dead_code, reason = "kept for provider-neutral account contract")]
     pub(crate) fn token(payload: &str) -> Self {
         Self::Token {
             json: payload.to_owned(),
@@ -126,6 +136,10 @@ pub(crate) struct ProviderAccount {
 
 impl ProviderAccount {
     /// Builds the account slot around its stable identity.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "kept for provider-neutral account contract")
+    )]
     pub(crate) fn new(
         key: AccountKey,
         provider: ProviderId,
@@ -201,6 +215,10 @@ impl AccountBackend for ProviderAccount {
 }
 
 /// The registered family of one provider.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "kept for provider-neutral account contract")
+)]
 pub(crate) struct AccountProviderBackend {
     account: Arc<ProviderAccount>,
     method: SignInMethod,
@@ -211,6 +229,10 @@ impl AccountProviderBackend {
     ///
     /// The method is how the listener opens an account: an address and a password for a server
     /// that has them, and a browser for one that hands out a token.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "kept for provider-neutral account contract")
+    )]
     pub(crate) fn new(account: Arc<ProviderAccount>, method: SignInMethod) -> Self {
         Self { account, method }
     }
@@ -234,6 +256,10 @@ impl ProviderBackend for AccountProviderBackend {
 }
 
 /// The stable identity of one provider account slot.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "kept for provider-neutral account contract")
+)]
 pub(crate) fn key(provider: &str) -> Result<AccountKey> {
     Ok(AccountKey::new(
         ProviderId::new(provider)?,
