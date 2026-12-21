@@ -59,6 +59,7 @@ import org.sonora.app.core.AppLocale
 import org.sonora.app.core.AppSettings
 import org.sonora.app.core.AppSettingsState
 import org.sonora.app.core.AppTheme
+import org.sonora.app.core.AppUpdateState
 import org.sonora.app.core.AppUpdater
 import org.sonora.app.core.InstallLaunchResult
 import org.sonora.app.core.AndroidOperation
@@ -131,7 +132,7 @@ fun SettingsScreen(
     onScrobbleEnabledChange: (String, Boolean) -> Unit = { _, _ -> },
     onScrobblePercentChange: (Int) -> Unit = {},
     onScrobbleFullPlayChange: (Boolean) -> Unit = {},
-    updateState: UpdateUiState = UpdateUiState.Idle,
+    updateState: AppUpdateState = AppUpdateState.Idle,
     onCheckForUpdates: () -> Unit = {},
     onDownloadUpdate: () -> Unit = {},
     onInstallPermissionNeeded: (Boolean) -> Unit = {},
@@ -1272,7 +1273,7 @@ private fun dynamicColorAvailable(): Boolean =
 /** The version of the app, its source, and the licences of the code it uses. */
 @Composable
 private fun AboutCard(
-    updateState: UpdateUiState,
+    updateState: AppUpdateState,
     onCheckForUpdates: () -> Unit,
     onDownloadUpdate: () -> Unit,
     onInstallPermissionNeeded: (Boolean) -> Unit,
@@ -1330,7 +1331,7 @@ private fun AboutCard(
 
 @Composable
 private fun UpdateSection(
-    updateState: UpdateUiState,
+    updateState: AppUpdateState,
     onCheckForUpdates: () -> Unit,
     onDownloadUpdate: () -> Unit,
     onInstall: (java.io.File) -> Unit,
@@ -1338,12 +1339,12 @@ private fun UpdateSection(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (updateState) {
-            UpdateUiState.Idle -> {
+            AppUpdateState.Idle -> {
                 FilledTonalButton(onClick = onCheckForUpdates) {
                     Text(stringResource(R.string.settings_check_updates))
                 }
             }
-            UpdateUiState.Checking -> {
+            AppUpdateState.Checking -> {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1356,7 +1357,7 @@ private fun UpdateSection(
                     )
                 }
             }
-            UpdateUiState.UpToDate -> {
+            AppUpdateState.UpToDate -> {
                 Text(
                     text = stringResource(R.string.settings_up_to_date),
                     style = MaterialTheme.typography.bodyMedium,
@@ -1366,7 +1367,7 @@ private fun UpdateSection(
                     Text(stringResource(R.string.settings_check_updates))
                 }
             }
-            is UpdateUiState.Available -> {
+            is AppUpdateState.Available -> {
                 Text(
                     text = stringResource(
                         R.string.settings_update_available,
@@ -1386,7 +1387,7 @@ private fun UpdateSection(
                     }
                 }
             }
-            is UpdateUiState.Downloading -> {
+            is AppUpdateState.Downloading -> {
                 val percent = (updateState.progress * 100f).toInt().coerceIn(0, 100)
                 Text(
                     text = stringResource(R.string.settings_update_downloading, percent),
@@ -1398,7 +1399,7 @@ private fun UpdateSection(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            is UpdateUiState.ReadyToInstall -> {
+            is AppUpdateState.ReadyToInstall -> {
                 Text(
                     text = stringResource(
                         if (updateState.permissionNeeded) {
@@ -1414,7 +1415,7 @@ private fun UpdateSection(
                     Text(stringResource(R.string.settings_update_install))
                 }
             }
-            is UpdateUiState.Error -> {
+            is AppUpdateState.Error -> {
                 Text(
                     text = stringResource(R.string.settings_update_failed, updateState.message),
                     style = MaterialTheme.typography.bodyMedium,

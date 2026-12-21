@@ -150,6 +150,7 @@ import org.sonora.app.ui.stations.StationMessage
 import org.sonora.app.ui.stations.StationsScreen
 import org.sonora.app.ui.stations.StationsViewModel
 import org.sonora.app.ui.components.ResonanceIcons
+import org.sonora.app.ui.components.UpdateAvailableDialog
 import org.sonora.app.ui.theme.Resonance
 import org.sonora.app.ui.theme.ResonanceTransitions
 import org.sonora.app.ui.theme.rememberCoverPalette
@@ -321,6 +322,23 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     var immersivePlayer by rememberSaveable { mutableStateOf(false) }
 
     val notificationPermission = rememberNotificationPermission()
+    val updater = application.updater
+    val appUpdateState by updater.state.collectAsStateWithLifecycle()
+    val updatePromptVisible by updater.promptVisible.collectAsStateWithLifecycle()
+
+    LaunchedEffect(updater) {
+        updater.checkForUpdates(automatic = true)
+    }
+
+    if (updatePromptVisible) {
+        UpdateAvailableDialog(
+            state = appUpdateState,
+            onDownload = updater::downloadUpdate,
+            onDismiss = updater::dismissPrompt,
+            onInstallPermissionNeeded = updater::setInstallPermissionNeeded,
+            onOpenRelease = { url -> org.sonora.app.ui.settings.openLink(context, url) },
+        )
+    }
 
     LaunchedEffect(playbackViewModel) {
         playbackViewModel.events.collect { message ->
@@ -639,13 +657,56 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
             }
         },
     ) { contentPadding ->
+        val tabRoutes = remember {
+            setOf(
+                SonoraRoutes.HOME,
+                SonoraRoutes.SEARCH,
+                SonoraRoutes.LIBRARY,
+                SonoraRoutes.SETTINGS,
+            )
+        }
+        val sheetRoutes = remember {
+            setOf(SonoraRoutes.NOW_PLAYING, SonoraRoutes.LYRICS)
+        }
         NavHost(
             navController = navController,
             startDestination = SonoraRoutes.HOME,
-            enterTransition = { ResonanceTransitions.tabEnter },
-            exitTransition = { ResonanceTransitions.tabExit },
-            popEnterTransition = { ResonanceTransitions.tabEnter },
-            popExitTransition = { ResonanceTransitions.tabExit },
+            enterTransition = {
+                val target = targetState.destination.route
+                val initial = initialState.destination.route
+                when {
+                    target in sheetRoutes -> ResonanceTransitions.sheetEnter
+                    target in tabRoutes && initial in tabRoutes -> ResonanceTransitions.tabEnter
+                    else -> ResonanceTransitions.pushEnter
+                }
+            },
+            exitTransition = {
+                val target = targetState.destination.route
+                val initial = initialState.destination.route
+                when {
+                    target in sheetRoutes -> ResonanceTransitions.tabExit
+                    target in tabRoutes && initial in tabRoutes -> ResonanceTransitions.tabExit
+                    else -> ResonanceTransitions.pushExit
+                }
+            },
+            popEnterTransition = {
+                val target = targetState.destination.route
+                val initial = initialState.destination.route
+                when {
+                    initial in sheetRoutes -> ResonanceTransitions.tabEnter
+                    target in tabRoutes && initial in tabRoutes -> ResonanceTransitions.tabEnter
+                    else -> ResonanceTransitions.popEnter
+                }
+            },
+            popExitTransition = {
+                val target = targetState.destination.route
+                val initial = initialState.destination.route
+                when {
+                    initial in sheetRoutes -> ResonanceTransitions.sheetExit
+                    target in tabRoutes && initial in tabRoutes -> ResonanceTransitions.tabExit
+                    else -> ResonanceTransitions.popExit
+                }
+            },
             modifier = if (showBottomBar) Modifier.padding(contentPadding) else Modifier,
         ) {
             composable(SonoraRoutes.HOME) {

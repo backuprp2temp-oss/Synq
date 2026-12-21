@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.sonora.app.core.AppSettings
+import org.sonora.app.core.AppUpdateController
 import org.sonora.app.core.CoverStore
 import org.sonora.app.core.DownloadManager
 import org.sonora.app.core.DownloadStore
@@ -28,6 +29,9 @@ class SonoraApplication : Application() {
 
     /** The app's own settings, kept below the app's private directory. */
     val appSettings: AppSettings by lazy { AppSettings(this) }
+
+    /** Coordinates automatic launch update checks and manual checks in Settings. */
+    val updater: AppUpdateController by lazy { AppUpdateController(this, applicationScope) }
 
     /** The listener's own list of pinned rows. */
     val pinStore: PinStore by lazy { PinStore(this) }

@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.sonora.app.ui.components.summarizeReleaseNotes
 
 /** Pins version comparison and ABI asset selection for in-app updates. */
 class AppUpdaterTest {
@@ -61,5 +62,28 @@ class AppUpdaterTest {
 
         val fallback = AppUpdater.selectApkAsset(assets, listOf("armeabi-v7a"))
         assertEquals("sonora-android-v0.7.0-universal-release.apk", fallback?.name)
+    }
+
+    @Test
+    fun summarizesReleaseNotesCleanly() {
+        val body = """
+            Sonora for Android **v0.8.0**
+
+            ### What's Changed
+
+            #### Features
+            - Add in-app updater ([`7a6c37d`](https://github.com/example/commit/7a6c37d))
+            - **ui:** High-res artwork ([`aff22be`](https://github.com/example/commit/aff22be))
+
+            ### Requirements & Notes
+            - **Android 8.0 (API 26)** or newer
+            - **Sources:** YouTube Music
+            - **Signing:** Release-signed
+        """.trimIndent()
+
+        assertEquals(
+            listOf("Add in-app updater", "ui: High-res artwork"),
+            summarizeReleaseNotes(body),
+        )
     }
 }
