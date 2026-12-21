@@ -78,10 +78,22 @@ class SonoraApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         applicationScope.launch {
-            coreClient.initialize()
+            try {
+                coreClient.initialize()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e("core", "Native initialization failed on launch", error)
+            }
             // The files on the device are read once the native core is ready, so the library
             // holds them beside the provider's own rows from the first read.
-            localLibrary.scan()
+            try {
+                localLibrary.scan()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("local", "Initial local library scan failed", error)
+            }
         }
         // The songs that are kept follow the setting as the listener changes it. The cache
         // reads and writes its files, so the work happens away from the thread that draws.

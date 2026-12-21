@@ -2,6 +2,7 @@ package org.sonora.app.potoken
 
 import android.app.Activity
 import android.graphics.Color
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -9,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -51,6 +53,7 @@ class PoTokenMinterActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = AudioManager.STREAM_MUSIC
         startedAt = System.currentTimeMillis()
 
         window.addFlags(
@@ -79,13 +82,22 @@ class PoTokenMinterActivity : Activity() {
                     override fun onPageFinished(view: WebView, url: String) {
                         installMinter(view)
                     }
+
+                    override fun onRenderProcessGone(
+                        view: WebView?,
+                        detail: RenderProcessGoneDetail?,
+                    ): Boolean {
+                        runCatching { SonoraCore.nativePoTokenFailed() }
+                        PoTokenHelper.unavailable(this@PoTokenMinterActivity)
+                        finish()
+                        return true
+                    }
                 }
                 addJavascriptInterface(TokenBridge(), "SonoraPoTokenBridge")
             }
-        } catch (_: Exception) {
-            // Some AOSP images and locked-down devices ship without a WebView provider. The
-            // native client may still have a usable cold-start source, so report the failed mint
-            // and let playback try it instead of taking down the whole application.
+        } catch (_: Throwable) {
+            // Some AOSP images and locked-down devices ship without a usable WebView provider.
+            // Report the failed mint and let playback try its fallback instead of crashing.
             runCatching { SonoraCore.nativePoTokenFailed() }
             PoTokenHelper.unavailable(this)
             finish()
@@ -94,13 +106,21 @@ class PoTokenMinterActivity : Activity() {
         webView = createdWebView
         setContentView(createdWebView)
         PoTokenHelper.attach(this)
-        createdWebView.loadUrl(EMBED_URL)
+        runCatching { createdWebView.loadUrl(EMBED_URL) }.onFailure {
+            runCatching { SonoraCore.nativePoTokenFailed() }
+            PoTokenHelper.unavailable(this)
+            finish()
+            return
+        }
         handler.post(pollRequest)
     }
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
-        // This helper is deliberately non-cancelable while native playback waits for a token.
+        // Never trap the user on the invisible token helper if it ever receives a back key.
+        runCatching { SonoraCore.nativePoTokenFailed() }
+        PoTokenHelper.expired(this)
+        finish()
     }
 
     override fun onDestroy() {
@@ -124,8 +144,10 @@ class PoTokenMinterActivity : Activity() {
         val script = runCatching {
             assets.open("potoken.js").bufferedReader().use { it.readText() }
         }.getOrNull() ?: return
-        view.evaluateJavascript("$script\ntrue;") {
-            scriptReady = true
+        runCatching {
+            view.evaluateJavascript("$script\ntrue;") {
+                scriptReady = true
+            }
         }
     }
 
@@ -143,10 +165,12 @@ class PoTokenMinterActivity : Activity() {
 
         askedBindings += binding
         val quoted = org.json.JSONObject.quote(binding)
-        webView?.evaluateJavascript(
-            "window.sonoraPoToken && window.sonoraPoToken($quoted); true;",
-            null,
-        )
+        runCatching {
+            webView?.evaluateJavascript(
+                "window.sonoraPoToken && window.sonoraPoToken($quoted); true;",
+                null,
+            )
+        }
     }
 
     private fun bindingFrom(raw: String?): String? {
