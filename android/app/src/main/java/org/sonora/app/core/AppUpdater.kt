@@ -16,9 +16,16 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** GitHub repository slug hosting Android releases. */
+internal const val GITHUB_REPO = "backuprp2temp-oss/Synq"
+
 /** Where the Android app looks for published releases. */
 internal const val GITHUB_RELEASES_API =
-    "https://api.github.com/repos/backuprp2temp-oss/Synq/releases?per_page=10"
+    "https://api.github.com/repos/$GITHUB_REPO/releases?per_page=10"
+
+/** Web release endpoint used when GitHub's REST API rate-limits unauthenticated clients. */
+internal const val GITHUB_RELEASES_LATEST_WEB =
+    "https://github.com/$GITHUB_REPO/releases/latest"
 
 /** Tag prefix used exclusively by Android releases in this repository. */
 internal const val ANDROID_TAG_PREFIX = "android-v"
@@ -170,15 +177,46 @@ object AppUpdater {
         apk: AppReleaseAsset,
     ): AppReleaseAsset? = assets.firstOrNull { it.name == "${apk.name}.sha256" }
 
-    /** Fetches the latest Android release metadata from GitHub. */
+    /** Extracts the release tag name from a GitHub `/releases/tag/<tag>` URL or Location header. */
+    internal fun extractTagFromLocation(location: String?): String? {
+        if (location.isNullOrBlank()) return null
+        val match = tagLocationRegex.find(location) ?: return null
+        return match.groupValues[1].takeIf { it.isNotBlank() }
+    }
+
+    /** Parses downloadable APK and checksum assets from GitHub's `expanded_assets` HTML fragment. */
+    internal fun parseExpandedAssetsHtml(html: String, tag: String): List<AppReleaseAsset> {
+        val seen = mutableSetOf<String>()
+        return expandedAssetRegex.findAll(html).mapNotNull { match ->
+            val path = match.groupValues[1]
+            val name = path.substringAfterLast('/')
+            if (name.isBlank() || !seen.add(name)) return@mapNotNull null
+            AppReleaseAsset(
+                name = name,
+                size = 0L,
+                downloadUrl = "https://github.com$path",
+            )
+        }.filter { asset ->
+            asset.downloadUrl.contains("/releases/download/$tag/")
+        }.toList()
+    }
+
+    /** Fetches the latest Android release metadata from GitHub, falling back to web pages on API limits. */
     suspend fun checkForUpdate(
         currentVersion: String,
         supportedAbis: List<String> = Build.SUPPORTED_ABIS.toList(),
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         try {
-            val payload = fetchText(GITHUB_RELEASES_API)
-            val releases = json.decodeFromString<List<AppReleaseInfo>>(payload)
-            val latest = latestAndroidRelease(releases) ?: return@withContext UpdateCheckResult.UpToDate
+            val latest = try {
+                val payload = fetchText(GITHUB_RELEASES_API)
+                val releases = json.decodeFromString<List<AppReleaseInfo>>(payload)
+                latestAndroidRelease(releases)
+            } catch (_: Exception) {
+                // GitHub's unauthenticated REST API allows only 60 req/hr per IP; fall back to
+                // the public web release redirect + expanded_assets endpoint when rate-limited.
+                fetchLatestFromWeb()
+            } ?: return@withContext UpdateCheckResult.UpToDate
+
             if (!isNewerVersion(latest.tagName, currentVersion)) {
                 return@withContext UpdateCheckResult.UpToDate
             }
@@ -189,6 +227,50 @@ object AppUpdater {
         } catch (error: Exception) {
             UpdateCheckResult.Failed(error.message ?: "Unable to check for updates")
         }
+    }
+
+    private fun fetchLatestFromWeb(): AppReleaseInfo? {
+        val tag = resolveLatestTagFromWeb() ?: return null
+        if (!tag.startsWith(ANDROID_TAG_PREFIX) || parseVersion(tag) == null) return null
+        val assetsHtml = fetchText("https://github.com/$GITHUB_REPO/releases/expanded_assets/$tag")
+        val assets = parseExpandedAssetsHtml(assetsHtml, tag)
+        if (assets.isEmpty()) return null
+        return AppReleaseInfo(
+            tagName = tag,
+            name = "Synq ${tag.removePrefix(ANDROID_TAG_PREFIX)}",
+            body = "",
+            htmlUrl = "https://github.com/$GITHUB_REPO/releases/tag/$tag",
+            assets = assets,
+        )
+    }
+
+    private fun resolveLatestTagFromWeb(): String? {
+        var currentUrl = GITHUB_RELEASES_LATEST_WEB
+        repeat(5) {
+            val connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "HEAD"
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", userAgent())
+            }
+            val nextLocation = try {
+                val status = connection.responseCode
+                if (status in 300..399) {
+                    connection.getHeaderField("Location")
+                } else {
+                    extractTagFromLocation(connection.url.toString())?.let { return it }
+                    return null
+                }
+            } finally {
+                connection.disconnect()
+            }
+            if (nextLocation.isNullOrBlank()) return null
+            val resolved = URL(URL(currentUrl), nextLocation).toString()
+            extractTagFromLocation(resolved)?.let { return it }
+            currentUrl = resolved
+        }
+        return null
     }
 
     /**
@@ -215,7 +297,7 @@ object AppUpdater {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Sonora-Android/${Build.VERSION.RELEASE}")
+            setRequestProperty("User-Agent", userAgent())
         }
         try {
             val status = connection.responseCode
@@ -305,7 +387,7 @@ object AppUpdater {
             readTimeout = READ_TIMEOUT_MS
             instanceFollowRedirects = true
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "Sonora-Android/${Build.VERSION.RELEASE}")
+            setRequestProperty("User-Agent", userAgent())
         }
         return try {
             val status = connection.responseCode
@@ -330,6 +412,11 @@ object AppUpdater {
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
+
+    private fun userAgent(): String = "Synq-Android/${Build.VERSION.RELEASE}"
+
+    private val tagLocationRegex = Regex("""/releases/tag/([^/?#]+)""")
+    private val expandedAssetRegex = Regex("""href="(/[^"]+/releases/download/[^"]+)"""")
 
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 30_000

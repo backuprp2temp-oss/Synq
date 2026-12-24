@@ -86,4 +86,35 @@ class AppUpdaterTest {
             summarizeReleaseNotes(body),
         )
     }
+
+    @Test
+    fun parsesLatestTagAndExpandedAssetsHtmlForRateLimitFallback() {
+        assertEquals(
+            "android-v1.1.0",
+            AppUpdater.extractTagFromLocation(
+                "https://github.com/backuprp2temp-oss/Synq/releases/tag/android-v1.1.0",
+            ),
+        )
+        assertNull(
+            AppUpdater.extractTagFromLocation("https://github.com/backuprp2temp-oss/Synq/releases"),
+        )
+
+        val html = """
+            <ul>
+              <li><a href="/backuprp2temp-oss/Synq/releases/download/android-v1.1.0/synq-v1.1.0-arm64-v8a-release.apk">arm</a></li>
+              <li><a href="/backuprp2temp-oss/Synq/releases/download/android-v1.1.0/synq-v1.1.0-arm64-v8a-release.apk.sha256">sha</a></li>
+              <li><a href="/backuprp2temp-oss/Synq/releases/download/android-v1.1.0/synq-v1.1.0-universal-release.apk">uni</a></li>
+              <li><a href="/backuprp2temp-oss/Synq/releases/download/android-v1.0.0/old.apk">old</a></li>
+            </ul>
+        """.trimIndent()
+
+        val assets = AppUpdater.parseExpandedAssetsHtml(html, "android-v1.1.0")
+        assertEquals(3, assets.size)
+        val picked = AppUpdater.selectApkAsset(assets, listOf("arm64-v8a"))
+        assertEquals("synq-v1.1.0-arm64-v8a-release.apk", picked?.name)
+        assertEquals(
+            "synq-v1.1.0-arm64-v8a-release.apk.sha256",
+            AppUpdater.findChecksumAsset(assets, picked!!)?.name,
+        )
+    }
 }
