@@ -1,36 +1,51 @@
 package org.sonora.app.ui.settings
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,52 +54,61 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.io.File
 import java.util.Locale
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
 import org.sonora.app.BuildConfig
 import org.sonora.app.R
+import org.sonora.app.core.AndroidOperation
+import org.sonora.app.core.AndroidOperations
 import org.sonora.app.core.AppLocale
 import org.sonora.app.core.AppSettings
 import org.sonora.app.core.AppSettingsState
 import org.sonora.app.core.AppTheme
 import org.sonora.app.core.AppUpdateState
 import org.sonora.app.core.AppUpdater
-import org.sonora.app.core.InstallLaunchResult
-import org.sonora.app.core.AndroidOperation
-import org.sonora.app.core.AndroidOperations
 import org.sonora.app.core.CoreState
 import org.sonora.app.core.CoreStatus
-import org.sonora.app.core.StoredAccount
+import org.sonora.app.core.InstallLaunchResult
 import org.sonora.app.core.model.CapabilityEncoding
 import org.sonora.app.core.model.CapabilityValue
 import org.sonora.app.core.model.LyricsPreferences
 import org.sonora.app.core.model.LyricsSource
-import org.sonora.app.core.model.ProviderDescriptor
-import org.sonora.app.core.model.Providers
 import org.sonora.app.core.model.QualityOffer
 import org.sonora.app.core.model.ScrobbleService
 import org.sonora.app.core.model.SessionSnapshot
 import org.sonora.app.core.model.StreamQuality
-import org.sonora.app.core.model.YouTubeAccount
 import org.sonora.app.core.model.WritingSystem
-import org.sonora.app.ui.components.ObsidianCard
+import org.sonora.app.core.model.YouTubeAccount
+import org.sonora.app.ui.components.ResonanceEyebrow
+import org.sonora.app.ui.components.ResonanceGroup
+import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.components.SonoraDivider
 import org.sonora.app.ui.components.sonoraHeading
+import org.sonora.app.ui.components.sonoraInputColors
+import org.sonora.app.ui.components.sonoraSheetContainerColor
+import org.sonora.app.ui.components.sonoraSheetScrimColor
 import org.sonora.app.ui.downloads.downloadSizeLabel
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceMotionTokens
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
+import org.sonora.app.ui.theme.TabularNumberStyle
 
-/** Account, native status, notification permission, and the current Android boundaries. */
+/** Modern hub-and-sub-page Settings experience built on Resonance tokens. */
 @Composable
 fun SettingsScreen(
     nativeStatus: CoreStatus,
@@ -102,10 +126,10 @@ fun SettingsScreen(
     onDismissProfiles: () -> Unit,
     onLoadStoredAccounts: () -> Unit,
     onSignOut: () -> Unit,
-    onSignInPasswordAccount: (String, String, String, String) -> Unit,
-    onSignInCookieAccount: (String, String) -> Unit,
-    onSignOutAccount: (String) -> Unit,
-    onUseStoredAccount: (String) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onSignInPasswordAccount: (String, String, String, String) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onSignInCookieAccount: (String, String) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onSignOutAccount: (String) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onUseStoredAccount: (String) -> Unit,
     localState: LocalUiState = LocalUiState(),
     localPermissionRequired: Boolean = false,
     localPermissionAllowed: Boolean = false,
@@ -140,25 +164,112 @@ fun SettingsScreen(
     onThemeChange: (AppTheme) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onLanguageChange: (String?) -> Unit,
+    openManualImportRequest: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     var showManualImport by remember { mutableStateOf(false) }
+    var showQualitySheet by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var opened by remember { mutableStateOf<SettingsCard?>(null) }
-    val nativeState = nativeStatus.state
+    var openedPage by remember { mutableStateOf<SettingsCard?>(null) }
+
+    LaunchedEffect(openManualImportRequest) {
+        if (openManualImportRequest > 0) {
+            openedPage = SettingsCard.ACCOUNT
+            showManualImport = true
+        }
+    }
 
     LaunchedEffect(accountState.accounts) {
         if (accountState.accounts.isNotEmpty()) showManualImport = false
     }
 
+    BackHandler(enabled = openedPage != null) {
+        openedPage = null
+    }
+
     val named = SETTINGS.map { entry -> NamedSetting(entry, stringResource(entry.title)) }
     val filter = SettingsFilter(query, named)
-    val openedCard = opened
-    val cards: List<Pair<SettingsCard, @Composable () -> Unit>> = listOf(
-        SettingsCard.ACCOUNT to {
-            AccountCard(
+    val offers = sessionQualities(session)
+    val levels = offers.mapNotNull { offer -> StreamQuality.fromId(offer.quality) }
+    val currentQuality = levels.takeIf { it.isNotEmpty() }
+        ?.let { StreamQuality.within(settings.streamQuality ?: StreamQuality.HI_RES, it) }
+
+    AnimatedContent(
+        targetState = openedPage,
+        transitionSpec = {
+            if (targetState != null) {
+                (fadeIn(tween(ResonanceMotionTokens.MENU_MS, easing = ResonanceMotionTokens.easeOut)) +
+                    slideInHorizontally(
+                        tween(ResonanceMotionTokens.ENTER_MS, easing = ResonanceMotionTokens.easeOut),
+                    ) { it / 12 }) togetherWith
+                    (fadeOut(tween(ResonanceMotionTokens.FEEDBACK_MS, easing = ResonanceMotionTokens.easeOut)) +
+                        slideOutHorizontally(
+                            tween(ResonanceMotionTokens.EXIT_MS, easing = ResonanceMotionTokens.easeOut),
+                        ) { -it / 20 })
+            } else {
+                (fadeIn(tween(ResonanceMotionTokens.MENU_MS, easing = ResonanceMotionTokens.easeOut)) +
+                    slideInHorizontally(
+                        tween(ResonanceMotionTokens.ENTER_MS, easing = ResonanceMotionTokens.easeOut),
+                    ) { -it / 20 }) togetherWith
+                    (fadeOut(tween(ResonanceMotionTokens.FEEDBACK_MS, easing = ResonanceMotionTokens.easeOut)) +
+                        slideOutHorizontally(
+                            tween(ResonanceMotionTokens.EXIT_MS, easing = ResonanceMotionTokens.easeOut),
+                        ) { it / 12 })
+            }
+        },
+        modifier = modifier.fillMaxSize(),
+        label = "settings_page",
+    ) { page ->
+        if (page == null) {
+            SettingsHub(
+                nativeStatus = nativeStatus,
+                session = session,
+                localState = localState,
+                localPermissionRequired = localPermissionRequired,
+                localPermissionAllowed = localPermissionAllowed,
+                notificationsRequired = notificationsRequired,
+                notificationsAllowed = notificationsAllowed,
+                settings = settings,
+                currentQuality = currentQuality,
+                hasQualityChoices = offers.isNotEmpty(),
+                downloadsUsedBytes = downloadsUsedBytes,
+                scrobbleState = scrobbleState,
+                updateState = updateState,
+                query = query,
+                onQueryChange = { query = it },
+                filter = filter,
+                onOpenPage = { target -> openedPage = target },
+                onOpenSetting = { entry ->
+                    when (entry.title) {
+                        R.string.settings_audio_quality,
+                        R.string.settings_stream_quality,
+                        -> if (offers.isNotEmpty()) showQualitySheet = true else openedPage = entry.card
+                        else -> openedPage = entry.card
+                    }
+                },
+                onOpenQualitySheet = { showQualitySheet = true },
+                onOpenDownloads = onOpenDownloads,
+                onOpenSessions = onOpenSessions,
+                onOpenRemoteDevices = onOpenRemoteDevices,
+                onSignInWithBrowser = onSignInWithBrowser,
+            )
+        } else {
+            SettingsSubPage(
+                page = page,
+                nativeStatus = nativeStatus,
                 session = session,
                 accountState = accountState,
+                notificationsRequired = notificationsRequired,
+                notificationsAllowed = notificationsAllowed,
+                settings = settings,
+                localState = localState,
+                localPermissionRequired = localPermissionRequired,
+                localPermissionAllowed = localPermissionAllowed,
+                downloadsUsedBytes = downloadsUsedBytes,
+                scrobbleState = scrobbleState,
+                updateState = updateState,
+                onBack = { openedPage = null },
+                onRequestNotifications = onRequestNotifications,
                 onSignInWithBrowser = onSignInWithBrowser,
                 onShowManualImport = {
                     onPendingCookieChange("")
@@ -166,50 +277,10 @@ fun SettingsScreen(
                 },
                 onSwitchAccount = onLoadStoredAccounts,
                 onSignOut = onSignOut,
-            )
-        },
-        SettingsCard.STATUS to {
-            ObsidianCard(modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingRow(
-                        title = stringResource(R.string.settings_source),
-                        value = stringResource(R.string.settings_source_value),
-                    )
-                    SonoraDivider()
-                    SettingRow(
-                        title = stringResource(R.string.settings_native_status),
-                        value = when (nativeState) {
-                            CoreState.NotStarted,
-                            CoreState.Initializing -> stringResource(R.string.settings_native_loading)
-                            CoreState.Ready -> if (nativeStatus.failure != null) {
-                                stringResource(
-                                    R.string.settings_native_failed,
-                                    nativeStatus.failure.message,
-                                )
-                            } else {
-                                stringResource(R.string.settings_native_ready)
-                            }
-                            is CoreState.Failed -> stringResource(
-                                R.string.settings_native_failed,
-                                nativeState.message,
-                            )
-                        },
-                    )
-                }
-            }
-        },
-        SettingsCard.PLAYBACK to {
-            PlaybackCard(
-                session = session,
-                quality = settings.streamQuality,
-                sponsorBlock = settings.sponsorBlock,
-                skipAiMusic = settings.skipAiMusic,
-                autoplay = settings.autoplay,
-                stayAwake = settings.stayAwake,
-                normalise = settings.normalise,
-                keepTracks = settings.keepTracks,
-                cacheSizeGb = settings.cacheSizeGb,
-                onQualityChange = onStreamQualityChange,
+                onScanLocalLibrary = onScanLocalLibrary,
+                onRequestLocalPermission = onRequestLocalPermission,
+                onOpenDownloads = onOpenDownloads,
+                onRemoveDownloads = onRemoveDownloads,
                 onSponsorBlockChange = onSponsorBlockChange,
                 onSkipAiMusicChange = onSkipAiMusicChange,
                 onAutoplayChange = onAutoplayChange,
@@ -217,242 +288,34 @@ fun SettingsScreen(
                 onNormaliseChange = onNormaliseChange,
                 onKeepTracksChange = onKeepTracksChange,
                 onCacheSizeChange = onCacheSizeChange,
-            )
-        },
-        SettingsCard.LOCAL_FILES to {
-            LocalFilesCard(
-                state = localState,
-                permissionRequired = localPermissionRequired,
-                permissionAllowed = localPermissionAllowed,
-                onScan = onScanLocalLibrary,
-                onRequestPermission = onRequestLocalPermission,
-            )
-        },
-        SettingsCard.DOWNLOADS to {
-            DownloadsCard(
-                usedBytes = downloadsUsedBytes,
-                onOpen = onOpenDownloads,
-                onRemoveAll = onRemoveDownloads,
-            )
-        },
-        SettingsCard.LYRICS to {
-            LyricsCard(
-                lyrics = settings.lyrics,
                 onLyricsChange = onLyricsChange,
-            )
-        },
-        SettingsCard.SCROBBLING to {
-            ScrobbleCard(
-                state = scrobbleState,
-                percent = settings.scrobblePercent,
-                fullPlay = settings.scrobbleFullPlay,
-                providerName = session?.scope?.provider?.let { provider ->
-                    accountState.providers.providers
-                        .firstOrNull { descriptor -> descriptor.id == provider }
-                        ?.name
-                },
-                providerScrobbles = session?.scope?.provider?.let { provider ->
-                    provider !in settings.scrobbleSkipProviders
-                } ?: true,
-                onConnect = onScrobbleConnect,
-                onDisconnect = onScrobbleDisconnect,
-                onCancel = onScrobbleCancel,
-                onEnabledChange = onScrobbleEnabledChange,
-                onPercentChange = onScrobblePercentChange,
-                onFullPlayChange = onScrobbleFullPlayChange,
-                onProviderChange = { enabled ->
-                    session?.scope?.provider?.let { provider ->
-                        onScrobbleProviderChange(provider, enabled)
-                    }
-                },
-            )
-        },
-        SettingsCard.APPEARANCE to {
-            AppearanceCard(
-                theme = settings.theme,
-                dynamicColor = settings.dynamicColor,
+                onScrobbleConnect = onScrobbleConnect,
+                onScrobbleDisconnect = onScrobbleDisconnect,
+                onScrobbleCancel = onScrobbleCancel,
+                onScrobbleEnabledChange = onScrobbleEnabledChange,
+                onScrobblePercentChange = onScrobblePercentChange,
+                onScrobbleFullPlayChange = onScrobbleFullPlayChange,
+                onScrobbleProviderChange = onScrobbleProviderChange,
                 onThemeChange = onThemeChange,
                 onDynamicColorChange = onDynamicColorChange,
-            )
-        },
-        SettingsCard.LANGUAGE to {
-            LanguageCard(
-                language = settings.language,
                 onLanguageChange = onLanguageChange,
-            )
-        },
-        SettingsCard.ABOUT to {
-            AboutCard(
-                updateState = updateState,
                 onCheckForUpdates = onCheckForUpdates,
                 onDownloadUpdate = onDownloadUpdate,
                 onInstallPermissionNeeded = onInstallPermissionNeeded,
             )
-        },
-        SettingsCard.NOTIFICATIONS to {
-            ObsidianCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_notifications),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.sonoraHeading(),
-                    )
-                    Text(
-                        text = when {
-                            !notificationsRequired -> {
-                                stringResource(R.string.settings_notifications_unavailable)
-                            }
-                            notificationsAllowed -> {
-                                stringResource(R.string.settings_notifications_allowed)
-                            }
-                            else -> stringResource(R.string.settings_notifications_denied)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (notificationsRequired && !notificationsAllowed) {
-                        Button(onClick = onRequestNotifications) {
-                            Text(stringResource(R.string.settings_enable_notifications))
-                        }
-                    }
-                }
-            }
-        },
-        SettingsCard.LIMITATIONS to {
-            ObsidianCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_limitations),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.sonoraHeading(),
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_limitations_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_po_token_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        },
-    )
+        }
+    }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            horizontal = 20.dp,
-            vertical = 20.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item {
-            Text(
-                text = stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.sonoraHeading(),
-            )
-        }
-        item {
-            SettingsSearchField(
-                query = query,
-                onQueryChange = {
-                    query = it
-                    opened = null
-                },
-            )
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                org.sonora.app.ui.components.ResonanceGroup(
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(onClick = onOpenSessions),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            painter = org.sonora.app.ui.components.ResonanceIcons.headphones,
-                            contentDescription = null,
-                            tint = org.sonora.app.ui.theme.Resonance.colors.accent,
-                            modifier = Modifier.size(17.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.sessions_title),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = org.sonora.app.ui.theme.Resonance.colors.ink,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                org.sonora.app.ui.components.ResonanceGroup(
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(onClick = onOpenRemoteDevices),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            painter = org.sonora.app.ui.components.ResonanceIcons.speaker,
-                            contentDescription = null,
-                            tint = org.sonora.app.ui.theme.Resonance.colors.accent,
-                            modifier = Modifier.size(17.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.remote_devices_title),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = org.sonora.app.ui.theme.Resonance.colors.ink,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-        when {
-            !filter.searching -> cards.forEach { (_, content) -> item { content() } }
-            openedCard == null -> item {
-                SettingsResults(
-                    matches = filter.matches,
-                    onOpen = { card -> opened = card },
-                )
-            }
-            else -> {
-                item {
-                    SettingsCardHeader(
-                        card = openedCard,
-                        onBack = { opened = null },
-                    )
-                }
-                cards
-                    .filter { (card, _) -> card == openedCard }
-                    .forEach { (_, content) -> item { content() } }
-            }
-        }
+    if (showQualitySheet && offers.isNotEmpty()) {
+        AudioQualitySheet(
+            offers = offers,
+            current = currentQuality,
+            onSelect = { level ->
+                onStreamQualityChange(level)
+                showQualitySheet = false
+            },
+            onDismiss = { showQualitySheet = false },
+        )
     }
 
     if (showManualImport) {
@@ -480,7 +343,586 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun AccountCard(
+private fun SettingsHub(
+    nativeStatus: CoreStatus,
+    session: SessionSnapshot?,
+    localState: LocalUiState,
+    localPermissionRequired: Boolean,
+    localPermissionAllowed: Boolean,
+    notificationsRequired: Boolean,
+    notificationsAllowed: Boolean,
+    settings: AppSettingsState,
+    currentQuality: StreamQuality?,
+    hasQualityChoices: Boolean,
+    downloadsUsedBytes: Long,
+    scrobbleState: ScrobbleUiState,
+    updateState: AppUpdateState,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    filter: SettingsFilter,
+    onOpenPage: (SettingsCard) -> Unit,
+    onOpenSetting: (SettingEntry) -> Unit,
+    onOpenQualitySheet: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onOpenSessions: () -> Unit,
+    onOpenRemoteDevices: () -> Unit,
+    onSignInWithBrowser: () -> Unit,
+) {
+    val configuration = LocalConfiguration.current
+    val appLocale = configuration.locales[0]
+    val scrobbleConnectedCount = scrobbleState.services.count { it.linked }
+    val updateVersion = when (updateState) {
+        is AppUpdateState.Available -> updateState.release.version
+        is AppUpdateState.ReadyToInstall -> updateState.release.version
+        else -> null
+    }
+    val nativeSummary = when (nativeStatus.state) {
+        CoreState.NotStarted,
+        CoreState.Initializing -> stringResource(R.string.settings_native_loading)
+        CoreState.Ready -> if (nativeStatus.failure != null) {
+            stringResource(R.string.settings_native_failed, nativeStatus.failure.message)
+        } else {
+            stringResource(R.string.settings_native_ready)
+        }
+        is CoreState.Failed -> stringResource(R.string.settings_native_failed, nativeStatus.state.message)
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = ResonanceSpacing.gutter,
+            end = ResonanceSpacing.gutter,
+            top = ResonanceSpacing.lg,
+            bottom = ResonanceSpacing.section,
+        ),
+        verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.xl),
+    ) {
+        item {
+            Text(
+                text = stringResource(R.string.settings_title),
+                style = MaterialTheme.typography.displaySmall,
+                color = Resonance.colors.ink,
+                modifier = Modifier.sonoraHeading(),
+            )
+        }
+
+        item {
+            SettingsSearchField(
+                query = query,
+                onQueryChange = onQueryChange,
+            )
+        }
+
+        if (filter.searching) {
+            item {
+                SettingsResults(
+                    matches = filter.matches,
+                    onOpen = onOpenPage,
+                    onOpenEntry = onOpenSetting,
+                )
+            }
+            return@LazyColumn
+        }
+
+        item {
+            ProfileBanner(
+                session = session,
+                onOpenAccount = { onOpenPage(SettingsCard.ACCOUNT) },
+                onSignIn = onSignInWithBrowser,
+            )
+        }
+
+        item {
+            SettingsSection(title = stringResource(R.string.settings_section_playback)) {
+                if (hasQualityChoices && currentQuality != null) {
+                    HubRow(
+                        icon = ResonanceIcons.audioLines,
+                        title = stringResource(R.string.settings_audio_quality),
+                        value = qualityLabel(currentQuality),
+                        onClick = onOpenQualitySheet,
+                    )
+                    HubDivider()
+                }
+                HubRow(
+                    icon = ResonanceIcons.sliders,
+                    title = stringResource(R.string.settings_playback),
+                    subtitle = stringResource(R.string.settings_playback_summary),
+                    onClick = { onOpenPage(SettingsCard.PLAYBACK) },
+                )
+                HubDivider()
+                HubRow(
+                    icon = ResonanceIcons.lyrics,
+                    title = stringResource(R.string.settings_lyrics),
+                    value = stringResource(
+                        if (settings.lyrics.enabled) {
+                            R.string.settings_summary_on
+                        } else {
+                            R.string.settings_summary_off
+                        },
+                    ),
+                    onClick = { onOpenPage(SettingsCard.LYRICS) },
+                )
+            }
+        }
+
+        item {
+            SettingsSection(title = stringResource(R.string.settings_section_storage)) {
+                HubRow(
+                    icon = ResonanceIcons.download,
+                    title = stringResource(R.string.settings_downloads),
+                    value = if (downloadsUsedBytes > 0L) {
+                        downloadSizeLabel(downloadsUsedBytes)
+                    } else {
+                        stringResource(R.string.settings_downloads_empty)
+                    },
+                    onClick = onOpenDownloads,
+                )
+                HubDivider()
+                val localSummary = when {
+                    localPermissionRequired && !localPermissionAllowed ->
+                        stringResource(R.string.settings_local_files_permission_needed)
+                    localState.library.songs > 0 ->
+                        pluralStringResource(
+                            R.plurals.settings_local_files_songs,
+                            localState.library.songs,
+                            localState.library.songs,
+                        )
+                    else -> stringResource(R.string.settings_local_files_none)
+                }
+                HubRow(
+                    icon = ResonanceIcons.folder,
+                    title = stringResource(R.string.settings_local_files),
+                    value = localSummary,
+                    onClick = { onOpenPage(SettingsCard.LOCAL_FILES) },
+                )
+            }
+        }
+
+        item {
+            SettingsSection(title = stringResource(R.string.settings_section_connected)) {
+                HubRow(
+                    icon = ResonanceIcons.headphones,
+                    title = stringResource(R.string.sessions_title),
+                    subtitle = stringResource(R.string.settings_sessions_subtitle),
+                    onClick = onOpenSessions,
+                )
+                HubDivider()
+                HubRow(
+                    icon = ResonanceIcons.speaker,
+                    title = stringResource(R.string.remote_devices_title),
+                    onClick = onOpenRemoteDevices,
+                )
+                HubDivider()
+                HubRow(
+                    icon = ResonanceIcons.radio,
+                    title = stringResource(R.string.settings_scrobbling),
+                    value = if (scrobbleConnectedCount > 0) {
+                        stringResource(
+                            R.string.settings_scrobbling_connected_count,
+                            scrobbleConnectedCount,
+                        )
+                    } else {
+                        stringResource(R.string.settings_scrobbling_off)
+                    },
+                    onClick = { onOpenPage(SettingsCard.SCROBBLING) },
+                )
+            }
+        }
+
+        item {
+            SettingsSection(title = stringResource(R.string.settings_section_app)) {
+                HubRow(
+                    icon = ResonanceIcons.palette,
+                    title = stringResource(R.string.settings_appearance),
+                    value = stringResource(themeLabel(settings.theme)),
+                    onClick = { onOpenPage(SettingsCard.APPEARANCE) },
+                )
+                HubDivider()
+                val languageSummary = settings.language?.let { AppLocale.nameOf(it, appLocale) }
+                    ?: stringResource(R.string.settings_language_system)
+                HubRow(
+                    icon = ResonanceIcons.message,
+                    title = stringResource(R.string.settings_language),
+                    value = languageSummary,
+                    onClick = { onOpenPage(SettingsCard.LANGUAGE) },
+                )
+                HubDivider()
+                val notifSummary = when {
+                    !notificationsRequired -> stringResource(R.string.settings_notifications_managed)
+                    notificationsAllowed -> stringResource(R.string.settings_notifications_allowed)
+                    else -> stringResource(R.string.settings_notifications_denied)
+                }
+                HubRow(
+                    icon = ResonanceIcons.bell,
+                    title = stringResource(R.string.settings_notifications),
+                    value = notifSummary,
+                    onClick = { onOpenPage(SettingsCard.NOTIFICATIONS) },
+                )
+            }
+        }
+
+        item {
+            SettingsSection(title = stringResource(R.string.settings_section_about)) {
+                HubRow(
+                    icon = ResonanceIcons.info,
+                    title = stringResource(R.string.settings_version),
+                    value = if (updateVersion != null) {
+                        stringResource(R.string.settings_summary_update_available, updateVersion)
+                    } else {
+                        BuildConfig.VERSION_NAME
+                    },
+                    highlightValue = updateVersion != null,
+                    showBadgeDot = updateVersion != null,
+                    onClick = { onOpenPage(SettingsCard.ABOUT) },
+                )
+                HubDivider()
+                HubRow(
+                    icon = ResonanceIcons.alert,
+                    title = stringResource(R.string.settings_diagnostics),
+                    value = nativeSummary,
+                    onClick = { onOpenPage(SettingsCard.STATUS) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileBanner(
+    session: SessionSnapshot?,
+    onOpenAccount: () -> Unit,
+    onSignIn: () -> Unit,
+) {
+    val colors = Resonance.colors
+    val signedIn = session?.authenticated == true
+    ResonanceGroup(
+        modifier = Modifier.clickable(onClick = onOpenAccount),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ResonanceSpacing.lg, vertical = ResonanceSpacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(if (signedIn) colors.accentSoft else colors.surfaceHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = ResonanceIcons.user,
+                    contentDescription = null,
+                    tint = if (signedIn) colors.accent else colors.inkMuted,
+                    modifier = Modifier.size(ResonanceSizes.iconLg),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = if (signedIn) {
+                        session?.profile?.displayName.orEmpty()
+                    } else {
+                        stringResource(R.string.settings_account_guest)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.settings_source_value),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted,
+                    maxLines = 1,
+                )
+            }
+            if (signedIn) {
+                Icon(
+                    painter = ResonanceIcons.chevronRight,
+                    contentDescription = stringResource(R.string.settings_account_manage),
+                    tint = colors.inkSubtle,
+                    modifier = Modifier.size(ResonanceSizes.iconMd),
+                )
+            } else {
+                FilledTonalButton(
+                    onClick = onSignIn,
+                    shape = RoundedCornerShape(ResonanceRadii.pill),
+                    contentPadding = PaddingValues(
+                        horizontal = ResonanceSpacing.lg,
+                        vertical = ResonanceSpacing.xs,
+                    ),
+                ) {
+                    Text(stringResource(R.string.settings_account_sign_in_short))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm)) {
+        ResonanceEyebrow(
+            text = title,
+            modifier = Modifier.padding(horizontal = ResonanceSpacing.xs),
+        )
+        ResonanceGroup(content = content)
+    }
+}
+
+@Composable
+private fun HubRow(
+    icon: Painter,
+    title: String,
+    onClick: () -> Unit,
+    subtitle: String? = null,
+    value: String? = null,
+    highlightValue: Boolean = false,
+    showBadgeDot: Boolean = false,
+) {
+    val colors = Resonance.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = ResonanceSpacing.lg, vertical = ResonanceSpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+    ) {
+        Icon(
+            painter = icon,
+            contentDescription = null,
+            tint = colors.inkMuted,
+            modifier = Modifier.size(ResonanceSizes.iconLg),
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (showBadgeDot) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(colors.accent),
+            )
+        }
+        if (!value.isNullOrBlank()) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (highlightValue) colors.accent else colors.inkSubtle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = ResonanceSpacing.xs),
+            )
+        }
+        Icon(
+            painter = ResonanceIcons.chevronRight,
+            contentDescription = null,
+            tint = colors.inkSubtle,
+            modifier = Modifier.size(ResonanceSizes.iconMd),
+        )
+    }
+}
+
+@Composable
+private fun HubDivider() {
+    SonoraDivider(modifier = Modifier.padding(start = 52.dp, end = ResonanceSpacing.lg))
+}
+
+@Composable
+private fun SettingsSubPage(
+    page: SettingsCard,
+    nativeStatus: CoreStatus,
+    session: SessionSnapshot?,
+    accountState: AccountUiState,
+    notificationsRequired: Boolean,
+    notificationsAllowed: Boolean,
+    settings: AppSettingsState,
+    localState: LocalUiState,
+    localPermissionRequired: Boolean,
+    localPermissionAllowed: Boolean,
+    downloadsUsedBytes: Long,
+    scrobbleState: ScrobbleUiState,
+    updateState: AppUpdateState,
+    onBack: () -> Unit,
+    onRequestNotifications: () -> Unit,
+    onSignInWithBrowser: () -> Unit,
+    onShowManualImport: () -> Unit,
+    onSwitchAccount: () -> Unit,
+    onSignOut: () -> Unit,
+    onScanLocalLibrary: () -> Unit,
+    onRequestLocalPermission: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onRemoveDownloads: () -> Unit,
+    onSponsorBlockChange: (Boolean) -> Unit,
+    onSkipAiMusicChange: (Boolean) -> Unit,
+    onAutoplayChange: (Boolean) -> Unit,
+    onStayAwakeChange: (Boolean) -> Unit,
+    onNormaliseChange: (Boolean) -> Unit,
+    onKeepTracksChange: (Boolean) -> Unit,
+    onCacheSizeChange: (Int) -> Unit,
+    onLyricsChange: (LyricsPreferences) -> Unit,
+    onScrobbleConnect: (ScrobbleService, String, String) -> Unit,
+    onScrobbleDisconnect: (String) -> Unit,
+    onScrobbleCancel: () -> Unit,
+    onScrobbleEnabledChange: (String, Boolean) -> Unit,
+    onScrobblePercentChange: (Int) -> Unit,
+    onScrobbleFullPlayChange: (Boolean) -> Unit,
+    onScrobbleProviderChange: (String, Boolean) -> Unit,
+    onThemeChange: (AppTheme) -> Unit,
+    onDynamicColorChange: (Boolean) -> Unit,
+    onLanguageChange: (String?) -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onInstallPermissionNeeded: (Boolean) -> Unit,
+) {
+    val headerOverride = when (page) {
+        SettingsCard.STATUS, SettingsCard.LIMITATIONS -> stringResource(R.string.settings_diagnostics)
+        else -> null
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = ResonanceSpacing.gutter,
+            end = ResonanceSpacing.gutter,
+            top = ResonanceSpacing.md,
+            bottom = ResonanceSpacing.section,
+        ),
+        verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.lg),
+    ) {
+        item {
+            SettingsCardHeader(
+                card = page,
+                titleOverride = headerOverride,
+                onBack = onBack,
+            )
+        }
+        item {
+            when (page) {
+                SettingsCard.ACCOUNT -> AccountSection(
+                    session = session,
+                    accountState = accountState,
+                    onSignInWithBrowser = onSignInWithBrowser,
+                    onShowManualImport = onShowManualImport,
+                    onSwitchAccount = onSwitchAccount,
+                    onSignOut = onSignOut,
+                )
+                SettingsCard.PLAYBACK -> PlaybackSection(
+                    session = session,
+                    sponsorBlock = settings.sponsorBlock,
+                    skipAiMusic = settings.skipAiMusic,
+                    autoplay = settings.autoplay,
+                    stayAwake = settings.stayAwake,
+                    normalise = settings.normalise,
+                    keepTracks = settings.keepTracks,
+                    cacheSizeGb = settings.cacheSizeGb,
+                    onSponsorBlockChange = onSponsorBlockChange,
+                    onSkipAiMusicChange = onSkipAiMusicChange,
+                    onAutoplayChange = onAutoplayChange,
+                    onStayAwakeChange = onStayAwakeChange,
+                    onNormaliseChange = onNormaliseChange,
+                    onKeepTracksChange = onKeepTracksChange,
+                    onCacheSizeChange = onCacheSizeChange,
+                )
+                SettingsCard.LYRICS -> LyricsSection(
+                    lyrics = settings.lyrics,
+                    onLyricsChange = onLyricsChange,
+                )
+                SettingsCard.LOCAL_FILES -> LocalFilesSection(
+                    state = localState,
+                    permissionRequired = localPermissionRequired,
+                    permissionAllowed = localPermissionAllowed,
+                    onScan = onScanLocalLibrary,
+                    onRequestPermission = onRequestLocalPermission,
+                )
+                SettingsCard.DOWNLOADS -> DownloadsSection(
+                    usedBytes = downloadsUsedBytes,
+                    onOpen = onOpenDownloads,
+                    onRemoveAll = onRemoveDownloads,
+                )
+                SettingsCard.SCROBBLING -> ScrobbleCard(
+                    state = scrobbleState,
+                    percent = settings.scrobblePercent,
+                    fullPlay = settings.scrobbleFullPlay,
+                    providerName = session?.scope?.provider?.let { provider ->
+                        accountState.providers.providers
+                            .firstOrNull { descriptor -> descriptor.id == provider }
+                            ?.name
+                    },
+                    providerScrobbles = session?.scope?.provider?.let { provider ->
+                        provider !in settings.scrobbleSkipProviders
+                    } ?: true,
+                    onConnect = onScrobbleConnect,
+                    onDisconnect = onScrobbleDisconnect,
+                    onCancel = onScrobbleCancel,
+                    onEnabledChange = onScrobbleEnabledChange,
+                    onPercentChange = onScrobblePercentChange,
+                    onFullPlayChange = onScrobbleFullPlayChange,
+                    onProviderChange = { enabled ->
+                        session?.scope?.provider?.let { provider ->
+                            onScrobbleProviderChange(provider, enabled)
+                        }
+                    },
+                )
+                SettingsCard.APPEARANCE -> AppearanceSection(
+                    theme = settings.theme,
+                    dynamicColor = settings.dynamicColor,
+                    onThemeChange = onThemeChange,
+                    onDynamicColorChange = onDynamicColorChange,
+                )
+                SettingsCard.LANGUAGE -> LanguageSection(
+                    language = settings.language,
+                    onLanguageChange = onLanguageChange,
+                )
+                SettingsCard.NOTIFICATIONS -> NotificationsSection(
+                    required = notificationsRequired,
+                    allowed = notificationsAllowed,
+                    onRequest = onRequestNotifications,
+                )
+                SettingsCard.ABOUT -> AboutSection(
+                    updateState = updateState,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onDownloadUpdate = onDownloadUpdate,
+                    onInstallPermissionNeeded = onInstallPermissionNeeded,
+                )
+                SettingsCard.STATUS, SettingsCard.LIMITATIONS -> DiagnosticsSection(
+                    nativeStatus = nativeStatus,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountSection(
     session: SessionSnapshot?,
     accountState: AccountUiState,
     onSignInWithBrowser: () -> Unit,
@@ -488,105 +930,108 @@ private fun AccountCard(
     onSwitchAccount: () -> Unit,
     onSignOut: () -> Unit,
 ) {
-    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_account),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.sonoraHeading(),
-            )
-            SettingRow(
-                title = stringResource(R.string.settings_account_status),
-                value = if (session?.authenticated == true) {
-                    session.profile.displayName
+    val colors = Resonance.colors
+    val signedIn = session?.authenticated == true
+    Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.lg)) {
+        ResonanceGroup {
+            DetailValueRow(
+                label = stringResource(R.string.settings_account_status),
+                value = if (signedIn) {
+                    session?.profile?.displayName.orEmpty()
                 } else {
                     stringResource(R.string.settings_account_guest)
                 },
             )
-            if (accountState.busy) {
-                CircularProgressIndicator(modifier = Modifier.padding(vertical = 8.dp))
+            SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+            DetailValueRow(
+                label = stringResource(R.string.settings_source),
+                value = stringResource(R.string.settings_source_value),
+            )
+        }
+
+        if (accountState.busy) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
             }
-            accountState.error?.let { error ->
-                Text(
-                    text = stringResource(
-                        when (error) {
-                            AccountError.NETWORK -> R.string.settings_account_error_network
-                            AccountError.REJECTED -> R.string.settings_account_error_rejected
-                            AccountError.STORAGE -> R.string.settings_account_error_storage
-                            AccountError.UNKNOWN -> R.string.settings_account_error_unknown
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
+        }
+
+        accountState.error?.let { error ->
+            Text(
+                text = stringResource(
+                    when (error) {
+                        AccountError.NETWORK -> R.string.settings_account_error_network
+                        AccountError.REJECTED -> R.string.settings_account_error_rejected
+                        AccountError.STORAGE -> R.string.settings_account_error_storage
+                        AccountError.UNKNOWN -> R.string.settings_account_error_unknown
+                    },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.error,
+                modifier = Modifier.padding(horizontal = ResonanceSpacing.xs),
+            )
+        }
+
+        accountState.notice?.let { notice ->
+            Text(
+                text = stringResource(
+                    when (notice) {
+                        AccountNotice.OneProfileFound -> R.string.settings_account_one_found
+                        AccountNotice.ProfilesFound -> R.string.settings_account_profiles_found
+                        AccountNotice.SignedIn -> R.string.settings_account_signed_in
+                        AccountNotice.Switched -> R.string.settings_account_switched
+                        AccountNotice.SignedOut -> R.string.settings_account_signed_out
+                        AccountNotice.ProviderSignedIn -> R.string.settings_provider_signed_in
+                        AccountNotice.ProviderSignedOut -> R.string.settings_provider_signed_out
+                    },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.accent,
+                modifier = Modifier.padding(horizontal = ResonanceSpacing.xs),
+            )
+        }
+
+        ResonanceGroup {
+            if (signedIn) {
+                ActionRow(
+                    icon = ResonanceIcons.userCircle,
+                    title = stringResource(R.string.settings_account_switch),
+                    enabled = !accountState.busy,
+                    onClick = onSwitchAccount,
                 )
-            }
-            accountState.notice?.let { notice ->
-                Text(
-                    text = stringResource(
-                        when (notice) {
-                            AccountNotice.OneProfileFound -> R.string.settings_account_one_found
-                            AccountNotice.ProfilesFound -> R.string.settings_account_profiles_found
-                            AccountNotice.SignedIn -> R.string.settings_account_signed_in
-                            AccountNotice.Switched -> R.string.settings_account_switched
-                            AccountNotice.SignedOut -> R.string.settings_account_signed_out
-                            AccountNotice.ProviderSignedIn -> R.string.settings_provider_signed_in
-                            AccountNotice.ProviderSignedOut -> R.string.settings_provider_signed_out
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+                ActionRow(
+                    icon = ResonanceIcons.logOut,
+                    title = stringResource(R.string.settings_account_sign_out),
+                    destructive = true,
+                    enabled = !accountState.busy,
+                    onClick = onSignOut,
                 )
-            }
-            if (session?.authenticated == true) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FilledTonalButton(
-                        onClick = onSwitchAccount,
-                        enabled = !accountState.busy,
-                    ) {
-                        Text(stringResource(R.string.settings_account_switch))
-                    }
-                    OutlinedButton(
-                        onClick = onSignOut,
-                        enabled = !accountState.busy,
-                    ) {
-                        Text(stringResource(R.string.settings_account_sign_out))
-                    }
-                }
             } else {
-                Button(
+                ActionRow(
+                    icon = ResonanceIcons.external,
+                    title = stringResource(R.string.settings_account_sign_in),
+                    accent = true,
+                    enabled = !accountState.busy,
                     onClick = onSignInWithBrowser,
+                )
+                SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+                ActionRow(
+                    icon = ResonanceIcons.paste,
+                    title = stringResource(R.string.settings_account_paste_cookie),
                     enabled = !accountState.busy,
-                ) {
-                    Text(stringResource(R.string.settings_account_sign_in))
-                }
-                TextButton(
                     onClick = onShowManualImport,
-                    enabled = !accountState.busy,
-                ) {
-                    Text(stringResource(R.string.settings_account_paste_cookie))
-                }
+                )
             }
         }
     }
 }
 
-
-/**
- * The stream level the listener asks for.
- *
- * The levels come from the provider's own capability, so a provider that streams every song at
- * one level shows that one level rather than a picker with nothing to choose between.
- */
 @Composable
-private fun PlaybackCard(
+private fun PlaybackSection(
     session: SessionSnapshot?,
-    quality: StreamQuality?,
     sponsorBlock: Boolean,
     skipAiMusic: Boolean,
     autoplay: Boolean,
@@ -594,68 +1039,28 @@ private fun PlaybackCard(
     normalise: Boolean,
     keepTracks: Boolean,
     cacheSizeGb: Int,
-    onQualityChange: (StreamQuality) -> Unit,
     onSponsorBlockChange: (Boolean) -> Unit,
     onSkipAiMusicChange: (Boolean) -> Unit,
-    onAutoplayChange: (Boolean) -> Unit = {},
+    onAutoplayChange: (Boolean) -> Unit,
     onStayAwakeChange: (Boolean) -> Unit,
     onNormaliseChange: (Boolean) -> Unit,
     onKeepTracksChange: (Boolean) -> Unit,
     onCacheSizeChange: (Int) -> Unit,
 ) {
-    val offers = sessionQualities(session)
     val skipsSections = sessionSkipsSections(session)
     val marksAiMusic = sessionMarksAiMusic(session)
     val supportsRadio = sessionSupportsRadio(session)
 
-    val levels = offers.mapNotNull { offer -> StreamQuality.fromId(offer.quality) }
-    val current = levels.takeIf { levels.isNotEmpty() }
-        ?.let { levels -> StreamQuality.within(quality ?: StreamQuality.HI_RES, levels) }
-
-    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_playback),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.sonoraHeading(),
-            )
-            if (levels.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.settings_stream_quality),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+    Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.xl)) {
+        ResonanceGroup {
+            if (supportsRadio) {
+                ToggleRow(
+                    title = stringResource(R.string.settings_autoplay),
+                    detail = stringResource(R.string.settings_autoplay_body),
+                    checked = autoplay,
+                    onCheckedChange = onAutoplayChange,
                 )
-                offers.forEach { offer ->
-                    val level = StreamQuality.fromId(offer.quality) ?: return@forEach
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = level == current,
-                                onClick = { onQualityChange(level) },
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = level == current,
-                            onClick = null,
-                        )
-                        Column(modifier = Modifier.padding(start = 8.dp)) {
-                            Text(
-                                text = qualityLabel(level),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = encodingLabel(offer),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
+                SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
             }
             if (skipsSections) {
                 ToggleRow(
@@ -664,6 +1069,7 @@ private fun PlaybackCard(
                     checked = sponsorBlock,
                     onCheckedChange = onSponsorBlockChange,
                 )
+                SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
             }
             if (marksAiMusic) {
                 ToggleRow(
@@ -672,27 +1078,24 @@ private fun PlaybackCard(
                     checked = skipAiMusic,
                     onCheckedChange = onSkipAiMusicChange,
                 )
+                SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
             }
-            if (supportsRadio) {
-                ToggleRow(
-                    title = stringResource(R.string.settings_autoplay),
-                    detail = stringResource(R.string.settings_autoplay_body),
-                    checked = autoplay,
-                    onCheckedChange = onAutoplayChange,
-                )
-            }
-            ToggleRow(
-                title = stringResource(R.string.settings_stay_awake),
-                detail = stringResource(R.string.settings_stay_awake_body),
-                checked = stayAwake,
-                onCheckedChange = onStayAwakeChange,
-            )
             ToggleRow(
                 title = stringResource(R.string.settings_normalisation),
                 detail = stringResource(R.string.settings_normalisation_body),
                 checked = normalise,
                 onCheckedChange = onNormaliseChange,
             )
+            SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+            ToggleRow(
+                title = stringResource(R.string.settings_stay_awake),
+                detail = stringResource(R.string.settings_stay_awake_body),
+                checked = stayAwake,
+                onCheckedChange = onStayAwakeChange,
+            )
+        }
+
+        ResonanceGroup {
             ToggleRow(
                 title = stringResource(R.string.settings_keep_tracks),
                 detail = stringResource(R.string.settings_keep_tracks_body),
@@ -700,105 +1103,230 @@ private fun PlaybackCard(
                 onCheckedChange = onKeepTracksChange,
             )
             if (keepTracks) {
-                CacheSizeRow(
-                    gigabytes = cacheSizeGb,
-                    onChange = onCacheSizeChange,
-                )
+                SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+                CacheSizeRow(gigabytes = cacheSizeGb, onChange = onCacheSizeChange)
             }
         }
     }
 }
 
-/**
- * How much space the songs that are kept may take.
- *
- * The size is shown beside the slider, the way the desktop shows it, and the songs played
- * longest ago make room first when the cache is full.
- */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CacheSizeRow(
-    gigabytes: Int,
-    onChange: (Int) -> Unit,
+private fun AudioQualitySheet(
+    offers: List<QualityOffer>,
+    current: StreamQuality?,
+    onSelect: (StreamQuality) -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    val range = AppSettings.CACHE_SIZE_GB_RANGE
-    val label = stringResource(R.string.settings_cache_size)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+    val colors = Resonance.colors
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = sonoraSheetContainerColor(),
+        scrimColor = sonoraSheetScrimColor(),
+        shape = RoundedCornerShape(topStart = ResonanceRadii.group, topEnd = ResonanceRadii.group),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ResonanceSpacing.gutter)
+                .padding(bottom = ResonanceSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    text = stringResource(R.string.settings_cache_size_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             Text(
-                text = stringResource(R.string.unit_gb, gigabytes),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = stringResource(R.string.settings_audio_quality),
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.ink,
+                modifier = Modifier.sonoraHeading(),
+            )
+            ResonanceGroup {
+                offers.forEachIndexed { index, offer ->
+                    val level = StreamQuality.fromId(offer.quality) ?: return@forEachIndexed
+                    SelectionRow(
+                        title = qualityLabel(level),
+                        subtitle = encodingLabel(offer),
+                        selected = level == current,
+                        onClick = { onSelect(level) },
+                    )
+                    if (index < offers.lastIndex) {
+                        SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LyricsSection(
+    lyrics: LyricsPreferences,
+    onLyricsChange: (LyricsPreferences) -> Unit,
+) {
+    val colors = Resonance.colors
+    Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.xl)) {
+        ResonanceGroup {
+            ToggleRow(
+                title = stringResource(R.string.settings_lyrics_enabled),
+                detail = stringResource(R.string.settings_lyrics_enabled_body),
+                checked = lyrics.enabled,
+                onCheckedChange = { enabled -> onLyricsChange(lyrics.copy(enabled = enabled)) },
+            )
+            SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+            ToggleRow(
+                title = stringResource(R.string.settings_lyrics_word_synced_first),
+                detail = stringResource(R.string.settings_lyrics_word_synced_first_body),
+                checked = lyrics.wordSyncedFirst,
+                onCheckedChange = { first -> onLyricsChange(lyrics.copy(wordSyncedFirst = first)) },
+            )
+            SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+            ToggleRow(
+                title = stringResource(R.string.settings_lyrics_romanized),
+                detail = stringResource(R.string.settings_lyrics_romanized_body),
+                checked = lyrics.romanized,
+                onCheckedChange = { romanized -> onLyricsChange(lyrics.copy(romanized = romanized)) },
             )
         }
-        Slider(
-            value = gigabytes.toFloat(),
-            onValueChange = { value -> onChange(value.toInt()) },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = range.count() - 2,
-            modifier = Modifier.semantics {
-                contentDescription = label
-            },
-        )
+
+        if (lyrics.romanized) {
+            SettingsSection(title = stringResource(R.string.settings_lyrics_writing_systems)) {
+                WritingSystem.entries.forEachIndexed { index, system ->
+                    val enabled = system in lyrics.scripts
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = enabled,
+                                role = Role.Checkbox,
+                                onValueChange = { chosen ->
+                                    val scripts = if (chosen) {
+                                        lyrics.scripts + system
+                                    } else {
+                                        lyrics.scripts - system
+                                    }
+                                    onLyricsChange(lyrics.copy(scripts = scripts))
+                                },
+                            )
+                            .padding(horizontal = ResonanceSpacing.lg, vertical = ResonanceSpacing.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(writingSystemLabel(system)),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.ink,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (enabled) {
+                            Icon(
+                                painter = ResonanceIcons.check,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(ResonanceSizes.iconMd),
+                            )
+                        }
+                    }
+                    if (index < WritingSystem.entries.lastIndex) {
+                        SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+                    }
+                }
+            }
+        }
+
+        SettingsSection(title = stringResource(R.string.settings_lyrics_sources)) {
+            lyrics.order.forEachIndexed { index, source ->
+                LyricsSourceRow(
+                    source = source,
+                    enabled = source in lyrics.enabledSources,
+                    onEnabledChange = { chosen ->
+                        val sources = if (chosen) {
+                            lyrics.enabledSources + source
+                        } else {
+                            lyrics.enabledSources - source
+                        }
+                        onLyricsChange(lyrics.copy(enabledSources = sources))
+                    },
+                    onMoveUp = { onLyricsChange(lyrics.moved(source, -1)) },
+                    onMoveDown = { onLyricsChange(lyrics.moved(source, 1)) },
+                )
+                if (index < lyrics.order.lastIndex) {
+                    SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+                }
+            }
+        }
     }
 }
 
-/** Whether the active provider marks the sections of its songs that are not music. */
-private fun sessionSkipsSections(session: SessionSnapshot?): Boolean =
-    session?.providerCapabilities?.any { it.key == "skip_segments" } == true
-
-/** Whether the active provider marks the songs it says were made by AI. */
-private fun sessionMarksAiMusic(session: SessionSnapshot?): Boolean =
-    session?.providerCapabilities?.any { it.key == "ai_marks" } == true
-
-/** Whether the active provider can supply similar tracks for autoplay. */
-private fun sessionSupportsRadio(session: SessionSnapshot?): Boolean =
-    session != null && AndroidOperations.supports(session, AndroidOperation.RADIO)
-
-/**
- * The songs on the device, and the permission they are read under.
- *
- * The files the device holds sit beside the provider's own rows in the library, so the
- * listener chooses here whether they are read at all.
- */
 @Composable
-private fun LocalFilesCard(
+private fun LyricsSourceRow(
+    source: LyricsSource,
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+) {
+    val colors = Resonance.colors
+    val label = stringResource(lyricsSourceLabel(source))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = ResonanceSpacing.lg,
+                end = ResonanceSpacing.xs,
+                top = ResonanceSpacing.xs,
+                bottom = ResonanceSpacing.xs,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Switch(
+            checked = enabled,
+            onCheckedChange = onEnabledChange,
+        )
+        Text(
+            text = label,
+            modifier = Modifier
+                .padding(start = ResonanceSpacing.md)
+                .weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) colors.ink else colors.inkMuted,
+        )
+        IconButton(onClick = onMoveUp, modifier = Modifier.size(ResonanceSizes.touchTarget)) {
+            Icon(
+                painter = ResonanceIcons.chevronUp,
+                contentDescription = stringResource(R.string.settings_lyrics_source_move_up, label),
+                tint = colors.inkMuted,
+                modifier = Modifier.size(ResonanceSizes.iconMd),
+            )
+        }
+        IconButton(onClick = onMoveDown, modifier = Modifier.size(ResonanceSizes.touchTarget)) {
+            Icon(
+                painter = ResonanceIcons.chevronDown,
+                contentDescription = stringResource(R.string.settings_lyrics_source_move_down, label),
+                tint = colors.inkMuted,
+                modifier = Modifier.size(ResonanceSizes.iconMd),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LocalFilesSection(
     state: LocalUiState,
     permissionRequired: Boolean,
     permissionAllowed: Boolean,
     onScan: () -> Unit,
     onRequestPermission: () -> Unit,
 ) {
-    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_local_files),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.sonoraHeading(),
-            )
-            Text(
-                text = when {
-                    permissionRequired && !permissionAllowed -> {
-                        stringResource(R.string.settings_local_files_permission)
-                    }
-                    state.library.songs > 0 -> {
-                        stringResource(
+    val colors = Resonance.colors
+    Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.lg)) {
+        ResonanceGroup {
+            Column(
+                modifier = Modifier.padding(ResonanceSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.xs),
+            ) {
+                Text(
+                    text = when {
+                        permissionRequired && !permissionAllowed ->
+                            stringResource(R.string.settings_local_files_permission)
+                        state.library.songs > 0 -> stringResource(
                             R.string.settings_local_files_count,
                             pluralStringResource(
                                 R.plurals.settings_local_files_songs,
@@ -816,75 +1344,658 @@ private fun LocalFilesCard(
                                 state.library.artists,
                             ),
                         )
-                    }
-                    else -> stringResource(R.string.settings_local_files_empty)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            state.error?.let { failure ->
-                Text(
-                    text = failure,
+                        else -> stringResource(R.string.settings_local_files_empty)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
+                    color = colors.inkMuted,
                 )
-            }
-            if (permissionRequired && !permissionAllowed) {
-                Button(onClick = onRequestPermission) {
-                    Text(stringResource(R.string.settings_local_files_allow))
+                state.error?.let { failure ->
+                    Text(
+                        text = failure,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.error,
+                    )
                 }
-            } else {
-                OutlinedButton(onClick = onScan, enabled = !state.busy) {
-                    if (state.busy) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                    } else {
-                        Text(stringResource(R.string.settings_local_files_scan))
-                    }
+            }
+        }
+        if (permissionRequired && !permissionAllowed) {
+            Button(
+                onClick = onRequestPermission,
+                shape = RoundedCornerShape(ResonanceRadii.sm),
+            ) {
+                Text(stringResource(R.string.settings_local_files_allow))
+            }
+        } else {
+            FilledTonalButton(
+                onClick = onScan,
+                enabled = !state.busy,
+                shape = RoundedCornerShape(ResonanceRadii.sm),
+            ) {
+                if (state.busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(R.string.settings_local_files_scan))
                 }
             }
         }
     }
 }
 
-/**
- * The songs the listener downloaded, and what they take.
- *
- * The songs stay on the device until they are taken away, so the card says how much room
- * they take and offers to open them or to take them away.
- */
 @Composable
-private fun DownloadsCard(
+private fun DownloadsSection(
     usedBytes: Long,
     onOpen: () -> Unit,
     onRemoveAll: () -> Unit,
 ) {
-    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_downloads),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.sonoraHeading(),
-            )
-            SettingRow(
-                title = stringResource(R.string.settings_downloads_body),
+    Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.lg)) {
+        ResonanceGroup {
+            DetailValueRow(
+                label = stringResource(R.string.settings_downloads_body),
                 value = downloadSizeLabel(usedBytes),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onOpen) {
-                    Text(stringResource(R.string.settings_downloads_open))
+        }
+        ResonanceGroup {
+            ActionRow(
+                icon = ResonanceIcons.download,
+                title = stringResource(R.string.settings_downloads_open),
+                onClick = onOpen,
+            )
+            SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+            ActionRow(
+                icon = ResonanceIcons.trash,
+                title = stringResource(R.string.settings_downloads_remove),
+                destructive = true,
+                enabled = usedBytes > 0,
+                onClick = onRemoveAll,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppearanceSection(
+    theme: AppTheme,
+    dynamicColor: Boolean,
+    onThemeChange: (AppTheme) -> Unit,
+    onDynamicColorChange: (Boolean) -> Unit,
+) {
+    val colors = Resonance.colors
+    Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.lg)) {
+        // Segmented theme selector replaces 3 stacked radio buttons.
+        ResonanceGroup(shape = RoundedCornerShape(ResonanceRadii.md)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(ResonanceSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.xs),
+            ) {
+                AppTheme.entries.forEach { option ->
+                    val selected = option == theme
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(ResonanceRadii.sm))
+                            .background(if (selected) colors.surfaceHighest else colors.surface)
+                            .selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                onClick = { onThemeChange(option) },
+                            )
+                            .padding(vertical = ResonanceSpacing.md),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(themeLabel(option)),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) colors.accent else colors.inkMuted,
+                        )
+                    }
                 }
-                OutlinedButton(onClick = onRemoveAll, enabled = usedBytes > 0) {
-                    Text(stringResource(R.string.settings_downloads_remove))
+            }
+        }
+
+        ResonanceGroup {
+            ToggleRow(
+                title = stringResource(R.string.settings_dynamic_color),
+                detail = stringResource(R.string.settings_dynamic_color_body),
+                checked = dynamicColor,
+                enabled = dynamicColorAvailable(),
+                onCheckedChange = onDynamicColorChange,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LanguageSection(
+    language: String?,
+    onLanguageChange: (String?) -> Unit,
+) {
+    val colors = Resonance.colors
+    val languages = stringArrayResource(R.array.languages)
+    val configuration = LocalConfiguration.current
+    val appLocale = configuration.locales[0]
+    var langQuery by remember { mutableStateOf("") }
+    val systemLabel = stringResource(R.string.settings_language_system)
+    val needle = langQuery.trim().lowercase()
+    val filtered = languages.filter { tag ->
+        if (needle.isEmpty()) {
+            true
+        } else {
+            val label = if (tag == AppLocale.SYSTEM) systemLabel else AppLocale.nameOf(tag, appLocale)
+            needle in label.lowercase() || needle in tag.lowercase()
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.md)) {
+        SettingsSearchField(
+            query = langQuery,
+            onQueryChange = { langQuery = it },
+            placeholder = stringResource(R.string.settings_language_search),
+        )
+        ResonanceGroup {
+            filtered.forEachIndexed { index, tag ->
+                val label = if (tag == AppLocale.SYSTEM) {
+                    systemLabel
+                } else {
+                    AppLocale.nameOf(tag, appLocale)
+                }
+                SelectionRow(
+                    title = label,
+                    selected = tag == (language ?: AppLocale.SYSTEM),
+                    onClick = { onLanguageChange(if (tag == AppLocale.SYSTEM) null else tag) },
+                )
+                if (index < filtered.lastIndex) {
+                    SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+                }
+            }
+            if (filtered.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.settings_search_none),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkMuted,
+                    modifier = Modifier.padding(ResonanceSpacing.lg),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationsSection(
+    required: Boolean,
+    allowed: Boolean,
+    onRequest: () -> Unit,
+) {
+    val colors = Resonance.colors
+    Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.lg)) {
+        ResonanceGroup {
+            Text(
+                text = when {
+                    !required -> stringResource(R.string.settings_notifications_unavailable)
+                    allowed -> stringResource(R.string.settings_notifications_allowed)
+                    else -> stringResource(R.string.settings_notifications_denied)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.inkMuted,
+                modifier = Modifier.padding(ResonanceSpacing.lg),
+            )
+        }
+        if (required && !allowed) {
+            Button(
+                onClick = onRequest,
+                shape = RoundedCornerShape(ResonanceRadii.sm),
+            ) {
+                Text(stringResource(R.string.settings_enable_notifications))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutSection(
+    updateState: AppUpdateState,
+    onCheckForUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onInstallPermissionNeeded: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = Resonance.colors
+    Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.lg)) {
+        ResonanceGroup {
+            DetailValueRow(
+                label = stringResource(R.string.settings_version),
+                value = BuildConfig.VERSION_NAME,
+            )
+            SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+            Box(modifier = Modifier.padding(ResonanceSpacing.lg)) {
+                UpdateSection(
+                    updateState = updateState,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onDownloadUpdate = onDownloadUpdate,
+                    onInstall = { file ->
+                        when (val result = AppUpdater.launchInstaller(context, file)) {
+                            is InstallLaunchResult.Started -> onInstallPermissionNeeded(false)
+                            is InstallLaunchResult.NeedsPermission -> {
+                                onInstallPermissionNeeded(true)
+                                runCatching { context.startActivity(result.settingsIntent) }
+                            }
+                            is InstallLaunchResult.Failed -> Unit
+                        }
+                    },
+                    onOpenRelease = { url -> openLink(context, url) },
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.settings_about_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.inkMuted,
+            modifier = Modifier.padding(horizontal = ResonanceSpacing.xs),
+        )
+
+        ResonanceGroup {
+            ActionRow(
+                icon = ResonanceIcons.external,
+                title = stringResource(R.string.settings_source_repository),
+                onClick = { openLink(context, REPOSITORY_URL) },
+            )
+            SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+            ActionRow(
+                icon = ResonanceIcons.external,
+                title = stringResource(R.string.settings_release_notes),
+                onClick = { openLink(context, RELEASES_URL) },
+            )
+            SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+            ActionRow(
+                icon = ResonanceIcons.info,
+                title = stringResource(R.string.settings_licenses),
+                onClick = { openLink(context, LICENSES_URL) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticsSection(nativeStatus: CoreStatus) {
+    val colors = Resonance.colors
+    val statusText = when (nativeStatus.state) {
+        CoreState.NotStarted,
+        CoreState.Initializing -> stringResource(R.string.settings_native_loading)
+        CoreState.Ready -> if (nativeStatus.failure != null) {
+            stringResource(R.string.settings_native_failed, nativeStatus.failure.message)
+        } else {
+            stringResource(R.string.settings_native_ready)
+        }
+        is CoreState.Failed -> stringResource(R.string.settings_native_failed, nativeStatus.state.message)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.lg)) {
+        ResonanceGroup {
+            DetailValueRow(
+                label = stringResource(R.string.settings_source),
+                value = stringResource(R.string.settings_source_value),
+            )
+            SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+            DetailValueRow(
+                label = stringResource(R.string.settings_native_status),
+                value = statusText,
+            )
+        }
+        SettingsSection(title = stringResource(R.string.settings_limitations)) {
+            Column(
+                modifier = Modifier.padding(ResonanceSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_limitations_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkMuted,
+                )
+                Text(
+                    text = stringResource(R.string.settings_po_token_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkSubtle,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CacheSizeRow(
+    gigabytes: Int,
+    onChange: (Int) -> Unit,
+) {
+    val colors = Resonance.colors
+    val range = AppSettings.CACHE_SIZE_GB_RANGE
+    val label = stringResource(R.string.settings_cache_size)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ResonanceSpacing.lg, vertical = ResonanceSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.xs),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.ink,
+                )
+                Text(
+                    text = stringResource(R.string.settings_cache_size_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted,
+                )
+            }
+            Text(
+                text = stringResource(R.string.unit_gb, gigabytes),
+                style = TabularNumberStyle,
+                color = colors.accent,
+            )
+        }
+        Slider(
+            value = gigabytes.toFloat(),
+            onValueChange = { value -> onChange(value.toInt()) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = range.count() - 2,
+            modifier = Modifier.semantics { contentDescription = label },
+        )
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    title: String,
+    detail: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+) {
+    val colors = Resonance.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
+            .padding(horizontal = ResonanceSpacing.lg, vertical = ResonanceSpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) colors.ink else colors.inkSubtle,
+            )
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkMuted,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+@Composable
+private fun SelectionRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    subtitle: String? = null,
+) {
+    val colors = Resonance.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .padding(horizontal = ResonanceSpacing.lg, vertical = ResonanceSpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (selected) colors.accent else colors.ink,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted,
+                )
+            }
+        }
+        if (selected) {
+            Icon(
+                painter = ResonanceIcons.check,
+                contentDescription = null,
+                tint = colors.accent,
+                modifier = Modifier.size(ResonanceSizes.iconMd),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(
+    icon: Painter,
+    title: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    accent: Boolean = false,
+    destructive: Boolean = false,
+) {
+    val colors = Resonance.colors
+    val tint = when {
+        !enabled -> colors.inkSubtle
+        destructive -> colors.error
+        accent -> colors.accent
+        else -> colors.ink
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = ResonanceSpacing.lg, vertical = ResonanceSpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+    ) {
+        Icon(
+            painter = icon,
+            contentDescription = null,
+            tint = if (accent || destructive || !enabled) tint else colors.inkMuted,
+            modifier = Modifier.size(ResonanceSizes.iconLg),
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = tint,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            painter = ResonanceIcons.chevronRight,
+            contentDescription = null,
+            tint = colors.inkSubtle,
+            modifier = Modifier.size(ResonanceSizes.iconMd),
+        )
+    }
+}
+
+@Composable
+private fun DetailValueRow(
+    label: String,
+    value: String,
+) {
+    val colors = Resonance.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ResonanceSpacing.lg, vertical = ResonanceSpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.ink,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.inkMuted,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun UpdateSection(
+    updateState: AppUpdateState,
+    onCheckForUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onInstall: (File) -> Unit,
+    onOpenRelease: (String) -> Unit,
+) {
+    val colors = Resonance.colors
+    Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm)) {
+        when (updateState) {
+            AppUpdateState.Idle -> {
+                FilledTonalButton(
+                    onClick = onCheckForUpdates,
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
+                ) {
+                    Text(stringResource(R.string.settings_check_updates))
+                }
+            }
+            AppUpdateState.Checking -> {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(
+                        text = stringResource(R.string.settings_checking_updates),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.inkMuted,
+                    )
+                }
+            }
+            AppUpdateState.UpToDate -> {
+                Text(
+                    text = stringResource(R.string.settings_up_to_date),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkMuted,
+                )
+                TextButton(onClick = onCheckForUpdates) {
+                    Text(stringResource(R.string.settings_check_updates))
+                }
+            }
+            is AppUpdateState.Available -> {
+                Text(
+                    text = stringResource(
+                        R.string.settings_update_available,
+                        updateState.release.version,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.accent,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm)) {
+                    Button(
+                        onClick = onDownloadUpdate,
+                        shape = RoundedCornerShape(ResonanceRadii.sm),
+                    ) {
+                        Text(stringResource(R.string.settings_update_download))
+                    }
+                    if (updateState.release.htmlUrl.isNotBlank()) {
+                        TextButton(onClick = { onOpenRelease(updateState.release.htmlUrl) }) {
+                            Text(stringResource(R.string.settings_update_open_release))
+                        }
+                    }
+                }
+            }
+            is AppUpdateState.Downloading -> {
+                val percent = (updateState.progress * 100f).toInt().coerceIn(0, 100)
+                Text(
+                    text = stringResource(R.string.settings_update_downloading, percent),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkMuted,
+                )
+                LinearProgressIndicator(
+                    progress = { updateState.progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            is AppUpdateState.ReadyToInstall -> {
+                Text(
+                    text = stringResource(
+                        if (updateState.permissionNeeded) {
+                            R.string.settings_update_permission_needed
+                        } else {
+                            R.string.settings_update_ready
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkMuted,
+                )
+                Button(
+                    onClick = { onInstall(updateState.file) },
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
+                ) {
+                    Text(stringResource(R.string.settings_update_install))
+                }
+            }
+            is AppUpdateState.Error -> {
+                Text(
+                    text = stringResource(R.string.settings_update_failed, updateState.message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.error,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm)) {
+                    TextButton(onClick = onCheckForUpdates) {
+                        Text(stringResource(R.string.settings_check_updates))
+                    }
+                    if (!updateState.releaseUrl.isNullOrBlank()) {
+                        TextButton(onClick = { onOpenRelease(updateState.releaseUrl) }) {
+                            Text(stringResource(R.string.settings_update_open_release))
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-/** The stream levels the active provider serves, best first. */
+private fun sessionSkipsSections(session: SessionSnapshot?): Boolean =
+    session?.providerCapabilities?.any { it.key == "skip_segments" } == true
+
+private fun sessionMarksAiMusic(session: SessionSnapshot?): Boolean =
+    session?.providerCapabilities?.any { it.key == "ai_marks" } == true
+
+private fun sessionSupportsRadio(session: SessionSnapshot?): Boolean =
+    session != null && AndroidOperations.supports(session, AndroidOperation.RADIO)
+
 private fun sessionQualities(session: SessionSnapshot?): List<QualityOffer> {
     val capability = session?.providerCapabilities?.firstOrNull { it.key == "qualities" }
         ?: return emptyList()
@@ -892,7 +2003,6 @@ private fun sessionQualities(session: SessionSnapshot?): List<QualityOffer> {
     return value.offers
 }
 
-/** The name of a stream level. */
 @Composable
 private fun qualityLabel(quality: StreamQuality): String = when (quality) {
     StreamQuality.HI_RES -> stringResource(R.string.settings_stream_quality_hi_res)
@@ -902,7 +2012,6 @@ private fun qualityLabel(quality: StreamQuality): String = when (quality) {
     StreamQuality.LOW -> stringResource(R.string.settings_stream_quality_low)
 }
 
-/** What a level streams as, such as "AAC, up to 256 kbps". */
 @Composable
 private fun encodingLabel(offer: QualityOffer): String = when (val encoding = offer.encoding) {
     is CapabilityEncoding.Flac -> {
@@ -926,7 +2035,6 @@ private fun encodingLabel(offer: QualityOffer): String = when (val encoding = of
     CapabilityEncoding.Other -> stringResource(R.string.settings_stream_quality_other)
 }
 
-/** What a lossy level streams as, said with or without the ceiling it may reach. */
 @Composable
 private fun lossyLabel(codec: String, kbps: Int, upTo: Boolean): String = if (upTo) {
     stringResource(R.string.settings_stream_quality_lossy_up_to, codec, kbps)
@@ -934,194 +2042,6 @@ private fun lossyLabel(codec: String, kbps: Int, upTo: Boolean): String = if (up
     stringResource(R.string.settings_stream_quality_lossy, codec, kbps)
 }
 
-/** The lyrics settings: whether lyrics are looked up, and where they come from. */
-@Composable
-private fun LyricsCard(
-    lyrics: LyricsPreferences,
-    onLyricsChange: (LyricsPreferences) -> Unit,
-) {
-    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_lyrics),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.sonoraHeading(),
-            )
-            ToggleRow(
-                title = stringResource(R.string.settings_lyrics_enabled),
-                detail = stringResource(R.string.settings_lyrics_enabled_body),
-                checked = lyrics.enabled,
-                onCheckedChange = { enabled -> onLyricsChange(lyrics.copy(enabled = enabled)) },
-            )
-            ToggleRow(
-                title = stringResource(R.string.settings_lyrics_word_synced_first),
-                detail = stringResource(R.string.settings_lyrics_word_synced_first_body),
-                checked = lyrics.wordSyncedFirst,
-                onCheckedChange = { first ->
-                    onLyricsChange(lyrics.copy(wordSyncedFirst = first))
-                },
-            )
-            ToggleRow(
-                title = stringResource(R.string.settings_lyrics_romanized),
-                detail = stringResource(R.string.settings_lyrics_romanized_body),
-                checked = lyrics.romanized,
-                onCheckedChange = { romanized ->
-                    onLyricsChange(lyrics.copy(romanized = romanized))
-                },
-            )
-            if (lyrics.romanized) {
-                Text(
-                    text = stringResource(R.string.settings_lyrics_writing_systems),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                WritingSystem.entries.forEach { system ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = system in lyrics.scripts,
-                                onValueChange = { chosen ->
-                                    val scripts = if (chosen) {
-                                        lyrics.scripts + system
-                                    } else {
-                                        lyrics.scripts - system
-                                    }
-                                    onLyricsChange(lyrics.copy(scripts = scripts))
-                                },
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = system in lyrics.scripts,
-                            onCheckedChange = null,
-                        )
-                        Text(
-                            text = stringResource(writingSystemLabel(system)),
-                            modifier = Modifier.padding(start = 8.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
-            }
-            Text(
-                text = stringResource(R.string.settings_lyrics_sources),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            lyrics.order.forEach { source ->
-                LyricsSourceRow(
-                    source = source,
-                    enabled = source in lyrics.enabledSources,
-                    onEnabledChange = { chosen ->
-                        val sources = if (chosen) {
-                            lyrics.enabledSources + source
-                        } else {
-                            lyrics.enabledSources - source
-                        }
-                        onLyricsChange(lyrics.copy(enabledSources = sources))
-                    },
-                    onMoveUp = {
-                        onLyricsChange(lyrics.moved(source, -1))
-                    },
-                    onMoveDown = {
-                        onLyricsChange(lyrics.moved(source, 1))
-                    },
-                )
-            }
-        }
-    }
-}
-
-/** One lyrics source, with the switch that asks it and the buttons that move it. */
-@Composable
-private fun LyricsSourceRow(
-    source: LyricsSource,
-    enabled: Boolean,
-    onEnabledChange: (Boolean) -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = enabled,
-                onValueChange = onEnabledChange,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(
-            checked = enabled,
-            onCheckedChange = null,
-        )
-        Text(
-            text = stringResource(lyricsSourceLabel(source)),
-            modifier = Modifier
-                .padding(start = 8.dp)
-                .weight(1f),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        IconButton(onClick = onMoveUp) {
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowUp,
-                contentDescription = stringResource(
-                    R.string.settings_lyrics_source_move_up,
-                    stringResource(lyricsSourceLabel(source)),
-                ),
-            )
-        }
-        IconButton(onClick = onMoveDown) {
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
-                contentDescription = stringResource(
-                    R.string.settings_lyrics_source_move_down,
-                    stringResource(lyricsSourceLabel(source)),
-                ),
-            )
-        }
-    }
-}
-
-/** A setting with a switch, a name, and the line under it. */
-@Composable
-private fun ToggleRow(
-    title: String,
-    detail: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = checked,
-                onValueChange = onCheckedChange,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                text = detail,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-        )
-    }
-}
-
-/** The name of a lyrics source. */
 @Composable
 private fun lyricsSourceLabel(source: LyricsSource): Int = when (source) {
     LyricsSource.YOUTUBE_MUSIC -> R.string.settings_lyrics_source_youtube
@@ -1132,7 +2052,6 @@ private fun lyricsSourceLabel(source: LyricsSource): Int = when (source) {
     LyricsSource.NETEASE -> R.string.settings_lyrics_source_netease
 }
 
-/** The name of a writing system. */
 @Composable
 private fun writingSystemLabel(system: WritingSystem): Int = when (system) {
     WritingSystem.JAPANESE -> R.string.settings_writing_system_japanese
@@ -1144,297 +2063,13 @@ private fun writingSystemLabel(system: WritingSystem): Int = when (system) {
     WritingSystem.OTHER -> R.string.settings_writing_system_other
 }
 
-/** The language the app draws itself in. */
-@Composable
-private fun LanguageCard(
-    language: String?,
-    onLanguageChange: (String?) -> Unit,
-) {
-    val languages = stringArrayResource(R.array.languages)
-    val configuration = LocalConfiguration.current
-    val appLocale = configuration.locales[0]
-    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_language),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.sonoraHeading(),
-            )
-            languages.forEach { tag ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(
-                            selected = tag == (language ?: AppLocale.SYSTEM),
-                            onClick = {
-                                onLanguageChange(if (tag == AppLocale.SYSTEM) null else tag)
-                            },
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = tag == (language ?: AppLocale.SYSTEM),
-                        onClick = null,
-                    )
-                    Text(
-                        text = if (tag == AppLocale.SYSTEM) {
-                            stringResource(R.string.settings_language_system)
-                        } else {
-                            AppLocale.nameOf(tag, appLocale)
-                        },
-                        modifier = Modifier.padding(start = 8.dp),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** The theme the app draws itself in, and the colours it takes from the wallpaper. */
-@Composable
-private fun AppearanceCard(
-    theme: AppTheme,
-    dynamicColor: Boolean,
-    onThemeChange: (AppTheme) -> Unit,
-    onDynamicColorChange: (Boolean) -> Unit,
-) {
-    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_appearance),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.sonoraHeading(),
-            )
-            AppTheme.entries.forEach { option ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(
-                            selected = option == theme,
-                            onClick = { onThemeChange(option) },
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = option == theme,
-                        onClick = null,
-                    )
-                    Text(
-                        text = stringResource(themeLabel(option)),
-                        modifier = Modifier.padding(start = 8.dp),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-            }
-            SonoraDivider()
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.settings_dynamic_color),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_dynamic_color_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = dynamicColor,
-                    onCheckedChange = onDynamicColorChange,
-                    enabled = dynamicColorAvailable(),
-                )
-            }
-        }
-    }
-}
-
-/** The name of a theme. */
 private fun themeLabel(theme: AppTheme): Int = when (theme) {
     AppTheme.SYSTEM -> R.string.settings_theme_system
     AppTheme.LIGHT -> R.string.settings_theme_light
     AppTheme.DARK -> R.string.settings_theme_dark
 }
 
-/** Whether the device offers the colours of its wallpaper. */
-private fun dynamicColorAvailable(): Boolean =
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-/** The version of the app, its source, and the licences of the code it uses. */
-@Composable
-private fun AboutCard(
-    updateState: AppUpdateState,
-    onCheckForUpdates: () -> Unit,
-    onDownloadUpdate: () -> Unit,
-    onInstallPermissionNeeded: (Boolean) -> Unit,
-) {
-    val context = LocalContext.current
-    ObsidianCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_about),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.sonoraHeading(),
-            )
-            SettingRow(
-                title = stringResource(R.string.settings_version),
-                value = BuildConfig.VERSION_NAME,
-            )
-            SonoraDivider()
-            UpdateSection(
-                updateState = updateState,
-                onCheckForUpdates = onCheckForUpdates,
-                onDownloadUpdate = onDownloadUpdate,
-                onInstall = { file ->
-                    when (val result = AppUpdater.launchInstaller(context, file)) {
-                        is InstallLaunchResult.Started -> onInstallPermissionNeeded(false)
-                        is InstallLaunchResult.NeedsPermission -> {
-                            onInstallPermissionNeeded(true)
-                            runCatching { context.startActivity(result.settingsIntent) }
-                        }
-                        is InstallLaunchResult.Failed -> Unit
-                    }
-                },
-                onOpenRelease = { url -> openLink(context, url) },
-            )
-            SonoraDivider()
-            Text(
-                text = stringResource(R.string.settings_about_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TextButton(onClick = { openLink(context, REPOSITORY_URL) }) {
-                Text(stringResource(R.string.settings_source_repository))
-            }
-            TextButton(onClick = { openLink(context, RELEASES_URL) }) {
-                Text(stringResource(R.string.settings_release_notes))
-            }
-            TextButton(onClick = { openLink(context, LICENSES_URL) }) {
-                Text(stringResource(R.string.settings_licenses))
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpdateSection(
-    updateState: AppUpdateState,
-    onCheckForUpdates: () -> Unit,
-    onDownloadUpdate: () -> Unit,
-    onInstall: (java.io.File) -> Unit,
-    onOpenRelease: (String) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        when (updateState) {
-            AppUpdateState.Idle -> {
-                FilledTonalButton(onClick = onCheckForUpdates) {
-                    Text(stringResource(R.string.settings_check_updates))
-                }
-            }
-            AppUpdateState.Checking -> {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Text(
-                        text = stringResource(R.string.settings_checking_updates),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            AppUpdateState.UpToDate -> {
-                Text(
-                    text = stringResource(R.string.settings_up_to_date),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = onCheckForUpdates) {
-                    Text(stringResource(R.string.settings_check_updates))
-                }
-            }
-            is AppUpdateState.Available -> {
-                Text(
-                    text = stringResource(
-                        R.string.settings_update_available,
-                        updateState.release.version,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onDownloadUpdate) {
-                        Text(stringResource(R.string.settings_update_download))
-                    }
-                    if (updateState.release.htmlUrl.isNotBlank()) {
-                        TextButton(onClick = { onOpenRelease(updateState.release.htmlUrl) }) {
-                            Text(stringResource(R.string.settings_update_open_release))
-                        }
-                    }
-                }
-            }
-            is AppUpdateState.Downloading -> {
-                val percent = (updateState.progress * 100f).toInt().coerceIn(0, 100)
-                Text(
-                    text = stringResource(R.string.settings_update_downloading, percent),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                LinearProgressIndicator(
-                    progress = { updateState.progress.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            is AppUpdateState.ReadyToInstall -> {
-                Text(
-                    text = stringResource(
-                        if (updateState.permissionNeeded) {
-                            R.string.settings_update_permission_needed
-                        } else {
-                            R.string.settings_update_ready
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Button(onClick = { onInstall(updateState.file) }) {
-                    Text(stringResource(R.string.settings_update_install))
-                }
-            }
-            is AppUpdateState.Error -> {
-                Text(
-                    text = stringResource(R.string.settings_update_failed, updateState.message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onCheckForUpdates) {
-                        Text(stringResource(R.string.settings_check_updates))
-                    }
-                    if (!updateState.releaseUrl.isNullOrBlank()) {
-                        TextButton(onClick = { onOpenRelease(updateState.releaseUrl) }) {
-                            Text(stringResource(R.string.settings_update_open_release))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
+private fun dynamicColorAvailable(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /** Opens a page in the browser the device has for it. */
 internal fun openLink(context: Context, url: String) {
@@ -1442,14 +2077,9 @@ internal fun openLink(context: Context, url: String) {
     runCatching { context.startActivity(intent) }
 }
 
-/** Where the app's source lives. */
-private const val REPOSITORY_URL = "https://github.com/backuprp2temp-oss/vybe"
-
-/** Where the notes of every build of the Android app live. */
-private const val RELEASES_URL = "https://github.com/backuprp2temp-oss/vybe/releases"
-
-/** Where the licences of the code the app uses are written down. */
-private const val LICENSES_URL = "https://github.com/backuprp2temp-oss/vybe/blob/main/docs/THIRD-PARTY.md"
+private const val REPOSITORY_URL = "https://github.com/backuprp2temp-oss/Synq"
+private const val RELEASES_URL = "https://github.com/backuprp2temp-oss/Synq/releases"
+private const val LICENSES_URL = "https://github.com/backuprp2temp-oss/Synq/blob/main/docs/THIRD-PARTY.md"
 
 @Composable
 private fun ManualCookieDialog(
@@ -1459,14 +2089,22 @@ private fun ManualCookieDialog(
     onDismiss: () -> Unit,
     onDiscover: () -> Unit,
 ) {
+    val colors = Resonance.colors
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = colors.surface,
+        titleContentColor = colors.ink,
+        textContentColor = colors.inkMuted,
         tonalElevation = 0.dp,
-        shape = RoundedCornerShape(20.dp),
-        title = { Text(stringResource(R.string.settings_account_paste_cookie)) },
+        shape = RoundedCornerShape(ResonanceRadii.group),
+        title = {
+            Text(
+                stringResource(R.string.settings_account_paste_cookie),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm)) {
                 Text(
                     text = stringResource(R.string.settings_account_paste_cookie_body),
                     style = MaterialTheme.typography.bodyMedium,
@@ -1476,6 +2114,8 @@ private fun ManualCookieDialog(
                     onValueChange = onCookieChange,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy,
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
+                    colors = sonoraInputColors(),
                     visualTransformation = PasswordVisualTransformation(),
                     label = { Text(stringResource(R.string.settings_account_cookie_label)) },
                 )
@@ -1485,13 +2125,18 @@ private fun ManualCookieDialog(
             Button(
                 onClick = onDiscover,
                 enabled = cookieHeader.isNotBlank() && !busy,
+                shape = RoundedCornerShape(ResonanceRadii.sm),
             ) {
                 Text(stringResource(R.string.settings_account_find_profiles))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
-                Text(stringResource(R.string.common_cancel))
+            TextButton(
+                onClick = onDismiss,
+                enabled = !busy,
+                shape = RoundedCornerShape(ResonanceRadii.sm),
+            ) {
+                Text(stringResource(R.string.common_cancel), color = colors.inkMuted)
             }
         },
     )
@@ -1504,14 +2149,22 @@ private fun AccountPickerDialog(
     onDismiss: () -> Unit,
     onSelect: (YouTubeAccount) -> Unit,
 ) {
+    val colors = Resonance.colors
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = colors.surface,
+        titleContentColor = colors.ink,
+        textContentColor = colors.inkMuted,
         tonalElevation = 0.dp,
-        shape = RoundedCornerShape(20.dp),
-        title = { Text(stringResource(R.string.settings_account_choose_profile)) },
+        shape = RoundedCornerShape(ResonanceRadii.group),
+        title = {
+            Text(
+                stringResource(R.string.settings_account_choose_profile),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.xs)) {
                 accounts.forEach { account ->
                     TextButton(
                         onClick = { onSelect(account) },
@@ -1519,8 +2172,10 @@ private fun AccountPickerDialog(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(account.name)
-                            account.detail?.let { Text(it) }
+                            Text(account.name, color = colors.ink)
+                            account.detail?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = colors.inkMuted)
+                            }
                         }
                     }
                 }
@@ -1528,32 +2183,12 @@ private fun AccountPickerDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel))
+            TextButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(ResonanceRadii.sm),
+            ) {
+                Text(stringResource(R.string.common_cancel), color = colors.inkMuted)
             }
         },
     )
-}
-
-@Composable
-private fun SettingRow(
-    title: String,
-    value: String,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyLarge,
-        )
-    }
 }

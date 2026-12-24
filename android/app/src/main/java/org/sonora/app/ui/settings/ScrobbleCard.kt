@@ -5,10 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -30,32 +29,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.core.model.ScrobbleLinkKind
 import org.sonora.app.core.model.ScrobbleService
-import org.sonora.app.ui.components.ObsidianCard
+import org.sonora.app.ui.components.ResonanceEyebrow
+import org.sonora.app.ui.components.ResonanceGroup
+import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.components.SonoraDivider
-import org.sonora.app.ui.components.sonoraHeading
 import org.sonora.app.ui.components.sonoraInputColors
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
+import org.sonora.app.ui.theme.TabularNumberStyle
 
-/** The share of a song that has to play before it counts as a listen, at its smallest. */
 private const val MIN_SCROBBLE_PERCENT = 50f
-
-/** The share of a song that has to play before it counts as a listen, at its largest. */
 private const val MAX_SCROBBLE_PERCENT = 100f
-
-/** How many steps the rule of a listen moves in, so every step is five percent. */
 private const val SCROBBLE_PERCENT_STEPS = 9
 
-/**
- * The scrobbling settings: one row per service, the rule of a listen, and the provider's plays.
- *
- * The accounts live in the app's own encrypted store, and the native core holds the rules of a
- * listen, so this card only says which services are linked and where a link stands.
- */
+/** Grouped scrobbling sub-page: connected services and listen rules. */
 @Composable
 fun ScrobbleCard(
     state: ScrobbleUiState,
@@ -72,11 +68,11 @@ fun ScrobbleCard(
     onProviderChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = Resonance.colors
     var prompt by remember { mutableStateOf<ScrobbleService?>(null) }
     var openedUrl by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
-    // The approval page is opened once per link, even if the screen rotates while waiting.
     LaunchedEffect(state.waitingUrl) {
         val url = state.waitingUrl
         if (!url.isNullOrEmpty() && url != openedUrl) {
@@ -87,90 +83,108 @@ fun ScrobbleCard(
         }
     }
 
-    ObsidianCard(modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_scrobbling),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.sonoraHeading(),
-            )
-            state.error?.let { error ->
-                Text(
-                    text = stringResource(R.string.settings_scrobbling_failed),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                Text(
-                    text = error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.lg),
+    ) {
+        state.error?.let { error ->
+            ResonanceGroup {
+                Column(
+                    modifier = Modifier.padding(ResonanceSpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.xs),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_scrobbling_failed),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.error,
+                    )
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkMuted,
+                    )
+                }
             }
-            state.services.forEach { service ->
-                ScrobbleServiceRow(
-                    service = service,
-                    waiting = state.waiting == service.id,
-                    onConnect = {
-                        // A service with nothing to type goes straight to the browser, while
-                        // the rest ask for what they need first.
-                        if (service.link == ScrobbleLinkKind.BROWSER) {
-                            onConnect(service, "", "")
-                        } else {
-                            prompt = service
-                        }
-                    },
-                    onCancel = onCancel,
-                    onDisconnect = { onDisconnect(service.id) },
-                    onEnabledChange = { enabled -> onEnabledChange(service.id, enabled) },
-                )
+        }
+
+        if (state.services.isNotEmpty()) {
+            ResonanceGroup {
+                state.services.forEachIndexed { index, service ->
+                    ScrobbleServiceRow(
+                        service = service,
+                        waiting = state.waiting == service.id,
+                        onConnect = {
+                            if (service.link == ScrobbleLinkKind.BROWSER) {
+                                onConnect(service, "", "")
+                            } else {
+                                prompt = service
+                            }
+                        },
+                        onCancel = onCancel,
+                        onDisconnect = { onDisconnect(service.id) },
+                        onEnabledChange = { enabled -> onEnabledChange(service.id, enabled) },
+                    )
+                    if (index < state.services.lastIndex) {
+                        SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+                    }
+                }
             }
-            SonoraDivider()
-            Text(
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm)) {
+            ResonanceEyebrow(
                 text = stringResource(R.string.settings_scrobbling_threshold),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = ResonanceSpacing.xs),
             )
-            Text(
-                text = stringResource(R.string.settings_scrobbling_threshold_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Slider(
-                    value = percent.toFloat(),
-                    onValueChange = { chosen -> onPercentChange(chosen.toInt()) },
-                    valueRange = MIN_SCROBBLE_PERCENT..MAX_SCROBBLE_PERCENT,
-                    steps = SCROBBLE_PERCENT_STEPS,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = stringResource(R.string.settings_scrobbling_percent, percent.toString()),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-            ScrobbleToggleRow(
-                title = stringResource(R.string.settings_scrobbling_full_play),
-                detail = stringResource(R.string.settings_scrobbling_full_play_body),
-                checked = fullPlay,
-                onCheckedChange = onFullPlayChange,
-            )
-            if (providerName != null) {
-                ScrobbleToggleRow(
-                    title = stringResource(R.string.settings_scrobbling_provider, providerName),
-                    detail = stringResource(
-                        R.string.settings_scrobbling_provider_body,
-                        providerName
+            ResonanceGroup {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = ResonanceSpacing.lg,
+                        vertical = ResonanceSpacing.md,
                     ),
-                    checked = providerScrobbles,
-                    onCheckedChange = onProviderChange,
+                    verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.xs),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_scrobbling_threshold_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inkMuted,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_scrobbling_percent, percent.toString()),
+                            style = TabularNumberStyle,
+                            color = colors.accent,
+                            modifier = Modifier.padding(start = ResonanceSpacing.sm),
+                        )
+                    }
+                    Slider(
+                        value = percent.toFloat(),
+                        onValueChange = { chosen -> onPercentChange(chosen.toInt()) },
+                        valueRange = MIN_SCROBBLE_PERCENT..MAX_SCROBBLE_PERCENT,
+                        steps = SCROBBLE_PERCENT_STEPS,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+                ScrobbleToggleRow(
+                    title = stringResource(R.string.settings_scrobbling_full_play),
+                    detail = stringResource(R.string.settings_scrobbling_full_play_body),
+                    checked = fullPlay,
+                    onCheckedChange = onFullPlayChange,
                 )
+                if (providerName != null) {
+                    SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.lg))
+                    ScrobbleToggleRow(
+                        title = stringResource(R.string.settings_scrobbling_provider, providerName),
+                        detail = stringResource(R.string.settings_scrobbling_provider_body, providerName),
+                        checked = providerScrobbles,
+                        onCheckedChange = onProviderChange,
+                    )
+                }
             }
         }
     }
@@ -187,12 +201,6 @@ fun ScrobbleCard(
     }
 }
 
-/**
- * One scrobbling service, with the button that links it and the switch that turns it on.
- *
- * A linked service keeps its link when it is switched off, so the listens can be turned back
- * on without linking the account again.
- */
 @Composable
 private fun ScrobbleServiceRow(
     service: ScrobbleService,
@@ -202,37 +210,46 @@ private fun ScrobbleServiceRow(
     onDisconnect: () -> Unit,
     onEnabledChange: (Boolean) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    val colors = Resonance.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ResonanceSpacing.lg, vertical = ResonanceSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
+        ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(scrobbleServiceName(service.id)),
                     style = MaterialTheme.typography.bodyLarge,
+                    color = colors.ink,
                 )
                 Text(
                     text = scrobbleServiceStatus(service, waiting),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (service.refused) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (service.refused) colors.error else colors.inkMuted,
                 )
             }
             if (service.linked) {
                 Switch(checked = service.enabled, onCheckedChange = onEnabledChange)
-                IconButton(onClick = onDisconnect) {
+                IconButton(
+                    onClick = onDisconnect,
+                    modifier = Modifier.size(ResonanceSizes.touchTarget),
+                ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Logout,
-                        contentDescription = stringResource(
-                            R.string.settings_scrobbling_disconnect,
-                        ),
+                        painter = ResonanceIcons.logOut,
+                        contentDescription = stringResource(R.string.settings_scrobbling_disconnect),
+                        tint = colors.inkMuted,
+                        modifier = Modifier.size(ResonanceSizes.iconMd),
                     )
                 }
             } else if (waiting) {
-                // The link waits for the listener, so it can be given up on.
                 TextButton(onClick = onCancel) {
-                    Text(stringResource(R.string.common_cancel))
+                    Text(stringResource(R.string.common_cancel), color = colors.inkMuted)
                 }
             } else {
                 TextButton(onClick = onConnect) {
@@ -242,13 +259,12 @@ private fun ScrobbleServiceRow(
         }
         Text(
             text = stringResource(scrobbleServiceDetail(service.id)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.inkSubtle,
         )
     }
 }
 
-/** Where one scrobbling service stands, as the row says it. */
 @Composable
 private fun scrobbleServiceStatus(service: ScrobbleService, waiting: Boolean): String = when {
     waiting -> stringResource(R.string.settings_scrobbling_waiting)
@@ -258,7 +274,6 @@ private fun scrobbleServiceStatus(service: ScrobbleService, waiting: Boolean): S
     else -> stringResource(R.string.settings_scrobbling_as, service.account)
 }
 
-/** The name of one scrobbling service. */
 private fun scrobbleServiceName(id: String): Int = when (id) {
     "lastfm" -> R.string.settings_scrobbling_lastfm
     "librefm" -> R.string.settings_scrobbling_librefm
@@ -268,7 +283,6 @@ private fun scrobbleServiceName(id: String): Int = when (id) {
     else -> R.string.settings_scrobbling_lastfm
 }
 
-/** The line under the name of one scrobbling service. */
 private fun scrobbleServiceDetail(id: String): Int = when (id) {
     "lastfm" -> R.string.settings_scrobbling_lastfm_body
     "librefm" -> R.string.settings_scrobbling_librefm_body
@@ -278,7 +292,6 @@ private fun scrobbleServiceDetail(id: String): Int = when (id) {
     else -> R.string.settings_scrobbling_librefm_body
 }
 
-/** A setting with a switch, a name, and the line under it. */
 @Composable
 private fun ScrobbleToggleRow(
     title: String,
@@ -286,44 +299,45 @@ private fun ScrobbleToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val colors = Resonance.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .toggleable(
                 value = checked,
+                role = Role.Switch,
                 onValueChange = onCheckedChange,
-            ),
+            )
+            .padding(horizontal = ResonanceSpacing.lg, vertical = ResonanceSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
+                color = colors.ink,
             )
             Text(
                 text = detail,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkMuted,
             )
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-        )
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
-/**
- * The dialog that asks for what a scrobbling service needs before it can be linked.
- *
- * A service that is approved in a browser needs nothing typed out, so it has no dialog at all.
- */
 @Composable
 private fun ScrobbleLinkDialog(
     service: ScrobbleService,
     onDismiss: () -> Unit,
     onConnect: (String, String) -> Unit,
 ) {
+    val colors = Resonance.colors
     var first by remember { mutableStateOf("") }
     var second by remember { mutableStateOf("") }
     val context = LocalContext.current
@@ -332,17 +346,23 @@ private fun ScrobbleLinkDialog(
     val secondLabel = scrobbleSecondField(service.link)
     val firstMasked = service.link == ScrobbleLinkKind.TOKEN
     val secondMasked = service.link != ScrobbleLinkKind.TOKEN
-    // The server of a ListenBrainz token is its own, and the listener may leave it out.
     val secondNeeded = service.link != ScrobbleLinkKind.TOKEN
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = colors.surface,
+        titleContentColor = colors.ink,
+        textContentColor = colors.inkMuted,
         tonalElevation = 0.dp,
-        shape = RoundedCornerShape(20.dp),
-        title = { Text(stringResource(R.string.settings_scrobbling_title, title)) },
+        shape = RoundedCornerShape(ResonanceRadii.group),
+        title = {
+            Text(
+                text = stringResource(R.string.settings_scrobbling_title, title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm)) {
                 Text(
                     text = stringResource(scrobbleServiceDetail(service.id)),
                     style = MaterialTheme.typography.bodyMedium,
@@ -352,7 +372,7 @@ private fun ScrobbleLinkDialog(
                     onValueChange = { first = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
                     colors = sonoraInputColors(),
                     label = { Text(stringResource(firstLabel)) },
                     visualTransformation = if (firstMasked) {
@@ -366,7 +386,7 @@ private fun ScrobbleLinkDialog(
                     onValueChange = { second = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
                     colors = sonoraInputColors(),
                     label = { Text(stringResource(secondLabel)) },
                     visualTransformation = if (secondMasked) {
@@ -386,19 +406,22 @@ private fun ScrobbleLinkDialog(
             Button(
                 onClick = { onConnect(first, second) },
                 enabled = first.isNotBlank() && (!secondNeeded || second.isNotBlank()),
+                shape = RoundedCornerShape(ResonanceRadii.sm),
             ) {
                 Text(stringResource(R.string.settings_scrobbling_connect))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel))
+            TextButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(ResonanceRadii.sm),
+            ) {
+                Text(stringResource(R.string.common_cancel), color = colors.inkMuted)
             }
         },
     )
 }
 
-/** The name of the first field a scrobbling service asks for. */
 private fun scrobbleFirstField(link: ScrobbleLinkKind): Int = when (link) {
     ScrobbleLinkKind.KEYS -> R.string.settings_scrobbling_api_key
     ScrobbleLinkKind.TOKEN -> R.string.settings_scrobbling_token
@@ -407,7 +430,6 @@ private fun scrobbleFirstField(link: ScrobbleLinkKind): Int = when (link) {
     ScrobbleLinkKind.BROWSER -> R.string.settings_scrobbling_api_key
 }
 
-/** The name of the second field a scrobbling service asks for. */
 private fun scrobbleSecondField(link: ScrobbleLinkKind): Int = when (link) {
     ScrobbleLinkKind.KEYS -> R.string.settings_scrobbling_secret
     ScrobbleLinkKind.TOKEN -> R.string.settings_scrobbling_server_optional
@@ -416,7 +438,6 @@ private fun scrobbleSecondField(link: ScrobbleLinkKind): Int = when (link) {
     ScrobbleLinkKind.BROWSER -> R.string.settings_scrobbling_api_key
 }
 
-/** The name of the page a scrobbling service's credentials are made at. */
 private fun scrobbleRequestLabel(link: ScrobbleLinkKind): Int = when (link) {
     ScrobbleLinkKind.TOKEN -> R.string.settings_scrobbling_token_request
     ScrobbleLinkKind.PASSWORD -> R.string.settings_scrobbling_password_request

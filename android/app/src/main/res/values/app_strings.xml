@@ -288,6 +288,29 @@
     <string name="history_failed">%1$s</string>
     <string name="history_failed_unknown">The listening history could not be changed</string>
 
+    <string name="settings_section_playback">Playback &amp; audio</string>
+    <string name="settings_section_storage">Library &amp; storage</string>
+    <string name="settings_section_connected">Connected</string>
+    <string name="settings_section_app">App</string>
+    <string name="settings_section_about">About Synq</string>
+    <string name="settings_account_manage">Manage</string>
+    <string name="settings_account_sign_in_short">Sign in</string>
+    <string name="settings_audio_quality">Audio quality</string>
+    <string name="settings_diagnostics">Diagnostics</string>
+    <string name="settings_sessions_subtitle">Listen together in real time</string>
+    <string name="settings_scrobbling_off">Off</string>
+    <string name="settings_scrobbling_connected_count">%1$d connected</string>
+    <string name="settings_summary_on">On</string>
+    <string name="settings_summary_off">Off</string>
+    <string name="settings_summary_update_available">Update %1$s</string>
+    <string name="settings_local_files_summary_songs">%1$s songs</string>
+    <string name="settings_local_files_permission_needed">Permission needed</string>
+    <string name="settings_local_files_none">No songs yet</string>
+    <string name="settings_language_search">Search languages</string>
+    <string name="settings_notifications_managed">Managed by system</string>
+    <string name="settings_playback_summary">Autoplay, normalization, cache</string>
+    <string name="settings_downloads_empty">None</string>
+
     <string name="notification_permission_title">Playback notifications</string>
     <string name="notification_permission_body">Allow notifications so Synq can show playback controls on the lock screen.</string>
 
