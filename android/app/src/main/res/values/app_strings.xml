@@ -203,7 +203,6 @@
     <string name="now_playing_open">Open now playing</string>
     <string name="now_playing_queue">Open queue</string>
     <string name="now_playing_album">Album: %1$s</string>
-    <string name="now_playing_stream_format">%1$s · %2$d kbps</string>
     <string name="now_playing_shuffle_on">Disable shuffle</string>
     <string name="now_playing_shuffle_off">Enable shuffle</string>
     <string name="now_playing_repeat_off">Repeat off</string>

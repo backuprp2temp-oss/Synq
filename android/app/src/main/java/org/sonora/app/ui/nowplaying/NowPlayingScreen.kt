@@ -82,7 +82,6 @@ import org.sonora.app.playback.PlaybackRepeatMode
 import org.sonora.app.playback.PlaybackUiState
 import org.sonora.app.playback.SleepTimerMode
 import org.sonora.app.playback.SleepTimerState
-import org.sonora.app.playback.StreamFormat
 import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.components.menuButtonName
@@ -499,11 +498,6 @@ fun NowPlayingScreen(
                     onSet = onSetSleepTimer,
                 )
             }
-            val formatLabel = streamFormat(state)
-            if (formatLabel != null) {
-                Spacer(modifier = Modifier.height(ResonanceSpacing.sm))
-                QualityBadge(label = formatLabel)
-            }
             if (state.sleepTimer.mode != SleepTimerMode.OFF) {
                 val activeLabel = when (state.sleepTimer.mode) {
                     SleepTimerMode.END_OF_TRACK -> stringResource(R.string.sleep_timer_end_track_active)
@@ -554,24 +548,6 @@ private fun SecondaryControlButton(
                     .background(colors.accent),
             )
         }
-    }
-}
-
-/** Quiet meta tag naming the codec and bitrate of the active stream. */
-@Composable
-private fun QualityBadge(label: String) {
-    val colors = Resonance.colors
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(ResonanceRadii.xs))
-            .background(colors.ink.copy(alpha = 0.08f))
-            .padding(horizontal = ResonanceSpacing.sm, vertical = ResonanceSpacing.xs),
-    ) {
-        Text(
-            text = label,
-            style = TabularNumberStyle.copy(color = colors.inkMuted),
-            maxLines = 1,
-        )
     }
 }
 
@@ -818,19 +794,6 @@ private fun SleepTimerControl(
                 }
             },
         )
-    }
-}
-
-/** What the provider serves the current song as, or null when it says nothing. */
-@Composable
-private fun streamFormat(state: PlaybackUiState): String? {
-    val codec = StreamFormat.codecName(state.streamCodec)
-    if (codec.isEmpty()) return null
-    val bitrate = state.streamBitrate.takeIf { value -> value > 0 }
-    return if (bitrate == null) {
-        codec
-    } else {
-        stringResource(R.string.now_playing_stream_format, codec, bitrate / 1000)
     }
 }
 
