@@ -58,6 +58,8 @@ object SonoraRoutes {
     const val USER = "user/{id}"
     const val SESSIONS = "sessions"
     const val REMOTE_DEVICES = "remote_devices"
+    const val PLAYLIST_IMPORT = "playlist_import"
+    const val LOCAL_PLAYLIST = "local_playlist/{id}"
 
     /** Builds a detail route with a provider id that may contain URL punctuation. */
     fun detail(kind: DetailKind, id: String): String =
@@ -79,4 +81,7 @@ object SonoraRoutes {
 
     /** Builds a route for a user's public profile page. */
     fun user(id: String): String = "user/${Uri.encode(id)}"
+
+    /** Builds a route for a playlist stored locally on this device. */
+    fun localPlaylist(id: String): String = "local_playlist/${Uri.encode(id)}"
 }

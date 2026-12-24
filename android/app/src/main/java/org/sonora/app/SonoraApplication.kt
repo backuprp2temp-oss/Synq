@@ -16,6 +16,7 @@ import org.sonora.app.core.CoverStore
 import org.sonora.app.core.DownloadManager
 import org.sonora.app.core.DownloadStore
 import org.sonora.app.core.LocalLibraryReader
+import org.sonora.app.core.LocalPlaylistStore
 import org.sonora.app.core.PinStore
 import org.sonora.app.core.SonoraCoreClient
 import org.sonora.app.core.StationStore
@@ -38,6 +39,9 @@ class SonoraApplication : Application() {
 
     /** The internet radio stations the app keeps of its own. */
     val stationStore: StationStore by lazy { StationStore(this) }
+
+    /** Playlists saved locally on this device (supports guest and signed-in imports). */
+    val localPlaylistStore: LocalPlaylistStore by lazy { LocalPlaylistStore(this) }
 
     /**
      * The public cover the listener chose for a song.

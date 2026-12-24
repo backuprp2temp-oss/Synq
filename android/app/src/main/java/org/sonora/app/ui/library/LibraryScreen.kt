@@ -47,6 +47,7 @@ import org.sonora.app.core.model.Album
 import org.sonora.app.core.model.Artist
 import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.LibraryShape
+import org.sonora.app.core.model.LocalPlaylist
 import org.sonora.app.core.model.OutlineEntry
 import org.sonora.app.core.model.Pin
 import org.sonora.app.core.model.Playlist
@@ -84,6 +85,10 @@ fun LibraryScreen(
     onBrowseSearch: () -> Unit,
     modifier: Modifier = Modifier,
     onCreatePlaylist: () -> Unit = {},
+    onImportPlaylist: () -> Unit = {},
+    localPlaylists: List<LocalPlaylist> = emptyList(),
+    onOpenLocalPlaylist: (String) -> Unit = {},
+    onDeleteLocalPlaylist: (String) -> Unit = {},
     onCreateSmartPlaylist: (() -> Unit)? = null,
     onEditSmartRules: ((Playlist) -> Unit)? = null,
     onOpenHistory: () -> Unit = {},
@@ -119,6 +124,10 @@ fun LibraryScreen(
         )
     if (showGuest) {
         GuestLibrary(
+            localPlaylists = localPlaylists,
+            onImportPlaylist = onImportPlaylist,
+            onOpenLocalPlaylist = onOpenLocalPlaylist,
+            onDeleteLocalPlaylist = onDeleteLocalPlaylist,
             onBrowseHome = onBrowseHome,
             onBrowseSearch = onBrowseSearch,
             onOpenHistory = onOpenHistory,
@@ -148,6 +157,10 @@ fun LibraryScreen(
             onOpenArtist = onOpenArtist,
             onOpenPlaylist = onOpenPlaylist,
             onCreatePlaylist = onCreatePlaylist,
+            onImportPlaylist = onImportPlaylist,
+            localPlaylists = localPlaylists,
+            onOpenLocalPlaylist = onOpenLocalPlaylist,
+            onDeleteLocalPlaylist = onDeleteLocalPlaylist,
             onCreateSmartPlaylist = onCreateSmartPlaylist,
             onEditSmartRules = onEditSmartRules,
             onOpenHistory = onOpenHistory,
@@ -272,6 +285,10 @@ private fun LibraryShortcutTile(
 
 @Composable
 private fun GuestLibrary(
+    localPlaylists: List<LocalPlaylist>,
+    onImportPlaylist: () -> Unit,
+    onOpenLocalPlaylist: (String) -> Unit,
+    onDeleteLocalPlaylist: (String) -> Unit,
     onBrowseHome: () -> Unit,
     onBrowseSearch: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -300,6 +317,48 @@ private fun GuestLibrary(
             onOpenDownloads = onOpenDownloads,
             onOpenHistory = onOpenHistory,
         )
+        FilledTonalButton(
+            onClick = onImportPlaylist,
+            shape = RoundedCornerShape(ResonanceRadii.sm),
+        ) {
+            Icon(
+                painter = ResonanceIcons.listPlus,
+                contentDescription = null,
+                modifier = Modifier.size(ResonanceSizes.iconSm),
+            )
+            Text(
+                text = stringResource(R.string.library_import_playlist),
+                modifier = Modifier.padding(start = ResonanceSpacing.sm),
+            )
+        }
+        if (localPlaylists.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm)) {
+                Text(
+                    text = stringResource(R.string.local_playlist_section),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.ink,
+                )
+                localPlaylists.forEachIndexed { index, playlist ->
+                    CatalogRow(
+                        name = playlist.name,
+                        detail = stringResource(R.string.local_playlist_meta, playlist.tracks.size),
+                        cover = playlist.cover,
+                        tag = "local_playlist:${playlist.id}",
+                        position = RowPosition(index, localPlaylists.size),
+                        onClick = { onOpenLocalPlaylist(playlist.id) },
+                        actions = { dismiss ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.playlist_delete)) },
+                                onClick = {
+                                    dismiss()
+                                    onDeleteLocalPlaylist(playlist.id)
+                                },
+                            )
+                        },
+                    )
+                }
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -376,6 +435,10 @@ private fun SignedInLibrary(
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
     onCreatePlaylist: () -> Unit,
+    onImportPlaylist: () -> Unit = {},
+    localPlaylists: List<LocalPlaylist> = emptyList(),
+    onOpenLocalPlaylist: (String) -> Unit = {},
+    onDeleteLocalPlaylist: (String) -> Unit = {},
     onCreateSmartPlaylist: (() -> Unit)? = null,
     onEditSmartRules: ((Playlist) -> Unit)? = null,
     onOpenHistory: () -> Unit,
@@ -501,6 +564,20 @@ private fun SignedInLibrary(
                         modifier = Modifier.padding(start = ResonanceSpacing.sm),
                     )
                 }
+                FilledTonalButton(
+                    onClick = onImportPlaylist,
+                    shape = RoundedCornerShape(ResonanceRadii.sm),
+                ) {
+                    Icon(
+                        painter = ResonanceIcons.listPlus,
+                        contentDescription = null,
+                        modifier = Modifier.size(ResonanceSizes.iconSm),
+                    )
+                    Text(
+                        text = stringResource(R.string.library_import_playlist),
+                        modifier = Modifier.padding(start = ResonanceSpacing.sm),
+                    )
+                }
             }
         }
         if (!session.authenticated) {
@@ -561,6 +638,9 @@ private fun SignedInLibrary(
             )
             else -> PlaylistLibrary(
                 playlists = library?.playlists.orEmpty(),
+                localPlaylists = localPlaylists,
+                onOpenLocalPlaylist = onOpenLocalPlaylist,
+                onDeleteLocalPlaylist = onDeleteLocalPlaylist,
                 folders = state.outline.filter { it.isFolder },
                 onOpen = onOpenPlaylist,
                 onOpenFolder = onOpenFolder,
@@ -853,6 +933,9 @@ private fun ArtistLibrary(
 private fun PlaylistLibrary(
     playlists: List<Playlist>,
     folders: List<OutlineEntry>,
+    localPlaylists: List<LocalPlaylist> = emptyList(),
+    onOpenLocalPlaylist: (String) -> Unit = {},
+    onDeleteLocalPlaylist: (String) -> Unit = {},
     onOpen: (String) -> Unit,
     onOpenFolder: (String) -> Unit,
     onRenamePlaylist: (Playlist) -> Unit,
@@ -866,12 +949,34 @@ private fun PlaylistLibrary(
     pinnedIds: Set<String> = emptySet(),
     onTogglePin: ((Pin, Boolean) -> Unit)? = null,
 ) {
-    if (playlists.isEmpty() && folders.isEmpty()) {
+    if (playlists.isEmpty() && folders.isEmpty() && localPlaylists.isEmpty()) {
         EmptyState(message = stringResource(R.string.library_empty_tab))
         return
     }
-    val rows = playlists.size + folders.size
+    val rows = localPlaylists.size + playlists.size + folders.size
     LazyColumn(modifier = Modifier.fillMaxSize()) {
+        itemsIndexed(
+            items = localPlaylists,
+            key = { _, playlist -> "local:${playlist.id}" },
+        ) { index, playlist ->
+            CatalogRow(
+                name = playlist.name,
+                detail = stringResource(R.string.local_playlist_meta, playlist.tracks.size),
+                cover = playlist.cover,
+                tag = "local_playlist:${playlist.id}",
+                position = RowPosition(index, rows),
+                onClick = { onOpenLocalPlaylist(playlist.id) },
+                actions = { dismiss ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.playlist_delete)) },
+                        onClick = {
+                            dismiss()
+                            onDeleteLocalPlaylist(playlist.id)
+                        },
+                    )
+                },
+            )
+        }
         itemsIndexed(
             items = playlists,
             key = { index, playlist -> "${index}:${playlist.id ?: playlist.name}" },
@@ -881,7 +986,7 @@ private fun PlaylistLibrary(
                 detail = playlist.owner,
                 cover = playlist.artworkUrl,
                 tag = "playlist:${playlist.id ?: playlist.name}",
-                position = RowPosition(index, rows),
+                position = RowPosition(localPlaylists.size + index, rows),
                 onClick = { playlist.id?.let(onOpen) },
                 actions = { dismiss ->
                     if (playlist.owned) {

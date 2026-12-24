@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
@@ -71,6 +72,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.NavType
+import kotlinx.coroutines.launch
 import org.sonora.app.NavigationRequest
 import org.sonora.app.R
 import org.sonora.app.SonoraApplication
@@ -127,6 +129,10 @@ import org.sonora.app.ui.nowplaying.NowPlayingScreen
 import org.sonora.app.ui.pins.PinActionsViewModel
 import org.sonora.app.ui.pins.PinMessage
 import org.sonora.app.ui.pins.PinsScreen
+import org.sonora.app.ui.playlists.ImportResult
+import org.sonora.app.ui.playlists.LocalPlaylistScreen
+import org.sonora.app.ui.playlists.PlaylistImportScreen
+import org.sonora.app.ui.playlists.PlaylistImportViewModel
 import org.sonora.app.ui.profile.UserProfileScreen
 import org.sonora.app.ui.profile.UserProfileViewModel
 import org.sonora.app.ui.releases.NewReleasesScreen
@@ -183,6 +189,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val runningTrackIds by downloadsViewModel.runningTrackIds.collectAsStateWithLifecycle()
     val browseViewModel: BrowseViewModel = viewModel()
     val browseState by browseViewModel.state.collectAsStateWithLifecycle()
+    val playlistImportViewModel: PlaylistImportViewModel = viewModel()
+    val localPlaylists by application.localPlaylistStore.playlists.collectAsStateWithLifecycle()
+    val appScope = rememberCoroutineScope()
     val session by coreClient.session.collectAsStateWithLifecycle()
     val settings by application.appSettings.state.collectAsStateWithLifecycle()
     val savedTrackIds = remember(libraryState.library) {
@@ -913,6 +922,21 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         }
                     },
                     onCreatePlaylist = { createPlaylistOpen = true },
+                    onImportPlaylist = {
+                        playlistImportViewModel.reset()
+                        navController.navigate(SonoraRoutes.PLAYLIST_IMPORT) {
+                            launchSingleTop = true
+                        }
+                    },
+                    localPlaylists = localPlaylists,
+                    onOpenLocalPlaylist = { id ->
+                        navController.navigate(SonoraRoutes.localPlaylist(id)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onDeleteLocalPlaylist = { id ->
+                        application.localPlaylistStore.delete(id)
+                    },
                     onCreateSmartPlaylist = if (canEditSmartPlaylists) {
                         {
                             navController.navigate(SonoraRoutes.SMART_PLAYLIST_NEW) {
@@ -1271,6 +1295,103 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onCancelAll = { downloadsViewModel.cancelAll() },
                     onRemoveAll = { downloadsViewModel.removeAll() },
                 )
+            }
+            composable(SonoraRoutes.PLAYLIST_IMPORT) {
+                val importState by playlistImportViewModel.state.collectAsStateWithLifecycle()
+                LaunchedEffect(importState.result) {
+                    val outcome = importState.result ?: return@LaunchedEffect
+                    playlistImportViewModel.consumeResult()
+                    when (outcome) {
+                        is ImportResult.Local -> {
+                            navController.navigate(SonoraRoutes.localPlaylist(outcome.playlistId)) {
+                                popUpTo(SonoraRoutes.PLAYLIST_IMPORT) { inclusive = true }
+                            }
+                        }
+                        is ImportResult.Remote -> {
+                            libraryActionsViewModel.refresh()
+                            navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, outcome.playlistId)) {
+                                popUpTo(SonoraRoutes.PLAYLIST_IMPORT) { inclusive = true }
+                            }
+                        }
+                    }
+                }
+                PlaylistImportScreen(
+                    state = importState,
+                    signedIn = session?.authenticated == true,
+                    onBack = navController::navigateUp,
+                    onSelectTab = playlistImportViewModel::selectTab,
+                    onSpotifyUrlChange = playlistImportViewModel::updateSpotifyUrl,
+                    onTextListChange = playlistImportViewModel::updateTextList,
+                    onPlaylistNameChange = playlistImportViewModel::updatePlaylistName,
+                    onSaveToAccountChange = playlistImportViewModel::setSaveToAccount,
+                    onImportSpotify = playlistImportViewModel::importSpotifyLink,
+                    onImportFile = playlistImportViewModel::importFile,
+                    onImportText = playlistImportViewModel::importTextList,
+                    onToggleRow = playlistImportViewModel::toggleRow,
+                    onBackToChoose = playlistImportViewModel::backToChoose,
+                    onSavePlaylist = playlistImportViewModel::savePlaylist,
+                )
+            }
+            composable(SonoraRoutes.LOCAL_PLAYLIST) { entry ->
+                val rawId = entry.arguments?.getString("id").orEmpty()
+                val decodedId = remember(rawId) { android.net.Uri.decode(rawId) }
+                val playlist = remember(localPlaylists, decodedId) {
+                    localPlaylists.firstOrNull { it.id == decodedId }
+                }
+                var renameOpen by remember { mutableStateOf(false) }
+                var copying by remember { mutableStateOf(false) }
+                val copiedMessage = stringResource(R.string.local_playlist_copied)
+                LocalPlaylistScreen(
+                    playlist = playlist,
+                    signedIn = session?.authenticated == true,
+                    copyingToAccount = copying,
+                    currentTrackId = playbackState.currentTrack?.id,
+                    playing = playbackState.playing,
+                    onBack = navController::navigateUp,
+                    onPlayTrack = playbackViewModel::play,
+                    onQueueTrack = playbackViewModel::queue,
+                    onPlayNextTrack = playbackViewModel::playNext,
+                    onPlayLastTrack = playbackViewModel::playLast,
+                    onRemoveTrackAt = { index ->
+                        application.localPlaylistStore.removeTrackAt(decodedId, index)
+                    },
+                    onRename = { renameOpen = true },
+                    onDelete = {
+                        application.localPlaylistStore.delete(decodedId)
+                        navController.navigateUp()
+                    },
+                    onCopyToAccount = {
+                        val current = playlist ?: return@LocalPlaylistScreen
+                        copying = true
+                        appScope.launch {
+                            try {
+                                val remoteId = playlistImportViewModel.copyLocalToAccount(current)
+                                if (remoteId != null) {
+                                    libraryActionsViewModel.refresh()
+                                    snackbarHostState.showSnackbar(copiedMessage)
+                                    navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, remoteId)) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            } finally {
+                                copying = false
+                            }
+                        }
+                    },
+                )
+                if (renameOpen && playlist != null) {
+                    NameDialog(
+                        title = stringResource(R.string.playlist_rename),
+                        label = stringResource(R.string.playlist_new_name),
+                        confirmLabel = stringResource(R.string.playlist_rename),
+                        initialValue = playlist.name,
+                        onConfirm = { name ->
+                            renameOpen = false
+                            application.localPlaylistStore.rename(playlist.id, name)
+                        },
+                        onDismiss = { renameOpen = false },
+                    )
+                }
             }
             composable(SonoraRoutes.BROWSE) {
                 LaunchedEffect(session?.sessionEpoch) {

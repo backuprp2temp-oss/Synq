@@ -281,12 +281,6 @@
 
     <string name="settings_autoplay">Autoplay similar tracks</string>
     <string name="settings_autoplay_body">Keep playing similar songs when your queue runs low</string>
-
-    <string name="history_removed">Removed %1$s from the history</string>
-    <string name="history_cleared">The listening history was cleared</string>
-    <string name="history_failed">%1$s</string>
-    <string name="history_failed_unknown">The listening history could not be changed</string>
-
     <string name="settings_section_playback">Playback &amp; audio</string>
     <string name="settings_section_storage">Library &amp; storage</string>
     <string name="settings_section_connected">Connected</string>
@@ -309,6 +303,11 @@
     <string name="settings_notifications_managed">Managed by system</string>
     <string name="settings_playback_summary">Autoplay, normalization, cache</string>
     <string name="settings_downloads_empty">None</string>
+
+    <string name="history_removed">Removed %1$s from the history</string>
+    <string name="history_cleared">The listening history was cleared</string>
+    <string name="history_failed">%1$s</string>
+    <string name="history_failed_unknown">The listening history could not be changed</string>
 
     <string name="notification_permission_title">Playback notifications</string>
     <string name="notification_permission_body">Allow notifications so Synq can show playback controls on the lock screen.</string>
@@ -345,4 +344,41 @@
     <string name="account_sign_in_refresh">Refresh page</string>
     <string name="account_sign_in_secure">Private browser</string>
     <string name="account_browser_unavailable">This device has no browser engine. Use Paste cookie header in Settings instead.</string>
+
+    <string name="library_import_playlist">Import playlist</string>
+    <string name="import_playlist_title">Import playlist</string>
+    <string name="import_playlist_body">Bring playlists from Spotify, Apple Music, Tidal, Deezer, or any text list into Synq.</string>
+    <string name="import_source_spotify">Spotify link</string>
+    <string name="import_source_file">File</string>
+    <string name="import_source_text">Text list</string>
+    <string name="import_spotify_label">Public Spotify playlist link</string>
+    <string name="import_spotify_placeholder">https://open.spotify.com/playlist/…</string>
+    <string name="import_spotify_limit_note">Spotify’s public preview link shares up to the first 100 songs. For larger or private playlists, export a CSV file (for example with Exportify) and use the File tab.</string>
+    <string name="import_spotify_truncated_warning">Spotify only shared the first 100 songs from this link. Use a CSV export in the File tab to import the full playlist.</string>
+    <string name="import_fetch_playlist">Fetch playlist</string>
+    <string name="import_file_heading">CSV, M3U, M3U8, or plain text</string>
+    <string name="import_file_body">Works with exports of any size from Exportify, TuneMyMusic, Soundiiz, Apple Music, and local music players.</string>
+    <string name="import_choose_file">Choose file</string>
+    <string name="import_playlist_name_label">Playlist name</string>
+    <string name="import_text_label">Songs (one per line)</string>
+    <string name="import_text_placeholder">Blinding Lights - The Weeknd\nLevitating - Dua Lipa</string>
+    <string name="import_find_songs">Find songs</string>
+    <string name="import_dest_youtube">Save to YouTube Music</string>
+    <string name="import_dest_device">Save on this device</string>
+    <string name="import_guest_device_note">This playlist will be saved on your device so you can play it without signing in.</string>
+    <string name="import_matching_progress">Matching %1$d of %2$d songs…</string>
+    <string name="import_match_summary">%1$d matched · %2$d not found</string>
+    <string name="import_not_found">Not found on YouTube Music</string>
+    <string name="import_save_playlist">Save %1$d songs</string>
+    <string name="import_saving_progress">Adding %1$d of %2$d songs…</string>
+
+    <string name="local_playlist_label">On this device</string>
+    <string name="local_playlist_section">Saved on this device</string>
+    <string name="local_playlist_meta">Saved on this device · %1$d songs</string>
+    <string name="local_playlist_play">Play</string>
+    <string name="local_playlist_more">Playlist options</string>
+    <string name="local_playlist_copy_youtube">Copy to YouTube Music</string>
+    <string name="local_playlist_copied">Copied to YouTube Music</string>
+    <string name="local_playlist_remove_track">Remove from playlist</string>
+    <string name="local_playlist_missing">This playlist is no longer on this device.</string>
 </resources>
