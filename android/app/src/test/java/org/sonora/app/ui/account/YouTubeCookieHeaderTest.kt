@@ -1,6 +1,8 @@
 package org.sonora.app.ui.account
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Pins the narrow cookie scope used by the Android browser handoff. */
@@ -24,5 +26,14 @@ class YouTubeCookieHeaderTest {
     @Test
     fun `an absent browser cookie becomes an empty header`() {
         assertEquals("", youTubeCookieHeader(null))
+    }
+
+    @Test
+    fun `detects signed-in youtube auth cookies only`() {
+        assertFalse(hasYouTubeAuthCookie(""))
+        assertFalse(hasYouTubeAuthCookie("PREF=f1; VISITOR_INFO1_LIVE=xyz"))
+        assertTrue(hasYouTubeAuthCookie("PREF=f1; SAPISID=abc"))
+        assertTrue(hasYouTubeAuthCookie("PREF=f1; __Secure-3PAPISID=proof"))
+        assertTrue(hasYouTubeAuthCookie("__Secure-1PAPISID=proof"))
     }
 }

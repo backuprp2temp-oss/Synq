@@ -325,9 +325,24 @@
 
     <string name="potoken_page_title">YouTube proof-of-origin helper</string>
 
-    <string name="account_sign_in_title">Sign in to YouTube Music</string>
-    <string name="account_sign_in_body">Sign in with Google in this private browser. Synq passes the cookies directly to its native provider and stores them encrypted.</string>
-    <string name="account_sign_in_continue">Continue with this browser</string>
-    <string name="account_sign_in_fallback">If Google blocks this browser, close it and use Paste cookie header in Settings.</string>
+    <string name="account_sign_in_title">Connect YouTube Music</string>
+    <string name="account_sign_in_body">Bring your library, playlists, and likes into Synq.</string>
+    <string name="account_sign_in_benefit_library">Your library &amp; playlists</string>
+    <string name="account_sign_in_benefit_library_body">Sync saved albums, songs, and playlists</string>
+    <string name="account_sign_in_benefit_likes">Likes &amp; history</string>
+    <string name="account_sign_in_benefit_likes_body">Keep your favorites and recent plays</string>
+    <string name="account_sign_in_benefit_recs">Personal recommendations</string>
+    <string name="account_sign_in_benefit_recs_body">Home feed tuned to what you listen to</string>
+    <string name="account_sign_in_privacy">Encrypted on this device. Synq keeps your session private.</string>
+    <string name="account_sign_in_continue">Continue with Google</string>
+    <string name="account_sign_in_paste_instead">Paste cookie instead</string>
+    <string name="account_sign_in_trouble_paste">Having trouble? Paste cookie instead</string>
+    <string name="account_sign_in_done">Done</string>
+    <string name="account_sign_in_retry">Retry</string>
+    <string name="account_sign_in_connecting">Finding your account…</string>
+    <string name="account_sign_in_finishing">Signing you in…</string>
+    <string name="account_sign_in_choose_body">Select which YouTube Music profile to connect.</string>
+    <string name="account_sign_in_refresh">Refresh page</string>
+    <string name="account_sign_in_secure">Private browser</string>
     <string name="account_browser_unavailable">This device has no browser engine. Use Paste cookie header in Settings instead.</string>
 </resources>
