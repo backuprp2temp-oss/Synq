@@ -131,6 +131,7 @@ fun HistoryScreen(
                         onPlayLast = { onPlayLastTrack(play.track) },
                         detail = playedAtLabel(play.playedAt),
                         downloadState = downloads?.stateOf(play.track) ?: DownloadState.NONE,
+                        downloadProgress = downloads?.progressOf(play.track),
                         onDownload = downloads?.let { action ->
                             { action.onToggle(play.track) }
                         },

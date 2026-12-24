@@ -1,18 +1,25 @@
 package org.sonora.app.ui.downloads
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,20 +34,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import kotlin.math.roundToInt
 import org.sonora.app.R
 import org.sonora.app.core.model.DownloadEntry
 import org.sonora.app.core.model.DownloadStatus
 import org.sonora.app.core.model.RunningDownload
-import org.sonora.app.ui.components.CatalogRow
-import org.sonora.app.ui.components.EmptyState
+import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.MoreActionsMenu
+import org.sonora.app.ui.components.ResonanceEyebrow
+import org.sonora.app.ui.components.ResonanceGroup
+import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.components.RowPosition
+import org.sonora.app.ui.components.SonoraDivider
 import org.sonora.app.ui.components.sonoraHeading
 import org.sonora.app.ui.components.sonoraRow
+import org.sonora.app.ui.theme.Resonance
+import org.sonora.app.ui.theme.ResonanceRadii
+import org.sonora.app.ui.theme.ResonanceSizes
+import org.sonora.app.ui.theme.ResonanceSpacing
+import org.sonora.app.ui.theme.TabularNumberStyle
 
 /** The songs the listener downloaded, and the ones on their way. */
 @Composable
@@ -54,19 +73,29 @@ fun DownloadsScreen(
     onRemoveAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = Resonance.colors
     var removingAll by remember { mutableStateOf(false) }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.canvas),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(ResonanceSizes.touchTarget),
+            ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    painter = ResonanceIcons.chevronLeft,
                     contentDescription = stringResource(R.string.common_back),
+                    tint = colors.ink,
+                    modifier = Modifier.size(22.dp),
                 )
             }
             Text(
@@ -78,88 +107,112 @@ fun DownloadsScreen(
                     .weight(1f)
                     .sonoraHeading(),
             )
-            MoreActionsMenu(
-                contentDescription = stringResource(R.string.downloads_title),
-            ) { dismiss ->
-                if (state.running.isNotEmpty()) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.downloads_cancel_all)) },
-                        onClick = {
-                            dismiss()
-                            onCancelAll()
-                        },
-                    )
-                }
-                if (state.downloaded.isNotEmpty()) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.downloads_remove_all)) },
-                        onClick = {
-                            dismiss()
-                            removingAll = true
-                        },
-                    )
+            if (state.running.isNotEmpty() || state.downloaded.isNotEmpty()) {
+                MoreActionsMenu(
+                    contentDescription = stringResource(R.string.downloads_title),
+                ) { dismiss ->
+                    if (state.running.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.downloads_cancel_all)) },
+                            onClick = {
+                                dismiss()
+                                onCancelAll()
+                            },
+                        )
+                    }
+                    if (state.downloaded.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(R.string.downloads_remove_all),
+                                    color = colors.error,
+                                )
+                            },
+                            onClick = {
+                                dismiss()
+                                removingAll = true
+                            },
+                        )
+                    }
                 }
             }
         }
-        when {
-            state.running.isEmpty() && state.downloaded.isEmpty() -> EmptyState(
-                message = stringResource(R.string.downloads_empty),
-            )
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+
+        if (state.running.isEmpty() && state.downloaded.isEmpty()) {
+            DownloadsEmptyState(modifier = Modifier.weight(1f))
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = ResonanceSpacing.gutter,
+                    end = ResonanceSpacing.gutter,
+                    top = ResonanceSpacing.sm,
+                    bottom = 36.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.xl),
+            ) {
+                item(key = "summary") {
+                    OfflineSummaryCard(
+                        downloadedCount = state.downloaded.size,
+                        activeCount = state.running.size,
+                        usedBytes = state.usedBytes,
+                        onPlayOffline = state.downloaded.firstOrNull()?.let { first ->
+                            { onPlay(first) }
+                        },
+                        onShuffleOffline = if (state.downloaded.size > 1) {
+                            { onPlay(state.downloaded.random()) }
+                        } else {
+                            null
+                        },
+                    )
+                }
+
                 if (state.running.isNotEmpty()) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.downloads_active),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .padding(horizontal = 20.dp, vertical = 8.dp)
-                                .sonoraHeading(),
-                        )
-                    }
-                    itemsIndexed(
-                        items = state.running,
-                        key = { _, running -> "${running.scope}:${running.trackId}" },
-                    ) { index, running ->
-                        RunningDownloadRow(
-                            running = running,
-                            position = RowPosition(index, state.running.size),
-                            onCancel = { onCancel(running) },
-                        )
+                    item(key = "active-section") {
+                        Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm)) {
+                            ResonanceEyebrow(text = stringResource(R.string.downloads_active))
+                            ResonanceGroup {
+                                state.running.forEachIndexed { index, running ->
+                                    RunningDownloadRow(
+                                        running = running,
+                                        position = RowPosition(index, state.running.size),
+                                        onCancel = { onCancel(running) },
+                                    )
+                                    if (index < state.running.lastIndex) {
+                                        SonoraDivider(
+                                            modifier = Modifier.padding(
+                                                horizontal = ResonanceSpacing.lg,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
+
                 if (state.downloaded.isNotEmpty()) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.downloads_kept),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .padding(horizontal = 20.dp, vertical = 8.dp)
-                                .sonoraHeading(),
-                        )
-                    }
-                    itemsIndexed(
-                        items = state.downloaded,
-                        key = { _, entry -> "${entry.scope}:${entry.trackId}" },
-                    ) { index, entry ->
-                        CatalogRow(
-                            name = entry.name,
-                            detail = downloadDetail(entry),
-                            cover = entry.cover,
-                            tag = "download:${entry.scope}:${entry.trackId}",
-                            position = RowPosition(index, state.downloaded.size),
-                            onClick = { onPlay(entry) },
-                            actions = { dismiss ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.common_remove_download)) },
-                                    onClick = {
-                                        dismiss()
-                                        onRemove(entry)
-                                    },
-                                )
-                            },
-                        )
+                    item(key = "kept-section") {
+                        Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm)) {
+                            ResonanceEyebrow(text = stringResource(R.string.downloads_kept))
+                            ResonanceGroup {
+                                state.downloaded.forEachIndexed { index, entry ->
+                                    DownloadedTrackRow(
+                                        entry = entry,
+                                        position = RowPosition(index, state.downloaded.size),
+                                        onPlay = { onPlay(entry) },
+                                        onRemove = { onRemove(entry) },
+                                    )
+                                    if (index < state.downloaded.lastIndex) {
+                                        SonoraDivider(
+                                            modifier = Modifier.padding(
+                                                horizontal = ResonanceSpacing.lg,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -169,11 +222,21 @@ fun DownloadsScreen(
     if (removingAll) {
         AlertDialog(
             onDismissRequest = { removingAll = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = colors.surfaceHigh,
             tonalElevation = 0.dp,
-            shape = RoundedCornerShape(20.dp),
-            title = { Text(stringResource(R.string.downloads_remove_all_title)) },
-            text = { Text(stringResource(R.string.downloads_remove_all_body)) },
+            shape = RoundedCornerShape(ResonanceRadii.group),
+            title = {
+                Text(
+                    text = stringResource(R.string.downloads_remove_all_title),
+                    color = colors.ink,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.downloads_remove_all_body),
+                    color = colors.inkMuted,
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -181,73 +244,336 @@ fun DownloadsScreen(
                         onRemoveAll()
                     },
                 ) {
-                    Text(stringResource(R.string.downloads_remove_all))
+                    Text(
+                        text = stringResource(R.string.downloads_remove_all),
+                        color = colors.error,
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { removingAll = false }) {
-                    Text(stringResource(R.string.common_cancel))
+                    Text(
+                        text = stringResource(R.string.common_cancel),
+                        color = colors.inkMuted,
+                    )
                 }
             },
         )
     }
 }
 
-/**
- * One download on its way.
- *
- * The row says how much of the song has arrived and offers to stop it, the way the desktop
- * offers to stop a download.
- */
+@Composable
+private fun OfflineSummaryCard(
+    downloadedCount: Int,
+    activeCount: Int,
+    usedBytes: Long,
+    onPlayOffline: (() -> Unit)?,
+    onShuffleOffline: (() -> Unit)?,
+) {
+    val colors = Resonance.colors
+    val sizeText = downloadSizeLabel(usedBytes)
+    val summaryText = when {
+        downloadedCount == 1 -> stringResource(R.string.downloads_summary_one, sizeText)
+        downloadedCount > 1 -> stringResource(
+            R.string.downloads_summary_meta,
+            downloadedCount,
+            sizeText,
+        )
+        else -> stringResource(R.string.downloads_summary_active, activeCount)
+    }
+
+    ResonanceGroup {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(ResonanceSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(ResonanceRadii.md))
+                        .background(colors.accentSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = ResonanceIcons.download,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = summaryText,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.ink,
+                    )
+                    if (activeCount > 0 && downloadedCount > 0) {
+                        Text(
+                            text = stringResource(R.string.downloads_summary_active, activeCount),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.accent,
+                        )
+                    }
+                }
+            }
+            if (onPlayOffline != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Button(
+                        onClick = onPlayOffline,
+                        shape = RoundedCornerShape(ResonanceRadii.pill),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.accent,
+                            contentColor = colors.onAccent,
+                        ),
+                    ) {
+                        Icon(
+                            painter = ResonanceIcons.play,
+                            contentDescription = null,
+                            modifier = Modifier.size(ResonanceSizes.iconSm),
+                        )
+                        Text(
+                            text = stringResource(R.string.downloads_play_offline),
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = ResonanceSpacing.sm),
+                        )
+                    }
+                    if (onShuffleOffline != null) {
+                        IconButton(
+                            onClick = onShuffleOffline,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(colors.surfaceHigh),
+                        ) {
+                            Icon(
+                                painter = ResonanceIcons.shuffle,
+                                contentDescription = stringResource(
+                                    R.string.downloads_shuffle_offline,
+                                ),
+                                tint = colors.ink,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadsEmptyState(modifier: Modifier = Modifier) {
+    val colors = Resonance.colors
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = ResonanceSpacing.xxl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(ResonanceRadii.card))
+                .background(colors.surfaceHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = ResonanceIcons.download,
+                contentDescription = null,
+                tint = colors.inkMuted,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(ResonanceSpacing.lg))
+        Text(
+            text = stringResource(R.string.downloads_empty_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.ink,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(ResonanceSpacing.xs))
+        Text(
+            text = stringResource(R.string.downloads_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.inkMuted,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** One active download row with artwork, live byte/percent progress, and a cancel control. */
 @Composable
 private fun RunningDownloadRow(
     running: RunningDownload,
     position: RowPosition,
     onCancel: () -> Unit,
 ) {
+    val colors = Resonance.colors
+    val fraction = running.fraction
+    val statusText = when {
+        fraction != null && running.totalBytes > 0L -> stringResource(
+            R.string.downloads_progress_bytes,
+            downloadSizeLabel(running.receivedBytes),
+            downloadSizeLabel(running.totalBytes),
+            (fraction * 100f).roundToInt(),
+        )
+        running.status == DownloadStatus.RUNNING -> stringResource(
+            R.string.downloads_progress_downloading,
+        )
+        else -> stringResource(R.string.downloads_waiting)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .sonoraRow(position, "download-running:${running.scope}:${running.trackId}")
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = ResonanceSpacing.lg, vertical = ResonanceSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+        ) {
+            Artwork(
+                url = running.cover,
+                contentDescription = null,
+                shape = RoundedCornerShape(ResonanceRadii.sm),
+                targetSize = 48.dp,
+                modifier = Modifier.size(48.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     text = running.name,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                if (running.artist.isNotBlank()) {
-                    Text(
-                        text = running.artist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    text = if (running.artist.isBlank()) {
+                        statusText
+                    } else {
+                        "${running.artist} · $statusText"
+                    },
+                    style = TabularNumberStyle.copy(color = colors.inkMuted),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            IconButton(onClick = onCancel) {
+            IconButton(
+                onClick = onCancel,
+                modifier = Modifier.size(40.dp),
+            ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    painter = ResonanceIcons.close,
                     contentDescription = stringResource(R.string.downloads_cancel),
+                    tint = colors.inkMuted,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
-        val fraction = running.fraction
         when {
             fraction != null -> LinearProgressIndicator(
                 progress = { fraction },
-                modifier = Modifier.fillMaxWidth(),
+                color = colors.accent,
+                trackColor = colors.surfaceHighest,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(ResonanceRadii.pill)),
             )
-            running.status == DownloadStatus.RUNNING -> {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            running.status == DownloadStatus.RUNNING -> LinearProgressIndicator(
+                color = colors.accent,
+                trackColor = colors.surfaceHighest,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(ResonanceRadii.pill)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DownloadedTrackRow(
+    entry: DownloadEntry,
+    position: RowPosition,
+    onPlay: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val colors = Resonance.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onPlay)
+            .sonoraRow(position, "download:${entry.scope}:${entry.trackId}")
+            .padding(
+                start = ResonanceSpacing.lg,
+                end = ResonanceSpacing.sm,
+                top = ResonanceSpacing.md,
+                bottom = ResonanceSpacing.md,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+    ) {
+        Artwork(
+            url = entry.cover,
+            contentDescription = null,
+            shape = RoundedCornerShape(ResonanceRadii.sm),
+            targetSize = 48.dp,
+            modifier = Modifier.size(48.dp),
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = entry.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    painter = ResonanceIcons.verified,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(12.dp),
+                )
+                Text(
+                    text = downloadDetail(entry),
+                    style = TabularNumberStyle.copy(color = colors.inkMuted),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            // A song that is waiting for its turn says so, rather than showing a bar that
-            // never fills.
-            else -> Text(
-                text = stringResource(R.string.downloads_waiting),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        }
+        MoreActionsMenu(contentDescription = entry.name) { dismiss ->
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.common_remove_download)) },
+                onClick = {
+                    dismiss()
+                    onRemove()
+                },
             )
         }
     }

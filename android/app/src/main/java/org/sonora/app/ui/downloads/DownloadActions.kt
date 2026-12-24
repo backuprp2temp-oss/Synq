@@ -18,6 +18,8 @@ data class DownloadActions(
     val downloadedTrackIds: Set<String> = emptySet(),
     /** The ids of the songs that are on their way. */
     val runningTrackIds: Set<String> = emptySet(),
+    /** Live download fraction (0..1) keyed by track id when the size is known. */
+    val runningProgress: Map<String, Float> = emptyMap(),
     /** Downloads one song, stops it, or takes it away. */
     val onToggle: (Track) -> Unit = {},
 ) {
@@ -29,5 +31,11 @@ data class DownloadActions(
             id in downloadedTrackIds -> DownloadState.DONE
             else -> DownloadState.NONE
         }
+    }
+
+    /** Live progress fraction (0..1) for [track], or null when indeterminate or not downloading. */
+    fun progressOf(track: Track): Float? {
+        val id = track.id ?: return null
+        return runningProgress[id]
     }
 }

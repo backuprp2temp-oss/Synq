@@ -199,6 +199,7 @@ private fun Shelves(
                                     { action(track) }
                                 },
                                 downloadState = downloads?.stateOf(track) ?: DownloadState.NONE,
+                                downloadProgress = downloads?.progressOf(track),
                                 onDownload = downloads?.let { action ->
                                     { action.onToggle(track) }
                                 },

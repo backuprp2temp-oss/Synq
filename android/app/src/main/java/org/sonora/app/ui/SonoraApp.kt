@@ -218,13 +218,22 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         AndroidOperations.supports(activeSession, AndroidOperation.DOWNLOADS)
     // The songs the account in use has on the device, and the ones on their way, so every
     // screen says the same about a song that can be downloaded.
-    val downloadActions = remember(downloadedTrackIds, runningTrackIds, canDownload) {
+    val runningProgress = remember(downloadsState.running) {
+        buildMap {
+            for (item in downloadsState.running) {
+                val fraction = item.fraction ?: continue
+                put(item.trackId, fraction)
+            }
+        }
+    }
+    val downloadActions = remember(downloadedTrackIds, runningTrackIds, runningProgress, canDownload) {
         if (!canDownload && downloadedTrackIds.isEmpty() && runningTrackIds.isEmpty()) {
             null
         } else {
             DownloadActions(
                 downloadedTrackIds = downloadedTrackIds,
                 runningTrackIds = runningTrackIds,
+                runningProgress = runningProgress,
                 onToggle = { track -> downloadsViewModel.toggle(track) },
             )
         }

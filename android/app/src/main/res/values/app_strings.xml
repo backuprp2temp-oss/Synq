@@ -381,4 +381,15 @@
     <string name="local_playlist_copied">Copied to YouTube Music</string>
     <string name="local_playlist_remove_track">Remove from playlist</string>
     <string name="local_playlist_missing">This playlist is no longer on this device.</string>
+
+    <string name="downloads_summary_meta">%1$d songs · %2$s</string>
+    <string name="downloads_summary_one">1 song · %1$s</string>
+    <string name="downloads_summary_active">%1$d downloading</string>
+    <string name="downloads_play_offline">Play offline</string>
+    <string name="downloads_shuffle_offline">Shuffle offline</string>
+    <string name="downloads_empty_title">No offline songs yet</string>
+    <string name="downloads_progress_bytes">%1$s / %2$s · %3$d%%</string>
+    <string name="downloads_progress_downloading">Downloading…</string>
+    <string name="downloads_all_downloaded">Downloaded</string>
+    <string name="downloads_downloading_short">Downloading…</string>
 </resources>

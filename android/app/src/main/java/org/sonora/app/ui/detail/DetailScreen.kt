@@ -732,6 +732,8 @@ private fun DetailContent(
                         } else {
                             null
                         },
+                        collectionTracks = album.tracks,
+                        downloads = downloads,
                     )
                 }
                 item {
@@ -897,6 +899,8 @@ private fun DetailContent(
                         } else {
                             null
                         },
+                        collectionTracks = playlist.tracks,
+                        downloads = downloads,
                     )
                 }
                 item {
@@ -1139,6 +1143,8 @@ private fun DetailActionStrip(
     onPlayFirst: (() -> Unit)?,
     onStartRadio: (() -> Unit)?,
     onDownloadAll: (() -> Unit)?,
+    collectionTracks: List<Track> = emptyList(),
+    downloads: DownloadActions? = null,
 ) {
     if (onPlayFirst == null && onStartRadio == null && onDownloadAll == null) return
     val colors = org.sonora.app.ui.theme.Resonance.colors
@@ -1188,19 +1194,38 @@ private fun DetailActionStrip(
             }
         }
         if (onDownloadAll != null) {
+            val anyRunning = downloads != null && collectionTracks.any {
+                downloads.stateOf(it) == DownloadState.RUNNING
+            }
+            val allDone = downloads != null && collectionTracks.isNotEmpty() && collectionTracks.all {
+                downloads.stateOf(it) == DownloadState.DONE
+            }
             IconButton(
                 onClick = onDownloadAll,
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(colors.surfaceHigh),
+                    .background(if (anyRunning || allDone) colors.accentSoft else colors.surfaceHigh),
             ) {
-                Icon(
-                    painter = org.sonora.app.ui.components.ResonanceIcons.download,
-                    contentDescription = stringResource(R.string.downloads_download_all),
-                    tint = colors.ink,
-                    modifier = Modifier.size(20.dp),
-                )
+                when {
+                    anyRunning -> androidx.compose.material3.CircularProgressIndicator(
+                        color = colors.accent,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    allDone -> Icon(
+                        painter = org.sonora.app.ui.components.ResonanceIcons.verified,
+                        contentDescription = stringResource(R.string.downloads_all_downloaded),
+                        tint = colors.accent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    else -> Icon(
+                        painter = org.sonora.app.ui.components.ResonanceIcons.download,
+                        contentDescription = stringResource(R.string.downloads_download_all),
+                        tint = colors.ink,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
     }
@@ -1575,6 +1600,7 @@ private fun TrackList(
                         null
                     },
                     downloadState = downloads?.stateOf(track) ?: DownloadState.NONE,
+                    downloadProgress = downloads?.progressOf(track),
                     onDownload = downloads?.let { action ->
                         { action.onToggle(track) }
                     },

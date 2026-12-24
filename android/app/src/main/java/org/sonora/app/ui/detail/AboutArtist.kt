@@ -272,6 +272,7 @@ fun ArtistFavoritesDialog(
                             ?.let { remove -> { remove(song) } },
                         removeLabel = stringResource(R.string.common_remove_saved),
                         downloadState = downloads?.stateOf(song) ?: DownloadState.NONE,
+                        downloadProgress = downloads?.progressOf(song),
                         onDownload = downloads?.let { action ->
                             { action.onToggle(song) }
                         },

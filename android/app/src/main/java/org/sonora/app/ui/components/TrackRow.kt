@@ -64,6 +64,7 @@ fun TrackRow(
     onShowDetails: (() -> Unit)? = null,
     onStartRadio: (() -> Unit)? = null,
     downloadState: DownloadState = DownloadState.NONE,
+    downloadProgress: Float? = null,
     onDownload: (() -> Unit)? = null,
     detail: String? = null,
     onRemove: (() -> Unit)? = null,
@@ -146,13 +147,29 @@ fun TrackRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (downloadState == DownloadState.DONE) {
-                    Icon(
+                when (downloadState) {
+                    DownloadState.DONE -> Icon(
                         painter = ResonanceIcons.verified,
                         contentDescription = null,
                         tint = colors.accent,
                         modifier = Modifier.size(12.dp),
                     )
+                    DownloadState.RUNNING -> if (downloadProgress != null) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            progress = { downloadProgress },
+                            color = colors.accent,
+                            trackColor = colors.surfaceHighest,
+                            strokeWidth = 1.6.dp,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    } else {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            color = colors.accent,
+                            strokeWidth = 1.6.dp,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
+                    DownloadState.NONE -> Unit
                 }
                 Text(
                     text = track.artistNames.ifBlank {
