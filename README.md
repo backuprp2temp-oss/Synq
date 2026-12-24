@@ -1,19 +1,19 @@
 <div align="center">
 
-<img src="./.github/readme-icon.svg" alt="VYBE logo" width="64" height="64">
+<img src="./.github/readme-icon.png" alt="Synq logo" width="64" height="64">
 
-<h1>VYBE</h1>
+<h1>Synq</h1>
 
 <p>A minimalist native Android music client for YouTube Music and local audio, powered by Rust and Media3.</p>
 
 <p>
-  <a href="https://github.com/backuprp2temp-oss/vybe/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/backuprp2temp-oss/vybe/android.yml?branch=main&style=flat-square&label=build" alt="Android build status"></a>
-  <a href="https://github.com/backuprp2temp-oss/vybe/releases"><img src="https://img.shields.io/github/v/release/backuprp2temp-oss/vybe?include_prereleases&style=flat-square&label=release" alt="Latest release"></a>
-  <a href="./COPYING"><img src="https://img.shields.io/github/license/backuprp2temp-oss/vybe?style=flat-square&label=license" alt="GPL-3.0-or-later license"></a>
+  <a href="https://github.com/backuprp2temp-oss/Synq/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/backuprp2temp-oss/Synq/android.yml?branch=main&style=flat-square&label=build" alt="Android build status"></a>
+  <a href="https://github.com/backuprp2temp-oss/Synq/releases"><img src="https://img.shields.io/github/v/release/backuprp2temp-oss/Synq?include_prereleases&style=flat-square&label=release" alt="Latest release"></a>
+  <a href="./COPYING"><img src="https://img.shields.io/github/license/backuprp2temp-oss/Synq?style=flat-square&label=license" alt="GPL-3.0-or-later license"></a>
 </p>
 
 <p>
-  <a href="https://github.com/backuprp2temp-oss/vybe/releases">Releases</a>
+  <a href="https://github.com/backuprp2temp-oss/Synq/releases">Releases</a>
   ·
   <a href="#screenshots">Screenshots</a>
   ·
@@ -36,7 +36,7 @@
 
 ## Overview
 
-VYBE pairs a native **Kotlin / Jetpack Compose** interface with a **Rust core** (`cdylib` over JNI), keeping catalog, session, and playback logic shared without calling provider web APIs directly from Kotlin.
+Synq pairs a native **Kotlin / Jetpack Compose** interface with a **Rust core** (`cdylib` over JNI), keeping catalog, session, and playback logic shared without calling provider web APIs directly from Kotlin.
 
 - **Resonance design system** — warm carbon dark and warm paper light palettes, Champagne Amber accents, bundled Inter typography, Lucide icons, and cover-derived ambient washes (see [`android/DESIGN.md`](android/DESIGN.md)).
 - **YouTube Music + local files** — guest browse, search, albums, artists, playlists, signed-in YouTube profile sync, and local MediaStore playback.
@@ -46,7 +46,7 @@ VYBE pairs a native **Kotlin / Jetpack Compose** interface with a **Rust core** 
 
 ## Installation
 
-Download the latest release-signed APK from [GitHub Releases](https://github.com/backuprp2temp-oss/vybe/releases).
+Download the latest release-signed APK from [GitHub Releases](https://github.com/backuprp2temp-oss/Synq/releases).
 
 - Pick **`arm64-v8a`** for most modern Android phones (`x86_64` for emulators, or `universal` if unsure).
 - Requires **Android 8.0 (API 26)+**.
@@ -106,8 +106,8 @@ Translations are shared with desktop Sonora in `assets/i18n/` and converted into
 
 ## Project notes
 
-- **Independent project:** VYBE is an independent Android app based on upstream [Sonora](https://github.com/sonorahq/sonora), maintained by [backuprp2temp-oss](https://github.com/backuprp2temp-oss).
-- **Not a piracy tool:** VYBE does not export decrypted streams, DRM licenses, or content keys, and does not circumvent subscriptions or platform restrictions. The Widevine CDM is never shipped or bundled.
+- **Independent project:** Synq is an independent Android app based on upstream [Sonora](https://github.com/sonorahq/sonora), maintained by [backuprp2temp-oss](https://github.com/backuprp2temp-oss).
+- **Not a piracy tool:** Synq does not export decrypted streams, DRM licenses, or content keys, and does not circumvent subscriptions or platform restrictions. The Widevine CDM is never shipped or bundled.
 - **Privacy:** Network destinations and third-party requests are documented in [`docs/PRIVACY.md`](docs/PRIVACY.md).
 
 ## License & credits

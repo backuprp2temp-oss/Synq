@@ -185,7 +185,7 @@ def render_notes(
 ) -> str:
     version = tag.removeprefix("android-")
     lines: list[str] = [
-        f"VYBE for Android **{version}** — native YouTube Music and local audio player powered by Rust and Media3.",
+        f"Synq for Android **{version}** — native YouTube Music and local audio player powered by Rust and Media3.",
         "",
     ]
 
@@ -245,7 +245,7 @@ def main() -> int:
     parser.add_argument("--previous-tag", default=None, help="Previous tag to compare against")
     parser.add_argument(
         "--repo",
-        default=os.environ.get("GITHUB_REPOSITORY", "backuprp2temp-oss/vybe"),
+        default=os.environ.get("GITHUB_REPOSITORY", "backuprp2temp-oss/Synq"),
         help="GitHub repository slug (owner/name)",
     )
     parser.add_argument("--sha", default=os.environ.get("GITHUB_SHA"), help="Release commit SHA")

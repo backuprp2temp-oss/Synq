@@ -7,7 +7,7 @@
     locale. A word that joins the catalogue leaves this file.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">VYBE</string>
+    <string name="app_name">Synq</string>
 
     <string name="home_guest_label">YouTube Music guest</string>
     <string name="home_intro">Browse public YouTube Music recommendations without an account.</string>
@@ -58,7 +58,7 @@
     <string name="settings_account_guest">Guest</string>
     <string name="settings_account_sign_in">Sign in in browser</string>
     <string name="settings_account_paste_cookie">Paste cookie header</string>
-    <string name="settings_account_paste_cookie_body">Paste the Cookie request header from a signed-in music.youtube.com request. VYBE validates it with YouTube before storing it.</string>
+    <string name="settings_account_paste_cookie_body">Paste the Cookie request header from a signed-in music.youtube.com request. Synq validates it with YouTube before storing it.</string>
     <string name="settings_account_cookie_label">Cookie header</string>
     <string name="settings_account_find_profiles">Find profiles</string>
     <string name="settings_account_choose_profile">Choose a YouTube profile</string>
@@ -82,11 +82,11 @@
     <string name="settings_server_sign_in">Connect a server</string>
     <string name="settings_provider_sign_in_browser">Sign in in your browser</string>
     <string name="settings_provider_import_cookies">Import browser cookies</string>
-    <string name="settings_provider_import_cookies_body">Sign in on the website of the provider, then paste the Cookie request header of that session. VYBE asks the provider before it keeps anything.</string>
+    <string name="settings_provider_import_cookies_body">Sign in on the website of the provider, then paste the Cookie request header of that session. Synq asks the provider before it keeps anything.</string>
     <string name="settings_provider_sign_in">Sign in</string>
     <string name="settings_provider_use_stored">Use the stored account</string>
     <string name="settings_server_sign_in_title">Connect a music server</string>
-    <string name="settings_server_sign_in_body">Enter the address of your music server with an account name and password. VYBE keeps the password encrypted on this device.</string>
+    <string name="settings_server_sign_in_body">Enter the address of your music server with an account name and password. Synq keeps the password encrypted on this device.</string>
     <string name="settings_provider_signed_in">Signed in</string>
     <string name="settings_provider_signed_out">Signed out</string>
     <string name="settings_provider_error_network">The provider could not be reached. Check the connection and try again.</string>
@@ -94,13 +94,13 @@
     <string name="settings_provider_error_storage">The account could not be stored securely on this device.</string>
     <string name="settings_provider_error_unknown">The account could not be changed.</string>
     <string name="settings_plex_title">Sign in to Plex</string>
-    <string name="settings_plex_body">VYBE opens Plex in your browser. Approve the code there, then choose your server and music library. The account is kept encrypted on this device.</string>
+    <string name="settings_plex_body">Synq opens Plex in your browser. Approve the code there, then choose your server and music library. The account is kept encrypted on this device.</string>
     <string name="settings_plex_code">Your Plex code is %1$s</string>
     <string name="settings_plex_open_again">Open Plex again</string>
     <string name="settings_plex_choose_server">Choose a Plex server</string>
     <string name="settings_plex_choose_section">Choose a music library</string>
     <string name="settings_tidal_title">Sign in to Tidal</string>
-    <string name="settings_tidal_body">VYBE opens Tidal in your browser. Approve the code there to sign in. The account is kept encrypted on this device.</string>
+    <string name="settings_tidal_body">Synq opens Tidal in your browser. Approve the code there to sign in. The account is kept encrypted on this device.</string>
     <string name="settings_tidal_code">Your Tidal code is %1$s</string>
     <string name="settings_tidal_open_again">Open Tidal again</string>
     <string name="settings_native_status">Native bridge</string>
@@ -110,7 +110,7 @@
     <string name="settings_notifications_unavailable">Not required on this Android version</string>
     <string name="settings_enable_notifications">Allow notifications</string>
     <string name="settings_local_files">Local files</string>
-    <string name="settings_local_files_permission">Allow VYBE to read the songs on this device, so they show up beside your streaming library.</string>
+    <string name="settings_local_files_permission">Allow Synq to read the songs on this device, so they show up beside your streaming library.</string>
     <string name="settings_local_files_count">%1$s, %2$s and %3$s on this device</string>
     <plurals name="settings_local_files_songs">
         <item quantity="one">%1$d song</item>
@@ -129,7 +129,7 @@
     <string name="settings_local_files_scan">Scan this device</string>
     <string name="settings_limitations">Current scope</string>
     <string name="settings_limitations_body">The shell supports guest and signed-in browse, search, saved libraries, detail pages, queueing, background playback, lyrics, and songs you download to play them with no network.</string>
-    <string name="settings_po_token_body">Some YouTube streams need a proof-of-origin token. VYBE uses an embedded WebView helper to ask YouTube for it; Google may change that flow at any time.</string>
+    <string name="settings_po_token_body">Some YouTube streams need a proof-of-origin token. Synq uses an embedded WebView helper to ask YouTube for it; Google may change that flow at any time.</string>
     <string name="settings_native_ready">Ready</string>
     <string name="settings_native_failed">Unavailable: %1$s</string>
 
@@ -143,7 +143,7 @@
     <string name="settings_dynamic_color">Wallpaper colors</string>
     <string name="settings_dynamic_color_body">Take the colors from the device wallpaper. Android offers them from version 12.</string>
 
-    <string name="settings_about_body">VYBE is a native music player for YouTube Music on Android. The code, the builds, and the issues live on GitHub.</string>
+    <string name="settings_about_body">Synq is a native music player for YouTube Music on Android. The code, the builds, and the issues live on GitHub.</string>
     <string name="settings_check_updates">Check for updates</string>
     <string name="settings_checking_updates">Checking for updates…</string>
     <string name="settings_up_to_date">You are on the latest version</string>
@@ -151,7 +151,7 @@
     <string name="settings_update_download">Download update</string>
     <string name="settings_update_downloading">Downloading update (%1$d%%)</string>
     <string name="settings_update_install">Install update</string>
-    <string name="settings_update_permission_needed">Allow VYBE to install updates in system settings, then tap Install update</string>
+    <string name="settings_update_permission_needed">Allow Synq to install updates in system settings, then tap Install update</string>
     <string name="settings_update_open_release">View release</string>
     <string name="settings_update_failed">Could not update: %1$s</string>
     <string name="settings_update_ready">Update downloaded and verified</string>
@@ -289,9 +289,9 @@
     <string name="history_failed_unknown">The listening history could not be changed</string>
 
     <string name="notification_permission_title">Playback notifications</string>
-    <string name="notification_permission_body">Allow notifications so VYBE can show playback controls on the lock screen.</string>
+    <string name="notification_permission_body">Allow notifications so Synq can show playback controls on the lock screen.</string>
 
-    <string name="playback_channel_name">VYBE playback</string>
+    <string name="playback_channel_name">Synq playback</string>
     <string name="playback_error">Cannot play this track: %1$s</string>
     <string name="playback_missing_id">The track has no id</string>
     <string name="detail_missing_id">The detail route is missing an id</string>
@@ -304,7 +304,7 @@
     <string name="potoken_page_title">YouTube proof-of-origin helper</string>
 
     <string name="account_sign_in_title">Sign in to YouTube Music</string>
-    <string name="account_sign_in_body">Sign in with Google in this private browser. VYBE passes the cookies directly to its native provider and stores them encrypted.</string>
+    <string name="account_sign_in_body">Sign in with Google in this private browser. Synq passes the cookies directly to its native provider and stores them encrypted.</string>
     <string name="account_sign_in_continue">Continue with this browser</string>
     <string name="account_sign_in_fallback">If Google blocks this browser, close it and use Paste cookie header in Settings.</string>
     <string name="account_browser_unavailable">This device has no browser engine. Use Paste cookie header in Settings instead.</string>

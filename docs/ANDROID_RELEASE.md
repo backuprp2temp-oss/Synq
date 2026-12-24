@@ -1,6 +1,6 @@
 # Android release and store packaging
 
-VYBE builds as both an APK and an Android App Bundle (AAB).
+Synq builds as both an APK and an Android App Bundle (AAB).
 Release signing credentials are never committed to the repository; they are
 supplied via environment variables at build time.
 
@@ -31,7 +31,7 @@ gradle --project-dir android assembleRelease --no-daemon
 gradle --project-dir android bundleRelease --no-daemon
 ```
 
-Language splits are disabled in `android/app/build.gradle.kts` because VYBE
+Language splits are disabled in `android/app/build.gradle.kts` because Synq
 switches locales at runtime from the bundled resources generated from Fluent.
 
 ## F-Droid

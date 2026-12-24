@@ -2,8 +2,8 @@ blank_issues_enabled: false
 
 contact_links:
   - name: Releases and downloads
-    url: https://github.com/backuprp2temp-oss/vybe/releases
-    about: Grab the latest signed VYBE APK and checksums.
+    url: https://github.com/backuprp2temp-oss/Synq/releases
+    about: Grab the latest signed Synq APK and checksums.
   - name: Build guide
-    url: https://github.com/backuprp2temp-oss/vybe/blob/main/docs/ANDROID.md
+    url: https://github.com/backuprp2temp-oss/Synq/blob/main/docs/ANDROID.md
     about: Toolchain setup, local builds, and troubleshooting.

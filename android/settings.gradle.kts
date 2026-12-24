@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "VYBE"
+rootProject.name = "Synq"
 include(":app")

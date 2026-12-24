@@ -1,4 +1,4 @@
-# VYBE Android app
+# Synq Android app
 
 The native Android application in this directory uses **Kotlin**, **Jetpack Compose**, **Media3**, and the **Resonance** design system (see [`DESIGN.md`](DESIGN.md)). All provider catalog, session, lyrics, scrobbling, and stream-resolution logic lives in the Rust `cdylib` (`crates/sonora-android/`), loaded through JNI.
 

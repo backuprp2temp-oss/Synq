@@ -1,11 +1,11 @@
 # Android development
 
-VYBE is a hybrid Android application. The Gradle application owns the
+Synq is a hybrid Android application. The Gradle application owns the
 Android activity, UI, and platform integration. A Rust `cdylib` owns the
 portable domain and provider logic, and Android loads that library
 through JNI. The desktop GPUI UI is not part of the Android library.
 
-The JNI initialization call receives Android's application `Context`. VYBE uses
+The JNI initialization call receives Android's application `Context`. Synq uses
 it to initialize `rustls-platform-verifier` before any native HTTP request, so
 TLS certificates are checked by Android's own trust store on API 26 and newer.
 
@@ -94,7 +94,7 @@ The NDK linkers are recorded in
 `CARGO_HOME` points at that directory.
 
 `ytmusic` uses `rquickjs-sys` to run YouTube's JavaScript player solver.
-Version 0.12.2 does not ship Android binding files, so VYBE keeps a small
+Version 0.12.2 does not ship Android binding files, so Synq keeps a small
 patched copy in `third_party/rquickjs-sys/`. The two added 64-bit Android
 binding files are copies of the upstream GNU/Linux binding because Android's
 LP64 C ABI has the same declarations and layouts. This avoids requiring a
@@ -288,7 +288,7 @@ directory stays empty and the listener remains a guest.
 - The desktop GPUI window and desktop platform integrations are not included
   in the Android `cdylib`.
 - The proof-of-origin helper needs an installed Android System WebView provider.
-  VYBE reports a missing provider without crashing, but tracks that require a
+  Synq reports a missing provider without crashing, but tracks that require a
   token may not play on devices without one.
 - The build produces a debug APK. Store signing, shrinking, release Gradle
   configuration, and release native-library policy remain Android-project

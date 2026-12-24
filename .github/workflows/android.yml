@@ -226,7 +226,7 @@ jobs:
             base="$(basename "$apk")"
             abi="${base#app-}"
             abi="${abi%-${suffix}.apk}"
-            dest="release/sonora-android-${version}-${abi}-${suffix}.apk"
+            dest="release/synq-${version}-${abi}-${suffix}.apk"
             cp "$apk" "$dest"
             ( cd release && sha256sum "$(basename "$dest")" > "$(basename "$dest").sha256" )
           done
@@ -240,8 +240,8 @@ jobs:
             --out release/notes.md
 
           gh release create "$tag" \
-            release/sonora-android-"${version}"-*-"${suffix}".apk \
-            release/sonora-android-"${version}"-*-"${suffix}".apk.sha256 \
-            --title "VYBE ${version#v}" \
+            release/synq-"${version}"-*-"${suffix}".apk \
+            release/synq-"${version}"-*-"${suffix}".apk.sha256 \
+            --title "Synq ${version#v}" \
             --notes-file release/notes.md \
             "${extra_flags[@]}"
