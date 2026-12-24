@@ -78,7 +78,7 @@ fun BrowseScreen(
     onOpenNewReleases: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val hasAnyCover = state.categories.any { !it.cover.isNullOrBlank() }
+    val showArtworkGrid = state.categories.isNotEmpty()
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -125,7 +125,7 @@ fun BrowseScreen(
                     bottom = 28.dp,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(if (hasAnyCover) 18.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (showArtworkGrid) 18.dp else 12.dp),
             ) {
                 if (hasNewReleases) {
                     item(key = "new-releases") {
@@ -133,7 +133,7 @@ fun BrowseScreen(
                             name = stringResource(R.string.new_releases_title),
                             cover = null,
                             accent = categoryAccentAt(0),
-                            showArtworkGrid = hasAnyCover,
+                            showArtworkGrid = showArtworkGrid,
                             badgeIcon = ResonanceIcons.disc,
                             onClick = onOpenNewReleases,
                         )
@@ -145,7 +145,7 @@ fun BrowseScreen(
                             name = stringResource(R.string.browse_editors_picks),
                             cover = null,
                             accent = categoryAccentAt(1),
-                            showArtworkGrid = hasAnyCover,
+                            showArtworkGrid = showArtworkGrid,
                             badgeIcon = ResonanceIcons.sparkles,
                             onClick = onOpenEditorsPicks,
                         )
@@ -159,7 +159,7 @@ fun BrowseScreen(
                         name = category.name,
                         cover = category.cover,
                         accent = categoryAccentAt(index + 2),
-                        showArtworkGrid = hasAnyCover,
+                        showArtworkGrid = showArtworkGrid,
                         onClick = { category.id?.let(onOpenCategory) },
                     )
                 }
@@ -218,13 +218,15 @@ internal fun CategoryCard(
 ) {
     val colors = Resonance.colors
     val shape = RoundedCornerShape(ResonanceRadii.md)
+    val thumbShape = RoundedCornerShape(ResonanceRadii.sm)
     val interaction = remember { MutableInteractionSource() }
 
     if (!showArtworkGrid) {
-        Box(
+        val hasCover = !cover.isNullOrBlank()
+        Row(
             modifier = modifier
                 .fillMaxWidth()
-                .height(78.dp)
+                .height(80.dp)
                 .pressScale(interaction)
                 .clip(shape)
                 .background(
@@ -239,18 +241,10 @@ internal fun CategoryCard(
                     ),
                 )
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-                .padding(14.dp),
+                .padding(start = 14.dp, end = if (hasCover) 10.dp else 14.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (badgeIcon != null) {
-                Icon(
-                    painter = badgeIcon,
-                    contentDescription = null,
-                    tint = colors.ink.copy(alpha = 0.22f),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(28.dp),
-                )
-            }
             Text(
                 text = name,
                 style = MaterialTheme.typography.titleSmall,
@@ -258,10 +252,23 @@ internal fun CategoryCard(
                 color = colors.ink,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(end = if (badgeIcon != null) 28.dp else 0.dp),
+                modifier = Modifier.weight(1f),
             )
+            when {
+                hasCover -> Artwork(
+                    url = cover,
+                    contentDescription = null,
+                    shape = thumbShape,
+                    targetSize = 56.dp,
+                    modifier = Modifier.size(56.dp),
+                )
+                badgeIcon != null -> Icon(
+                    painter = badgeIcon,
+                    contentDescription = null,
+                    tint = colors.ink.copy(alpha = 0.26f),
+                    modifier = Modifier.size(28.dp),
+                )
+            }
         }
         return
     }
@@ -279,6 +286,7 @@ internal fun CategoryCard(
                 url = cover,
                 contentDescription = null,
                 shape = shape,
+                targetSize = 200.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f),
@@ -293,32 +301,20 @@ internal fun CategoryCard(
                         Brush.radialGradient(
                             colors = listOf(
                                 accent.copy(alpha = if (colors.isDark) 0.45f else 0.25f),
+                                accent.copy(alpha = if (colors.isDark) 0.16f else 0.10f),
                                 colors.surface,
                             ),
                             center = Offset(260f, 260f),
                             radius = 360f,
                         ),
-                    )
-                    .padding(14.dp),
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
-                if (badgeIcon != null) {
-                    Icon(
-                        painter = badgeIcon,
-                        contentDescription = null,
-                        tint = colors.ink.copy(alpha = 0.35f),
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .size(24.dp),
-                    )
-                }
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.align(Alignment.BottomStart),
+                Icon(
+                    painter = badgeIcon ?: ResonanceIcons.grid,
+                    contentDescription = null,
+                    tint = colors.ink.copy(alpha = 0.30f),
+                    modifier = Modifier.size(34.dp),
                 )
             }
         }

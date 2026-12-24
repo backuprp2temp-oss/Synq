@@ -390,6 +390,15 @@ pub(crate) async fn genres() -> Result<Vec<GenreDto>> {
         .collect())
 }
 
+/// Reads the cover picture one browse category wears.
+pub(crate) async fn genre_cover(id: &str) -> Result<Option<String>> {
+    let _session = crate::runtime::provider_read_guard().await?;
+    let api = crate::runtime::api()?;
+    api.genre_cover(id)
+        .await
+        .context("cannot read the provider's browse category cover")
+}
+
 /// Reads the comments listeners left on one song.
 ///
 /// The comments come from the provider's own capability, so a provider that keeps none answers

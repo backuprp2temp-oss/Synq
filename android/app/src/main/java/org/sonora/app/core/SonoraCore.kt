@@ -128,6 +128,10 @@ object SonoraCore {
     @JvmStatic
     external fun nativeGenre(id: String): String
 
+    /** Loads the cover picture one browse category wears. */
+    @JvmStatic
+    external fun nativeGenreCover(id: String): String
+
     /** Loads one shelf of the provider's home feed in full. */
     @JvmStatic
     external fun nativeShelf(name: String): String

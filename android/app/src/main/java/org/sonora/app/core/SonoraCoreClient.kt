@@ -1197,6 +1197,13 @@ class SonoraCoreClient(
         if (detail.id == null) detail.copy(id = id) else detail
     }
 
+    /** Loads the cover picture one browse category wears, when the provider offers one. */
+    suspend fun genreCover(id: String): String? = call(
+        nativeCall = { SonoraCore.nativeGenreCover(id) },
+        serializer = String.serializer().nullable,
+        fallback = null,
+    )
+
     /** Loads one shelf of the provider's home feed in full. */
     suspend fun shelf(name: String): GenreDetail = call(
         nativeCall = { SonoraCore.nativeShelf(name) },

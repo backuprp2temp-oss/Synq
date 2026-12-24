@@ -180,6 +180,8 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val downloadsState by downloadsViewModel.state.collectAsStateWithLifecycle()
     val downloadedTrackIds by downloadsViewModel.downloadedTrackIds.collectAsStateWithLifecycle()
     val runningTrackIds by downloadsViewModel.runningTrackIds.collectAsStateWithLifecycle()
+    val browseViewModel: BrowseViewModel = viewModel()
+    val browseState by browseViewModel.state.collectAsStateWithLifecycle()
     val session by coreClient.session.collectAsStateWithLifecycle()
     val settings by application.appSettings.state.collectAsStateWithLifecycle()
     val savedTrackIds = remember(libraryState.library) {
@@ -785,11 +787,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
             }
             composable(SonoraRoutes.SEARCH) {
                 val searchViewModel: SearchViewModel = viewModel()
-                val browseViewModel: BrowseViewModel = viewModel()
                 val state by searchViewModel.state.collectAsStateWithLifecycle()
-                val browseState by browseViewModel.state.collectAsStateWithLifecycle()
                 LaunchedEffect(session?.sessionEpoch) {
-                    if (session != null && browseState.categories.isEmpty() && !browseState.loading) {
+                    if (session != null) {
                         browseViewModel.refresh()
                     }
                 }
@@ -1266,14 +1266,14 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 )
             }
             composable(SonoraRoutes.BROWSE) {
-                val browseViewModel: BrowseViewModel = viewModel()
-                val browseState by browseViewModel.state.collectAsStateWithLifecycle()
-                LaunchedEffect(Unit) {
-                    browseViewModel.refresh()
+                LaunchedEffect(session?.sessionEpoch) {
+                    if (session != null) {
+                        browseViewModel.refresh()
+                    }
                 }
                 BrowseScreen(
                     state = browseState,
-                    onRetry = browseViewModel::refresh,
+                    onRetry = { browseViewModel.refresh(force = true) },
                     onBack = navController::navigateUp,
                     onOpenCategory = { id ->
                         navController.navigate(SonoraRoutes.category(id))

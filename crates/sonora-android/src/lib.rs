@@ -437,6 +437,22 @@ pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeGenre<'local>(
     })
 }
 
+/// Reads the cover picture one browse category wears.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeGenreCover<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    id: JString<'local>,
+) -> jstring {
+    with_jni_env(env, |env| {
+        let body = json_operation(|| {
+            let id = read_java_string(env, &id)?;
+            core::block_on(core::genre_cover(&id))
+        });
+        java_string(env, body)
+    })
+}
+
 /// Reads one shelf of the provider's home feed in full.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_sonora_app_core_SonoraCore_nativeShelf<'local>(
