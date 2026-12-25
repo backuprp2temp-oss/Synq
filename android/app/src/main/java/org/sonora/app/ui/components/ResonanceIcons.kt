@@ -39,6 +39,7 @@ object ResonanceIcons {
     val clock @Composable get(): Painter = painterResource(R.drawable.ic_lucide_clock)
 
     val more @Composable get(): Painter = painterResource(R.drawable.ic_lucide_ellipsis)
+    val gripVertical @Composable get(): Painter = painterResource(R.drawable.ic_lucide_grip_vertical)
     val chevronDown @Composable get(): Painter = painterResource(R.drawable.ic_lucide_chevron_down)
     val chevronLeft @Composable get(): Painter = painterResource(R.drawable.ic_lucide_chevron_left)
     val chevronRight @Composable get(): Painter = painterResource(R.drawable.ic_lucide_chevron_right)

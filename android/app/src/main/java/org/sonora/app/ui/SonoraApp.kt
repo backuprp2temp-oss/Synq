@@ -197,6 +197,29 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val savedTrackIds = remember(libraryState.library) {
         libraryState.library?.tracks?.mapNotNull { it.id }?.toSet().orEmpty()
     }
+    val localLikedIds = remember(localPlaylists) {
+        localPlaylists.firstOrNull {
+            it.id == org.sonora.app.core.LocalPlaylistStore.LIKED_PLAYLIST_ID
+        }?.tracks?.mapNotNull { it.id }?.toSet().orEmpty()
+    }
+    val isSignedIn = session?.authenticated == true
+    val effectiveSavedTrackIds = if (isSignedIn) savedTrackIds else localLikedIds
+    val likedSongsTitle = stringResource(R.string.local_liked_songs_title)
+    val likedAddedMessage = stringResource(R.string.local_liked_added)
+    val likedRemovedMessage = stringResource(R.string.local_liked_removed)
+    val toggleTrackFavorite: (org.sonora.app.core.model.Track) -> Unit = { track ->
+        val id = track.id
+        if (id != null) {
+            if (isSignedIn) {
+                libraryActionsViewModel.setTrackSaved(id, id !in savedTrackIds, track.name)
+            } else {
+                val liked = application.localPlaylistStore.toggleLiked(track, likedSongsTitle)
+                appScope.launch {
+                    snackbarHostState.showSnackbar(if (liked) likedAddedMessage else likedRemovedMessage)
+                }
+            }
+        }
+    }
     // The pinned rows are told apart by their kind, since a playlist and a release may
     // share an id.
     val pinnedAlbumIds = remember(pins) {
@@ -324,6 +347,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         }
     }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    var saveQueueDialogOpen by rememberSaveable { mutableStateOf(false) }
     // The listener adds or changes a station, so the editor waits until the station is named.
     var stationEditor by remember { mutableStateOf<StationEditor?>(null) }
     val stationImportLauncher = rememberLauncherForActivityResult(
@@ -749,7 +773,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onOpenPlaylist = { id ->
                         navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, id))
                     },
-                    savedTrackIds = savedTrackIds,
+                    savedTrackIds = effectiveSavedTrackIds,
                     pinnedTrackIds = pinnedSongIds,
                     onToggleTrackPin = { track ->
                         val id = track.id ?: return@HomeScreen
@@ -764,13 +788,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                             id !in pinnedSongIds,
                         )
                     },
-                    onToggleTrackSaved = { track ->
-                        val id = track.id
-                        if (id != null) {
-                            val saved = id in savedTrackIds
-                            libraryActionsViewModel.setTrackSaved(id, !saved, track.name)
-                        }
-                    },
+                    onToggleTrackSaved = toggleTrackFavorite,
                     onAddTrackToPlaylist = libraryActionsViewModel::requestAddToPlaylist,
                     onShowSongDetails = { track ->
                         val id = track.id
@@ -849,7 +867,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onOpenPlaylist = { id ->
                         navController.navigate(SonoraRoutes.detail(DetailKind.Playlist, id))
                     },
-                    savedTrackIds = savedTrackIds,
+                    savedTrackIds = effectiveSavedTrackIds,
                     pinnedTrackIds = pinnedSongIds,
                     onToggleTrackPin = { track ->
                         val id = track.id ?: return@SearchScreen
@@ -864,13 +882,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                             id !in pinnedSongIds,
                         )
                     },
-                    onToggleTrackSaved = { track ->
-                        val id = track.id
-                        if (id != null) {
-                            val saved = id in savedTrackIds
-                            libraryActionsViewModel.setTrackSaved(id, !saved, track.name)
-                        }
-                    },
+                    onToggleTrackSaved = toggleTrackFavorite,
                     onAddTrackToPlaylist = libraryActionsViewModel::requestAddToPlaylist,
                     onShowSongDetails = { track ->
                         val id = track.id
@@ -945,6 +957,15 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     },
                     onDeleteLocalPlaylist = { id ->
                         application.localPlaylistStore.delete(id)
+                    },
+                    onOpenLikedSongs = if (isSignedIn) {
+                        {
+                            navController.navigate(SonoraRoutes.LIKED_SONGS) {
+                                launchSingleTop = true
+                            }
+                        }
+                    } else {
+                        null
                     },
                     onCreateSmartPlaylist = if (canEditSmartPlaylists) {
                         {
@@ -1207,6 +1228,34 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onSetSleepTimer = playbackViewModel::setSleepTimer,
                     immersive = immersivePlayer,
                     onToggleImmersive = { immersivePlayer = !immersivePlayer },
+                    saved = playbackState.currentTrack?.id in effectiveSavedTrackIds,
+                    onToggleSaved = toggleTrackFavorite,
+                    onAddToPlaylist = if (session?.authenticated == true) {
+                        libraryActionsViewModel::requestAddToPlaylist
+                    } else {
+                        null
+                    },
+                    onStartRadio = if (canStartRadio) {
+                        { track -> playbackViewModel.startRadio(track) }
+                    } else {
+                        null
+                    },
+                    onShowSongDetails = { track ->
+                        val id = track.id
+                        if (id != null) {
+                            immersivePlayer = false
+                            navController.navigate(SonoraRoutes.detail(DetailKind.Song, id))
+                        }
+                    },
+                    onOpenAlbum = { albumId ->
+                        immersivePlayer = false
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Album, albumId))
+                    },
+                    onOpenArtist = { artistId ->
+                        immersivePlayer = false
+                        navController.navigate(SonoraRoutes.detail(DetailKind.Artist, artistId))
+                    },
+                    downloads = downloadActions,
                 )
             }
             composable(SonoraRoutes.LYRICS) {
@@ -1214,12 +1263,15 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 val lyricsViewModel: LyricsViewModel = viewModel()
                 val lyricsState by lyricsViewModel.state.collectAsStateWithLifecycle()
                 val playingTrackId = playbackState.currentTrack?.id
-                LaunchedEffect(playingTrackId) {
+                val lyricsRequest = settings.lyrics.request
+                LaunchedEffect(playingTrackId, lyricsRequest) {
                     playingTrackId?.let { lyricsViewModel.load(it) }
                 }
                 LyricsScreen(
                     state = lyricsState,
                     positionMillis = playbackState.positionMillis,
+                    playing = playbackState.playing,
+                    onSeek = playbackViewModel::seekTo,
                     trackTitle = playbackState.currentTrack?.name,
                     trackArtist = playbackState.currentTrack?.artistNames,
                     trackCover = playbackState.currentTrack?.cover,
@@ -1229,7 +1281,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     },
                     onSelectSource = lyricsViewModel::select,
                     onRetry = {
-                        playingTrackId?.let { lyricsViewModel.load(it) }
+                        playingTrackId?.let { lyricsViewModel.load(it, force = true) }
                     },
                     immersive = immersivePlayer,
                     onToggleImmersive = { immersivePlayer = !immersivePlayer },
@@ -1240,11 +1292,20 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 LaunchedEffect(Unit) {
                     historyViewModel.refresh()
                 }
+                val historyTitle = stringResource(R.string.history_title)
                 HistoryScreen(
                     state = historyState,
                     onRetry = historyViewModel::refresh,
                     onBack = navController::navigateUp,
-                    onPlayTrack = playbackViewModel::play,
+                    onPlayTrack = { track ->
+                        val tracks = historyState.plays.map { it.track }
+                        val idx = tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+                        if (tracks.size > 1) {
+                            playbackViewModel.playFromList(tracks, idx, historyTitle)
+                        } else {
+                            playbackViewModel.play(track)
+                        }
+                    },
                     onQueueTrack = playbackViewModel::queue,
                     onPlayNextTrack = playbackViewModel::playNext,
                     onPlayLastTrack = playbackViewModel::playLast,
@@ -1295,10 +1356,18 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 )
             }
             composable(SonoraRoutes.DOWNLOADS) {
+                val downloadsTitle = stringResource(R.string.downloads_title)
                 DownloadsScreen(
                     state = downloadsState,
                     onBack = navController::navigateUp,
-                    onPlay = { entry -> playbackViewModel.play(entry.track()) },
+                    onPlay = { entry ->
+                        val downloaded = downloadsState.downloaded
+                        val tracks = downloaded.map { it.track() }
+                        val idx = downloaded.indexOfFirst {
+                            it.trackId == entry.trackId && it.scope == entry.scope
+                        }.coerceAtLeast(0)
+                        playbackViewModel.playFromList(tracks, idx, downloadsTitle)
+                    },
                     onRemove = { entry -> downloadsViewModel.remove(entry) },
                     onCancel = { running -> downloadsViewModel.cancel(running) },
                     onCancelAll = { downloadsViewModel.cancelAll() },
@@ -1337,6 +1406,9 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     onImportFile = playlistImportViewModel::importFile,
                     onImportText = playlistImportViewModel::importTextList,
                     onToggleRow = playlistImportViewModel::toggleRow,
+                    onRetryUnmatched = playlistImportViewModel::retryUnmatched,
+                    onPickMatch = playlistImportViewModel::pickMatch,
+                    onSearchManual = playlistImportViewModel::searchManual,
                     onBackToChoose = playlistImportViewModel::backToChoose,
                     onSavePlaylist = playlistImportViewModel::savePlaylist,
                 )
@@ -1357,13 +1429,28 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     currentTrackId = playbackState.currentTrack?.id,
                     playing = playbackState.playing,
                     onBack = navController::navigateUp,
-                    onPlayTrack = playbackViewModel::play,
+                    onPlayTrack = { track ->
+                        val tracks = playlist?.tracks.orEmpty()
+                        val idx = tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+                        if (tracks.isNotEmpty()) {
+                            playbackViewModel.playFromList(tracks, idx, playlist?.name)
+                        } else {
+                            playbackViewModel.play(track)
+                        }
+                    },
                     onQueueTrack = playbackViewModel::queue,
                     onPlayNextTrack = playbackViewModel::playNext,
                     onPlayLastTrack = playbackViewModel::playLast,
                     onRemoveTrackAt = { index ->
                         application.localPlaylistStore.removeTrackAt(decodedId, index)
                     },
+                    onResolveUnmatched = { index, track ->
+                        application.localPlaylistStore.resolveUnmatched(decodedId, index, track)
+                    },
+                    onRemoveUnmatchedAt = { index ->
+                        application.localPlaylistStore.removeUnmatchedAt(decodedId, index)
+                    },
+                    onSearchManual = playlistImportViewModel::searchManual,
                     onRename = { renameOpen = true },
                     onDelete = {
                         application.localPlaylistStore.delete(decodedId)
@@ -1401,6 +1488,49 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         onDismiss = { renameOpen = false },
                     )
                 }
+            }
+            composable(SonoraRoutes.LIKED_SONGS) {
+                val accountLikedTracks = remember(libraryState.library) {
+                    libraryState.library?.tracks.orEmpty().filter { !it.local }
+                }
+                val likedTitle = stringResource(R.string.local_liked_songs_title)
+                val likedPlaylist = remember(accountLikedTracks, likedTitle) {
+                    org.sonora.app.core.model.LocalPlaylist(
+                        id = "account_liked_songs",
+                        name = likedTitle,
+                        createdAt = 0L,
+                        tracks = accountLikedTracks,
+                    )
+                }
+                LocalPlaylistScreen(
+                    playlist = likedPlaylist,
+                    signedIn = isSignedIn,
+                    metaLabel = stringResource(R.string.library_liked_playlist_meta, accountLikedTracks.size),
+                    removeLabel = stringResource(R.string.now_playing_unsave),
+                    showOverflowMenu = false,
+                    currentTrackId = playbackState.currentTrack?.id,
+                    playing = playbackState.playing,
+                    onBack = navController::navigateUp,
+                    onPlayTrack = { track ->
+                        val idx = accountLikedTracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+                        if (accountLikedTracks.isNotEmpty()) {
+                            playbackViewModel.playFromList(accountLikedTracks, idx, likedTitle)
+                        } else {
+                            playbackViewModel.play(track)
+                        }
+                    },
+                    onQueueTrack = playbackViewModel::queue,
+                    onPlayNextTrack = playbackViewModel::playNext,
+                    onPlayLastTrack = playbackViewModel::playLast,
+                    onRemoveTrackAt = { index ->
+                        val track = accountLikedTracks.getOrNull(index) ?: return@LocalPlaylistScreen
+                        val id = track.id ?: return@LocalPlaylistScreen
+                        libraryActionsViewModel.setTrackSaved(id, false, track.name)
+                    },
+                    onRename = {},
+                    onDelete = {},
+                    onCopyToAccount = {},
+                )
             }
             composable(SonoraRoutes.BROWSE) {
                 LaunchedEffect(session?.sessionEpoch) {
@@ -1584,7 +1714,18 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     state = state,
                     onBack = navController::navigateUp,
                     onRetry = detailViewModel::refresh,
-                    onPlayTrack = playbackViewModel::play,
+                    onPlayTrack = { track ->
+                        val list = state.tracks
+                        val idx = list.indexOfFirst { it.id == track.id }
+                        val label = state.album?.album?.name
+                            ?: state.artist?.name
+                            ?: state.playlist?.playlist?.name
+                        if (list.size > 1 && idx >= 0) {
+                            playbackViewModel.playFromList(list, idx, label)
+                        } else {
+                            playbackViewModel.play(track)
+                        }
+                    },
                     onQueueTrack = playbackViewModel::queue,
                     onPlayNextTrack = playbackViewModel::playNext,
                     onPlayLastTrack = playbackViewModel::playLast,
@@ -1624,13 +1765,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                             id !in pinnedSongIds,
                         )
                     },
-                    onToggleTrackSaved = { track ->
-                        val id = track.id
-                        if (id != null) {
-                            val saved = id in savedTrackIds
-                            libraryActionsViewModel.setTrackSaved(id, !saved, track.name)
-                        }
-                    },
+                    onToggleTrackSaved = toggleTrackFavorite,
                     onToggleAlbumSaved = { album ->
                         val id = album.id
                         if (id != null) {
@@ -2042,29 +2177,89 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     }
 
     if (queueOpen) {
+        val queueSnackbarHostState = remember { SnackbarHostState() }
+        val undoLabel = stringResource(R.string.queue_undo)
+        LaunchedEffect(Unit) {
+            playbackViewModel.syncQueueNow()
+        }
         val currentTrackId = playbackState.currentTrack?.id
         val isLiveStation = currentTrackId?.startsWith("station:") == true
         QueueSheet(
             queue = playbackState.queue,
+            playing = playbackState.playing,
+            contextLabel = playbackState.queueContextLabel,
+            shuffleEnabled = playbackState.shuffleEnabled,
+            repeatMode = playbackState.repeatMode,
             autoplay = settings.autoplay,
             canAutoplay = canStartRadio && !isLiveStation,
             autoplayAllowed = playbackState.repeatMode != PlaybackRepeatMode.ALL,
+            snackbarHostState = queueSnackbarHostState,
+            onToggleShuffle = {
+                playbackViewModel.setShuffleEnabled(!playbackState.shuffleEnabled)
+            },
+            onCycleRepeat = playbackViewModel::cycleRepeatMode,
             onToggleAutoplay = {
                 application.appSettings.setAutoplay(!settings.autoplay)
             },
-            onPlay = { index ->
-                playbackViewModel.playQueueIndex(index)
+            onSaveAsPlaylist = { saveQueueDialogOpen = true },
+            onPlay = { occurrenceId ->
+                playbackViewModel.playQueueOccurrence(occurrenceId)
                 queueOpen = false
             },
-            onMoveUp = { index ->
-                playbackViewModel.moveQueueItem(index, QueueMoveDirection.UP)
+            onMoveUp = { occurrenceId ->
+                playbackViewModel.moveQueueOccurrence(occurrenceId, QueueMoveDirection.UP)
             },
-            onMoveDown = { index ->
-                playbackViewModel.moveQueueItem(index, QueueMoveDirection.DOWN)
+            onMoveDown = { occurrenceId ->
+                playbackViewModel.moveQueueOccurrence(occurrenceId, QueueMoveDirection.DOWN)
             },
-            onRemove = playbackViewModel::removeQueueIndex,
+            onMoveTo = playbackViewModel::moveQueueOccurrenceTo,
+            onRemove = { occurrenceId ->
+                val removed = playbackViewModel.removeQueueOccurrence(occurrenceId)
+                if (removed != null) {
+                    appScope.launch {
+                        queueSnackbarHostState.currentSnackbarData?.dismiss()
+                        val result = queueSnackbarHostState.showSnackbar(
+                            message = context.getString(R.string.queue_removed, removed.track.name),
+                            actionLabel = undoLabel,
+                            withDismissAction = true,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            playbackViewModel.restoreRemovedQueueItem(removed)
+                        }
+                    }
+                }
+            },
             onClear = playbackViewModel::clearQueue,
             onDismiss = { queueOpen = false },
+        )
+    }
+
+    if (saveQueueDialogOpen) {
+        val defaultName = playbackState.queueContextLabel.orEmpty()
+        NameDialog(
+            title = stringResource(R.string.queue_save),
+            label = stringResource(R.string.playlist_new_name),
+            confirmLabel = stringResource(R.string.playlist_create),
+            initialValue = defaultName,
+            onConfirm = { name ->
+                saveQueueDialogOpen = false
+                val queue = playbackState.queue
+                val currentIdx = queue.indexOfFirst { it.isCurrent }.coerceAtLeast(0)
+                val tracks = queue.drop(currentIdx).map { it.track }
+                if (tracks.isNotEmpty()) {
+                    val created = application.localPlaylistStore.create(
+                        name = name,
+                        tracks = tracks,
+                        sourceLabel = playbackState.queueContextLabel,
+                    )
+                    appScope.launch {
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.queue_saved_playlist, created.name),
+                        )
+                    }
+                }
+            },
+            onDismiss = { saveQueueDialogOpen = false },
         )
     }
 

@@ -274,6 +274,21 @@
 
     <string name="queue_move_up">Move %1$s up</string>
     <string name="queue_move_down">Move %1$s down</string>
+    <string name="queue_drag_handle">Reorder %1$s</string>
+    <string name="queue_now_playing">Now playing</string>
+    <string name="queue_next_up">Next up</string>
+    <string name="queue_playing_from">Playing from %1$s</string>
+    <string name="queue_save">Save as playlist</string>
+    <string name="queue_saved_playlist">Saved \"%1$s\" to playlists</string>
+    <string name="queue_removed">Removed %1$s</string>
+    <string name="queue_undo">Undo</string>
+    <string name="queue_show_played">Show %1$d played</string>
+    <string name="queue_hide_played">Hide played</string>
+    <string name="queue_shuffle">Shuffle</string>
+    <string name="queue_repeat_off">Repeat</string>
+    <string name="queue_repeat_all">Repeat all</string>
+    <string name="queue_repeat_one">Repeat one</string>
+    <string name="queue_autoplay">Autoplay</string>
     <string name="queue_clear">Clear queue</string>
     <string name="queue_similar">Similar tracks</string>
     <string name="queue_autoplay_on">Autoplay similar tracks on</string>
@@ -392,4 +407,24 @@
     <string name="downloads_progress_downloading">Downloading…</string>
     <string name="downloads_all_downloaded">Downloaded</string>
     <string name="downloads_downloading_short">Downloading…</string>
+
+    <string name="import_retry_unmatched">Retry unmatched</string>
+    <string name="import_not_found_hint">Tap to search manually</string>
+    <string name="import_save_playlist_with_unmatched">Save %1$d songs (+%2$d unmatched)</string>
+    <string name="import_save_unmatched_only">Save %1$d unmatched to match later</string>
+    <string name="import_pick_match_title">Pick a match</string>
+    <string name="import_pick_search">Search</string>
+    <string name="import_pick_empty">No results found. Try shortening the title or removing the artist.</string>
+    <string name="local_playlist_unmatched_section">Not matched yet (%1$d)</string>
+    <string name="local_playlist_meta_with_unmatched">On this device · %1$d songs · %2$d unmatched</string>
+    <string name="local_playlist_find_match">Find match</string>
+    <string name="local_playlist_remove_unmatched">Remove</string>
+
+    <string name="now_playing_unsave">Remove from Favorites</string>
+    <string name="now_playing_go_to_album">Go to album</string>
+    <string name="now_playing_go_to_artist">Go to artist</string>
+    <string name="local_liked_songs_title">Liked songs</string>
+    <string name="local_liked_added">Saved to Liked songs on this device</string>
+    <string name="local_liked_removed">Removed from Liked songs</string>
+    <string name="library_liked_playlist_meta">YouTube Music · %1$d songs</string>
 </resources>
