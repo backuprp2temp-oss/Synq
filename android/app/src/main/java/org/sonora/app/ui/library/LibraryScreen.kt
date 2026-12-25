@@ -89,6 +89,7 @@ fun LibraryScreen(
     localPlaylists: List<LocalPlaylist> = emptyList(),
     onOpenLocalPlaylist: (String) -> Unit = {},
     onDeleteLocalPlaylist: (String) -> Unit = {},
+    onOpenLikedSongs: (() -> Unit)? = null,
     onCreateSmartPlaylist: (() -> Unit)? = null,
     onEditSmartRules: ((Playlist) -> Unit)? = null,
     onOpenHistory: () -> Unit = {},
@@ -161,6 +162,7 @@ fun LibraryScreen(
             localPlaylists = localPlaylists,
             onOpenLocalPlaylist = onOpenLocalPlaylist,
             onDeleteLocalPlaylist = onDeleteLocalPlaylist,
+            onOpenLikedSongs = onOpenLikedSongs,
             onCreateSmartPlaylist = onCreateSmartPlaylist,
             onEditSmartRules = onEditSmartRules,
             onOpenHistory = onOpenHistory,
@@ -439,6 +441,7 @@ private fun SignedInLibrary(
     localPlaylists: List<LocalPlaylist> = emptyList(),
     onOpenLocalPlaylist: (String) -> Unit = {},
     onDeleteLocalPlaylist: (String) -> Unit = {},
+    onOpenLikedSongs: (() -> Unit)? = null,
     onCreateSmartPlaylist: (() -> Unit)? = null,
     onEditSmartRules: ((Playlist) -> Unit)? = null,
     onOpenHistory: () -> Unit,
@@ -638,6 +641,12 @@ private fun SignedInLibrary(
             )
             else -> PlaylistLibrary(
                 playlists = library?.playlists.orEmpty(),
+                likedTracks = if (session.authenticated) {
+                    library?.tracks.orEmpty().filter { !it.local }
+                } else {
+                    emptyList()
+                },
+                onOpenLikedSongs = onOpenLikedSongs,
                 localPlaylists = localPlaylists,
                 onOpenLocalPlaylist = onOpenLocalPlaylist,
                 onDeleteLocalPlaylist = onDeleteLocalPlaylist,
@@ -934,6 +943,8 @@ private fun ArtistLibrary(
 private fun PlaylistLibrary(
     playlists: List<Playlist>,
     folders: List<OutlineEntry>,
+    likedTracks: List<Track> = emptyList(),
+    onOpenLikedSongs: (() -> Unit)? = null,
     localPlaylists: List<LocalPlaylist> = emptyList(),
     onOpenLocalPlaylist: (String) -> Unit = {},
     onDeleteLocalPlaylist: (String) -> Unit = {},
@@ -950,12 +961,26 @@ private fun PlaylistLibrary(
     pinnedIds: Set<String> = emptySet(),
     onTogglePin: ((Pin, Boolean) -> Unit)? = null,
 ) {
-    if (playlists.isEmpty() && folders.isEmpty() && localPlaylists.isEmpty()) {
+    val hasLikedCard = likedTracks.isNotEmpty() && onOpenLikedSongs != null
+    if (!hasLikedCard && playlists.isEmpty() && folders.isEmpty() && localPlaylists.isEmpty()) {
         EmptyState(message = stringResource(R.string.library_empty_tab))
         return
     }
-    val rows = localPlaylists.size + playlists.size + folders.size
+    val likedOffset = if (hasLikedCard) 1 else 0
+    val rows = likedOffset + localPlaylists.size + playlists.size + folders.size
     LazyColumn(modifier = Modifier.fillMaxSize()) {
+        if (hasLikedCard) {
+            item(key = "account-liked-songs") {
+                CatalogRow(
+                    name = stringResource(R.string.local_liked_songs_title),
+                    detail = stringResource(R.string.library_liked_playlist_meta, likedTracks.size),
+                    cover = likedTracks.firstOrNull { !it.cover.isNullOrBlank() }?.cover,
+                    tag = "playlist:liked_songs",
+                    position = RowPosition(0, rows),
+                    onClick = onOpenLikedSongs!!,
+                )
+            }
+        }
         itemsIndexed(
             items = localPlaylists,
             key = { _, playlist -> "local:${playlist.id}" },
@@ -965,7 +990,7 @@ private fun PlaylistLibrary(
                 detail = stringResource(R.string.local_playlist_meta, playlist.tracks.size),
                 cover = playlist.cover,
                 tag = "local_playlist:${playlist.id}",
-                position = RowPosition(index, rows),
+                position = RowPosition(likedOffset + index, rows),
                 onClick = { onOpenLocalPlaylist(playlist.id) },
                 actions = { dismiss ->
                     DropdownMenuItem(
@@ -987,7 +1012,7 @@ private fun PlaylistLibrary(
                 detail = playlist.owner,
                 cover = playlist.artworkUrl,
                 tag = "playlist:${playlist.id ?: playlist.name}",
-                position = RowPosition(localPlaylists.size + index, rows),
+                position = RowPosition(likedOffset + localPlaylists.size + index, rows),
                 onClick = { playlist.id?.let(onOpen) },
                 actions = { dismiss ->
                     if (playlist.owned) {

@@ -60,6 +60,7 @@ object SonoraRoutes {
     const val REMOTE_DEVICES = "remote_devices"
     const val PLAYLIST_IMPORT = "playlist_import"
     const val LOCAL_PLAYLIST = "local_playlist/{id}"
+    const val LIKED_SONGS = "liked_songs"
 
     /** Builds a detail route with a provider id that may contain URL punctuation. */
     fun detail(kind: DetailKind, id: String): String =

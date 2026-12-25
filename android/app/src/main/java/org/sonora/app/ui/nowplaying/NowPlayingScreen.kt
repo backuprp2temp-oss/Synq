@@ -77,13 +77,17 @@ import kotlin.math.ceil
 import kotlin.math.roundToLong
 import kotlinx.coroutines.launch
 import org.sonora.app.R
+import org.sonora.app.core.model.DownloadState
 import org.sonora.app.core.model.SkipSegment
+import org.sonora.app.core.model.Track
 import org.sonora.app.playback.PlaybackRepeatMode
 import org.sonora.app.playback.PlaybackUiState
 import org.sonora.app.playback.SleepTimerMode
 import org.sonora.app.playback.SleepTimerState
 import org.sonora.app.ui.components.Artwork
+import org.sonora.app.ui.components.MoreActionsMenu
 import org.sonora.app.ui.components.ResonanceIcons
+import org.sonora.app.ui.downloads.DownloadActions
 import org.sonora.app.ui.components.menuButtonName
 import org.sonora.app.ui.components.sonoraHeading
 import org.sonora.app.ui.components.sonoraInputColors
@@ -114,6 +118,14 @@ fun NowPlayingScreen(
     onSetSleepTimer: (SleepTimerMode, Int?) -> Unit,
     immersive: Boolean = false,
     onToggleImmersive: () -> Unit = {},
+    saved: Boolean = false,
+    onToggleSaved: ((Track) -> Unit)? = null,
+    onAddToPlaylist: ((Track) -> Unit)? = null,
+    onStartRadio: ((Track) -> Unit)? = null,
+    onShowSongDetails: ((Track) -> Unit)? = null,
+    onOpenAlbum: ((String) -> Unit)? = null,
+    onOpenArtist: ((String) -> Unit)? = null,
+    downloads: DownloadActions? = null,
     modifier: Modifier = Modifier,
 ) {
     val track = state.currentTrack
@@ -334,34 +346,178 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(ResonanceSpacing.md))
 
-            Column(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.xs),
             ) {
-                Text(
-                    text = track.name,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = colors.ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = track.artistNames.ifBlank {
-                        stringResource(R.string.common_unknown_artist)
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (track.album.isNotBlank()) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.xs),
+                ) {
                     Text(
-                        text = track.album,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.inkSubtle,
+                        text = track.name,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = colors.ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = track.artistNames.ifBlank {
+                            stringResource(R.string.common_unknown_artist)
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.inkMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (track.album.isNotBlank()) {
+                        Text(
+                            text = track.album,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inkSubtle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (onToggleSaved != null && !track.local) {
+                    IconButton(
+                        onClick = { onToggleSaved(track) },
+                        modifier = Modifier.size(ResonanceSizes.touchTarget),
+                    ) {
+                        Icon(
+                            painter = if (saved) ResonanceIcons.heartFilled else ResonanceIcons.heart,
+                            contentDescription = stringResource(
+                                if (saved) R.string.now_playing_unsave else R.string.common_save,
+                            ),
+                            tint = if (saved) colors.accent else colors.inkMuted,
+                            modifier = Modifier.size(ResonanceSizes.iconLg),
+                        )
+                    }
+                }
+                val hasDownload = downloads != null && !track.local
+                val albumId = track.albumId?.takeIf { it.isNotBlank() }
+                val artistId = track.artistRefs.firstOrNull { !it.id.isNullOrBlank() }?.id
+                val hasMenu = hasDownload || onAddToPlaylist != null ||
+                    (onStartRadio != null && !track.local) ||
+                    (onOpenAlbum != null && albumId != null) ||
+                    (onOpenArtist != null && artistId != null) ||
+                    onShowSongDetails != null
+                if (hasMenu) {
+                    MoreActionsMenu(
+                        contentDescription = stringResource(R.string.common_track_options, track.name),
+                    ) { dismiss ->
+                        if (hasDownload) {
+                            val stateOfTrack = downloads!!.stateOf(track)
+                            val label = when (stateOfTrack) {
+                                DownloadState.NONE -> R.string.common_download
+                                DownloadState.RUNNING -> R.string.downloads_cancel
+                                DownloadState.DONE -> R.string.common_remove_download
+                            }
+                            val icon = when (stateOfTrack) {
+                                DownloadState.NONE -> ResonanceIcons.download
+                                DownloadState.RUNNING -> ResonanceIcons.close
+                                DownloadState.DONE -> ResonanceIcons.verified
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(label)) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(ResonanceSizes.iconMd),
+                                    )
+                                },
+                                enabled = track.playable && track.id != null,
+                                onClick = {
+                                    dismiss()
+                                    downloads.onToggle(track)
+                                },
+                            )
+                        }
+                        if (onAddToPlaylist != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.common_add_to_playlist)) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = ResonanceIcons.listPlus,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(ResonanceSizes.iconMd),
+                                    )
+                                },
+                                onClick = {
+                                    dismiss()
+                                    onAddToPlaylist(track)
+                                },
+                            )
+                        }
+                        if (onStartRadio != null && !track.local) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.common_start_radio)) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = ResonanceIcons.radio,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(ResonanceSizes.iconMd),
+                                    )
+                                },
+                                enabled = track.playable && track.id != null,
+                                onClick = {
+                                    dismiss()
+                                    onStartRadio(track)
+                                },
+                            )
+                        }
+                        if (onOpenAlbum != null && albumId != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.now_playing_go_to_album)) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = ResonanceIcons.disc,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(ResonanceSizes.iconMd),
+                                    )
+                                },
+                                onClick = {
+                                    dismiss()
+                                    onOpenAlbum(albumId)
+                                },
+                            )
+                        }
+                        if (onOpenArtist != null && artistId != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.now_playing_go_to_artist)) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = ResonanceIcons.user,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(ResonanceSizes.iconMd),
+                                    )
+                                },
+                                onClick = {
+                                    dismiss()
+                                    onOpenArtist(artistId)
+                                },
+                            )
+                        }
+                        if (onShowSongDetails != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.common_song_details)) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = ResonanceIcons.info,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(ResonanceSizes.iconMd),
+                                    )
+                                },
+                                onClick = {
+                                    dismiss()
+                                    onShowSongDetails(track)
+                                },
+                            )
+                        }
+                    }
                 }
             }
 

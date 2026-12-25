@@ -22,7 +22,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -54,6 +56,7 @@ import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
 import org.sonora.app.ui.components.GridSkeleton
+import org.sonora.app.ui.components.MoreActionsMenu
 import org.sonora.app.ui.components.ResonanceEyebrow
 import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.components.RowPosition
@@ -204,6 +207,21 @@ fun SearchScreen(
                     empty = stringResource(R.string.search_no_suggestions),
                     onOpenHit = onOpenHit,
                     onForgetHit = null,
+                    onRememberHit = onRememberHit,
+                    onPlayTrack = onPlayTrack,
+                    onQueueTrack = onQueueTrack,
+                    onPlayNextTrack = onPlayNextTrack,
+                    onPlayLastTrack = onPlayLastTrack,
+                    savedTrackIds = savedTrackIds,
+                    pinnedTrackIds = pinnedTrackIds,
+                    onToggleTrackSaved = onToggleTrackSaved,
+                    onToggleTrackPin = onToggleTrackPin,
+                    onAddTrackToPlaylist = onAddTrackToPlaylist,
+                    onShowSongDetails = onShowSongDetails,
+                    onStartRadio = onStartRadio,
+                    downloads = downloads,
+                    currentTrackId = currentTrackId,
+                    playing = playing,
                 )
                 else -> IdleSearchContent(
                     history = state.history,
@@ -319,6 +337,7 @@ private fun SearchResultsContent(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
     ) {
         if (best != null) {
+            val bestTrack = best.track?.takeIf { best.kind == "song" }
             item(key = "best") {
                 BestMatchCard(
                     hit = best,
@@ -326,6 +345,74 @@ private fun SearchResultsContent(
                     // The card's button plays the song, which files the hit the same way
                     // opening it does.
                     onPlay = best.track?.let { { onOpenHit(best) } },
+                    actions = bestTrack?.let { track ->
+                        { dismiss ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.common_queue)) },
+                                onClick = {
+                                    dismiss()
+                                    onQueueTrack(track)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.common_play_next)) },
+                                onClick = {
+                                    dismiss()
+                                    onPlayNextTrack(track)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.common_play_last)) },
+                                onClick = {
+                                    dismiss()
+                                    onPlayLastTrack(track)
+                                },
+                            )
+                            if (downloads != null && !track.local) {
+                                val label = when (downloads.stateOf(track)) {
+                                    DownloadState.NONE -> R.string.common_download
+                                    DownloadState.RUNNING -> R.string.downloads_cancel
+                                    DownloadState.DONE -> R.string.common_remove_download
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(label)) },
+                                    enabled = track.playable && track.id != null,
+                                    onClick = {
+                                        dismiss()
+                                        downloads.onToggle(track)
+                                    },
+                                )
+                            }
+                            if (onAddTrackToPlaylist != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.common_add_to_playlist)) },
+                                    onClick = {
+                                        dismiss()
+                                        onAddTrackToPlaylist(track)
+                                    },
+                                )
+                            }
+                            if (onStartRadio != null && !track.local) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.common_start_radio)) },
+                                    enabled = track.playable && track.id != null,
+                                    onClick = {
+                                        dismiss()
+                                        onStartRadio(track)
+                                    },
+                                )
+                            }
+                            if (onShowSongDetails != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.common_song_details)) },
+                                    onClick = {
+                                        dismiss()
+                                        onShowSongDetails(track)
+                                    },
+                                )
+                            }
+                        }
+                    },
                 )
             }
         }
@@ -440,6 +527,7 @@ private fun BestMatchCard(
     hit: SearchHit,
     onOpen: () -> Unit,
     onPlay: (() -> Unit)?,
+    actions: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
 ) {
     val colors = Resonance.colors
     val ambient = rememberCoverPalette(hit.artwork)
@@ -511,6 +599,12 @@ private fun BestMatchCard(
                     )
                 }
             }
+            if (actions != null) {
+                MoreActionsMenu(
+                    contentDescription = stringResource(R.string.common_track_options, hit.title),
+                    actions = actions,
+                )
+            }
         }
     }
 }
@@ -523,6 +617,21 @@ private fun SearchHitList(
     empty: String,
     onOpenHit: (SearchHit) -> Unit,
     onForgetHit: ((SearchHit) -> Unit)?,
+    onRememberHit: (SearchHit) -> Unit,
+    onPlayTrack: (Track) -> Unit,
+    onQueueTrack: (Track) -> Unit,
+    onPlayNextTrack: (Track) -> Unit,
+    onPlayLastTrack: (Track) -> Unit,
+    savedTrackIds: Set<String>,
+    pinnedTrackIds: Set<String>,
+    onToggleTrackSaved: ((Track) -> Unit)?,
+    onToggleTrackPin: ((Track) -> Unit)?,
+    onAddTrackToPlaylist: ((Track) -> Unit)?,
+    onShowSongDetails: ((Track) -> Unit)?,
+    onStartRadio: ((Track) -> Unit)?,
+    downloads: DownloadActions?,
+    currentTrackId: String?,
+    playing: Boolean,
 ) {
     if (hits.isEmpty()) {
         EmptyState(message = empty)
@@ -539,14 +648,54 @@ private fun SearchHitList(
             items = hits,
             key = { index, hit -> "hit:${index}:${hit.key}" },
         ) { index, hit ->
-            SearchHitRow(
-                hit = hit,
-                position = RowPosition(index, hits.size),
-                onClick = { onOpenHit(hit) },
-                onForget = onForgetHit?.let { action ->
-                    { action(hit) }
-                },
-            )
+            val track = hit.track?.takeIf { hit.kind == "song" }
+            if (track != null) {
+                val isCurrent = track.id != null && track.id == currentTrackId
+                TrackRow(
+                    track = track,
+                    isCurrent = isCurrent,
+                    playing = playing && isCurrent,
+                    onPlay = {
+                        onRememberHit(hit)
+                        onPlayTrack(track)
+                    },
+                    onQueue = { onQueueTrack(track) },
+                    onPlayNext = { onPlayNextTrack(track) },
+                    onPlayLast = { onPlayLastTrack(track) },
+                    saved = track.id in savedTrackIds,
+                    onToggleSaved = onToggleTrackSaved?.let { action ->
+                        { action(track) }
+                    },
+                    pinned = track.id in pinnedTrackIds,
+                    onTogglePin = onToggleTrackPin?.let { action ->
+                        { action(track) }
+                    },
+                    onAddToPlaylist = onAddTrackToPlaylist?.let { action ->
+                        { action(track) }
+                    },
+                    onShowDetails = onShowSongDetails?.let { action ->
+                        { action(track) }
+                    },
+                    onStartRadio = onStartRadio?.let { action ->
+                        { action(track) }
+                    },
+                    downloadState = downloads?.stateOf(track) ?: DownloadState.NONE,
+                    downloadProgress = downloads?.progressOf(track),
+                    onDownload = downloads?.let { action ->
+                        { action.onToggle(track) }
+                    },
+                    position = RowPosition(index, hits.size),
+                )
+            } else {
+                SearchHitRow(
+                    hit = hit,
+                    position = RowPosition(index, hits.size),
+                    onClick = { onOpenHit(hit) },
+                    onForget = onForgetHit?.let { action ->
+                        { action(hit) }
+                    },
+                )
+            }
         }
     }
 }
