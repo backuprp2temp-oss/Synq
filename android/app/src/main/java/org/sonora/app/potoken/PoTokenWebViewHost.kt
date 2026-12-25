@@ -4,6 +4,7 @@ import android.app.Activity
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -71,7 +72,8 @@ class PoTokenWebViewHost(
                 WebView(activity).apply {
                     layoutParams = FrameLayout.LayoutParams(1, 1, Gravity.START or Gravity.TOP)
                     alpha = 0f
-                    visibility = View.INVISIBLE
+                    // Keep VISIBLE (at 1x1, alpha 0) so Chromium never suspends BotGuard timers.
+                    visibility = View.VISIBLE
                     isFocusable = false
                     isFocusableInTouchMode = false
                     isClickable = false
@@ -92,6 +94,7 @@ class PoTokenWebViewHost(
                             view: WebView?,
                             detail: RenderProcessGoneDetail?,
                         ): Boolean {
+                            Log.w("potoken", "WebView renderer exited while minting")
                             runCatching { SonoraCore.nativePoTokenFailed() }
                             stop()
                             onFinished()
@@ -192,9 +195,11 @@ class PoTokenWebViewHost(
                 val safeBinding = binding?.trim().orEmpty()
                 val safeToken = token.orEmpty()
                 if (!error.isNullOrBlank() || safeBinding.isEmpty() || safeToken.isBlank()) {
+                    Log.w("potoken", "Token mint failed: ${error ?: "empty token"}")
                     runCatching { SonoraCore.nativePoTokenFailed() }
                     return@runOnUiThread
                 }
+                Log.d("potoken", "Minted token for binding")
                 runCatching { SonoraCore.nativeGivePoToken(safeBinding, safeToken) }
                     .onSuccess { completedBindings += safeBinding }
                     .onFailure { runCatching { SonoraCore.nativePoTokenFailed() } }
