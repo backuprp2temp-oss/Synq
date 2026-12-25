@@ -25,9 +25,10 @@ internal class NativeDataSourceFactory(
     private val registry: NativeSourceRegistry,
     private val httpFactory: DefaultHttpDataSource.Factory,
     private val cache: PlaybackCache,
+    private val lazyResolver: ((StreamSource) -> StreamSource?)? = null,
 ) : DataSource.Factory {
     override fun createDataSource(): DataSource =
-        NativeDataSource(context, registry, httpFactory, cache)
+        NativeDataSource(context, registry, httpFactory, cache, lazyResolver)
 }
 
 /**
@@ -63,6 +64,7 @@ internal class NativeDataSource(
     private val registry: NativeSourceRegistry,
     private val httpFactory: DefaultHttpDataSource.Factory,
     private val cache: PlaybackCache,
+    private val lazyResolver: ((StreamSource) -> StreamSource?)? = null,
 ) : DataSource {
     private var delegate: DataSource? = null
 
@@ -83,7 +85,14 @@ internal class NativeDataSource(
     private val platformFactory = DefaultDataSource.Factory(context, httpFactory)
 
     override fun open(dataSpec: DataSpec): Long {
-        val source = registry.sourceFor(dataSpec.uri)
+        var source = registry.sourceFor(dataSpec.uri)
+        if (source != null && LazyStreamSource.isPlaceholder(source)) {
+            val resolved = lazyResolver?.invoke(source)
+                ?: throw IOException("Cannot resolve stream for ${source.trackId}")
+            val bound = resolved.copy(sourceId = source.sourceId)
+            registry.register(bound)
+            source = bound
+        }
         val url = source?.url ?: dataSpec.uri.toString()
         val headers = source?.let { registry.headersFor(it) } ?: emptyMap()
         val resolved = dataSpec.withUri(Uri.parse(url)).let { spec ->

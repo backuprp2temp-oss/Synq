@@ -37,6 +37,8 @@ internal data class PlaybackSavedQueue(
     val positionMillis: Long = 0L,
     /** The songs of the queue, in the order they were queued. */
     val entries: List<PlaybackSavedEntry> = emptyList(),
+    /** Optional label naming the album, playlist, or collection the queue started from. */
+    val contextLabel: String? = null,
 )
 
 /**

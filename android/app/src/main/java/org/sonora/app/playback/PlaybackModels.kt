@@ -39,6 +39,8 @@ internal data class PlaybackQueueSnapshot(
     val currentOccurrenceId: String? = null,
     val owner: PlaybackQueueOwner? = null,
     val entries: List<PlaybackQueueEntry> = emptyList(),
+    /** Optional label naming the album, playlist, or collection the queue started from. */
+    val contextLabel: String? = null,
 ) {
     /** The provider scope that owns the queue, when it has one. */
     val scope: ProviderScope?
@@ -191,6 +193,24 @@ object QueueOrder {
         return destination?.let { currentIndex + 1 + it }
     }
 
+    /**
+     * Clamps an absolute drag-and-drop destination to the upcoming portion of the queue.
+     *
+     * Returns null when the source row is not upcoming or the queue has no current item.
+     */
+    fun clampUpcomingDestination(
+        index: Int,
+        destination: Int,
+        itemCount: Int,
+        currentIndex: Int,
+    ): Int? {
+        if (currentIndex !in 0 until itemCount) return null
+        if (index <= currentIndex || index !in 0 until itemCount) return null
+        val firstUpcoming = currentIndex + 1
+        if (firstUpcoming >= itemCount) return null
+        return destination.coerceIn(firstUpcoming, itemCount - 1)
+    }
+
     /** Returns whether a row is upcoming and can therefore be removed. */
     fun canRemove(index: Int, currentIndex: Int): Boolean =
         currentIndex >= 0 && index > currentIndex
@@ -203,6 +223,7 @@ data class PlaybackUiState(
     val resolving: Boolean = false,
     val currentTrack: Track? = null,
     val queue: List<PlaybackQueueEntry> = emptyList(),
+    val queueContextLabel: String? = null,
     val positionMillis: Long = 0L,
     val durationMillis: Long = 0L,
     val shuffleEnabled: Boolean = false,

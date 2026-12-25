@@ -2,6 +2,7 @@ package org.sonora.app.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -10,9 +11,11 @@ import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CommandButton
@@ -26,14 +29,17 @@ import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.builtins.ListSerializer
 import org.sonora.app.MainActivity
 import org.sonora.app.R
@@ -46,6 +52,7 @@ import org.sonora.app.core.model.RadioRequest
 import org.sonora.app.core.model.SkipSegment
 import org.sonora.app.core.model.StreamQuality
 import org.sonora.app.core.model.StreamSource
+import org.sonora.app.core.model.StreamSourceKind
 import org.sonora.app.core.model.Track
 import org.sonora.app.core.model.asPlayedTrackRequest
 
@@ -65,6 +72,31 @@ private const val SCROBBLE_BEAT_MILLIS = 10_000L
  * while is not a broken connection but a station with nothing to say.
  */
 private const val READ_TIMEOUT_MS = 30_000
+
+/** Maximum automatic stream-URL refresh attempts after a retriable HTTP error (e.g. 403/410). */
+private const val MAX_STREAM_RETRIES = 2
+
+/** Whether [error] represents a transient or stale-URL HTTP error worth refreshing once. */
+internal fun isRetriableStreamError(error: PlaybackException): Boolean {
+    if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
+        val code = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+        return code == null || code == 403 || code == 404 || code == 410 || code == 416 ||
+            code == 429 || code in 500..599
+    }
+    return error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+        error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+        error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+}
+
+/** Human-readable error detail including the HTTP status code when available. */
+internal fun formatPlaybackErrorDetail(error: PlaybackException): String {
+    val httpCode = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+    return when {
+        httpCode == 403 -> "HTTP 403 (stream refused)"
+        httpCode != null -> "HTTP $httpCode"
+        else -> error.errorCodeName
+    }
+}
 
 /** Hosts the foreground Media3 player and its lock-screen media session. */
 @UnstableApi
@@ -122,6 +154,11 @@ class SonoraPlaybackService : MediaSessionService() {
     private val autoplayExhaustedSeeds = mutableSetOf<String>()
     /** The song the listening history already holds, so it is not recorded twice. */
     private var lastRecordedTrackId: String? = null
+    private var streamRetryJob: Job? = null
+    private var streamRetryOccurrenceId: String? = null
+    private var streamRetryCount = 0
+    private var prefetchJob: Job? = null
+    private val lazyResolveLocks = ConcurrentHashMap<String, Any>()
 
     /** The queue kept across restarts, below the app's private directory. */
     private val persistence by lazy {
@@ -160,7 +197,13 @@ class SonoraPlaybackService : MediaSessionService() {
             .setReadTimeoutMs(READ_TIMEOUT_MS)
         // The reader of a source is chosen once its handle is resolved, so a body that arrives
         // encrypted is opened through the adapter that decrypts it.
-        val dataFactory = NativeDataSourceFactory(this, registry, httpFactory, playbackCache)
+        val dataFactory = NativeDataSourceFactory(
+            context = this,
+            registry = registry,
+            httpFactory = httpFactory,
+            cache = playbackCache,
+            lazyResolver = ::resolveLazySource,
+        )
 
         val exoPlayer = ExoPlayer.Builder(this)
             // The sound path carries the gain, so the loudness of a song can be changed.
@@ -254,6 +297,8 @@ class SonoraPlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onDestroy() {
+        streamRetryJob?.cancel()
+        prefetchJob?.cancel()
         handler.removeCallbacks(timerTicker)
         handler.removeCallbacks(queueTicker)
         handler.removeCallbacks(scrobbleTicker)
@@ -333,8 +378,10 @@ class SonoraPlaybackService : MediaSessionService() {
                     Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
                 PlaybackSessionCommands.ACTION_QUEUE_REPLACE -> replaceQueue(args)
+                PlaybackSessionCommands.ACTION_QUEUE_REPLACE_LIST -> replaceQueueList(args)
                 PlaybackSessionCommands.ACTION_QUEUE_INSERT -> insertQueue(args)
                 PlaybackSessionCommands.ACTION_QUEUE_REMOVE -> removeQueue(args)
+                PlaybackSessionCommands.ACTION_QUEUE_RESTORE_ITEM -> restoreQueueItem(args)
                 PlaybackSessionCommands.ACTION_QUEUE_MOVE -> moveQueue(args)
                 PlaybackSessionCommands.ACTION_QUEUE_CLEAR -> clearQueue(args)
                 PlaybackSessionCommands.ACTION_QUEUE_SNAPSHOT -> snapshotQueue()
@@ -350,6 +397,10 @@ class SonoraPlaybackService : MediaSessionService() {
 
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            streamRetryJob?.cancel()
+        prefetchJob?.cancel()
+            streamRetryOccurrenceId = mediaItem?.mediaId
+            streamRetryCount = 0
             queueWriter?.onCurrentItemChanged(mediaItem?.mediaId)
             // The song that was in hand ends here, and a song that ran out is not a skip.
             endScrobble(skipped = !PlaybackTrackBoundary.isTrackEnd(reason))
@@ -368,6 +419,7 @@ class SonoraPlaybackService : MediaSessionService() {
             }
             maybeTopUpStation()
             maybeTopUpAutoplay()
+            prefetchUpcoming()
             recordCurrentPlay()
             startSkipLookup()
         }
@@ -385,7 +437,56 @@ class SonoraPlaybackService : MediaSessionService() {
                 lastRecordedTrackId = null
             }
             if (playbackState == Player.STATE_READY) {
+                streamRetryCount = 0
                 recordCurrentPlay()
+            }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            val mediaPlayer = player ?: return
+            val writer = queueWriter ?: return
+            val registry = sourceRegistry ?: return
+            val occurrenceId = mediaPlayer.currentMediaItem?.mediaId ?: return
+            val currentSource = writer.currentSource() ?: return
+            val track = writer.currentTrack() ?: return
+            val trackId = track.id ?: return
+            if (track.local || currentSource.kind == StreamSourceKind.LOCAL) return
+            if (!isRetriableStreamError(error)) return
+
+            if (streamRetryOccurrenceId != occurrenceId) {
+                streamRetryOccurrenceId = occurrenceId
+                streamRetryCount = 0
+            }
+            if (streamRetryCount >= MAX_STREAM_RETRIES) return
+            if (streamRetryJob?.isActive == true) return
+
+            val attempt = streamRetryCount + 1
+            streamRetryCount = attempt
+            val resumePosition = mediaPlayer.currentPosition.coerceAtLeast(0L)
+            Log.w(
+                "playback",
+                "Stream failed (${formatPlaybackErrorDetail(error)}); refreshing source (attempt $attempt/$MAX_STREAM_RETRIES)",
+            )
+
+            streamRetryJob = serviceScope.launch {
+                delay(if (attempt == 1) 300L else 1_200L)
+                val fresh = try {
+                    PoTokenHelper.start(this@SonoraPlaybackService)
+                    try {
+                        coreClient.streamSource(trackId, streamQuality())
+                    } finally {
+                        PoTokenHelper.stop()
+                    }
+                } catch (error: Exception) {
+                    Log.w("playback", "Stream source refresh failed on attempt $attempt", error)
+                    return@launch
+                }
+                val activePlayer = player ?: return@launch
+                if (activePlayer.currentMediaItem?.mediaId != occurrenceId) return@launch
+                registry.register(fresh.copy(sourceId = currentSource.sourceId))
+                activePlayer.seekTo(resumePosition)
+                activePlayer.prepare()
+                activePlayer.play()
             }
         }
 
@@ -593,26 +694,30 @@ class SonoraPlaybackService : MediaSessionService() {
      * Only the songs are kept: a source holds a signed address that expires, so the next
      * launch asks the provider for a fresh one.
      */
-    private fun persistQueue(onAppScope: Boolean = false) {
+    private fun persistQueue(
+        onAppScope: Boolean = false,
+        snapshot: PlaybackQueueSnapshot? = null,
+    ) {
         val writer = queueWriter ?: return
-        val snapshot = writer.snapshot()
-        val scope = snapshot.owner?.scope ?: return
+        val current = snapshot ?: writer.snapshot()
+        val scope = current.owner?.scope ?: return
         val targetScope = if (onAppScope) {
             (application as SonoraApplication).applicationScope
         } else {
             serviceScope
         }
-        if (snapshot.entries.isEmpty()) {
+        if (current.entries.isEmpty()) {
             targetScope.launch(Dispatchers.IO) { persistence.clear() }
             return
         }
         val saved = PlaybackSavedQueue(
             scope = scope,
-            currentOccurrenceId = snapshot.currentOccurrenceId,
+            currentOccurrenceId = current.currentOccurrenceId,
             positionMillis = player?.currentPosition?.coerceAtLeast(0L) ?: 0L,
-            entries = snapshot.entries.map { entry ->
+            entries = current.entries.map { entry ->
                 PlaybackSavedEntry(entry.occurrenceId, entry.track, suggested = entry.suggested)
             },
+            contextLabel = current.contextLabel,
         )
         targetScope.launch(Dispatchers.IO) { persistence.write(saved) }
     }
@@ -658,6 +763,51 @@ class SonoraPlaybackService : MediaSessionService() {
         }
     }
 
+    /** Replaces the queue with a full album, playlist, or list using lazy stream sources. */
+    private fun replaceQueueList(args: Bundle): ListenableFuture<SessionResult> {
+        val tracks = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_TRACKS)
+            ?.let(PlaybackQueueCodec::decodeTracks)
+            ?.filter { !it.id.isNullOrBlank() }
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        if (tracks.isEmpty()) {
+            return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        }
+        val startIndex = args.getInt(PlaybackSessionCommands.EXTRA_QUEUE_START_INDEX, 0)
+            .coerceIn(0, tracks.lastIndex)
+        val contextLabel = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_CONTEXT_LABEL)
+            ?.takeIf { it.isNotBlank() }
+        return mutateQueue(args) { writer, owner ->
+            val entries = tracks.map { track ->
+                track to LazyStreamSource.placeholder(owner, requireNotNull(track.id))
+            }
+            writer.replaceAll(owner, entries, startIndex = startIndex, contextLabel = contextLabel)
+            forgetStation()
+            forgetAutoplay()
+            startPlayback()
+            maybeTopUpAutoplay()
+            prefetchUpcoming()
+        }
+    }
+
+    /** Restores one previously removed upcoming track at its original position (for Undo). */
+    private fun restoreQueueItem(args: Bundle): ListenableFuture<SessionResult> {
+        val track = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_TRACK)
+            ?.let(PlaybackQueueCodec::decodeTrack)
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        val trackId = track.id?.takeIf { it.isNotBlank() }
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        val occurrenceId = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID)
+            ?.takeIf { it.isNotBlank() }
+            ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        val insertIndex = args.getInt(PlaybackSessionCommands.EXTRA_QUEUE_INSERT_INDEX, -1)
+        val suggested = args.getBoolean(PlaybackSessionCommands.EXTRA_QUEUE_SUGGESTED, false)
+        return mutateQueue(args) { writer, owner ->
+            val placeholder = LazyStreamSource.placeholder(owner, trackId)
+            val target = if (insertIndex >= 0) insertIndex else writer.snapshot().entries.size
+            writer.insertAt(owner, target, occurrenceId, track, placeholder, suggested)
+        }
+    }
+
     private fun insertQueue(args: Bundle): ListenableFuture<SessionResult> {
         val track = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_TRACK)
             ?.let(PlaybackQueueCodec::decodeTrack)
@@ -688,6 +838,12 @@ class SonoraPlaybackService : MediaSessionService() {
     private fun moveQueue(args: Bundle): ListenableFuture<SessionResult> {
         val occurrenceId = args.getString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID)
             ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
+        if (args.containsKey(PlaybackSessionCommands.EXTRA_QUEUE_DESTINATION)) {
+            val destination = args.getInt(PlaybackSessionCommands.EXTRA_QUEUE_DESTINATION, -1)
+            return mutateQueue(args) { writer, owner ->
+                writer.moveTo(owner, occurrenceId, destination)
+            }
+        }
         val direction = QueueMoveDirection.entries.getOrNull(
             args.getInt(PlaybackSessionCommands.EXTRA_QUEUE_DIRECTION, -1),
         ) ?: return Futures.immediateFuture(queueError(SessionError.ERROR_BAD_VALUE))
@@ -736,6 +892,7 @@ class SonoraPlaybackService : MediaSessionService() {
                 currentOccurrenceId = current,
                 positionMillis = restored.positionMillis,
                 playWhenReady = false,
+                contextLabel = restored.contextLabel,
             )
             maybeTopUpAutoplay()
         }
@@ -850,8 +1007,12 @@ class SonoraPlaybackService : MediaSessionService() {
             return
         }
         autoplayLookahead = if (next.lookahead > 0) next.lookahead else AUTOPLAY_LOOKAHEAD
-        val entries = resolveStationEntries(next.tracks)
-        if (autoplayGeneration != generation) return
+        val entries = next.tracks
+            .take(MAX_STATION_TRACKS)
+            .mapNotNull { track ->
+                val id = track.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                track to LazyStreamSource.placeholder(owner, id)
+            }
         if (entries.isEmpty()) {
             autoplayExhaustedSeeds.add(seed.trackId)
             if (autoplaySeededTrackId == seed.trackId) {
@@ -860,15 +1021,7 @@ class SonoraPlaybackService : MediaSessionService() {
             }
             return
         }
-        val stillOwner = coreClient.withCurrentSession { active ->
-            active?.let { PlaybackQueueOwner(it.scope, it.sessionEpoch) } == owner
-        }
-        if (!stillOwner || station != null) return
-        if (!appSettings.state.value.autoplay) return
-        if (!AutoplayRules.isAllowedForRepeatMode(player?.repeatMode ?: Player.REPEAT_MODE_OFF)) {
-            return
-        }
-        if (runCatching { writer.appendSuggested(owner, entries) }.isFailure) {
+        if (!appendAutoplayEntries(owner, entries)) {
             return
         }
         autoplaySeededTrackId = seed.trackId
@@ -877,8 +1030,28 @@ class SonoraPlaybackService : MediaSessionService() {
         if (next.next == null) {
             autoplayExhaustedSeeds.add(seed.trackId)
         }
+        prefetchUpcoming()
+    }
+
+    private fun appendAutoplayEntries(
+        owner: PlaybackQueueOwner,
+        entries: List<Pair<Track, StreamSource>>,
+    ): Boolean {
+        val writer = queueWriter ?: return false
+        val stillOwner = coreClient.withCurrentSession { active ->
+            active?.let { PlaybackQueueOwner(it.scope, it.sessionEpoch) } == owner
+        }
+        if (!stillOwner || station != null) return false
+        if (!appSettings.state.value.autoplay) return false
+        if (!AutoplayRules.isAllowedForRepeatMode(player?.repeatMode ?: Player.REPEAT_MODE_OFF)) {
+            return false
+        }
+        if (runCatching { writer.appendSuggested(owner, entries) }.isFailure) {
+            return false
+        }
         persistQueue()
         publishSessionState()
+        return true
     }
 
     private fun playQueue(args: Bundle): ListenableFuture<SessionResult> {
@@ -961,7 +1134,12 @@ class SonoraPlaybackService : MediaSessionService() {
         val owner = coreClient.withCurrentSession { session ->
             session?.let { active -> PlaybackQueueOwner(active.scope, active.sessionEpoch) }
         } ?: return
-        val entries = resolveStationEntries(next.tracks)
+        val entries = next.tracks
+            .take(MAX_STATION_TRACKS)
+            .mapNotNull { track ->
+                val id = track.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                track to LazyStreamSource.placeholder(owner, id)
+            }
         if (entries.isEmpty()) {
             station = null
             maybeTopUpAutoplay()
@@ -982,23 +1160,70 @@ class SonoraPlaybackService : MediaSessionService() {
             maybeTopUpAutoplay()
         }
         publishSessionState()
+        prefetchUpcoming()
     }
 
-    /** Resolves the playable source of every song in one stretch of a station. */
-    private suspend fun resolveStationEntries(
-        tracks: List<Track>,
-    ): List<Pair<Track, StreamSource>> {
-        PoTokenHelper.start(this)
-        try {
-            return tracks.take(MAX_STATION_TRACKS).mapNotNull { track ->
-                val id = track.id ?: return@mapNotNull null
-                val source = runCatching { coreClient.streamSource(id, streamQuality()) }
-                    .getOrNull()
-                    ?: return@mapNotNull null
-                track to source
+    /** Resolves a lazy placeholder on demand (called on ExoPlayer's background loader thread). */
+    private fun resolveLazySource(placeholder: StreamSource): StreamSource? {
+        val lock = lazyResolveLocks.getOrPut(placeholder.sourceId) { Any() }
+        return synchronized(lock) {
+            try {
+                val registry = sourceRegistry ?: return@synchronized null
+                val existing = registry.sourceFor(registry.sourceUri(placeholder.sourceId))
+                if (existing != null && !LazyStreamSource.isPlaceholder(existing)) {
+                    return@synchronized existing
+                }
+                val resolved = runBlocking { resolvePlayableSource(placeholder) }
+                    ?: return@synchronized null
+                val bound = resolved.copy(sourceId = placeholder.sourceId)
+                registry.register(bound)
+                handler.post {
+                    if (queueWriter?.updateResolvedSource(bound) == true) {
+                        applyLoudnessGain()
+                        publishSessionState()
+                    }
+                }
+                bound
+            } finally {
+                lazyResolveLocks.remove(placeholder.sourceId)
             }
+        }
+    }
+
+    /** Resolves a downloaded local file first, falling back to the provider stream URL. */
+    private suspend fun resolvePlayableSource(placeholder: StreamSource): StreamSource? {
+        val app = application as SonoraApplication
+        val localEntry = app.downloadStore.find(placeholder.scope.key, placeholder.trackId)
+        val localFile = localEntry?.let { app.downloadStore.fileFor(it) }
+        if (localEntry != null && localFile != null) {
+            return StreamSource(
+                scope = placeholder.scope,
+                sessionEpoch = placeholder.sessionEpoch,
+                sourceId = placeholder.sourceId,
+                trackId = placeholder.trackId,
+                kind = StreamSourceKind.LOCAL,
+                url = Uri.fromFile(localFile).toString(),
+                mimeType = localEntry.mimeType,
+                durationMs = localEntry.durationMs,
+                loudness = localEntry.loudness,
+            )
+        }
+        PoTokenHelper.start(this)
+        return try {
+            runCatching { coreClient.streamSource(placeholder.trackId, streamQuality()) }.getOrNull()
         } finally {
             PoTokenHelper.stop()
+        }
+    }
+
+    /** Pre-resolves only the single next upcoming lazy track so transitions stay gapless. */
+    private fun prefetchUpcoming() {
+        val upcoming = queueWriter?.nextItem() ?: return
+        if (!LazyStreamSource.isPlaceholder(upcoming.source)) return
+        val source = upcoming.source
+        prefetchJob?.cancel()
+        prefetchJob = serviceScope.launch(Dispatchers.IO) {
+            resolveLazySource(source)
         }
     }
 
@@ -1047,7 +1272,7 @@ class SonoraPlaybackService : MediaSessionService() {
                 mutation(writer, owner)
                 val snapshot = writer.snapshot()
                 completedOperations.remember(owner, operationId, snapshot)
-                persistQueue()
+                persistQueue(snapshot = snapshot)
                 queueSuccess(snapshot)
             }
             Futures.immediateFuture(result)
@@ -1159,6 +1384,10 @@ class SonoraPlaybackService : MediaSessionService() {
                     PlaybackSessionCommands.EXTRA_SKIP_RANGES,
                     encodeSkipRanges(skipSegments.ranges()),
                 )
+                queueWriter?.let { writer ->
+                    putLong(PlaybackSessionCommands.EXTRA_QUEUE_GENERATION, writer.generation())
+                    putLong(PlaybackSessionCommands.EXTRA_QUEUE_REVISION, writer.revision())
+                }
             },
         )
     }

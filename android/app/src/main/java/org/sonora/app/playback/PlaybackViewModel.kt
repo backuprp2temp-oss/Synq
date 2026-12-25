@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ComponentName
 import android.net.Uri
 import android.os.Bundle
+import android.os.DeadObjectException
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -53,6 +54,14 @@ import org.sonora.app.core.model.Track
 
 private const val CONTROLLER_CONNECT_TIMEOUT_MILLIS = 5_000L
 
+/** Details of a removed queue row so Undo can restore it to its exact previous slot. */
+data class RemovedQueueItem(
+    val occurrenceId: String,
+    val track: Track,
+    val index: Int,
+    val suggested: Boolean,
+)
+
 /** Coordinates native source resolution, the Media3 controller, and the visible queue. */
 @OptIn(UnstableApi::class)
 class PlaybackViewModel(application: Application) : AndroidViewModel(application) {
@@ -67,8 +76,13 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private var lastMappedGeneration: Long = Long.MIN_VALUE
     private var mappedCurrentTrack: Track? = null
     private var mappedQueue: List<PlaybackQueueEntry> = emptyList()
+    private var pendingOptimisticOps = 0
+    private var syncInFlight = false
+    private var syncRequestedWhileInFlight = false
+    private var resolvingCount = 0
     private var connectionAttempt = 0
     private var reconnectJob: Job? = null
+    private var errorReportJob: Job? = null
 
     /** The queue kept across restarts, below the app's private directory. */
     private val persistence by lazy {
@@ -110,6 +124,50 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     /** Replaces the queue with this track and starts it. */
     fun play(track: Track) {
         play(track, 0L)
+    }
+
+    /**
+     * Replaces the queue with a full album, playlist, or collection and starts at [startIndex].
+     *
+     * Tracks are loaded as lazy placeholders so playback starts immediately without waiting to
+     * resolve signed stream URLs for every track in the list.
+     */
+    fun playFromList(
+        tracks: List<Track>,
+        startIndex: Int = 0,
+        contextLabel: String? = null,
+    ) {
+        val playable = tracks.filter { !it.id.isNullOrBlank() }
+        if (playable.isEmpty()) {
+            emitMissingId()
+            return
+        }
+        val selectedTrack = tracks.getOrNull(startIndex)
+        val safeIndex = selectedTrack?.id?.let { id ->
+            playable.indexOfFirst { it.id == id }
+        }?.takeIf { it >= 0 } ?: startIndex.coerceIn(0, playable.lastIndex)
+
+        val args = ownerBundle() ?: return
+        args.putString(
+            PlaybackSessionCommands.EXTRA_QUEUE_TRACKS,
+            PlaybackQueueCodec.encodeTracks(playable),
+        )
+        args.putInt(PlaybackSessionCommands.EXTRA_QUEUE_START_INDEX, safeIndex)
+        contextLabel?.takeIf { it.isNotBlank() }?.let {
+            args.putString(PlaybackSessionCommands.EXTRA_QUEUE_CONTEXT_LABEL, it)
+        }
+        viewModelScope.launch {
+            mutableState.update { it.copy(resolving = true, error = null) }
+            try {
+                val result = sendQueueCommand(PlaybackSessionCommands.QUEUE_REPLACE_LIST, args)
+                requireQueueSuccess(result)
+            } catch (error: Exception) {
+                emitPlaybackError(error)
+            } finally {
+                mutableState.update { it.copy(resolving = resolvingCount > 0) }
+                refreshState()
+            }
+        }
     }
 
     /**
@@ -174,7 +232,13 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                     RadioSeedKind.TRACK -> coreClient.trackRadio(id)
                     else -> coreClient.collectionRadio(seed.wireName, id)
                 }
-                val entries = resolveStationEntries(station.tracks)
+                val owner = requireCurrentOwner()
+                val entries = station.tracks
+                    .take(MAX_STATION_TRACKS)
+                    .mapNotNull { track ->
+                        val trackId = track.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        track to LazyStreamSource.placeholder(owner, trackId)
+                    }
                 if (entries.isEmpty()) {
                     throw IllegalStateException("The radio station has no song that can be played")
                 }
@@ -304,9 +368,26 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     /** Plays the item at a queue position. */
     fun playQueueIndex(index: Int) {
         val occurrenceId = mutableState.value.queue.getOrNull(index)?.occurrenceId ?: return
+        playQueueOccurrence(occurrenceId)
+    }
+
+    /** Plays the item identified by its stable [occurrenceId]. */
+    fun playQueueOccurrence(occurrenceId: String) {
         val args = ownerBundle() ?: return
         args.putString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID, occurrenceId)
-        runQueueCommand(PlaybackSessionCommands.QUEUE_PLAY, args)
+        val optimistic = mutableState.value.queue.map { entry ->
+            entry.copy(
+                isCurrent = entry.occurrenceId == occurrenceId,
+                suggested = if (entry.occurrenceId == occurrenceId) false else entry.suggested,
+            )
+        }
+        val selectedTrack = optimistic.firstOrNull { it.isCurrent }?.track
+        runOptimisticQueueCommand(
+            command = PlaybackSessionCommands.QUEUE_PLAY,
+            args = args,
+            optimisticQueue = optimistic,
+            optimisticTrack = selectedTrack,
+        )
     }
 
     /** Removes one upcoming item from the queue. */
@@ -315,26 +396,147 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         removeQueueOccurrence(occurrenceId)
     }
 
-    /** Removes one upcoming item from the queue by its stable id. */
-    private fun removeQueueOccurrence(occurrenceId: String) {
-        val args = ownerBundle() ?: return
+    /** Removes one upcoming item from the queue by its stable id with instant UI feedback. */
+    fun removeQueueOccurrence(occurrenceId: String): RemovedQueueItem? {
+        val args = ownerBundle() ?: return null
         args.putString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID, occurrenceId)
-        runQueueCommand(PlaybackSessionCommands.QUEUE_REMOVE, args)
+        val current = mutableState.value.queue
+        val index = current.indexOfFirst { it.occurrenceId == occurrenceId }
+        val currentIndex = current.indexOfFirst { it.isCurrent }
+        if (!QueueOrder.canRemove(index, currentIndex)) return null
+        val removedEntry = current[index]
+        val optimistic = current.toMutableList().apply { removeAt(index) }
+        runOptimisticQueueCommand(
+            command = PlaybackSessionCommands.QUEUE_REMOVE,
+            args = args,
+            optimisticQueue = optimistic,
+        )
+        return RemovedQueueItem(
+            occurrenceId = removedEntry.occurrenceId,
+            track = removedEntry.track,
+            index = index,
+            suggested = removedEntry.suggested,
+        )
+    }
+
+    /** Restores a previously removed queue row back to its original position (for Undo). */
+    fun restoreRemovedQueueItem(removed: RemovedQueueItem) {
+        val args = ownerBundle() ?: return
+        args.putString(
+            PlaybackSessionCommands.EXTRA_QUEUE_TRACK,
+            PlaybackQueueCodec.encodeTrack(removed.track),
+        )
+        args.putString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID, removed.occurrenceId)
+        args.putInt(PlaybackSessionCommands.EXTRA_QUEUE_INSERT_INDEX, removed.index)
+        args.putBoolean(PlaybackSessionCommands.EXTRA_QUEUE_SUGGESTED, removed.suggested)
+        val current = mutableState.value.queue
+        val entry = PlaybackQueueEntry(
+            occurrenceId = removed.occurrenceId,
+            track = removed.track,
+            suggested = removed.suggested,
+        )
+        val optimistic = current.toMutableList().apply {
+            add(removed.index.coerceIn(0, size), entry)
+        }
+        runOptimisticQueueCommand(
+            command = PlaybackSessionCommands.QUEUE_RESTORE_ITEM,
+            args = args,
+            optimisticQueue = optimistic,
+        )
     }
 
     /** Moves one upcoming item up or down in the visible queue. */
     fun moveQueueItem(index: Int, direction: QueueMoveDirection) {
         val occurrenceId = mutableState.value.queue.getOrNull(index)?.occurrenceId ?: return
+        moveQueueOccurrence(occurrenceId, direction)
+    }
+
+    /** Moves one upcoming item up or down by its stable [occurrenceId]. */
+    fun moveQueueOccurrence(occurrenceId: String, direction: QueueMoveDirection) {
         val args = ownerBundle() ?: return
         args.putString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID, occurrenceId)
         args.putInt(PlaybackSessionCommands.EXTRA_QUEUE_DIRECTION, direction.ordinal)
-        runQueueCommand(PlaybackSessionCommands.QUEUE_MOVE, args)
+        val current = mutableState.value.queue
+        val index = current.indexOfFirst { it.occurrenceId == occurrenceId }
+        val currentIndex = current.indexOfFirst { it.isCurrent }
+        val destination = QueueOrder.destination(
+            index = index,
+            direction = direction,
+            itemCount = current.size,
+            currentIndex = currentIndex,
+        )
+        val optimistic = if (destination != null) {
+            applyOptimisticMove(current, index, destination, currentIndex)
+        } else {
+            current
+        }
+        runOptimisticQueueCommand(
+            command = PlaybackSessionCommands.QUEUE_MOVE,
+            args = args,
+            optimisticQueue = optimistic,
+        )
+    }
+
+    /** Moves one upcoming item directly to [destination] in a single atomic command. */
+    fun moveQueueOccurrenceTo(occurrenceId: String, destination: Int) {
+        val current = mutableState.value.queue
+        val index = current.indexOfFirst { it.occurrenceId == occurrenceId }
+        val currentIndex = current.indexOfFirst { it.isCurrent }
+        val target = QueueOrder.clampUpcomingDestination(
+            index = index,
+            destination = destination,
+            itemCount = current.size,
+            currentIndex = currentIndex,
+        ) ?: return
+        if (target == index) return
+        val args = ownerBundle() ?: return
+        args.putString(PlaybackSessionCommands.EXTRA_QUEUE_OCCURRENCE_ID, occurrenceId)
+        args.putInt(PlaybackSessionCommands.EXTRA_QUEUE_DESTINATION, target)
+        val optimistic = applyOptimisticMove(current, index, target, currentIndex)
+        runOptimisticQueueCommand(
+            command = PlaybackSessionCommands.QUEUE_MOVE,
+            args = args,
+            optimisticQueue = optimistic,
+        )
     }
 
     /** Clears every upcoming item while preserving the current item. */
     fun clearQueue() {
         val args = ownerBundle() ?: return
-        runQueueCommand(PlaybackSessionCommands.QUEUE_CLEAR, args)
+        val current = mutableState.value.queue
+        val currentIndex = current.indexOfFirst { it.isCurrent }
+        val optimistic = if (currentIndex >= 0) current.take(currentIndex + 1) else emptyList()
+        runOptimisticQueueCommand(
+            command = PlaybackSessionCommands.QUEUE_CLEAR,
+            args = args,
+            optimisticQueue = optimistic,
+        )
+    }
+
+    /** Triggers an immediate queue snapshot sync (e.g. when opening the queue sheet). */
+    fun syncQueueNow() {
+        viewModelScope.launch { syncQueueSnapshot() }
+    }
+
+    private fun applyOptimisticMove(
+        current: List<PlaybackQueueEntry>,
+        fromIndex: Int,
+        toIndex: Int,
+        currentIndex: Int,
+    ): List<PlaybackQueueEntry> {
+        val next = current.toMutableList()
+        val moved = next.removeAt(fromIndex)
+        val start = if (currentIndex < 0) 0 else currentIndex + 1
+        val firstSuggestedAfterRemoval = (start until next.size).firstOrNull { index ->
+            next[index].suggested
+        } ?: next.size
+        val promoted = if (moved.suggested && toIndex < firstSuggestedAfterRemoval) {
+            moved.copy(suggested = false)
+        } else {
+            moved
+        }
+        next.add(toIndex, promoted)
+        return next
     }
 
     private fun addToQueue(track: Track, placement: QueuePlacement) {
@@ -342,9 +544,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             emitMissingId()
             return
         }
-        if (mutableState.value.resolving) return
 
         viewModelScope.launch {
+            resolvingCount += 1
             mutableState.update { it.copy(resolving = true, error = null) }
             try {
                 val source = resolveSource(track)
@@ -367,7 +569,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             } catch (error: Exception) {
                 emitPlaybackError(error)
             } finally {
-                mutableState.update { it.copy(resolving = false) }
+                resolvingCount = (resolvingCount - 1).coerceAtLeast(0)
+                mutableState.update { it.copy(resolving = resolvingCount > 0) }
                 refreshState()
             }
         }
@@ -399,19 +602,33 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private fun runQueueCommand(
+    private fun runOptimisticQueueCommand(
         command: androidx.media3.session.SessionCommand,
         args: Bundle,
+        optimisticQueue: List<PlaybackQueueEntry>,
+        optimisticTrack: Track? = null,
     ) {
+        pendingOptimisticOps += 1
+        mutableState.update {
+            it.copy(
+                error = null,
+                queue = optimisticQueue,
+                currentTrack = optimisticTrack ?: it.currentTrack,
+            )
+        }
         viewModelScope.launch {
-            mutableState.update { it.copy(error = null) }
             try {
                 val result = sendQueueCommand(command, args)
                 requireQueueSuccess(result)
             } catch (error: Exception) {
                 emitPlaybackError(error)
+                // Re-sync on failure so the UI returns immediately to the authoritative queue.
+                syncQueueSnapshot()
             } finally {
-                refreshState()
+                pendingOptimisticOps = (pendingOptimisticOps - 1).coerceAtLeast(0)
+                if (pendingOptimisticOps == 0) {
+                    refreshState()
+                }
             }
         }
     }
@@ -430,7 +647,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             )
         }
         var failure: Exception? = null
-        repeat(3) {
+        repeat(3) { attempt ->
             var mediaController: MediaController? = null
             try {
                 mediaController = awaitController()
@@ -443,8 +660,15 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             } catch (error: Exception) {
                 val cause = (error as? ExecutionException)?.cause
                 failure = if (cause is Exception) cause else error
-                mediaController?.let(::invalidateController)
-                delay(250L)
+                val controllerLost = cause is DeadObjectException ||
+                    error is DeadObjectException ||
+                    mediaController?.isConnected == false
+                if (controllerLost) {
+                    mediaController?.let(::invalidateController)
+                }
+                if (attempt < 2) {
+                    delay(200L)
+                }
             }
         }
         throw failure ?: IllegalStateException("The playback controller is unavailable")
@@ -530,16 +754,39 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
+            if (player.playerError == null && player.playbackState == Player.STATE_READY) {
+                errorReportJob?.cancel()
+                errorReportJob = null
+            }
             refreshState()
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            emitError(
-                getApplication<Application>().getString(
-                    R.string.playback_error,
-                    error.errorCodeName,
-                ),
-            )
+            errorReportJob?.cancel()
+            val detail = formatPlaybackErrorDetail(error)
+            if (isRetriableStreamError(error)) {
+                // Give SonoraPlaybackService a moment to refresh an expired/403 YouTube URL
+                // silently before flashing an error banner to the listener.
+                errorReportJob = viewModelScope.launch {
+                    delay(ERROR_RETRY_GRACE_MS)
+                    val active = controller
+                    if (active?.playerError != null) {
+                        emitError(
+                            getApplication<Application>().getString(
+                                R.string.playback_error,
+                                detail,
+                            ),
+                        )
+                    }
+                }
+            } else {
+                emitError(
+                    getApplication<Application>().getString(
+                        R.string.playback_error,
+                        detail,
+                    ),
+                )
+            }
             refreshState()
         }
     }
@@ -575,6 +822,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                         it.copy(
                             currentTrack = null,
                             queue = emptyList(),
+                            queueContextLabel = null,
                             positionMillis = 0L,
                             durationMillis = 0L,
                             playing = false,
@@ -629,19 +877,15 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         if (saved.scope != session.scope) return
         if (saved.entries.isEmpty()) return
 
+        val owner = PlaybackQueueOwner(session.scope, session.sessionEpoch)
         val items = saved.entries.mapNotNull { entry ->
-            if (entry.track.id == null) return@mapNotNull null
-            val source = runCatching {
-                // A song the listener downloaded is read from the device, so a queue that
-                // holds one comes back even with no network.
-                val resolved = resolveSource(entry.track)
-                requireCurrentScope(resolved)
-                resolved
-            }.getOrNull() ?: return@mapNotNull null
+            val trackId = entry.track.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             PlaybackRestoreItem(
                 occurrenceId = entry.occurrenceId,
                 track = entry.track,
-                source = PlaybackQueueCodec.sourcePayload(source),
+                source = PlaybackQueueCodec.sourcePayload(
+                    LazyStreamSource.placeholder(owner, trackId),
+                ),
                 suggested = entry.suggested,
             )
         }
@@ -655,6 +899,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                     currentOccurrenceId = saved.currentOccurrenceId,
                     positionMillis = saved.positionMillis,
                     items = items,
+                    contextLabel = saved.contextLabel,
                 ),
             ),
         )
@@ -786,16 +1031,29 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     /** Reads the service-owned queue without exposing it through public Media3 extras. */
     private suspend fun syncQueueSnapshot() {
+        if (syncInFlight) {
+            syncRequestedWhileInFlight = true
+            return
+        }
+        syncInFlight = true
         try {
-            val result = sendQueueCommand(
-                PlaybackSessionCommands.QUEUE_SNAPSHOT,
-                Bundle.EMPTY,
-            )
-            requireQueueSuccess(result)
+            do {
+                syncRequestedWhileInFlight = false
+                val result = sendQueueCommand(
+                    PlaybackSessionCommands.QUEUE_SNAPSHOT,
+                    Bundle.EMPTY,
+                )
+                requireQueueSuccess(result)
+                if (pendingOptimisticOps == 0) {
+                    refreshState()
+                }
+            } while (syncRequestedWhileInFlight)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             // A disconnected controller is restored by the controller listener.
+        } finally {
+            syncInFlight = false
         }
     }
 
@@ -849,22 +1107,33 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             .takeIf { it > 0L }
             ?: current?.track?.durationMillis
             ?: 0L
+        val extras = mediaController.sessionExtras
+        val serviceGeneration = extras.getLong(PlaybackSessionCommands.EXTRA_QUEUE_GENERATION, -1L)
+        val serviceRevision = extras.getLong(PlaybackSessionCommands.EXTRA_QUEUE_REVISION, -1L)
+        if (serviceGeneration >= 0L &&
+            serviceRevision >= 0L &&
+            (serviceGeneration != snapshot.generation || serviceRevision != snapshot.revision)
+        ) {
+            syncQueueNow()
+        }
+        val useOptimistic = pendingOptimisticOps > 0
         mutableState.update {
             it.copy(
                 connected = true,
                 playing = mediaController.playWhenReady &&
                     mediaController.playbackState != Player.STATE_IDLE &&
                     mediaController.playbackState != Player.STATE_ENDED,
-                currentTrack = mappedCurrentTrack,
-                queue = mappedQueue,
+                currentTrack = if (useOptimistic) it.currentTrack else mappedCurrentTrack,
+                queue = if (useOptimistic) it.queue else mappedQueue,
+                queueContextLabel = if (useOptimistic) it.queueContextLabel else snapshot.contextLabel,
                 streamCodec = current?.codec.orEmpty(),
                 streamBitrate = current?.bitrate ?: 0,
                 positionMillis = mediaController.currentPosition.coerceAtLeast(0L),
                 durationMillis = duration,
                 shuffleEnabled = mediaController.shuffleModeEnabled,
                 repeatMode = PlaybackRepeatMode.fromMedia3RepeatMode(mediaController.repeatMode),
-                sleepTimer = readSleepTimer(mediaController.sessionExtras),
-                skipRanges = readSkipRanges(mediaController.sessionExtras),
+                sleepTimer = readSleepTimer(extras),
+                skipRanges = readSkipRanges(extras),
                 hasPrevious = mediaController.hasPreviousMediaItem(),
                 hasNext = mediaController.hasNextMediaItem(),
             )
@@ -936,6 +1205,10 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
      * server that needs an account, is one nobody else can fetch, so the listener can
      * choose one that is public instead.
      */
+    private companion object {
+        const val ERROR_RETRY_GRACE_MS = 4_500L
+    }
+
     private fun Track.withPublicCover(): Track {
         val chosen = coverStore.coverOf(id) ?: return this
         return copy(cover = chosen)

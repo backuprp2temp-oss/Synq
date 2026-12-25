@@ -771,6 +771,99 @@ class PlaybackQueueWriterTest {
         )
     }
 
+    @Test
+    fun `moveTo reorders upcoming track directly and clamps destination`() {
+        val fixture = fixture()
+        val first = fixture.writer.replace(fixture.owner, track("a"), source("source-a", "a"))
+        val second = fixture.writer.insert(
+            fixture.owner,
+            track("b"),
+            source("source-b", "b"),
+            QueuePlacement.LAST,
+        ).item
+        val third = fixture.writer.insert(
+            fixture.owner,
+            track("c"),
+            source("source-c", "c"),
+            QueuePlacement.LAST,
+        ).item
+        val fourth = fixture.writer.insert(
+            fixture.owner,
+            track("d"),
+            source("source-d", "d"),
+            QueuePlacement.LAST,
+        ).item
+
+        assertTrue(fixture.writer.moveTo(fixture.owner, fourth.occurrenceId, 1))
+        assertEquals(
+            listOf(first.occurrenceId, fourth.occurrenceId, second.occurrenceId, third.occurrenceId),
+            fixture.writer.snapshot().entries.map { it.occurrenceId },
+        )
+        // Clamps above current row back to first upcoming position (never replaces current).
+        assertTrue(fixture.writer.moveTo(fixture.owner, third.occurrenceId, 0))
+        assertEquals(
+            listOf(first.occurrenceId, third.occurrenceId, fourth.occurrenceId, second.occurrenceId),
+            fixture.writer.snapshot().entries.map { it.occurrenceId },
+        )
+        assertFalse(fixture.writer.moveTo(fixture.owner, first.occurrenceId, 2))
+    }
+
+    @Test
+    fun `clear removes upcoming tracks in a single range call`() {
+        val fixture = fixture()
+        fixture.writer.replace(fixture.owner, track("a"), source("source-a", "a"))
+        fixture.writer.insert(fixture.owner, track("b"), source("source-b", "b"), QueuePlacement.LAST)
+        fixture.writer.insert(fixture.owner, track("c"), source("source-c", "c"), QueuePlacement.LAST)
+        fixture.writer.insert(fixture.owner, track("d"), source("source-d", "d"), QueuePlacement.LAST)
+
+        fixture.writer.clear(fixture.owner)
+
+        assertEquals(listOf(1 to 4), fixture.timeline.removeRangeCalls)
+        assertEquals(listOf("a"), fixture.writer.snapshot().entries.map { it.track.id })
+    }
+
+    @Test
+    fun `replaceAll starts at requested index and keeps context label`() {
+        val fixture = fixture()
+        fixture.writer.replaceAll(
+            expectedOwner = fixture.owner,
+            entries = listOf(
+                track("a") to LazyStreamSource.placeholder(fixture.owner, "a"),
+                track("b") to LazyStreamSource.placeholder(fixture.owner, "b"),
+                track("c") to LazyStreamSource.placeholder(fixture.owner, "c"),
+            ),
+            startIndex = 1,
+            contextLabel = "My Playlist",
+        )
+
+        val snapshot = fixture.writer.snapshot()
+        assertEquals("My Playlist", snapshot.contextLabel)
+        assertEquals("b", snapshot.entries.firstOrNull { it.isCurrent }?.track?.id)
+        assertEquals(listOf("a", "b", "c"), snapshot.entries.map { it.track.id })
+    }
+
+    @Test
+    fun `insertAt restores a removed track at its original index`() {
+        val fixture = fixture()
+        fixture.writer.replace(fixture.owner, track("a"), source("source-a", "a"))
+        val removed = fixture.writer.insert(fixture.owner, track("b"), source("source-b", "b"), QueuePlacement.LAST).item
+        fixture.writer.insert(fixture.owner, track("c"), source("source-c", "c"), QueuePlacement.LAST)
+
+        assertTrue(fixture.writer.remove(fixture.owner, removed.occurrenceId))
+        assertEquals(listOf("a", "c"), fixture.writer.snapshot().entries.map { it.track.id })
+
+        fixture.writer.insertAt(
+            expectedOwner = fixture.owner,
+            index = 1,
+            occurrenceId = removed.occurrenceId,
+            track = removed.track,
+            source = LazyStreamSource.placeholder(fixture.owner, "b"),
+            suggested = false,
+        )
+        assertEquals(listOf("a", "b", "c"), fixture.writer.snapshot().entries.map { it.track.id })
+        assertEquals(removed.occurrenceId, fixture.writer.snapshot().entries[1].occurrenceId)
+    }
+
     private fun track(id: String): Track = Track(id = id, name = "Track $id")
 
     private fun source(
@@ -822,6 +915,7 @@ private class FakeTimeline : PlaybackTimeline {
     private var selectedIndex = -1
     var beforeMutation: (() -> Unit)? = null
     var failAfterNextMutation = false
+    val removeRangeCalls = mutableListOf<Pair<Int, Int>>()
     var failClearCount = 0
     var rebuildCount = 0
     var positionMillis = 0L
@@ -863,6 +957,16 @@ private class FakeTimeline : PlaybackTimeline {
         beforeMutation?.invoke()
         val currentId = currentItemId()
         items.removeAt(index)
+        selectedIndex = currentId?.let { id -> items.indexOfFirst { item -> item.occurrenceId == id } }
+            ?: -1
+        failAfterMutation()
+    }
+
+    override fun removeRange(fromIndex: Int, toIndexExclusive: Int) {
+        beforeMutation?.invoke()
+        removeRangeCalls.add(fromIndex to toIndexExclusive)
+        val currentId = currentItemId()
+        items.subList(fromIndex, toIndexExclusive).clear()
         selectedIndex = currentId?.let { id -> items.indexOfFirst { item -> item.occurrenceId == id } }
             ?: -1
         failAfterMutation()

@@ -32,6 +32,7 @@ internal data class PlaybackQueueState(
     val currentOccurrenceId: String?,
     val owner: PlaybackQueueOwner?,
     val revision: Long,
+    val contextLabel: String? = null,
 )
 
 /** The Media3 playback state captured before a semantic queue mutation. */
@@ -63,6 +64,13 @@ internal interface PlaybackTimeline {
 
     /** Removes one item at a timeline index. */
     fun remove(index: Int)
+
+    /** Removes a contiguous half-open range `[fromIndex, toIndexExclusive)`. */
+    fun removeRange(fromIndex: Int, toIndexExclusive: Int) {
+        for (index in (toIndexExclusive - 1) downTo fromIndex) {
+            remove(index)
+        }
+    }
 
     /** Moves one item to another timeline index. */
     fun move(fromIndex: Int, toIndex: Int)
@@ -115,6 +123,11 @@ internal class Media3PlaybackTimeline(
         player.removeMediaItem(index)
     }
 
+    override fun removeRange(fromIndex: Int, toIndexExclusive: Int) {
+        if (fromIndex >= toIndexExclusive) return
+        player.removeMediaItems(fromIndex, toIndexExclusive)
+    }
+
     override fun move(fromIndex: Int, toIndex: Int) {
         player.moveMediaItem(fromIndex, toIndex)
     }
@@ -164,6 +177,7 @@ internal class PlaybackQueueStore(
     private var currentOccurrenceId: String? = null
     private var owner: PlaybackQueueOwner? = null
     private var revision = 0L
+    private var contextLabel: String? = null
 
     /** Creates one uniquely identified queue occurrence owned by [expectedOwner]. */
     fun newItem(
@@ -216,6 +230,9 @@ internal class PlaybackQueueStore(
     fun currentIndex(): Int = items.indexOfFirst { item ->
         item.occurrenceId == currentOccurrenceId
     }
+
+    /** Returns the current semantic queue revision without copying entries. */
+    fun revision(): Long = revision
 
     /** Returns whether an occurrence is still queued. */
     fun contains(occurrenceId: String): Boolean = items.any { item ->
@@ -278,7 +295,22 @@ internal class PlaybackQueueStore(
         currentOccurrenceId = currentOccurrenceId,
         owner = owner,
         revision = revision,
+        contextLabel = contextLabel,
     )
+
+    /** Returns the next upcoming queue item after the current one, if any. */
+    fun nextItem(): PlaybackQueueItem? {
+        val current = currentIndex()
+        return if (current >= 0) items.getOrNull(current + 1) else null
+    }
+
+    /** Updates the resolved source attached to an occurrence matched by [sourceId]. */
+    fun updateSource(resolved: StreamSource): Boolean {
+        val index = items.indexOfFirst { it.source.sourceId == resolved.sourceId }
+        if (index < 0) return false
+        items[index] = items[index].copy(source = resolved)
+        return true
+    }
 
     /** Requires a mutation to belong to the queue's current provider session. */
     fun requireOwner(expectedOwner: PlaybackQueueOwner) {
@@ -297,19 +329,27 @@ internal class PlaybackQueueStore(
             currentOccurrenceId = item.occurrenceId,
             owner = expectedOwner,
             revision = revision + 1L,
+            contextLabel = null,
         )
     }
 
-    /** Replaces the whole semantic queue with the songs of a radio station. */
-    fun replaceAll(expectedOwner: PlaybackQueueOwner, items: List<PlaybackQueueItem>) {
+    /** Replaces the whole semantic queue with the songs of a radio station or collection. */
+    fun replaceAll(
+        expectedOwner: PlaybackQueueOwner,
+        items: List<PlaybackQueueItem>,
+        startIndex: Int = 0,
+        contextLabel: String? = null,
+    ) {
         require(owner == null || owner == expectedOwner) {
             "The playback queue belongs to another provider session"
         }
+        val selected = items.getOrNull(startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)))
         install(
             items = items,
-            currentOccurrenceId = items.firstOrNull()?.occurrenceId,
+            currentOccurrenceId = selected?.occurrenceId,
             owner = expectedOwner,
             revision = revision + 1L,
+            contextLabel = contextLabel,
         )
     }
 
@@ -404,6 +444,7 @@ internal class PlaybackQueueStore(
             currentOccurrenceId = null,
             owner = nextOwner,
             revision = revision + 1L,
+            contextLabel = null,
         )
     }
 
@@ -417,6 +458,7 @@ internal class PlaybackQueueStore(
         expectedOwner: PlaybackQueueOwner,
         items: List<PlaybackQueueItem>,
         currentOccurrenceId: String?,
+        contextLabel: String? = null,
     ) {
         require(owner == null || owner == expectedOwner) {
             "The playback queue belongs to another provider session"
@@ -426,6 +468,7 @@ internal class PlaybackQueueStore(
             currentOccurrenceId = currentOccurrenceId,
             owner = expectedOwner,
             revision = revision + 1L,
+            contextLabel = contextLabel,
         )
     }
 
@@ -480,6 +523,7 @@ internal class PlaybackQueueStore(
             currentOccurrenceId = state.currentOccurrenceId,
             owner = state.owner,
             revision = state.revision,
+            contextLabel = state.contextLabel,
         )
     }
 
@@ -498,6 +542,7 @@ internal class PlaybackQueueStore(
                 suggested = item.suggested,
             )
         },
+        contextLabel = contextLabel,
     )
 
     private fun install(
@@ -505,12 +550,14 @@ internal class PlaybackQueueStore(
         currentOccurrenceId: String?,
         owner: PlaybackQueueOwner?,
         revision: Long,
+        contextLabel: String? = this.contextLabel,
     ) {
         this.items.clear()
         this.items += items
         this.currentOccurrenceId = currentOccurrenceId
         this.owner = owner
         this.revision = revision
+        this.contextLabel = contextLabel
     }
 }
 
@@ -604,22 +651,47 @@ internal class PlaybackQueueWriter(
         )
     }
 
-    /** Replaces the whole queue with the songs of a radio station. */
+    /** Inserts one occurrence at a specific index (used by undo-remove). */
+    fun insertAt(
+        expectedOwner: PlaybackQueueOwner,
+        index: Int,
+        occurrenceId: String,
+        track: Track,
+        source: StreamSource,
+        suggested: Boolean = false,
+    ): PlaybackQueueItem {
+        store.requireOwner(expectedOwner)
+        val clamped = index.coerceIn(0, store.items().size)
+        val item = store.newItemWithId(expectedOwner, occurrenceId, track, source, suggested)
+        mutate(
+            semantic = {
+                store.insert(expectedOwner, clamped, item)
+                item
+            },
+            projection = { projected -> timeline.insert(clamped, projected) },
+        )
+        return item
+    }
+
+    /** Replaces the whole queue with the songs of a radio station or collection. */
     fun replaceAll(
         expectedOwner: PlaybackQueueOwner,
         entries: List<Pair<Track, StreamSource>>,
+        startIndex: Int = 0,
+        contextLabel: String? = null,
     ): List<PlaybackQueueItem> {
         require(entries.isNotEmpty()) { "Cannot replace the queue with an empty radio station" }
         val items = entries.map { (track, source) -> store.newItem(expectedOwner, track, source) }
+        val safeStart = startIndex.coerceIn(0, items.lastIndex)
         mutate(
             semantic = {
-                store.replaceAll(expectedOwner, items)
+                store.replaceAll(expectedOwner, items, safeStart, contextLabel)
                 items
             },
             projection = { projected ->
                 timeline.replaceAll(
                     items = projected,
-                    currentOccurrenceId = projected.firstOrNull()?.occurrenceId,
+                    currentOccurrenceId = projected.getOrNull(safeStart)?.occurrenceId,
                     positionMillis = 0L,
                     playWhenReady = false,
                 )
@@ -676,6 +748,7 @@ internal class PlaybackQueueWriter(
         mutate(
             semantic = { store.remove(index) },
             projection = { timeline.remove(index) },
+            registerSources = false,
         )
         return true
     }
@@ -707,6 +780,30 @@ internal class PlaybackQueueWriter(
         mutate(
             semantic = { store.move(index, destination) },
             projection = { timeline.move(index, destination) },
+            registerSources = false,
+        )
+        return true
+    }
+
+    /** Moves one upcoming occurrence directly to [destination] within the upcoming queue. */
+    fun moveTo(
+        expectedOwner: PlaybackQueueOwner,
+        occurrenceId: String,
+        destination: Int,
+    ): Boolean {
+        store.requireOwner(expectedOwner)
+        val index = store.indexOf(occurrenceId)
+        val target = QueueOrder.clampUpcomingDestination(
+            index = index,
+            destination = destination,
+            itemCount = store.items().size,
+            currentIndex = store.currentIndex(),
+        ) ?: return false
+        if (target == index) return false
+        mutate(
+            semantic = { store.move(index, target) },
+            projection = { timeline.move(index, target) },
+            registerSources = false,
         )
         return true
     }
@@ -723,11 +820,12 @@ internal class PlaybackQueueWriter(
         currentOccurrenceId: String?,
         positionMillis: Long,
         playWhenReady: Boolean,
+        contextLabel: String? = null,
     ) {
         require(items.isNotEmpty()) { "Cannot restore an empty queue" }
         mutate(
             semantic = {
-                store.installRestored(expectedOwner, items, currentOccurrenceId)
+                store.installRestored(expectedOwner, items, currentOccurrenceId, contextLabel)
                 items
             },
             projection = { projected ->
@@ -790,11 +888,8 @@ internal class PlaybackQueueWriter(
         if (lastIndex <= currentIndex) return
         mutate(
             semantic = { store.clearUpcoming() },
-            projection = {
-                for (index in lastIndex downTo currentIndex + 1) {
-                    timeline.remove(index)
-                }
-            },
+            projection = { timeline.removeRange(currentIndex + 1, lastIndex + 1) },
+            registerSources = false,
         )
     }
 
@@ -805,10 +900,11 @@ internal class PlaybackQueueWriter(
         val removed = mutate(
             semantic = { store.clearSuggested() },
             projection = { indices ->
-                for (index in indices.asReversed()) {
-                    timeline.remove(index)
+                for ((from, toExclusive) in contiguousRangesDescending(indices)) {
+                    timeline.removeRange(from, toExclusive)
                 }
             },
+            registerSources = false,
         )
         return removed.isNotEmpty()
     }
@@ -821,6 +917,7 @@ internal class PlaybackQueueWriter(
         mutate(
             semantic = { store.setCurrent(occurrenceId) },
             projection = { timeline.seekTo(index, 0L) },
+            registerSources = false,
         )
         return true
     }
@@ -867,11 +964,23 @@ internal class PlaybackQueueWriter(
     /** Returns the service-owned queue snapshot. */
     fun snapshot(): PlaybackQueueSnapshot = store.snapshot().copy(generation = generation)
 
+    /** Returns the queue generation without allocating a snapshot. */
+    fun generation(): Long = generation
+
+    /** Returns the queue revision without allocating a snapshot. */
+    fun revision(): Long = store.revision()
+
     /** Returns the track currently selected by the semantic queue. */
     fun currentTrack(): Track? = store.currentTrack()
 
     /** Returns the source the current song plays from. */
     fun currentSource(): StreamSource? = store.currentSource()
+
+    /** Returns the next upcoming item after the current one, if any. */
+    fun nextItem(): PlaybackQueueItem? = store.nextItem()
+
+    /** Updates the resolved source metadata attached to a lazy queue entry. */
+    fun updateResolvedSource(resolved: StreamSource): Boolean = store.updateSource(resolved)
 
     /** Returns how many tracks are queued after the current one. */
     fun upcomingCount(): Int = store.upcomingCount()
@@ -888,6 +997,7 @@ internal class PlaybackQueueWriter(
     private fun <T> mutate(
         semantic: () -> T,
         projection: (T) -> Unit,
+        registerSources: Boolean = true,
     ): T {
         reconcile()
         val before = store.state()
@@ -898,13 +1008,35 @@ internal class PlaybackQueueWriter(
             rollback(before, timelineBefore, error)
         }
         try {
-            registerSources(store.items())
+            if (registerSources) {
+                registerSources(store.items())
+            }
             projection(result)
         } catch (projectionError: Exception) {
             rollback(before, timelineBefore, projectionError)
         }
         forgetRemovedSources(before.items, store.items())
         return result
+    }
+
+    /** Groups sorted ascending indices into contiguous half-open ranges in descending order. */
+    private fun contiguousRangesDescending(indices: List<Int>): List<Pair<Int, Int>> {
+        if (indices.isEmpty()) return emptyList()
+        val ranges = mutableListOf<Pair<Int, Int>>()
+        var rangeEnd = indices.last() + 1
+        var rangeStart = indices.last()
+        for (cursor in indices.lastIndex - 1 downTo 0) {
+            val value = indices[cursor]
+            if (value == rangeStart - 1) {
+                rangeStart = value
+            } else {
+                ranges.add(rangeStart to rangeEnd)
+                rangeEnd = value + 1
+                rangeStart = value
+            }
+        }
+        ranges.add(rangeStart to rangeEnd)
+        return ranges
     }
 
     private fun rollback(

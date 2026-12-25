@@ -60,6 +60,8 @@ internal data class PlaybackRestoredQueue(
     val positionMillis: Long = 0L,
     /** The songs of the queue, in the order they were queued. */
     val items: List<PlaybackRestoreItem> = emptyList(),
+    /** Optional label naming the album, playlist, or collection the queue started from. */
+    val contextLabel: String? = null,
 )
 
 /** Encodes queue state for service-owned Media3 session snapshots. */
@@ -90,6 +92,13 @@ internal object PlaybackQueueCodec {
     /** Decodes a track from one queue mutation command. */
     fun decodeTrack(value: String): Track? =
         runCatching { json.decodeFromString<Track>(value) }.getOrNull()
+
+    /** Encodes a list of tracks for starting playback from an album or playlist. */
+    fun encodeTracks(tracks: List<Track>): String = json.encodeToString(tracks)
+
+    /** Decodes a list of tracks for starting playback from an album or playlist. */
+    fun decodeTracks(value: String): List<Track>? =
+        runCatching { json.decodeFromString<List<Track>>(value) }.getOrNull()
 
     /** Encodes a resolved source for one in-memory queue mutation command. */
     fun encodeSource(source: StreamSource): String = json.encodeToString(sourcePayload(source))
