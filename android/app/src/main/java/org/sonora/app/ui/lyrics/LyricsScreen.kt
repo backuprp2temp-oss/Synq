@@ -3,12 +3,14 @@ package org.sonora.app.ui.lyrics
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,10 +25,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -38,10 +36,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -55,18 +57,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import org.sonora.app.R
 import org.sonora.app.core.model.LyricsHit
 import org.sonora.app.core.model.LyricsLine
 import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.EmptyState
 import org.sonora.app.ui.components.ErrorState
-import org.sonora.app.ui.components.LoadingState
-import org.sonora.app.ui.theme.SonoraColors
-import androidx.compose.ui.geometry.Offset
 import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.theme.Resonance
 import org.sonora.app.ui.theme.rememberCoverPalette
+
+private const val LYRIC_TICK_MS = 64L
+private const val ACTIVE_LINE_TOP_FRACTION = 0.32f
 
 /** Full-screen Obsidian Listening Room lyrics sheet with ambient cover backdrop. */
 @Composable
@@ -76,6 +79,8 @@ fun LyricsScreen(
     onBack: () -> Unit,
     onSelectSource: (Int) -> Unit,
     onRetry: () -> Unit,
+    playing: Boolean = false,
+    onSeek: (Long) -> Unit = {},
     immersive: Boolean = false,
     onToggleImmersive: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -142,9 +147,11 @@ fun LyricsScreen(
                 else -> LyricsBody(
                     hit = hit,
                     positionMillis = positionMillis,
+                    playing = playing,
                     hits = state.hits,
                     selected = state.selected,
                     onSelectSource = onSelectSource,
+                    onSeek = onSeek,
                 )
             }
         }
@@ -229,10 +236,10 @@ private fun LyricsHeader(
         }
         IconButton(onClick = onToggleImmersive) {
             Icon(
-                imageVector = if (immersive) {
-                    Icons.Rounded.FullscreenExit
+                painter = if (immersive) {
+                    ResonanceIcons.collapse
                 } else {
-                    Icons.Rounded.Fullscreen
+                    ResonanceIcons.expand
                 },
                 contentDescription = stringResource(
                     if (immersive) {
@@ -241,49 +248,95 @@ private fun LyricsHeader(
                         R.string.now_playing_enter_fullscreen
                     },
                 ),
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f),
+                tint = Resonance.colors.ink.copy(alpha = 0.84f),
+                modifier = Modifier.size(22.dp),
             )
         }
     }
 }
 
 @Composable
+private fun rememberInterpolatedPosition(
+    positionMillis: Long,
+    playing: Boolean,
+    enabled: Boolean,
+): Long {
+    var displayPosition by remember { mutableLongStateOf(positionMillis) }
+    LaunchedEffect(positionMillis, playing, enabled) {
+        displayPosition = positionMillis
+        if (!enabled || !playing) return@LaunchedEffect
+        val anchorRealtime = SystemClock.elapsedRealtime()
+        while (true) {
+            delay(LYRIC_TICK_MS)
+            displayPosition = positionMillis + (SystemClock.elapsedRealtime() - anchorRealtime)
+        }
+    }
+    return if (enabled) displayPosition else positionMillis
+}
+
+@Composable
 private fun LyricsBody(
     hit: LyricsHit,
     positionMillis: Long,
+    playing: Boolean,
     hits: List<LyricsHit>,
     selected: Int,
     onSelectSource: (Int) -> Unit,
+    onSeek: (Long) -> Unit,
 ) {
     val lines = remember(hit) { hit.displayLines }
+    val isSynced = hit.synced
+    val displayPosition = rememberInterpolatedPosition(
+        positionMillis = positionMillis,
+        playing = playing,
+        enabled = isSynced,
+    )
     val listState = rememberLazyListState()
-    val position by rememberUpdatedState(positionMillis)
-    val activeLine by remember(lines) {
-        derivedStateOf { activeLine(lines, position) }
+    val position by rememberUpdatedState(displayPosition)
+    val activeLine by remember(lines, isSynced) {
+        derivedStateOf { activeLineForSheet(isSynced, lines, position) }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Bring each newly active lyric line comfortably into view.
-        LaunchedEffect(activeLine, lines.size) {
-            val line = activeLine
-            if (line != null) {
-                listState.animateScrollToItem(index = line, scrollOffset = -180)
-            }
-        }
-        LazyColumn(
-            state = listState,
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            itemsIndexed(lines) { index, line ->
-                LyricsRow(
-                    line = line,
-                    active = index == activeLine,
-                    positionMillis = positionMillis,
-                )
+            val scrollOffset = -(constraints.maxHeight * ACTIVE_LINE_TOP_FRACTION).toInt()
+            // Bring each newly active synced lyric line comfortably into view.
+            LaunchedEffect(isSynced, activeLine, lines.size, scrollOffset) {
+                if (!isSynced) return@LaunchedEffect
+                val line = activeLine
+                if (line != null) {
+                    listState.animateScrollToItem(index = line, scrollOffset = scrollOffset)
+                }
+            }
+            // Start plain sheets back at the top when switching sources.
+            LaunchedEffect(hit, isSynced) {
+                if (!isSynced) {
+                    listState.scrollToItem(0)
+                }
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                itemsIndexed(lines) { index, line ->
+                    LyricsRow(
+                        line = line,
+                        synced = isSynced,
+                        active = isSynced && index == activeLine,
+                        positionMillis = displayPosition,
+                        onClick = if (isSynced && line.text.isNotBlank()) {
+                            { onSeek(line.startMs) }
+                        } else {
+                            null
+                        },
+                    )
+                }
             }
         }
         LyricsCredit(hit)
@@ -294,17 +347,41 @@ private fun LyricsBody(
 }
 
 @Composable
-private fun LyricsRow(line: LyricsLine, active: Boolean, positionMillis: Long) {
-    val sung = Color.White
-    val current = Color.White
-    val pending = SonoraColors.ObsidianInk.copy(alpha = if (active) 0.58f else 0.42f)
+private fun LyricsRow(
+    line: LyricsLine,
+    synced: Boolean,
+    active: Boolean,
+    positionMillis: Long,
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = Resonance.colors
+    val sung = colors.ink
+    val current = colors.accent
+    val pending = if (synced) {
+        colors.ink.copy(alpha = if (active) 0.58f else 0.42f)
+    } else {
+        colors.ink
+    }
+    val targetColor = when {
+        !synced -> colors.ink
+        active -> sung
+        else -> pending
+    }
     val animatedColor by animateColorAsState(
-        targetValue = if (active) sung else pending,
+        targetValue = targetColor,
         animationSpec = tween(durationMillis = 220),
         label = "lyric_line_color",
     )
-    Column(horizontalAlignment = Alignment.Start) {
-        if (line.words.isEmpty()) {
+    val rowModifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(8.dp))
+        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+        .padding(vertical = 2.dp)
+    Column(
+        modifier = rowModifier,
+        horizontalAlignment = Alignment.Start,
+    ) {
+        if (line.words.isEmpty() || !synced) {
             Text(
                 text = line.text,
                 modifier = Modifier.fillMaxWidth(),
@@ -312,7 +389,7 @@ private fun LyricsRow(line: LyricsLine, active: Boolean, positionMillis: Long) {
                     fontSize = 24.sp,
                     lineHeight = 31.sp,
                     letterSpacing = (-0.35).sp,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                    fontWeight = if (synced && active) FontWeight.Bold else FontWeight.SemiBold,
                 ),
                 color = animatedColor,
                 textAlign = TextAlign.Start,
@@ -338,7 +415,7 @@ private fun LyricsRow(line: LyricsLine, active: Boolean, positionMillis: Long) {
                     .fillMaxWidth()
                     .padding(top = 4.dp),
                 style = MaterialTheme.typography.bodyMedium,
-                color = SonoraColors.ObsidianInkMuted.copy(alpha = if (active) 0.9f else 0.5f),
+                color = colors.inkMuted.copy(alpha = if (!synced || active) 0.9f else 0.55f),
                 textAlign = TextAlign.Start,
             )
         }
@@ -481,6 +558,16 @@ private fun LyricsSources(
         }
     }
 }
+
+/**
+ * Returns the active line for a sheet, or `null` when the sheet is unsynced so plain text
+ * stays readable from the top instead of jumping to the final line.
+ */
+internal fun activeLineForSheet(
+    synced: Boolean,
+    lines: List<LyricsLine>,
+    positionMillis: Long,
+): Int? = if (synced) activeLine(lines, positionMillis) else null
 
 /**
  * The line the song is on, or `null` before the first one starts.

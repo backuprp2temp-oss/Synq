@@ -2,6 +2,7 @@
 
 package org.sonora.app.core.model
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 
@@ -26,6 +27,7 @@ data class LyricsRequest(
     /** Whether lyrics are looked up at all. */
     val enabled: Boolean = true,
     /** Whether a sheet timed word by word wins over one timed line by line. */
+    @SerialName("word_synced_first")
     val wordSyncedFirst: Boolean = true,
     /** Whether the sheets are given a romanization. */
     val romanized: Boolean = false,

@@ -39,4 +39,16 @@ class ActiveLineTest {
 
         assertEquals(0, activeLine(lines, 3_000L))
     }
+
+    @Test
+    fun `an unsynced sheet never activates a line`() {
+        val lines = listOf(
+            LyricsLine(text = "First"),
+            LyricsLine(text = "Second"),
+            LyricsLine(text = "Third"),
+        )
+
+        assertNull(activeLineForSheet(synced = false, lines = lines, positionMillis = 45_000L))
+        assertEquals(2, activeLineForSheet(synced = true, lines = lines, positionMillis = 45_000L))
+    }
 }

@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.sonora.app.core.model.LyricsHit
+import org.sonora.app.core.model.LyricsRequest
 import org.sonora.app.core.model.LyricsSheet
 
 /** Pins the wire shape of the lyrics the native bridge answers with. */
@@ -70,5 +71,14 @@ class LyricsSheetTest {
     fun `a sheet without words is empty`() {
         val hit = LyricsHit(source="Unison")
         assertFalse(hit.hasContent)
+    }
+
+    @Test
+    fun `lyrics request uses snake case word synced first field`() {
+        val encoded = CoreJson.json.encodeToString(
+            LyricsRequest.serializer(),
+            LyricsRequest(wordSyncedFirst = false),
+        )
+        assertTrue(encoded.contains("\"word_synced_first\":false"))
     }
 }

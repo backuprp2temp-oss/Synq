@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.sonora.app.SonoraApplication
 import org.sonora.app.core.model.LyricsHit
+import org.sonora.app.core.model.LyricsRequest
 
 /** The state of the lyrics sheet. */
 data class LyricsUiState(
@@ -35,6 +36,7 @@ class LyricsViewModel(application: Application) : AndroidViewModel(application) 
     private val appSettings = (application as SonoraApplication).appSettings
     private val mutableState = MutableStateFlow(LyricsUiState())
     private var loadJob: Job? = null
+    private var lastRequest: LyricsRequest? = null
 
     /** The current lyrics state. */
     val state: StateFlow<LyricsUiState> = mutableState.asStateFlow()
@@ -43,16 +45,24 @@ class LyricsViewModel(application: Application) : AndroidViewModel(application) 
      * Loads the lyrics of one song.
      *
      * A song that changes while the sheets are loading replaces them, so the screen never
-     * shows the words of the song before it.
+     * shows the words of the song before it. Changing lyrics settings also triggers a reload
+     * so source priority, word-sync preference, and romanization take effect immediately.
      */
-    fun load(trackId: String) {
+    fun load(trackId: String, force: Boolean = false) {
         if (trackId.isBlank()) return
-        if (mutableState.value.trackId == trackId && mutableState.value.hits.isNotEmpty()) return
+        val request = appSettings.state.value.lyrics.request
+        if (!force &&
+            mutableState.value.trackId == trackId &&
+            lastRequest == request &&
+            mutableState.value.hits.isNotEmpty()
+        ) {
+            return
+        }
         loadJob?.cancel()
+        lastRequest = request
         mutableState.value = LyricsUiState(trackId = trackId, loading = true)
         loadJob = viewModelScope.launch {
             try {
-                val request = appSettings.state.value.lyrics.request
                 val sheet = coreClient.lyrics(trackId, request)
                 mutableState.update {
                     if (it.trackId != trackId) {
