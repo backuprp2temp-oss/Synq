@@ -34,7 +34,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sonora.app.R
+import org.sonora.app.core.model.Track
 import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.ResonanceGroup
 import org.sonora.app.ui.components.ResonanceIcons
@@ -70,12 +76,16 @@ fun PlaylistImportScreen(
     onImportFile: (android.net.Uri, String?) -> Unit,
     onImportText: () -> Unit,
     onToggleRow: (Int) -> Unit,
+    onRetryUnmatched: () -> Unit = {},
+    onPickMatch: (Int, Track) -> Unit = { _, _ -> },
+    onSearchManual: suspend (String) -> List<Track> = { emptyList() },
     onBackToChoose: () -> Unit,
     onSavePlaylist: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = Resonance.colors
     val context = LocalContext.current
+    var pickerRow by remember { mutableStateOf<MatchedImportRow?>(null) }
     val filePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -162,10 +172,26 @@ fun PlaylistImportScreen(
                 onPlaylistNameChange = onPlaylistNameChange,
                 onSaveToAccountChange = onSaveToAccountChange,
                 onToggleRow = onToggleRow,
+                onRetryUnmatched = onRetryUnmatched,
+                onOpenManualSearch = { row -> pickerRow = row },
                 onSavePlaylist = onSavePlaylist,
             )
             ImportStage.SAVING -> SavingPlaylistContent(state = state)
         }
+    }
+
+    pickerRow?.let { row ->
+        val initialQuery = searchQueriesForSeed(row.seed).firstOrNull() ?: row.seed.title
+        TrackMatchPickerSheet(
+            title = listOf(row.seed.title, row.seed.artist).filter { it.isNotBlank() }.joinToString(" · "),
+            initialQuery = initialQuery,
+            onSearch = onSearchManual,
+            onPick = { track ->
+                onPickMatch(row.index, track)
+                pickerRow = null
+            },
+            onDismiss = { pickerRow = null },
+        )
     }
 }
 
@@ -396,6 +422,8 @@ private fun PreviewMatchesContent(
     onPlaylistNameChange: (String) -> Unit,
     onSaveToAccountChange: (Boolean) -> Unit,
     onToggleRow: (Int) -> Unit,
+    onRetryUnmatched: () -> Unit,
+    onOpenManualSearch: (MatchedImportRow) -> Unit,
     onSavePlaylist: () -> Unit,
 ) {
     val colors = Resonance.colors
@@ -404,6 +432,8 @@ private fun PreviewMatchesContent(
     } else {
         0f
     }
+    val saveLocally = !signedIn || !state.saveToAccount
+    val canSave = !state.matching && (state.selectedCount > 0 || (saveLocally && state.unmatchedCount > 0))
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -473,15 +503,31 @@ private fun PreviewMatchesContent(
                         .clip(RoundedCornerShape(ResonanceRadii.pill)),
                 )
             } else {
-                Text(
-                    text = stringResource(
-                        R.string.import_match_summary,
-                        state.matchedCount,
-                        state.unmatchedCount,
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.inkMuted,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.import_match_summary,
+                            state.matchedCount,
+                            state.unmatchedCount,
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkMuted,
+                    )
+                    if (state.unmatchedCount > 0) {
+                        TextButton(onClick = onRetryUnmatched) {
+                            Text(
+                                text = stringResource(R.string.import_retry_unmatched),
+                                color = colors.accent,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
             }
 
             state.error?.let { message ->
@@ -511,7 +557,9 @@ private fun PreviewMatchesContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(ResonanceRadii.sm))
-                        .clickable(enabled = matched != null) { onToggleRow(row.index) }
+                        .clickable {
+                            if (matched != null) onToggleRow(row.index) else onOpenManualSearch(row)
+                        }
                         .padding(vertical = 8.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
@@ -580,12 +628,22 @@ private fun PreviewMatchesContent(
                                 text = if (!row.resolved) {
                                     row.seed.artist
                                 } else {
-                                    stringResource(R.string.import_not_found)
+                                    stringResource(R.string.import_not_found_hint)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkSubtle,
+                                color = if (!row.resolved) colors.inkSubtle else colors.accent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (matched != null) {
+                        IconButton(onClick = { onOpenManualSearch(row) }) {
+                            Icon(
+                                painter = ResonanceIcons.search,
+                                contentDescription = stringResource(R.string.import_pick_match_title),
+                                tint = colors.inkSubtle,
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }
@@ -600,9 +658,22 @@ private fun PreviewMatchesContent(
                 .background(colors.canvas)
                 .padding(horizontal = ResonanceSpacing.gutter, vertical = ResonanceSpacing.md),
         ) {
+            val saveLabel = when {
+                state.selectedCount > 0 && saveLocally && state.unmatchedCount > 0 -> {
+                    stringResource(
+                        R.string.import_save_playlist_with_unmatched,
+                        state.selectedCount,
+                        state.unmatchedCount,
+                    )
+                }
+                state.selectedCount == 0 && saveLocally && state.unmatchedCount > 0 -> {
+                    stringResource(R.string.import_save_unmatched_only, state.unmatchedCount)
+                }
+                else -> stringResource(R.string.import_save_playlist, state.selectedCount)
+            }
             Button(
                 onClick = onSavePlaylist,
-                enabled = !state.matching && state.selectedCount > 0,
+                enabled = canSave,
                 shape = RoundedCornerShape(ResonanceRadii.lg),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.accent,
@@ -613,7 +684,7 @@ private fun PreviewMatchesContent(
                     .height(50.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.import_save_playlist, state.selectedCount),
+                    text = saveLabel,
                     fontWeight = FontWeight.SemiBold,
                 )
             }

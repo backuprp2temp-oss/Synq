@@ -117,4 +117,27 @@ class PlaylistParsersTest {
         assertTrue(scoreTrackMatch(seed, exact) > scoreTrackMatch(seed, wrong))
         assertTrue(scoreTrackMatch(seed, exact) >= 95)
     }
+
+    @Test
+    fun `cleans noisy titles and builds multi-query fallbacks`() {
+        assertEquals("Khairiyat", cleanTitleForSearch("Khairiyat (Bonus Track)"))
+        assertEquals("Tum Hi Ho", cleanTitleForSearch("Tum Hi Ho (From \"Aashiqui 2\")"))
+        assertEquals("Starboy", cleanTitleForSearch("Starboy (feat. Daft Punk) [Official Video]"))
+        assertEquals("Arijit Singh", primaryArtist("Arijit Singh, Mithoon, Pritam"))
+
+        val seed = ImportedTrackSeed(
+            title = "Khairiyat (Bonus Track)",
+            artist = "Arijit Singh, Pritam",
+        )
+        val queries = searchQueriesForSeed(seed)
+        assertEquals(
+            listOf(
+                "Khairiyat Arijit Singh",
+                "Khairiyat (Bonus Track) Arijit Singh, Pritam",
+                "Khairiyat",
+                "Khairiyat (Bonus Track)",
+            ),
+            queries,
+        )
+    }
 }

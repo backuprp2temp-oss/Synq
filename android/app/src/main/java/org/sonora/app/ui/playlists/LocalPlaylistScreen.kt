@@ -1,6 +1,7 @@
 package org.sonora.app.ui.playlists
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,10 +37,13 @@ import androidx.compose.ui.unit.dp
 import org.sonora.app.R
 import org.sonora.app.core.model.LocalPlaylist
 import org.sonora.app.core.model.Track
+import org.sonora.app.core.model.UnmatchedTrack
 import org.sonora.app.ui.components.Artwork
 import org.sonora.app.ui.components.EmptyState
+import org.sonora.app.ui.components.ResonanceEyebrow
 import org.sonora.app.ui.components.ResonanceIcons
 import org.sonora.app.ui.components.RowPosition
+import org.sonora.app.ui.components.SonoraDivider
 import org.sonora.app.ui.components.TrackRow
 import org.sonora.app.ui.components.sonoraHeading
 import org.sonora.app.ui.theme.Resonance
@@ -53,6 +57,9 @@ fun LocalPlaylistScreen(
     playlist: LocalPlaylist?,
     signedIn: Boolean,
     copyingToAccount: Boolean = false,
+    metaLabel: String? = null,
+    removeLabel: String? = null,
+    showOverflowMenu: Boolean = true,
     currentTrackId: String? = null,
     playing: Boolean = false,
     onBack: () -> Unit,
@@ -61,6 +68,9 @@ fun LocalPlaylistScreen(
     onPlayNextTrack: (Track) -> Unit,
     onPlayLastTrack: (Track) -> Unit,
     onRemoveTrackAt: (Int) -> Unit,
+    onResolveUnmatched: (Int, Track) -> Unit = { _, _ -> },
+    onRemoveUnmatchedAt: (Int) -> Unit = {},
+    onSearchManual: suspend (String) -> List<Track> = { emptyList() },
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onCopyToAccount: () -> Unit,
@@ -68,6 +78,7 @@ fun LocalPlaylistScreen(
 ) {
     val colors = Resonance.colors
     var menuOpen by remember { mutableStateOf(false) }
+    var pickerUnmatched by remember { mutableStateOf<Pair<Int, UnmatchedTrack>?>(null) }
 
     Column(
         modifier = modifier
@@ -99,7 +110,7 @@ fun LocalPlaylistScreen(
                     .weight(1f)
                     .sonoraHeading(),
             )
-            if (playlist != null) {
+            if (playlist != null && showOverflowMenu) {
                 IconButton(
                     onClick = { menuOpen = true },
                     modifier = Modifier.size(ResonanceSizes.touchTarget),
@@ -181,11 +192,17 @@ fun LocalPlaylistScreen(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            text = stringResource(
-                                R.string.local_playlist_meta,
+                        val metaText = when {
+                            metaLabel != null -> metaLabel
+                            playlist.unmatchedTracks.isNotEmpty() -> stringResource(
+                                R.string.local_playlist_meta_with_unmatched,
                                 playlist.tracks.size,
-                            ),
+                                playlist.unmatchedTracks.size,
+                            )
+                            else -> stringResource(R.string.local_playlist_meta, playlist.tracks.size)
+                        }
+                        Text(
+                            text = metaText,
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.inkMuted,
                         )
@@ -214,7 +231,7 @@ fun LocalPlaylistScreen(
                 }
             }
 
-            if (playlist.tracks.isEmpty()) {
+            if (playlist.tracks.isEmpty() && playlist.unmatchedTracks.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
                         message = stringResource(R.string.library_empty_tab),
@@ -237,10 +254,100 @@ fun LocalPlaylistScreen(
                         onPlayNext = { onPlayNextTrack(track) },
                         onPlayLast = { onPlayLastTrack(track) },
                         onRemove = { onRemoveTrackAt(index) },
-                        removeLabel = stringResource(R.string.local_playlist_remove_track),
+                        removeLabel = removeLabel ?: stringResource(R.string.local_playlist_remove_track),
                     )
+                }
+                if (playlist.unmatchedTracks.isNotEmpty()) {
+                    item(key = "unmatched-header") {
+                        ResonanceEyebrow(
+                            text = stringResource(
+                                R.string.local_playlist_unmatched_section,
+                                playlist.unmatchedTracks.size,
+                            ),
+                            modifier = Modifier.padding(
+                                start = ResonanceSpacing.gutter,
+                                end = ResonanceSpacing.gutter,
+                                top = ResonanceSpacing.xl,
+                                bottom = ResonanceSpacing.xs,
+                            ),
+                        )
+                    }
+                    itemsIndexed(
+                        items = playlist.unmatchedTracks,
+                        key = { index, item -> "unmatched:$index:${item.title}" },
+                    ) { index, item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { pickerUnmatched = index to item }
+                                .padding(
+                                    start = ResonanceSpacing.gutter,
+                                    end = ResonanceSpacing.sm,
+                                    top = ResonanceSpacing.sm,
+                                    bottom = ResonanceSpacing.sm,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+                        ) {
+                            Icon(
+                                painter = ResonanceIcons.search,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = if (item.artist.isBlank()) {
+                                        stringResource(R.string.local_playlist_find_match)
+                                    } else {
+                                        "${item.artist} · ${stringResource(R.string.local_playlist_find_match)}"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.inkMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            IconButton(onClick = { onRemoveUnmatchedAt(index) }) {
+                                Icon(
+                                    painter = ResonanceIcons.close,
+                                    contentDescription = stringResource(R.string.local_playlist_remove_unmatched),
+                                    tint = colors.inkSubtle,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        SonoraDivider(modifier = Modifier.padding(horizontal = ResonanceSpacing.gutter))
+                    }
                 }
             }
         }
+    }
+
+    pickerUnmatched?.let { (index, item) ->
+        val seed = ImportedTrackSeed(
+            title = item.title,
+            artist = item.artist,
+            album = item.album,
+            isrc = item.isrc,
+            durationMillis = item.durationMs,
+        )
+        TrackMatchPickerSheet(
+            title = listOf(item.title, item.artist).filter { it.isNotBlank() }.joinToString(" · "),
+            initialQuery = searchQueriesForSeed(seed).firstOrNull() ?: item.title,
+            onSearch = onSearchManual,
+            onPick = { track ->
+                onResolveUnmatched(index, track)
+                pickerUnmatched = null
+            },
+            onDismiss = { pickerUnmatched = null },
+        )
     }
 }

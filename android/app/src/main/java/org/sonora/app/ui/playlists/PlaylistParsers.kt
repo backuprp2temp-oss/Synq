@@ -32,6 +32,17 @@ private val LEADING_INDEX_REGEX = Regex("""^\s*(?:\d+[.)]\s*|[-*•]\s+)""")
 private val EXTINF_REGEX = Regex("""^#EXTINF:\s*(-?\d+)\s*,\s*(.+)$""", RegexOption.IGNORE_CASE)
 private val SEPARATORS = listOf(" — ", " – ", " - ", " | ", "\t")
 private val TOKEN_SPLIT_REGEX = Regex("""[^a-z0-9]+""")
+private val BRACKET_NOISE_REGEX = Regex(
+    """\s*[\(\[]\s*(?:(?:feat\.?|ft\.?|featuring)\s+[^)\]]+|from\s+["'“][^"'”]+["'”]|from\s+[^)\]]+|official\s+[^)\]]*|bonus\s+track|remaster(?:ed)?(?:\s+\d{4})?|original\s+motion\s+picture\s+soundtrack|audio|video|lyric(?:s|\s+video)?|deluxe\s+edition|explicit|clean|version)\s*[\)\]]""",
+    RegexOption.IGNORE_CASE,
+)
+private val DASH_NOISE_REGEX = Regex(
+    """\s*[-–—]\s*(?:remaster(?:ed)?(?:\s+\d{4})?|radio\s+edit|single\s+version|album\s+version|bonus\s+track|from\s+.+|official\s+.+)\s*$""",
+    RegexOption.IGNORE_CASE,
+)
+private val FEAT_SUFFIX_REGEX = Regex("""\s+(?:feat\.?|ft\.?|featuring)\s+.+$""", RegexOption.IGNORE_CASE)
+private val ARTIST_SPLIT_REGEX = Regex("""\s*(?:,|;|/|&|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bx\b)\s*""", RegexOption.IGNORE_CASE)
+private val WHITESPACE_REGEX = Regex("""\s+""")
 
 /** One un-matched track read from a Spotify embed link, CSV, M3U, or pasted list. */
 data class ImportedTrackSeed(
@@ -236,13 +247,54 @@ internal fun parseTextTrackList(
     )
 }
 
+/** Strips noisy edition/video/movie tags so search engines match the core song title. */
+internal fun cleanTitleForSearch(title: String): String {
+    var cleaned = title.trim()
+    cleaned = cleaned.replace(BRACKET_NOISE_REGEX, " ")
+    cleaned = cleaned.replace(DASH_NOISE_REGEX, " ")
+    cleaned = cleaned.replace(FEAT_SUFFIX_REGEX, " ")
+    cleaned = cleaned.replace(WHITESPACE_REGEX, " ").trim()
+    return cleaned.ifEmpty { title.trim() }
+}
+
+/** Extracts the lead artist from multi-artist credits that otherwise break search. */
+internal fun primaryArtist(artist: String): String {
+    val first = ARTIST_SPLIT_REGEX.split(artist.trim())
+        .firstOrNull { it.isNotBlank() }
+        ?.trim()
+    return first.orEmpty()
+}
+
+/** Builds ordered fallback search queries for [seed], cleanest first. */
+internal fun searchQueriesForSeed(seed: ImportedTrackSeed): List<String> {
+    val cleanTitle = cleanTitleForSearch(seed.title)
+    val leadArtist = primaryArtist(seed.artist)
+    return buildList {
+        if (leadArtist.isNotBlank()) add("$cleanTitle $leadArtist")
+        val raw = seed.searchQuery()
+        if (raw.isNotBlank()) add(raw)
+        if (cleanTitle.isNotBlank()) add(cleanTitle)
+        if (seed.title.isNotBlank()) add(seed.title.trim())
+    }.map { it.replace(WHITESPACE_REGEX, " ").trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+}
+
 /** Scores how closely [candidate] matches [seed] on a 0..100 scale. */
 internal fun scoreTrackMatch(seed: ImportedTrackSeed, candidate: Track): Int {
-    val titleScore = tokenOverlap(seed.title, candidate.name)
+    val rawTitle = tokenOverlap(seed.title, candidate.name)
+    val cleanTitle = tokenOverlap(
+        cleanTitleForSearch(seed.title),
+        cleanTitleForSearch(candidate.name),
+    )
+    val titleScore = maxOf(rawTitle, cleanTitle)
     val artistScore = if (seed.artist.isBlank()) {
         0.7
     } else {
-        tokenOverlap(seed.artist, candidate.artistNames)
+        maxOf(
+            tokenOverlap(seed.artist, candidate.artistNames),
+            tokenOverlap(primaryArtist(seed.artist), candidate.artistNames),
+        )
     }
     val durationBonus = seed.durationMillis?.let { target ->
         val actual = candidate.durationMillis

@@ -10,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,12 +24,15 @@ import org.sonora.app.core.AndroidOperation
 import org.sonora.app.core.AndroidOperations
 import org.sonora.app.core.model.LocalPlaylist
 import org.sonora.app.core.model.Track
+import org.sonora.app.core.model.UnmatchedTrack
 
 private const val MAX_CONCURRENT_MATCHES = 4
 private const val FETCH_TIMEOUT_MS = 12_000
 private const val MAX_HTML_BYTES = 4 * 1024 * 1024
 private const val MIN_MATCH_SCORE_WITH_ARTIST = 30
 private const val MIN_MATCH_SCORE_TITLE_ONLY = 45
+private const val EARLY_ACCEPT_SCORE = 72
+private const val SEARCH_RETRY_DELAY_MS = 350L
 
 /** Which import source tab the user selected. */
 enum class ImportSourceTab {
@@ -134,6 +138,65 @@ class PlaylistImportViewModel(application: Application) : AndroidViewModel(appli
                     }
                 },
             )
+        }
+    }
+
+    /** Manually links or replaces the match for row [index] and selects it for saving. */
+    fun pickMatch(index: Int, track: Track) {
+        mutableState.update { current ->
+            current.copy(
+                rows = current.rows.map { row ->
+                    if (row.index == index) {
+                        row.copy(
+                            matchedTrack = track,
+                            matchScore = 100,
+                            resolved = true,
+                            selected = true,
+                        )
+                    } else {
+                        row
+                    }
+                },
+                error = null,
+            )
+        }
+    }
+
+    /** Searches YouTube Music and local device files for a manual track picker query. */
+    suspend fun searchManual(query: String): List<Track> =
+        try {
+            coreClient.search(query.trim()).tracks.filter { !it.id.isNullOrBlank() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+    /** Re-runs automatic matching for every row that was not found yet. */
+    fun retryUnmatched() {
+        val current = mutableState.value
+        if (current.matching) return
+        val unmatched = current.rows.filter { it.resolved && it.matchedTrack == null }
+        if (unmatched.isEmpty()) return
+
+        activeJob?.cancel()
+        activeJob = viewModelScope.launch {
+            val canIsrc = coreClient.session.value?.let { session ->
+                AndroidOperations.supports(session, AndroidOperation.ISRC_LOOKUP)
+            } == true
+            val unmatchedIds = unmatched.map { it.index }.toSet()
+            mutableState.update { state ->
+                state.copy(
+                    matching = true,
+                    resolvedCount = (state.rows.size - unmatched.size).coerceAtLeast(0),
+                    rows = state.rows.map { row ->
+                        if (row.index in unmatchedIds) row.copy(resolved = false) else row
+                    },
+                    error = null,
+                )
+            }
+            matchRows(unmatched, canIsrc)
+            mutableState.update { it.copy(matching = false) }
         }
     }
 
@@ -277,19 +340,37 @@ class PlaylistImportViewModel(application: Application) : AndroidViewModel(appli
         }
     }
 
-    /** Saves the selected matches locally or to the user's signed-in YouTube Music account. */
+    /** Saves the selected matches locally (preserving unmatched songs) or to YouTube Music. */
     fun savePlaylist() {
         val snapshot = mutableState.value
         val selectedTracks = snapshot.rows
             .filter { it.selected && it.matchedTrack != null }
             .mapNotNull { it.matchedTrack }
-        if (selectedTracks.isEmpty()) {
-            mutableState.update { it.copy(error = "Select at least one matched song to save.") }
-            return
-        }
+        val unmatched = snapshot.rows
+            .filter { it.matchedTrack == null }
+            .map { row ->
+                UnmatchedTrack(
+                    title = row.seed.title,
+                    artist = row.seed.artist,
+                    album = row.seed.album,
+                    isrc = row.seed.isrc,
+                    durationMs = row.seed.durationMillis,
+                )
+            }
         val finalName = snapshot.playlistName.trim().ifEmpty { "Imported playlist" }
         val signedIn = coreClient.session.value?.authenticated == true
         val saveRemotely = snapshot.saveToAccount && signedIn
+
+        if (saveRemotely && selectedTracks.isEmpty()) {
+            mutableState.update {
+                it.copy(error = "No matched songs yet. Tap a song to search manually, or switch to Save on this device.")
+            }
+            return
+        }
+        if (!saveRemotely && selectedTracks.isEmpty() && unmatched.isEmpty()) {
+            mutableState.update { it.copy(error = "There are no songs to save.") }
+            return
+        }
 
         activeJob?.cancel()
         activeJob = viewModelScope.launch {
@@ -299,6 +380,7 @@ class PlaylistImportViewModel(application: Application) : AndroidViewModel(appli
                         name = finalName,
                         tracks = selectedTracks,
                         sourceLabel = snapshot.sourceLabel.ifBlank { null },
+                        unmatchedTracks = unmatched,
                     )
                 }
                 mutableState.update { it.copy(result = ImportResult.Local(created.id)) }
@@ -384,9 +466,17 @@ class PlaylistImportViewModel(application: Application) : AndroidViewModel(appli
             )
         }
 
+        matchRows(initialRows, canIsrc)
+        mutableState.update { it.copy(matching = false) }
+    }
+
+    private suspend fun matchRows(
+        rowsToMatch: List<MatchedImportRow>,
+        canIsrc: Boolean,
+    ) {
         val semaphore = Semaphore(MAX_CONCURRENT_MATCHES)
         coroutineScope {
-            for (row in initialRows) {
+            for (row in rowsToMatch) {
                 launch {
                     semaphore.withPermit {
                         val (bestTrack, bestScore) = findBestMatch(row.seed, canIsrc)
@@ -411,14 +501,13 @@ class PlaylistImportViewModel(application: Application) : AndroidViewModel(appli
                             }
                             current.copy(
                                 rows = updatedRows,
-                                resolvedCount = current.resolvedCount + 1,
+                                resolvedCount = (current.resolvedCount + 1).coerceAtMost(current.rows.size),
                             )
                         }
                     }
                 }
             }
         }
-        mutableState.update { it.copy(matching = false) }
     }
 
     private suspend fun findBestMatch(
@@ -437,20 +526,37 @@ class PlaylistImportViewModel(application: Application) : AndroidViewModel(appli
             if (first != null) return first to 100
         }
 
-        val query = seed.searchQuery()
-        if (query.isBlank()) return null to 0
-        val candidates = try {
-            coreClient.search(query).tracks
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            return null to 0
+        val queries = searchQueriesForSeed(seed)
+        if (queries.isEmpty()) return null to 0
+
+        var bestTrack: Track? = null
+        var bestScore = 0
+        for (query in queries) {
+            val candidates = searchWithRetry(query)
+            val bestForQuery = candidates
+                .filter { !it.id.isNullOrBlank() }
+                .map { candidate -> candidate to scoreTrackMatch(seed, candidate) }
+                .maxByOrNull { (_, score) -> score }
+            if (bestForQuery != null && bestForQuery.second > bestScore) {
+                bestTrack = bestForQuery.first
+                bestScore = bestForQuery.second
+            }
+            if (bestScore >= EARLY_ACCEPT_SCORE) break
         }
-        return candidates
-            .filter { !it.id.isNullOrBlank() }
-            .map { candidate -> candidate to scoreTrackMatch(seed, candidate) }
-            .maxByOrNull { (_, score) -> score }
-            ?: (null to 0)
+        return bestTrack to bestScore
+    }
+
+    private suspend fun searchWithRetry(query: String): List<Track> {
+        repeat(2) { attempt ->
+            try {
+                return coreClient.search(query).tracks
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (attempt == 0) delay(SEARCH_RETRY_DELAY_MS)
+            }
+        }
+        return emptyList()
     }
 
     private fun fetchSpotifyEmbedHtml(playlistId: String): String {
