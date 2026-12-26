@@ -212,6 +212,7 @@ class SonoraPlaybackService : MediaSessionService() {
             // HLS module is on the classpath.
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataFactory))
             .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         // Keep consecutive tracks transitioning seamlessly without pausing between items.
         exoPlayer.pauseAtEndOfMediaItems = false
@@ -634,6 +635,7 @@ class SonoraPlaybackService : MediaSessionService() {
      */
     private val skipTicker = object : Runnable {
         override fun run() {
+            if (!sponsorBlockEnabled()) return
             skipPastSections()
             handler.postDelayed(this, SKIP_CHECK_INTERVAL)
         }
@@ -1208,11 +1210,16 @@ class SonoraPlaybackService : MediaSessionService() {
                 loudness = localEntry.loudness,
             )
         }
-        PoTokenHelper.start(this)
+        val isYouTube = placeholder.scope.provider == "youtube"
+        if (isYouTube) {
+            PoTokenHelper.start(this)
+        }
         return try {
             runCatching { coreClient.streamSource(placeholder.trackId, streamQuality()) }.getOrNull()
         } finally {
-            PoTokenHelper.stop()
+            if (isYouTube) {
+                PoTokenHelper.stop()
+            }
         }
     }
 

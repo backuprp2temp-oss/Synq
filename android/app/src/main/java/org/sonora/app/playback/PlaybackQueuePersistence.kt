@@ -54,26 +54,30 @@ internal class PlaybackQueuePersistence(private val file: File) {
     }
 
     /** Reads the saved queue, or null when there is none or it cannot be read. */
+    @Synchronized
     fun read(): PlaybackSavedQueue? {
         if (!file.isFile) return null
         return runCatching {
-            json.decodeFromString<PlaybackSavedQueue>(file.readText())
+            val raw = file.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            json.decodeFromString<PlaybackSavedQueue>(raw)
         }.getOrNull()
     }
 
     /** Writes the queue, so the next launch can bring it back. */
+    @Synchronized
     fun write(queue: PlaybackSavedQueue) {
         val body = json.encodeToString(queue)
         val temporary = File(file.parentFile, "${file.name}.new")
-        temporary.writeText(body)
+        temporary.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
         if (!temporary.renameTo(file)) {
             // A file that cannot be moved aside is replaced instead.
-            file.writeText(body)
+            file.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
             temporary.delete()
         }
     }
 
     /** Removes the saved queue, so the next launch starts with an empty one. */
+    @Synchronized
     fun clear() {
         file.delete()
         File(file.parentFile, "${file.name}.new").delete()

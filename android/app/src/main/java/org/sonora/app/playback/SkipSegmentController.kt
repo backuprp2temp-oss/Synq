@@ -40,7 +40,7 @@ class SkipSegmentController(
     /** Starts the lookup for one song. */
     fun start(track: Track) {
         val id = track.id ?: return
-        if (trackId == id && read) return
+        if (trackId == id && (read || lookupJob?.isActive == true)) return
         trackId = id
         durationMs = track.durationMillis
         segments = emptyList()

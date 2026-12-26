@@ -51,6 +51,16 @@ internal class GainAudioProcessor : BaseAudioProcessor() {
         }
         val output = replaceOutputBuffer(frames * 2)
         val factor = gain
+        if (factor == 1f) {
+            // Bulk-copy unity gain samples instead of running per-sample float math.
+            val oldLimit = inputBuffer.limit()
+            inputBuffer.limit(position + frames * 2)
+            output.put(inputBuffer)
+            inputBuffer.limit(oldLimit)
+            inputBuffer.position(limit)
+            output.flip()
+            return
+        }
         var index = position
         repeat(frames) {
             // The sound arrives in little-endian samples, and leaves the same way.

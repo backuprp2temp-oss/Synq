@@ -69,6 +69,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private val coreClient: SonoraCoreClient = app.coreClient
     private val coverStore = app.coverStore
     private val mutableState = MutableStateFlow(PlaybackUiState())
+    private val mutablePositionMillis = MutableStateFlow(0L)
+    private var lastSkipRangesEncoded: String = ""
+    private var lastSkipRangesDecoded: List<SkipSegment> = emptyList()
     private val mutableEvents = MutableSharedFlow<String>(extraBufferCapacity = 1)
     private val connectedController = MutableStateFlow<MediaController?>(null)
     private var controller: MediaController? = null
@@ -106,6 +109,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     /** The current player and queue state. */
     val state: StateFlow<PlaybackUiState> = mutableState.asStateFlow()
+
+    /** The current playback position in milliseconds, updated separately to avoid root recomposition. */
+    val positionMillis: StateFlow<Long> = mutablePositionMillis.asStateFlow()
 
     /** One-shot messages for the UI snackbar. */
     val events: SharedFlow<String> = mutableEvents.asSharedFlow()
@@ -314,6 +320,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             positionMillis.coerceIn(0L, duration)
         }
         mediaController.seekTo(target)
+        mutablePositionMillis.value = target
     }
 
     /** Enables or disables Media3 shuffle mode. */
@@ -850,14 +857,14 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                     active.playbackState != Player.STATE_ENDED
                 if (isPlaying) {
                     refreshState()
-                }
-                // Queue mutations already return the latest snapshot; poll only periodically as a
-                // safety net instead of serializing the entire queue over Binder every 500ms.
-                tick += 1
-                if (tick >= 10) {
-                    tick = 0
-                    syncQueueSnapshot()
-                    applyAiFilter()
+                    // Queue mutations already return the latest snapshot; poll only while playing
+                    // as a safety net instead of serializing the entire queue over Binder while idle.
+                    tick += 1
+                    if (tick >= 10) {
+                        tick = 0
+                        syncQueueSnapshot()
+                        applyAiFilter()
+                    }
                 }
             }
         }
@@ -873,7 +880,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private suspend fun restoreSavedQueue(session: SessionSnapshot) {
         if (restored) return
         restored = true
-        val saved = persistence.read() ?: return
+        val saved = withContext(Dispatchers.IO) { persistence.read() } ?: return
         if (saved.scope != session.scope) return
         if (saved.entries.isEmpty()) return
 
@@ -920,7 +927,12 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         // A song the listener downloaded plays from the file on the device, so it plays
         // with no network at all.
         downloadedSource(track)?.let { source -> return source }
-        PoTokenHelper.start(getApplication())
+        val isYouTube = coreClient.withCurrentSession {
+            it?.scope?.provider == "youtube"
+        }
+        if (isYouTube) {
+            PoTokenHelper.start(getApplication())
+        }
         return try {
             val source = coreClient.streamSource(id, streamQuality())
             // A provider that renews its session while it plays has a new credential, which the
@@ -928,7 +940,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             keepAccountCredential()
             source
         } finally {
-            PoTokenHelper.stop()
+            if (isYouTube) {
+                PoTokenHelper.stop()
+            }
         }
     }
 
@@ -1116,6 +1130,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         ) {
             syncQueueNow()
         }
+        val position = mediaController.currentPosition.coerceAtLeast(0L)
+        mutablePositionMillis.value = position
         val useOptimistic = pendingOptimisticOps > 0
         mutableState.update {
             it.copy(
@@ -1128,7 +1144,6 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 queueContextLabel = if (useOptimistic) it.queueContextLabel else snapshot.contextLabel,
                 streamCodec = current?.codec.orEmpty(),
                 streamBitrate = current?.bitrate ?: 0,
-                positionMillis = mediaController.currentPosition.coerceAtLeast(0L),
                 durationMillis = duration,
                 shuffleEnabled = mediaController.shuffleModeEnabled,
                 repeatMode = PlaybackRepeatMode.fromMedia3RepeatMode(mediaController.repeatMode),
@@ -1158,10 +1173,20 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     /** Reads the sections of the current song that are not music from the session extras. */
     private fun readSkipRanges(extras: Bundle?): List<SkipSegment> {
         val encoded = extras?.getString(PlaybackSessionCommands.EXTRA_SKIP_RANGES).orEmpty()
-        if (encoded.isEmpty()) return emptyList()
-        return runCatching {
+        if (encoded.isEmpty()) {
+            lastSkipRangesEncoded = ""
+            lastSkipRangesDecoded = emptyList()
+            return emptyList()
+        }
+        if (encoded == lastSkipRangesEncoded) {
+            return lastSkipRangesDecoded
+        }
+        val decoded = runCatching {
             CoreJson.json.decodeFromString(ListSerializer(SkipSegment.serializer()), encoded)
         }.getOrDefault(emptyList())
+        lastSkipRangesEncoded = encoded
+        lastSkipRangesDecoded = decoded
+        return decoded
     }
 
     private fun emitMissingId() {

@@ -174,8 +174,16 @@ internal fun playbackCacheKey(source: StreamSource): String {
     ).joinToString(":")
     // The name is written down as a file name, so it is shortened to a digest of itself.
     val digest = MessageDigest.getInstance("SHA-256").digest(name.toByteArray())
-    return digest.joinToString("") { byte -> "%02x".format(byte) }
+    val chars = CharArray(digest.size * 2)
+    for (i in digest.indices) {
+        val value = digest[i].toInt() and 0xFF
+        chars[i * 2] = HEX_DIGITS[value ushr 4]
+        chars[i * 2 + 1] = HEX_DIGITS[value and 0x0F]
+    }
+    return String(chars)
 }
+
+private const val HEX_DIGITS = "0123456789abcdef"
 
 /**
  * The cache's evictor, whose limit may change while the cache lives.
@@ -259,8 +267,9 @@ internal class MutableCacheEvictor(@Volatile private var limit: Long) : CacheEvi
     /** Makes room for the bytes that are about to be written without holding our lock. */
     private fun evict(additional: Long) {
         val cache = cache ?: return
-        val snapshot = synchronized(this) { spans.toList() }
         val maxBytes = limit
+        if (cache.cacheSpace + additional <= maxBytes) return
+        val snapshot = synchronized(this) { spans.toList() }
         for (span in leastRecentlyPlayedFirst(snapshot)) {
             if (cache.cacheSpace + additional <= maxBytes) break
             // A song that is playing is held by the player, so it cannot be taken away now.

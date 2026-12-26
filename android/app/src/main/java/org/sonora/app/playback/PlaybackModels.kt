@@ -2,6 +2,7 @@ package org.sonora.app.playback
 
 import androidx.media3.common.Player
 import kotlinx.serialization.SerialName
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 import org.sonora.app.core.model.ProviderScope
 import org.sonora.app.core.model.RadioContinuation
@@ -217,6 +218,7 @@ object QueueOrder {
 }
 
 /** Everything the compact player and full player need to draw. */
+@Immutable
 data class PlaybackUiState(
     val connected: Boolean = false,
     val playing: Boolean = false,
