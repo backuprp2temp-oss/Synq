@@ -93,6 +93,22 @@ impl YouTubeClient {
         }
     }
 
+    /// Swaps video entries for official song versions on desktop.
+    ///
+    /// On Android, YouTube's `POST /youtubei/v1/search` endpoint frequently returns 403 or drops
+    /// TLS connections, which stalls opening playlists and albums for tens of seconds even though
+    /// video rows already play directly.
+    async fn resolve_playable(&self, tracks: Vec<ytmusic::Track>) -> Vec<ytmusic::Track> {
+        #[cfg(feature = "android")]
+        {
+            tracks
+        }
+        #[cfg(not(feature = "android"))]
+        {
+            self.api.swap_playable(tracks).await
+        }
+    }
+
     /// The liked entries that the favorites list shows as `track_id`. A liked video is listed
     /// as the song it resolves to, and likes of one song fold into a single row, so unliking the
     /// shown id alone would leave the song liked. Falls back to `track_id` when the likes cannot
@@ -105,6 +121,9 @@ impl YouTubeClient {
                 return vec![track_id.to_owned()];
             }
         };
+        #[cfg(feature = "android")]
+        let resolved = liked.clone();
+        #[cfg(not(feature = "android"))]
         let resolved = self.api.resolve_videos(liked.clone()).await;
         if resolved.len() != liked.len() {
             return vec![track_id.to_owned()];
@@ -269,13 +288,11 @@ impl MusicApi for YouTubeClient {
     }
 
     async fn saved_tracks(&self) -> Result<Vec<Track>> {
-        Ok(self
-            .api
-            .liked_songs_resolved()
-            .await?
-            .into_iter()
-            .map(wire::track)
-            .collect())
+        #[cfg(feature = "android")]
+        let tracks = self.api.liked_songs().await?;
+        #[cfg(not(feature = "android"))]
+        let tracks = self.api.liked_songs_resolved().await?;
+        Ok(tracks.into_iter().map(wire::track).collect())
     }
 
     async fn set_track_saved(&self, track_id: &str, saved: bool) -> Result<()> {
@@ -395,7 +412,7 @@ impl MusicApi for YouTubeClient {
 
     async fn remove_track_from_playlist(&self, playlist_id: &str, track_id: &str) -> Result<()> {
         let tracks = self.api.playlist(playlist_id).await?.tracks;
-        let resolved = self.api.swap_playable(tracks.clone()).await;
+        let resolved = self.resolve_playable(tracks.clone()).await;
         let entries: Vec<(&str, &str)> = tracks
             .iter()
             .enumerate()
@@ -456,7 +473,7 @@ impl MusicApi for YouTubeClient {
 
     async fn album(&self, album_id: &str) -> Result<AlbumDetail> {
         let mut detail = self.api.album(album_id).await?;
-        detail.tracks = self.api.swap_playable(detail.tracks).await;
+        detail.tracks = self.resolve_playable(detail.tracks).await;
         Ok(wire::album_detail(detail))
     }
 
@@ -495,7 +512,7 @@ impl MusicApi for YouTubeClient {
 
     async fn playlist(&self, playlist_id: &str) -> Result<PlaylistDetail> {
         let mut detail = self.api.playlist_page(playlist_id).await?;
-        detail.tracks = self.api.swap_playable(detail.tracks).await;
+        detail.tracks = self.resolve_playable(detail.tracks).await;
         let mut detail = wire::playlist_detail(detail);
         name_owned_playlist(&mut detail.playlist, &self.account);
         Ok(detail)
@@ -506,19 +523,19 @@ impl MusicApi for YouTubeClient {
         continuation: &str,
     ) -> Result<(Vec<Track>, Option<String>)> {
         let mut page = self.api.playlist_continuation(continuation).await?;
-        page.tracks = self.api.swap_playable(page.tracks).await;
+        page.tracks = self.resolve_playable(page.tracks).await;
         Ok(wire::playlist_page(page))
     }
 
     async fn playlist_tracks(&self, playlist_id: &str) -> Result<Vec<Track>> {
         let mut detail = self.api.playlist(playlist_id).await?;
-        detail.tracks = self.api.swap_playable(detail.tracks).await;
+        detail.tracks = self.resolve_playable(detail.tracks).await;
         Ok(wire::playlist_detail(detail).tracks)
     }
 
     async fn playlist_covers(&self, playlist_id: &str, wanted: usize) -> Result<Vec<String>> {
         let mut tracks = self.api.playlist_page(playlist_id).await?.tracks;
-        tracks = self.api.swap_playable(tracks).await;
+        tracks = self.resolve_playable(tracks).await;
         let tracks: Vec<Track> = tracks.into_iter().map(wire::track).collect();
         Ok(music::distinct_covers(&tracks, wanted))
     }
@@ -794,7 +811,7 @@ impl PlaylistOrder for YouTubeClient {
         let mut reads = 1;
         let tracks = loop {
             let tracks = self.api.playlist(playlist_id).await?.tracks;
-            let tracks = self.api.swap_playable(tracks).await;
+            let tracks = self.resolve_playable(tracks).await;
             let caught_up = tracks
                 .iter()
                 .map(|track| track.video_id.as_deref())
