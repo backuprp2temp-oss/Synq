@@ -456,6 +456,21 @@ fn is_placeholder_artist(value: &str) -> bool {
         || trimmed.eq_ignore_ascii_case("ep")
 }
 
+fn is_duration(value: &str) -> bool {
+    let mut parts = value.split(':');
+    let Some(first) = parts.next() else {
+        return false;
+    };
+    let rest: Vec<&str> = parts.collect();
+    !rest.is_empty()
+        && rest.len() <= 2
+        && !first.is_empty()
+        && first.bytes().all(|b| b.is_ascii_digit())
+        && rest
+            .iter()
+            .all(|part| part.len() == 2 && part.bytes().all(|b| b.is_ascii_digit()))
+}
+
 fn subtitle_artist(card: &Value) -> String {
     let Some(runs) = card.at(&["subtitle", "runs"]).and_then(Value::as_array) else {
         return String::new();
@@ -478,6 +493,7 @@ fn subtitle_artist(card: &Value) -> String {
             || trimmed.contains("views")
             || trimmed.contains("monthly audience")
             || trimmed.contains("songs")
+            || is_duration(trimmed)
         {
             continue;
         }
@@ -659,6 +675,26 @@ mod tests {
         assert_eq!(results.tracks[0].artists.as_ref(), "Daft Punk");
         assert_eq!(results.tracks[1].name, "Get Lucky");
         assert!(results.playlists.is_empty());
+    }
+
+    #[test]
+    fn filters_duration_from_card_shelf_artist() {
+        let card = serde_json::json!({
+            "subtitle": {
+                "runs": [
+                    {"text": "Song"},
+                    {"text": " • "},
+                    {"text": "Adele"},
+                    {"text": " • "},
+                    {"text": "4:46"}
+                ]
+            }
+        });
+        assert_eq!(subtitle_artist(&card), "Adele");
+        assert!(is_duration("4:46"));
+        assert!(is_duration("1:02:34"));
+        assert!(!is_duration("30"));
+        assert!(!is_duration("Adele"));
     }
 
     #[test]
