@@ -32,11 +32,11 @@
 
 | Home | Now Playing | Lyrics |
 | :---: | :---: | :---: |
-| <img src="./.github/screenshots/home.png" alt="Home screen" width="250"> | <img src="./.github/screenshots/now-playing.png" alt="Now Playing screen" width="250"> | <img src="./.github/screenshots/lyrics.png" alt="Lyrics screen" width="250"> |
+| <img src="./.github/screenshots/01-home.png" alt="Home screen" width="250"> | <img src="./.github/screenshots/02-now-playing.png" alt="Now Playing screen" width="250"> | <img src="./.github/screenshots/03-lyrics.png" alt="Lyrics screen" width="250"> |
 
 | Search | Artist | Queue |
 | :---: | :---: | :---: |
-| <img src="./.github/screenshots/search.png" alt="Search screen" width="250"> | <img src="./.github/screenshots/artist.png" alt="Artist screen" width="250"> | <img src="./.github/screenshots/queue.png" alt="Queue sheet" width="250"> |
+| <img src="./.github/screenshots/04-search.png" alt="Search screen" width="250"> | <img src="./.github/screenshots/05-artist.png" alt="Artist screen" width="250"> | <img src="./.github/screenshots/06-queue.png" alt="Queue sheet" width="250"> |
 
 ## Overview
 
