@@ -116,6 +116,7 @@ fun NowPlayingScreen(
     onOpenQueue: () -> Unit,
     onOpenLyrics: () -> Unit,
     onSetSleepTimer: (SleepTimerMode, Int?) -> Unit,
+    positionMillis: Long = state.positionMillis,
     immersive: Boolean = false,
     onToggleImmersive: () -> Unit = {},
     saved: Boolean = false,
@@ -523,7 +524,7 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(ResonanceSpacing.lg))
             PlaybackSlider(
-                positionMillis = state.positionMillis,
+                positionMillis = positionMillis,
                 durationMillis = state.durationMillis,
                 skipRanges = state.skipRanges,
                 onSeek = onSeek,

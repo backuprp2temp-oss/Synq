@@ -35,6 +35,11 @@ class LyricsViewModel(application: Application) : AndroidViewModel(application) 
     private val coreClient = (application as SonoraApplication).coreClient
     private val appSettings = (application as SonoraApplication).appSettings
     private val mutableState = MutableStateFlow(LyricsUiState())
+    private val cache = object : LinkedHashMap<Pair<String, LyricsRequest>, List<LyricsHit>>(16, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<Pair<String, LyricsRequest>, List<LyricsHit>>?,
+        ): Boolean = size > 16
+    }
     private var loadJob: Job? = null
     private var lastRequest: LyricsRequest? = null
 
@@ -51,12 +56,24 @@ class LyricsViewModel(application: Application) : AndroidViewModel(application) 
     fun load(trackId: String, force: Boolean = false) {
         if (trackId.isBlank()) return
         val request = appSettings.state.value.lyrics.request
-        if (!force &&
-            mutableState.value.trackId == trackId &&
-            lastRequest == request &&
-            mutableState.value.hits.isNotEmpty()
-        ) {
-            return
+        val cacheKey = trackId to request
+        if (!force) {
+            if (mutableState.value.trackId == trackId &&
+                lastRequest == request &&
+                mutableState.value.hits.isNotEmpty()
+            ) {
+                return
+            }
+            cache[cacheKey]?.let { cachedHits ->
+                loadJob?.cancel()
+                lastRequest = request
+                mutableState.value = LyricsUiState(
+                    trackId = trackId,
+                    loading = false,
+                    hits = cachedHits,
+                )
+                return
+            }
         }
         loadJob?.cancel()
         lastRequest = request
@@ -64,6 +81,9 @@ class LyricsViewModel(application: Application) : AndroidViewModel(application) 
         loadJob = viewModelScope.launch {
             try {
                 val sheet = coreClient.lyrics(trackId, request)
+                if (sheet.hits.isNotEmpty()) {
+                    cache[cacheKey] = sheet.hits
+                }
                 mutableState.update {
                     if (it.trackId != trackId) {
                         it

@@ -153,9 +153,9 @@ fun PlayingBarsIndicator(
     color: Color = Resonance.colors.accent,
     height: Dp = 12.dp,
 ) {
-    val levels = if (playing) {
+    if (playing) {
         val transition = rememberInfiniteTransition(label = "playing_bars")
-        val bar1 by transition.animateFloat(
+        val bar1 = transition.animateFloat(
             initialValue = 0.25f,
             targetValue = 0.95f,
             animationSpec = infiniteRepeatable(
@@ -164,7 +164,7 @@ fun PlayingBarsIndicator(
             ),
             label = "bar_1",
         )
-        val bar2 by transition.animateFloat(
+        val bar2 = transition.animateFloat(
             initialValue = 0.85f,
             targetValue = 0.22f,
             animationSpec = infiniteRepeatable(
@@ -173,7 +173,7 @@ fun PlayingBarsIndicator(
             ),
             label = "bar_2",
         )
-        val bar3 by transition.animateFloat(
+        val bar3 = transition.animateFloat(
             initialValue = 0.35f,
             targetValue = 0.88f,
             animationSpec = infiniteRepeatable(
@@ -182,28 +182,47 @@ fun PlayingBarsIndicator(
             ),
             label = "bar_3",
         )
-        listOf(bar1, bar2, bar3)
+        // Read animated State<Float> inside graphicsLayer so 60/120 Hz frames stay in the draw phase.
+        Row(
+            modifier = modifier.height(height),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            listOf(bar1, bar2, bar3).forEach { barState ->
+                Box(
+                    modifier = Modifier
+                        .width(2.5.dp)
+                        .height(height)
+                        .graphicsLayer {
+                            scaleY = barState.value.coerceIn(0.2f, 1f)
+                            transformOrigin = TransformOrigin(0.5f, 1f)
+                        }
+                        .clip(RoundedCornerShape(ResonanceRadii.pill))
+                        .background(color),
+                )
+            }
+        }
     } else {
-        listOf(0.32f, 0.56f, 0.32f)
-    }
-    Row(
-        modifier = modifier.height(height),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        levels.forEach { level ->
-            val clamped = level.coerceIn(0.2f, 1f)
-            Box(
-                modifier = Modifier
-                    .width(2.5.dp)
-                    .height(height)
-                    .graphicsLayer {
-                        scaleY = clamped
-                        transformOrigin = TransformOrigin(0.5f, 1f)
-                    }
-                    .clip(RoundedCornerShape(ResonanceRadii.pill))
-                    .background(color),
-            )
+        Row(
+            modifier = modifier.height(height),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            StaticBarLevels.forEach { level ->
+                Box(
+                    modifier = Modifier
+                        .width(2.5.dp)
+                        .height(height)
+                        .graphicsLayer {
+                            scaleY = level
+                            transformOrigin = TransformOrigin(0.5f, 1f)
+                        }
+                        .clip(RoundedCornerShape(ResonanceRadii.pill))
+                        .background(color),
+                )
+            }
         }
     }
 }
+
+private val StaticBarLevels = floatArrayOf(0.32f, 0.56f, 0.32f)

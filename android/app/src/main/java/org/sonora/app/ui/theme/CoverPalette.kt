@@ -69,7 +69,7 @@ fun rememberCoverPalette(artworkUrl: String?): AmbientPalette {
             runCatching {
                 val request = ImageRequest.Builder(context)
                     .data(artworkUrl)
-                    .size(48, 48)
+                    .size(32, 32)
                     .allowHardware(false)
                     .build()
                 val result = context.imageLoader.execute(request) as? SuccessResult

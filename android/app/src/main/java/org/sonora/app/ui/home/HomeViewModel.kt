@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +24,7 @@ data class HomeUiState(
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val coreClient = (application as SonoraApplication).coreClient
     private val mutableState = MutableStateFlow(HomeUiState())
+    private var loadJob: Job? = null
 
     /** The current home state. */
     val state: StateFlow<HomeUiState> = mutableState.asStateFlow()
@@ -33,7 +35,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Reloads the home feed after an error or a manual retry. */
     fun refresh() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             mutableState.update { it.copy(loading = true, error = null) }
             try {
                 val feed = coreClient.home()

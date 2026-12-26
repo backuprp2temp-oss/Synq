@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -196,16 +198,16 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
         }
         viewModelScope.launch {
             // The files on the device join the library beside the provider's own rows, so
-            // the library is read again whenever a scan has changed what the device holds.
-            var seen = false
+            // the library is read again only when a scan changes what the device holds.
+            var lastCount: Int? = null
             localLibrary.state
                 .map { it.songs }
                 .distinctUntilChanged()
-                .collect { songs ->
-                    if (seen) {
+                .collect { count ->
+                    val previous = lastCount
+                    lastCount = count
+                    if (previous != null && previous != count && count > 0) {
                         refresh()
-                    } else {
-                        seen = true
                     }
                 }
         }
@@ -217,13 +219,22 @@ class LibraryActionsViewModel(application: Application) : AndroidViewModel(appli
         loadJob = viewModelScope.launch {
             mutableState.value = mutableState.value.copy(loading = true, error = null)
             try {
-                val library = coreClient.library()
-                val outline = readOutline()
+                // Fetch library, folder outline, and smart-playlist support in parallel.
+                val (library, outline, smartConverts) = coroutineScope {
+                    val libraryDeferred = async { coreClient.library() }
+                    val outlineDeferred = async { readOutline() }
+                    val smartDeferred = async { readSmartConverts() }
+                    Triple(
+                        libraryDeferred.await(),
+                        outlineDeferred.await(),
+                        smartDeferred.await(),
+                    )
+                }
                 mutableState.value = LibraryUiState(
                     loading = false,
                     library = library,
                     outline = outline,
-                    smartConverts = readSmartConverts(),
+                    smartConverts = smartConverts,
                 )
                 mutablePlaylists.value = library.playlists
             } catch (cancelled: CancellationException) {

@@ -56,6 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
@@ -166,6 +168,8 @@ import org.sonora.app.ui.theme.rememberCoverPalette
 @Composable
 fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val application = context.applicationContext as SonoraApplication
     val coreClient = application.coreClient
     val navController = rememberNavController()
@@ -372,6 +376,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val updatePromptVisible by updater.promptVisible.collectAsStateWithLifecycle()
 
     LaunchedEffect(updater) {
+        kotlinx.coroutines.delay(2_500L)
         updater.checkForUpdates(automatic = true)
     }
 
@@ -593,9 +598,19 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
         bottomBar = {
             if (showBottomBar) {
                 val colors = Resonance.colors
-                val activePalette = rememberCoverPalette(playbackState.currentTrack?.cover)
+                val bottomBarGradient = remember(colors.canvas) {
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            0.32f to colors.canvas.copy(alpha = 0.88f),
+                            0.65f to colors.canvas.copy(alpha = 0.97f),
+                            1f to colors.canvas,
+                        ),
+                    )
+                }
+                val livePosition by playbackViewModel.positionMillis.collectAsStateWithLifecycle()
                 val progress = if (playbackState.durationMillis > 0L) {
-                    (playbackState.positionMillis.toFloat() / playbackState.durationMillis.toFloat())
+                    (livePosition.toFloat() / playbackState.durationMillis.toFloat())
                         .coerceIn(0f, 1f)
                 } else {
                     0f
@@ -603,24 +618,13 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0f to Color.Transparent,
-                                    0.32f to colors.canvas.copy(alpha = 0.88f),
-                                    0.65f to colors.canvas.copy(alpha = 0.97f),
-                                    1f to colors.canvas,
-                                ),
-                            ),
-                        )
+                        .background(bottomBarGradient)
                         .navigationBarsPadding(),
                 ) {
                     NowPlayingBar(
                         track = playbackState.currentTrack,
                         playing = playbackState.playing,
                         progress = progress,
-                        ambientTint = activePalette.primary,
-                        ambientPalette = activePalette,
                         onPlayPause = playbackViewModel::togglePlayPause,
                         onOpenQueue = { queueOpen = true },
                         onSkipNext = if (playbackState.hasNext) playbackViewModel::next else null,
@@ -659,6 +663,8 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                                         indication = null,
                                         role = Role.Tab,
                                         onClick = {
+                                            focusManager.clearFocus(force = true)
+                                            keyboardController?.hide()
                                             navController.navigate(destination.route) {
                                                 popUpTo(navController.graph.findStartDestination().id) {
                                                     saveState = true
@@ -1226,6 +1232,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                         }
                     },
                     onSetSleepTimer = playbackViewModel::setSleepTimer,
+                    positionMillis = playbackViewModel.positionMillis.collectAsStateWithLifecycle().value,
                     immersive = immersivePlayer,
                     onToggleImmersive = { immersivePlayer = !immersivePlayer },
                     saved = playbackState.currentTrack?.id in effectiveSavedTrackIds,
@@ -1267,9 +1274,10 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                 LaunchedEffect(playingTrackId, lyricsRequest) {
                     playingTrackId?.let { lyricsViewModel.load(it) }
                 }
+                val lyricsPosition by playbackViewModel.positionMillis.collectAsStateWithLifecycle()
                 LyricsScreen(
                     state = lyricsState,
-                    positionMillis = playbackState.positionMillis,
+                    positionMillis = lyricsPosition,
                     playing = playbackState.playing,
                     onSeek = playbackViewModel::seekTo,
                     trackTitle = playbackState.currentTrack?.name,
@@ -1702,11 +1710,11 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
                     state.playlist?.playlist?.owned == true
                 // A comment left on the song that plays stays at the moment the song is at, and
                 // one left on a song that does not play stays at its start.
-                val commentMoment = if (
-                    playbackState.currentTrack?.id != null &&
+                val isCurrentSongDetail = playbackState.currentTrack?.id != null &&
                     playbackState.currentTrack?.id == state.song?.track?.id
-                ) {
-                    playbackState.positionMillis
+                val commentMoment = if (isCurrentSongDetail) {
+                    val songPosition by playbackViewModel.positionMillis.collectAsStateWithLifecycle()
+                    songPosition
                 } else {
                     0L
                 }

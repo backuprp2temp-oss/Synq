@@ -223,23 +223,24 @@ internal fun CategoryCard(
 
     if (!showArtworkGrid) {
         val hasCover = !cover.isNullOrBlank()
+        val cardBrush = remember(accent, colors.isDark, colors.surface) {
+            Brush.radialGradient(
+                colors = listOf(
+                    accent.copy(alpha = if (colors.isDark) 0.42f else 0.24f),
+                    accent.copy(alpha = if (colors.isDark) 0.14f else 0.10f),
+                    colors.surface,
+                ),
+                center = Offset(340f, 180f),
+                radius = 360f,
+            )
+        }
         Row(
             modifier = modifier
                 .fillMaxWidth()
                 .height(80.dp)
                 .pressScale(interaction)
                 .clip(shape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            accent.copy(alpha = if (colors.isDark) 0.42f else 0.24f),
-                            accent.copy(alpha = if (colors.isDark) 0.14f else 0.10f),
-                            colors.surface,
-                        ),
-                        center = Offset(340f, 180f),
-                        radius = 360f,
-                    ),
-                )
+                .background(cardBrush)
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick)
                 .padding(start = 14.dp, end = if (hasCover) 10.dp else 14.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -292,22 +293,23 @@ internal fun CategoryCard(
                     .aspectRatio(1f),
             )
         } else {
+            val tileBrush = remember(accent, colors.isDark, colors.surface) {
+                Brush.radialGradient(
+                    colors = listOf(
+                        accent.copy(alpha = if (colors.isDark) 0.45f else 0.25f),
+                        accent.copy(alpha = if (colors.isDark) 0.16f else 0.10f),
+                        colors.surface,
+                    ),
+                    center = Offset(260f, 260f),
+                    radius = 360f,
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .clip(shape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                accent.copy(alpha = if (colors.isDark) 0.45f else 0.25f),
-                                accent.copy(alpha = if (colors.isDark) 0.16f else 0.10f),
-                                colors.surface,
-                            ),
-                            center = Offset(260f, 260f),
-                            radius = 360f,
-                        ),
-                    ),
+                    .background(tileBrush),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

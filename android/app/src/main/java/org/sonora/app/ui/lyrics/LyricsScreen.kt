@@ -90,31 +90,33 @@ fun LyricsScreen(
 ) {
     val colors = Resonance.colors
     val palette = rememberCoverPalette(trackCover)
+    val primaryWash = remember(palette.primary, colors.isDark) {
+        Brush.radialGradient(
+            colors = listOf(
+                palette.primary.copy(alpha = if (colors.isDark) 0.76f else 0.24f),
+                Color.Transparent,
+            ),
+            center = Offset(220f, 360f),
+            radius = 1050f,
+        )
+    }
+    val secondaryWash = remember(palette.secondary, colors.isDark) {
+        Brush.radialGradient(
+            colors = listOf(
+                palette.secondary.copy(alpha = if (colors.isDark) 0.58f else 0.18f),
+                Color.Transparent,
+            ),
+            center = Offset(860f, 1180f),
+            radius = 960f,
+        )
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(colors.canvas)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        palette.primary.copy(alpha = if (colors.isDark) 0.76f else 0.24f),
-                        Color.Transparent,
-                    ),
-                    center = Offset(220f, 360f),
-                    radius = 1050f,
-                ),
-            )
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        palette.secondary.copy(alpha = if (colors.isDark) 0.58f else 0.18f),
-                        Color.Transparent,
-                    ),
-                    center = Offset(860f, 1180f),
-                    radius = 960f,
-                ),
-            ),
+            .background(primaryWash)
+            .background(secondaryWash),
     ) {
         Column(
             modifier = Modifier
@@ -324,12 +326,19 @@ private fun LyricsBody(
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                itemsIndexed(lines) { index, line ->
+                itemsIndexed(
+                    items = lines,
+                    key = { index, line -> "$index:${line.startMs}" },
+                    contentType = { _, line ->
+                        if (isSynced && line.words.isNotEmpty()) "karaoke" else "line"
+                    },
+                ) { index, line ->
+                    val isActive = isSynced && index == activeLine
                     LyricsRow(
                         line = line,
                         synced = isSynced,
-                        active = isSynced && index == activeLine,
-                        positionMillis = displayPosition,
+                        active = isActive,
+                        positionMillis = if (isActive) displayPosition else 0L,
                         onClick = if (isSynced && line.text.isNotBlank()) {
                             { onSeek(line.startMs) }
                         } else {
@@ -381,7 +390,7 @@ private fun LyricsRow(
         modifier = rowModifier,
         horizontalAlignment = Alignment.Start,
     ) {
-        if (line.words.isEmpty() || !synced) {
+        if (line.words.isEmpty() || !synced || !active) {
             Text(
                 text = line.text,
                 modifier = Modifier.fillMaxWidth(),
@@ -402,7 +411,7 @@ private fun LyricsRow(
                     fontSize = 24.sp,
                     lineHeight = 31.sp,
                     letterSpacing = (-0.35).sp,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                 ),
                 textAlign = TextAlign.Start,
             )

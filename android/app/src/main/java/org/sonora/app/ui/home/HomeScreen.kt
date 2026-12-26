@@ -270,81 +270,94 @@ private fun HomeFeedContent(
         }
 
         feed.sections.forEachIndexed { sectionIndex, section ->
-            item(key = "section:$sectionIndex:${section.title}") {
-                Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.md)) {
-                    val shelf = section.more?.takeIf { it.isShelf }?.id
-                    ShelfTitle(
-                        title = section.title,
-                        onClick = if (shelf != null && onOpenShelf != null) {
-                            { onOpenShelf(shelf) }
-                        } else {
-                            null
+            val shelf = section.more?.takeIf { it.isShelf }?.id
+            item(
+                key = "section:$sectionIndex:${section.title}:title",
+                contentType = "section_title",
+            ) {
+                ShelfTitle(
+                    title = section.title,
+                    onClick = if (shelf != null && onOpenShelf != null) {
+                        { onOpenShelf(shelf) }
+                    } else {
+                        null
+                    },
+                )
+            }
+            val tracks = section.tracks.distinctBy { it.id ?: it.name }
+            if (tracks.isNotEmpty()) {
+                itemsIndexed(
+                    items = tracks,
+                    key = { index, track ->
+                        "section:$sectionIndex:track:$index:${track.id ?: track.name}"
+                    },
+                    contentType = { _, _ -> "track_row" },
+                ) { index, track ->
+                    val isCurrent = track.id != null && track.id == currentTrackId
+                    TrackRow(
+                        track = track,
+                        isCurrent = isCurrent,
+                        playing = playing && isCurrent,
+                        onPlay = { onPlayTrack(track) },
+                        onQueue = { onQueueTrack(track) },
+                        onPlayNext = { onPlayNextTrack(track) },
+                        onPlayLast = { onPlayLastTrack(track) },
+                        saved = track.id in savedTrackIds,
+                        onToggleSaved = onToggleTrackSaved?.let { action ->
+                            { action(track) }
                         },
+                        pinned = track.id in pinnedTrackIds,
+                        onTogglePin = onToggleTrackPin?.let { action ->
+                            { action(track) }
+                        },
+                        onAddToPlaylist = onAddTrackToPlaylist?.let { action ->
+                            { action(track) }
+                        },
+                        onShowDetails = onShowSongDetails?.let { action ->
+                            { action(track) }
+                        },
+                        onStartRadio = onStartRadio?.let { action ->
+                            { action(track) }
+                        },
+                        downloadState = downloads?.stateOf(track) ?: DownloadState.NONE,
+                        downloadProgress = downloads?.progressOf(track),
+                        onDownload = downloads?.let { action ->
+                            { action.onToggle(track) }
+                        },
+                        position = RowPosition(index, tracks.size),
                     )
-                    val tracks = section.tracks.distinctBy { it.id ?: it.name }
-                    if (tracks.isNotEmpty()) {
-                        tracks.forEachIndexed { index, track ->
-                            val isCurrent = track.id != null && track.id == currentTrackId
-                            TrackRow(
-                                track = track,
-                                isCurrent = isCurrent,
-                                playing = playing && isCurrent,
-                                onPlay = { onPlayTrack(track) },
-                                onQueue = { onQueueTrack(track) },
-                                onPlayNext = { onPlayNextTrack(track) },
-                                onPlayLast = { onPlayLastTrack(track) },
-                                saved = track.id in savedTrackIds,
-                                onToggleSaved = onToggleTrackSaved?.let { action ->
-                                    { action(track) }
-                                },
-                                pinned = track.id in pinnedTrackIds,
-                                onTogglePin = onToggleTrackPin?.let { action ->
-                                    { action(track) }
-                                },
-                                onAddToPlaylist = onAddTrackToPlaylist?.let { action ->
-                                    { action(track) }
-                                },
-                                onShowDetails = onShowSongDetails?.let { action ->
-                                    { action(track) }
-                                },
-                                onStartRadio = onStartRadio?.let { action ->
-                                    { action(track) }
-                                },
-                                downloadState = downloads?.stateOf(track) ?: DownloadState.NONE,
-                                downloadProgress = downloads?.progressOf(track),
-                                onDownload = downloads?.let { action ->
-                                    { action.onToggle(track) }
-                                },
-                                position = RowPosition(index, tracks.size),
-                            )
-                        }
-                    }
-                    val items = section.items.distinctBy { "${it.kind}:${it.id ?: it.title}" }
-                    if (items.isNotEmpty()) {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = ResonanceSpacing.gutter),
-                            horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
-                        ) {
-                            itemsIndexed(
-                                items = items,
-                                key = { itemIndex, item ->
-                                    "${itemIndex}:${item.kind}:${item.id ?: item.title}"
-                                },
-                            ) { _, item ->
-                                ShelfItemCard(
-                                    item = item,
-                                    onClick = {
-                                        item.track?.let(onPlayTrack)
-                                            ?: openItem(
-                                                item,
-                                                onOpenAlbum,
-                                                onOpenArtist,
-                                                onOpenPlaylist,
-                                                onOpenGenre,
-                                            )
+                }
+            }
+            val items = section.items.distinctBy { "${it.kind}:${it.id ?: it.title}" }
+            if (items.isNotEmpty()) {
+                item(
+                    key = "section:$sectionIndex:${section.title}:rail",
+                    contentType = "shelf_rail",
+                ) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = ResonanceSpacing.gutter),
+                        horizontalArrangement = Arrangement.spacedBy(ResonanceSpacing.md),
+                    ) {
+                        itemsIndexed(
+                            items = items,
+                            key = { itemIndex, item ->
+                                "${itemIndex}:${item.kind}:${item.id ?: item.title}"
+                            },
+                            contentType = { _, item -> item.kind },
+                        ) { _, item ->
+                            ShelfItemCard(
+                                item = item,
+                                onClick = {
+                                    item.track?.let(onPlayTrack)
+                                        ?: openItem(
+                                            item,
+                                            onOpenAlbum,
+                                            onOpenArtist,
+                                            onOpenPlaylist,
+                                            onOpenGenre,
+                                        )
                                     },
-                                )
-                            }
+                            )
                         }
                     }
                 }

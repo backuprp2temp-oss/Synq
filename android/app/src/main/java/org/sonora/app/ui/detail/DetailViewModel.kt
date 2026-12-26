@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -77,6 +78,7 @@ class DetailViewModel(
         ?.let { value -> DetailKind.entries.firstOrNull { it.name.lowercase() == value } }
     private val id = savedStateHandle.get<String>("id").orEmpty()
     private val mutableState = MutableStateFlow(DetailUiState(kind = kind, id = id))
+    private var loadJob: Job? = null
     private val mutableMessages = MutableSharedFlow<CommentMessage>(extraBufferCapacity = 4)
     private val commentLikeSeq = mutableMapOf<String, Long>()
 
@@ -103,7 +105,8 @@ class DetailViewModel(
             return
         }
 
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             mutableState.update { it.copy(loading = true, error = null) }
             try {
                 when (pageKind) {

@@ -384,7 +384,7 @@ class DownloadManager(
         const val BUFFER = 64 * 1024
 
         /** Minimum time between download progress updates pushed to the UI. */
-        const val PROGRESS_INTERVAL_MILLIS = 150L
+        const val PROGRESS_INTERVAL_MILLIS = 400L
 
         /** The answer that says the provider asked for fewer songs at a time. */
         const val TOO_MANY_REQUESTS = 429

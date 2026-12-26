@@ -192,25 +192,27 @@ fun DownloadsScreen(
                 }
 
                 if (state.downloaded.isNotEmpty()) {
-                    item(key = "kept-section") {
-                        Column(verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm)) {
-                            ResonanceEyebrow(text = stringResource(R.string.downloads_kept))
-                            ResonanceGroup {
-                                state.downloaded.forEachIndexed { index, entry ->
-                                    DownloadedTrackRow(
-                                        entry = entry,
-                                        position = RowPosition(index, state.downloaded.size),
-                                        onPlay = { onPlay(entry) },
-                                        onRemove = { onRemove(entry) },
-                                    )
-                                    if (index < state.downloaded.lastIndex) {
-                                        SonoraDivider(
-                                            modifier = Modifier.padding(
-                                                horizontal = ResonanceSpacing.lg,
-                                            ),
-                                        )
-                                    }
-                                }
+                    item(key = "kept-header", contentType = "eyebrow") {
+                        ResonanceEyebrow(text = stringResource(R.string.downloads_kept))
+                    }
+                    itemsIndexed(
+                        items = state.downloaded,
+                        key = { _, entry -> "downloaded:${entry.scope}:${entry.trackId}" },
+                        contentType = { _, _ -> "downloaded_row" },
+                    ) { index, entry ->
+                        Column {
+                            DownloadedTrackRow(
+                                entry = entry,
+                                position = RowPosition(index, state.downloaded.size),
+                                onPlay = { onPlay(entry) },
+                                onRemove = { onRemove(entry) },
+                            )
+                            if (index < state.downloaded.lastIndex) {
+                                SonoraDivider(
+                                    modifier = Modifier.padding(
+                                        horizontal = ResonanceSpacing.lg,
+                                    ),
+                                )
                             }
                         }
                     }
