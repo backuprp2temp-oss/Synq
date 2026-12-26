@@ -189,6 +189,7 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
     val smartPlaylistViewModel: SmartPlaylistViewModel = viewModel()
     val downloadsViewModel: DownloadsViewModel = viewModel()
     val downloadsState by downloadsViewModel.state.collectAsStateWithLifecycle()
+    val lyricsViewModel: LyricsViewModel = viewModel()
     val downloadedTrackIds by downloadsViewModel.downloadedTrackIds.collectAsStateWithLifecycle()
     val runningTrackIds by downloadsViewModel.runningTrackIds.collectAsStateWithLifecycle()
     val browseViewModel: BrowseViewModel = viewModel()
@@ -1267,7 +1268,6 @@ fun SonoraApp(navigationRequest: NavigationRequest? = null) {
             }
             composable(SonoraRoutes.LYRICS) {
                 ImmersiveSystemBars(immersivePlayer)
-                val lyricsViewModel: LyricsViewModel = viewModel()
                 val lyricsState by lyricsViewModel.state.collectAsStateWithLifecycle()
                 val playingTrackId = playbackState.currentTrack?.id
                 val lyricsRequest = settings.lyrics.request

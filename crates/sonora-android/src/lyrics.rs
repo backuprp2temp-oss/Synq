@@ -4,8 +4,8 @@
 //! asks, in the order the desktop app prefers them, and asks them all at once through the
 //! shared `logic` rules. The bridge never names a source itself.
 
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use async_trait::async_trait;
@@ -27,7 +27,10 @@ const PRIORITY: [&str; 6] = [
 ];
 
 /// How long one source may take before its answer is given up on.
-const SOURCE_TIMEOUT: Duration = Duration::from_secs(20);
+const SOURCE_TIMEOUT: Duration = Duration::from_secs(8);
+
+/// How long to wait for higher-priority sources after a synced sheet has already arrived.
+const SYNCED_GRACE: Duration = Duration::from_millis(2500);
 
 /// The lyrics settings the listener chose.
 ///
@@ -106,15 +109,20 @@ fn scripts_of(names: &[String]) -> Scripts {
 /// public lyrics services the desktop app uses. Kugou and NetEase are asked last and start
 /// switched off, the way they do on the desktop.
 pub(crate) fn providers() -> Vec<Arc<dyn LyricsProvider>> {
-    let http = music::tls::client();
-    vec![
-        Arc::new(youtube::YouTubeLyrics::new()),
-        Arc::new(lyric_sources::unison::Unison::new(http.clone())),
-        Arc::new(lyric_sources::lrcred::LrcRed::new(http.clone())),
-        Arc::new(lyric_sources::lrclib::LrcLib::new(http.clone())),
-        Arc::new(lyric_sources::kugou::Kugou::new(http.clone())),
-        Arc::new(lyric_sources::netease::NetEase::new(http)),
-    ]
+    static PROVIDERS: OnceLock<Vec<Arc<dyn LyricsProvider>>> = OnceLock::new();
+    PROVIDERS
+        .get_or_init(|| {
+            let http = music::tls::client();
+            vec![
+                Arc::new(youtube::YouTubeLyrics::new()),
+                Arc::new(lyric_sources::unison::Unison::new(http.clone())),
+                Arc::new(lyric_sources::lrcred::LrcRed::new(http.clone())),
+                Arc::new(lyric_sources::lrclib::LrcLib::new(http.clone())),
+                Arc::new(lyric_sources::kugou::Kugou::new(http.clone())),
+                Arc::new(lyric_sources::netease::NetEase::new(http)),
+            ]
+        })
+        .clone()
 }
 
 /// The source names Android asks, in the order it prefers them.
@@ -160,17 +168,64 @@ pub(crate) async fn lookup(
         .filter(|source| settings.sources.iter().any(|name| name == source.name()))
         .map(|source| Arc::new(Timed { inner: source }) as Arc<dyn LyricsProvider>)
         .collect();
+    let mut pending: Vec<&'static str> = sources.iter().map(|source| source.name()).collect();
     let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
     let asked = query.clone();
-    let gathered = tokio::spawn(async move { logic::lyrics::gather(sources, asked, sender).await });
+    let _gathered =
+        tokio::spawn(async move { logic::lyrics::gather(sources, asked, sender).await });
 
     let mut hits = Vec::new();
-    while let Some((_, found)) = receiver.recv().await {
+    let mut grace_deadline: Option<Instant> = None;
+    loop {
+        let reply = match grace_deadline {
+            Some(deadline) => {
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    break;
+                }
+                match tokio::time::timeout(remaining, receiver.recv()).await {
+                    Ok(Some(reply)) => reply,
+                    _ => break,
+                }
+            }
+            None => match receiver.recv().await {
+                Some(reply) => reply,
+                None => break,
+            },
+        };
+        let (answered, found) = reply;
+        if let Some(name) = answered {
+            pending.retain(|item| *item != name);
+        }
         hits.extend(found);
+        if pending.is_empty() {
+            break;
+        }
+        if !hits.is_empty() {
+            let best = lyrics::rank_with_priority(
+                &query,
+                hits.clone(),
+                &settings.sources,
+                settings.word_synced_first,
+            );
+            if let Some(shown) = best.first() {
+                if !logic::lyrics::awaits_better(
+                    &query,
+                    shown,
+                    &pending,
+                    &settings.sources,
+                    settings.word_synced_first,
+                ) {
+                    break;
+                }
+                if shown.lyrics.synced() && grace_deadline.is_none() {
+                    grace_deadline = Some(Instant::now() + SYNCED_GRACE);
+                }
+            }
+        }
     }
-    // The gather finishes when every source has answered or given up, so its own result
-    // only says which sources answered at all.
-    let _ = gathered.await;
+    // Dropping `receiver` closes the channel so `gather` aborts any still-pending requests.
+    drop(receiver);
 
     let scripts = if settings.romanized {
         settings.scripts
