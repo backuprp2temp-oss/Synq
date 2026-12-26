@@ -1716,11 +1716,12 @@ fn success<T: Serialize>(value: T) -> String {
 
 /// Encodes the failed JSON envelope.
 fn failure(error: &anyhow::Error) -> String {
-    let (code, retryable) = classify_error(error);
+    let reason = format!("{error:#}");
+    let (code, retryable) = classify_error(error, &reason);
     serde_json::to_string(&ErrorEnvelope {
         ok: false,
         version: PROTOCOL_VERSION,
-        error: format!("{error:#}"),
+        error: reason,
         code,
         retryable,
     })
@@ -1731,8 +1732,7 @@ fn failure(error: &anyhow::Error) -> String {
 }
 
 /// Classifies a provider failure into a stable code the Android UI can act on.
-fn classify_error(error: &anyhow::Error) -> (&'static str, bool) {
-    let reason = format!("{error:#}");
+fn classify_error(error: &anyhow::Error, reason: &str) -> (&'static str, bool) {
     if let Some(failure) = error
         .chain()
         .find_map(|cause| cause.downcast_ref::<music::SignInFailure>())
@@ -1755,13 +1755,13 @@ fn classify_error(error: &anyhow::Error) -> (&'static str, bool) {
     {
         return ("subscription_required", false);
     }
-    if music::trouble::blocked(&reason) {
+    if music::trouble::blocked(reason) {
         return ("network_blocked", false);
     }
-    if music::trouble::busy(&reason) {
+    if music::trouble::busy(reason) {
         return ("rate_limited", true);
     }
-    if music::trouble::offline(&reason) || music::trouble::timed_out(&reason) {
+    if music::trouble::offline(reason) || music::trouble::timed_out(reason) {
         return ("network", true);
     }
     ("provider", false)

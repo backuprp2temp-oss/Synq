@@ -213,6 +213,12 @@ impl Database {
     pub fn open(&self) -> Result<Connection> {
         self.file.connect()
     }
+
+    /// Borrows a pooled connection that returns to the idle pool on drop, avoiding repeated
+    /// SQLite opens and PRAGMA setup on hot read/write paths.
+    pub fn pooled(&self) -> Result<Pooled> {
+        self.file.pooled()
+    }
 }
 
 /// Owns the setup and connection pool for one database file.

@@ -10,7 +10,6 @@ use std::sync::Mutex;
 use anyhow::{Context as _, Result};
 use logic::history::{self, Row};
 use music::{ArtistRef, ItemId, Plays, Track, TrackId};
-use rusqlite::Connection;
 use storage::Database;
 
 use crate::dto::{
@@ -80,7 +79,7 @@ impl PlayLog {
         let scope = self.scope()?;
         let provider = self.provider()?;
         let played_at = history::now();
-        history::save(&mut self.open()?, &scope, &provider, track, played_at)
+        history::save(&mut *self.open()?, &scope, &provider, track, played_at)
     }
 
     /// Removes one play and remembers its rows, so the listener can put it back.
@@ -93,7 +92,7 @@ impl PlayLog {
             added_at: Some(played_at),
             ..Default::default()
         };
-        let rows = history::remove(&mut self.open()?, &scope, &track)?;
+        let rows = history::remove(&mut *self.open()?, &scope, &track)?;
         if rows.is_empty() {
             return Ok(None);
         }
@@ -126,14 +125,14 @@ impl PlayLog {
                 .context("the removed play is not remembered")?;
             removals.remove(index).rows
         };
-        history::restore(&mut self.open()?, &rows)?;
+        history::restore(&mut *self.open()?, &rows)?;
         Ok(true)
     }
 
     /// Deletes every play of the account.
     pub(crate) fn clear(&self) -> Result<()> {
         let scope = self.scope()?;
-        history::wipe(&mut self.open()?, &scope)
+        history::wipe(&mut *self.open()?, &scope)
     }
 
     /// The account the log belongs to.
@@ -157,9 +156,9 @@ impl PlayLog {
     }
 
     /// A connection to the play log.
-    fn open(&self) -> Result<Connection> {
+    fn open(&self) -> Result<storage::Pooled> {
         self.database
-            .open()
+            .pooled()
             .context("cannot open the listening history")
     }
 }

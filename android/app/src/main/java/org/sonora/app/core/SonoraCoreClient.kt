@@ -16,6 +16,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.builtins.nullable
@@ -317,26 +318,34 @@ class SonoraCoreClient(
     val session: StateFlow<SessionSnapshot?> = mutableSession.asStateFlow()
 
     /** Initializes the Rust core once, using the app's private files directory. */
-    suspend fun initialize(): CoreStatus = initializeMutex.withLock {
-        when (val current = mutableStatus.value.state) {
-            CoreState.Ready -> return@withLock mutableStatus.value
-            CoreState.Initializing -> return@withLock mutableStatus.value
-            is CoreState.Failed -> Unit
-            CoreState.NotStarted -> Unit
-        }
-
-        mutableStatus.value = CoreStatus(CoreState.Initializing)
-        try {
-            val browserCleanupFailure = try {
-                BrowserSessionCleaner.clear()
-                null
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Throwable) {
-                Log.w("session", "The browser session could not be cleared at startup", failure)
-                failure
+    suspend fun initialize(): CoreStatus {
+        val snapshotStatus = mutableStatus.value
+        if (snapshotStatus.state == CoreState.Ready) return snapshotStatus
+        return initializeMutex.withLock {
+            when (mutableStatus.value.state) {
+                CoreState.Ready -> return@withLock mutableStatus.value
+                CoreState.Initializing -> return@withLock mutableStatus.value
+                is CoreState.Failed -> Unit
+                CoreState.NotStarted -> Unit
             }
-            SonoraCore.requireNativeLibrary()
+
+            mutableStatus.value = CoreStatus(CoreState.Initializing)
+            try {
+                // Only boot Chromium/WebView when a prior browser sign-in left state to clear.
+                val browserCleanupFailure = if (BrowserSessionCleaner.needsCleanup(appContext)) {
+                    try {
+                        BrowserSessionCleaner.clear(context = appContext)
+                        null
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Throwable) {
+                        Log.w("session", "The browser session could not be cleared at startup", failure)
+                        failure
+                    }
+                } else {
+                    null
+                }
+                SonoraCore.requireNativeLibrary()
             val raw = withContext(ioDispatcher) {
                 SonoraCore.nativeInitialize(
                     appContext.cacheDir.absolutePath,
@@ -379,12 +388,13 @@ class SonoraCoreClient(
                 code = (error as? SonoraCoreException)?.code ?: "unknown",
                 message = message,
             )
-            mutableStatus.value = CoreStatus(
-                state = CoreState.Failed(message),
-                failure = failure,
-            )
+                mutableStatus.value = CoreStatus(
+                    state = CoreState.Failed(message),
+                    failure = failure,
+                )
+            }
+            mutableStatus.value
         }
-        mutableStatus.value
     }
 
     /** Finds the YouTube profiles available in one browser cookie session. */
@@ -2077,6 +2087,16 @@ class SonoraCoreClient(
         serializer: DeserializationStrategy<T>,
         fallback: ((JsonElement) -> T?)? = null,
     ): T {
+        if (fallback == null && serializer is KSerializer<T>) {
+            val raw = try {
+                withContext(ioDispatcher) { nativeCall() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                throw error.asCoreException("The native bridge call failed")
+            }
+            return CoreJson.decodeValue(raw, serializer)
+        }
         val value = nativeElement(nativeCall)
         return fallback?.invoke(value) ?: CoreJson.json.decodeFromJsonElement(serializer, value)
     }

@@ -1,5 +1,7 @@
 package org.sonora.app.core
 
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -9,6 +11,17 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.intOrNull
+
+/** Typed envelope for single-pass JSON decoding without building a DOM tree. */
+@Serializable
+internal data class TypedEnvelope<T>(
+    val ok: Boolean,
+    val version: Int,
+    val value: T? = null,
+    val error: String? = null,
+    val code: String = "provider",
+    val retryable: Boolean = false,
+)
 
 /** The decoded result of one native JSON envelope. */
 internal sealed interface NativeEnvelope {
@@ -43,6 +56,32 @@ internal object CoreJson {
         explicitNulls = false
         coerceInputValues = true
         isLenient = true
+    }
+
+    /**
+     * Decodes a typed value directly from the native JSON string in a single pass,
+     * avoiding the intermediate `JsonElement` DOM allocation of [envelopeValue].
+     */
+    fun <T> decodeValue(raw: String, serializer: KSerializer<T>): T {
+        val envelope = try {
+            json.decodeFromString(TypedEnvelope.serializer(serializer), raw)
+        } catch (error: Exception) {
+            throw SonoraCoreException("The native bridge returned invalid JSON", error)
+        }
+        if (envelope.version != PROTOCOL_VERSION) {
+            throw SonoraCoreException(
+                "The native bridge uses protocol version ${envelope.version}, but this app uses $PROTOCOL_VERSION",
+            )
+        }
+        if (!envelope.ok) {
+            throw SonoraCoreException(
+                message = envelope.error ?: "The native bridge reported an unknown error",
+                code = envelope.code,
+                retryable = envelope.retryable,
+            )
+        }
+        return envelope.value
+            ?: throw SonoraCoreException("The native bridge envelope has no value")
     }
 
     /** Returns the value from a successful `{ok:true,value:…}` envelope. */
