@@ -12,6 +12,7 @@ mod search;
 mod sponsorblock;
 mod stream;
 mod subscriptions;
+mod web_search;
 mod wire;
 
 mod accounts;

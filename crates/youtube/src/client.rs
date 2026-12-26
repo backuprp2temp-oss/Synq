@@ -22,7 +22,7 @@ use ytmusic::dedup;
 use ytmusic::library::LIKED_SONGS;
 
 use crate::sponsorblock::SponsorBlock;
-use crate::{genres, radio, search, subscriptions, wire};
+use crate::{genres, radio, search, subscriptions, web_search, wire};
 
 const PORTRAIT_LIMIT: usize = 24;
 /// Limits concurrent album reads while building an artist's queue.
@@ -523,36 +523,108 @@ impl MusicApi for YouTubeClient {
         Ok(music::distinct_covers(&tracks, wanted))
     }
 
+    async fn search_all(&self, query: &str) -> music::Found {
+        // Prefer the single-GET public search page because YouTube frequently returns 403 or
+        // closes TLS sockets without close_notify on unauthenticated POST /youtubei/v1/search.
+        match web_search::search(query).await {
+            Ok(found) => {
+                let has_any = found.tracks.as_ref().is_ok_and(|v| !v.is_empty())
+                    || found.albums.as_ref().is_ok_and(|v| !v.is_empty())
+                    || found.playlists.as_ref().is_ok_and(|v| !v.is_empty())
+                    || found.artists.as_ref().is_ok_and(|v| !v.is_empty());
+                if has_any {
+                    return found;
+                }
+            }
+            Err(err) => {
+                log::warn!("youtube: web search failed, falling back to innertube: {err:#}");
+            }
+        }
+        let (tracks, albums, playlists, artists) = futures::join!(
+            self.search(query),
+            self.search_albums(query),
+            self.search_playlists(query),
+            self.search_artists(query),
+        );
+        music::Found {
+            tracks,
+            albums,
+            playlists,
+            artists,
+            mixed: None,
+        }
+    }
+
+    async fn search_with_preview(
+        &self,
+        query: &str,
+        preview: tokio::sync::mpsc::Sender<music::SearchPart>,
+    ) -> music::Found {
+        let found = self.search_all(query).await;
+        if let Ok(tracks) = &found.tracks {
+            let _ = preview
+                .send(music::SearchPart::Tracks(tracks.clone()))
+                .await;
+        }
+        if let Ok(albums) = &found.albums {
+            let _ = preview
+                .send(music::SearchPart::Albums(albums.clone()))
+                .await;
+        }
+        if let Ok(artists) = &found.artists {
+            let _ = preview
+                .send(music::SearchPart::Artists(artists.clone()))
+                .await;
+        }
+        if let Ok(playlists) = &found.playlists {
+            let _ = preview
+                .send(music::SearchPart::Playlists(playlists.clone()))
+                .await;
+        }
+        found
+    }
+
     async fn search(&self, query: &str) -> Result<Vec<Track>> {
-        Ok(search::tracks(&self.api, query)
-            .await?
-            .into_iter()
-            .map(wire::track)
-            .collect())
+        match search::tracks(&self.api, query).await {
+            Ok(tracks) => Ok(tracks.into_iter().map(wire::track).collect()),
+            Err(err) => {
+                log::warn!("youtube: innertube track search failed, trying web search: {err:#}");
+                web_search::search(query).await?.tracks
+            }
+        }
     }
 
     async fn search_albums(&self, query: &str) -> Result<Vec<Album>> {
-        Ok(
-            search::retry_transient(|| self.api.search_albums_with(query, false))
-                .await?
-                .into_iter()
-                .map(wire::album)
-                .collect(),
-        )
+        match search::retry_transient(|| self.api.search_albums_with(query, false)).await {
+            Ok(albums) => Ok(albums.into_iter().map(wire::album).collect()),
+            Err(err) => {
+                log::warn!("youtube: innertube album search failed, trying web search: {err:#}");
+                web_search::search(query).await?.albums
+            }
+        }
     }
 
     async fn search_artists(&self, query: &str) -> Result<Vec<SavedArtist>> {
-        search::retry_transient(|| subscriptions::search(&self.api, query)).await
+        match search::retry_transient(|| subscriptions::search(&self.api, query)).await {
+            Ok(artists) => Ok(artists),
+            Err(err) => {
+                log::warn!("youtube: innertube artist search failed, trying web search: {err:#}");
+                web_search::search(query).await?.artists
+            }
+        }
     }
 
     async fn search_playlists(&self, query: &str) -> Result<Vec<Playlist>> {
-        Ok(
-            search::retry_transient(|| self.api.search_playlists_with(query, false))
-                .await?
+        match search::retry_transient(|| self.api.search_playlists_with(query, false)).await {
+            Ok(playlists) => Ok(playlists
                 .into_iter()
                 .map(|playlist| wire::playlist(playlist, false, false))
-                .collect(),
-        )
+                .collect()),
+            Err(err) => {
+                log::warn!("youtube: innertube playlist search failed, trying web search: {err:#}");
+                web_search::search(query).await?.playlists
+            }
+        }
     }
 
     async fn home(&self) -> Result<HomeFeed> {
