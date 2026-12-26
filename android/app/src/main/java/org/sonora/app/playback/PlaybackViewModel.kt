@@ -77,6 +77,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private var controller: MediaController? = null
     private val queueSnapshots = PlaybackQueueSnapshotTracker()
     private var lastMappedGeneration: Long = Long.MIN_VALUE
+    private var lastMappedRevision: Long = Long.MIN_VALUE
+    private var lastMappedOccurrenceId: String? = null
     private var mappedCurrentTrack: Track? = null
     private var mappedQueue: List<PlaybackQueueEntry> = emptyList()
     private var pendingOptimisticOps = 0
@@ -122,6 +124,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             coverStore.covers.collect {
                 lastMappedGeneration = Long.MIN_VALUE
+                lastMappedRevision = Long.MIN_VALUE
+                lastMappedOccurrenceId = null
                 refreshState()
             }
         }
@@ -1111,11 +1115,16 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         val current = snapshot.entries.firstOrNull { entry ->
             entry.occurrenceId == snapshot.currentOccurrenceId
         }
-        val cacheKey = snapshot.generation * 31L + snapshot.currentOccurrenceId.hashCode()
-        if (cacheKey != lastMappedGeneration) {
+        if (
+            snapshot.generation != lastMappedGeneration ||
+            snapshot.revision != lastMappedRevision ||
+            snapshot.currentOccurrenceId != lastMappedOccurrenceId
+        ) {
             mappedCurrentTrack = current?.track?.withPublicCover()
             mappedQueue = snapshot.entries.map { entry -> entry.withPublicCover() }
-            lastMappedGeneration = cacheKey
+            lastMappedGeneration = snapshot.generation
+            lastMappedRevision = snapshot.revision
+            lastMappedOccurrenceId = snapshot.currentOccurrenceId
         }
         val duration = mediaController.duration
             .takeIf { it > 0L }
