@@ -162,7 +162,6 @@ fun ShelfTrackCard(
         modifier = modifier
             .width(ResonanceSizes.shelfCardWidth)
             .pressScale(interaction)
-            .clip(RoundedCornerShape(ResonanceRadii.md))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
     ) {
@@ -217,7 +216,6 @@ fun ShelfItemCard(
         modifier = modifier
             .width(ResonanceSizes.shelfCardWidth)
             .pressScale(interaction)
-            .clip(RoundedCornerShape(ResonanceRadii.md))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(ResonanceSpacing.sm),
