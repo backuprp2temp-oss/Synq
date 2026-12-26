@@ -260,7 +260,14 @@ private fun HomeFeedContent(
                             ShelfItemCard(
                                 item = item,
                                 onClick = {
-                                    openItem(item, onOpenAlbum, onOpenArtist, onOpenPlaylist, onOpenGenre)
+                                    item.track?.let(onPlayTrack)
+                                        ?: openItem(
+                                            item,
+                                            onOpenAlbum,
+                                            onOpenArtist,
+                                            onOpenPlaylist,
+                                            onOpenGenre,
+                                        )
                                 },
                             )
                         }
