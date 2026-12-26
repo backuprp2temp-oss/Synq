@@ -30,9 +30,13 @@
 
 ## Screenshots
 
-| Home | Now Playing | Search | Library |
-| :---: | :---: | :---: | :---: |
-| <img src="./.github/screenshots/home.png" alt="Home screen" width="210"> | <img src="./.github/screenshots/now-playing.png" alt="Now Playing screen" width="210"> | <img src="./.github/screenshots/search.png" alt="Search screen" width="210"> | <img src="./.github/screenshots/library.png" alt="Library screen" width="210"> |
+| Home | Now Playing | Lyrics |
+| :---: | :---: | :---: |
+| <img src="./.github/screenshots/home.png" alt="Home screen" width="250"> | <img src="./.github/screenshots/now-playing.png" alt="Now Playing screen" width="250"> | <img src="./.github/screenshots/lyrics.png" alt="Lyrics screen" width="250"> |
+
+| Search | Artist | Queue |
+| :---: | :---: | :---: |
+| <img src="./.github/screenshots/search.png" alt="Search screen" width="250"> | <img src="./.github/screenshots/artist.png" alt="Artist screen" width="250"> | <img src="./.github/screenshots/queue.png" alt="Queue sheet" width="250"> |
 
 ## Overview
 
