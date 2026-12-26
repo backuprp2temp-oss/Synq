@@ -15,10 +15,19 @@ more than one cdylib package.
 
 .PARAMETER Debug
 Build the Rust library with Cargo's debug profile instead of release.
+
+.PARAMETER Release
+Assemble an optimized release APK (with R8 minification, resource shrinking, and stripped native symbols) instead of assembleDebug.
+
+.PARAMETER Abi
+Optional comma-separated or single ABI filter (`arm64-v8a` or `x86_64`) for faster local builds.
 #>
 param(
     [string] $CargoPackage = "",
-    [switch] $Debug
+    [switch] $Debug,
+    [switch] $Release,
+    [ValidateSet("", "arm64-v8a", "x86_64")]
+    [string] $Abi = ""
 )
 
 Set-StrictMode -Version 2.0
@@ -106,10 +115,18 @@ if ($selectedTargets.Count -eq 0) {
 }
 
 $profile = if ($Debug) { "debug" } else { "release" }
-$abiTargets = @(
+if (-not $Debug -and $Release) {
+    $env:CARGO_PROFILE_RELEASE_STRIP = "symbols"
+}
+$allAbiTargets = @(
     [PSCustomObject]@{ RustTarget = "aarch64-linux-android"; Abi = "arm64-v8a" },
     [PSCustomObject]@{ RustTarget = "x86_64-linux-android"; Abi = "x86_64" }
 )
+$abiTargets = if ([string]::IsNullOrWhiteSpace($Abi)) {
+    $allAbiTargets
+} else {
+    @($allAbiTargets | Where-Object { $_.Abi -eq $Abi })
+}
 $jniLibsRoot = Join-Path $androidProject "app\src\main\jniLibs"
 
 foreach ($abiTarget in $abiTargets) {
@@ -150,28 +167,30 @@ foreach ($abiTarget in $abiTargets) {
     }
 }
 
+$gradleTask = if ($Release) { "assembleRelease" } else { "assembleDebug" }
+$apkVariant = if ($Release) { "release" } else { "debug" }
 $gradleExe = Join-Path $AndroidPaths.Gradle "bin\gradle.bat"
 Invoke-CheckedNativeCommand `
     -FilePath $gradleExe `
     -ArgumentList @(
         "--project-dir", $androidProject,
-        "assembleDebug",
+        $gradleTask,
         "--no-daemon",
         "--stacktrace"
     ) `
-    -Description "Gradle assembleDebug"
+    -Description "Gradle $gradleTask"
 
-$apkDir = Join-Path $androidProject "app\build\outputs\apk\debug"
+$apkDir = Join-Path $androidProject "app\build\outputs\apk\$apkVariant"
 $apkFiles = @()
 if (Test-Path -LiteralPath $apkDir -PathType Container) {
     $apkFiles = @(Get-ChildItem -LiteralPath $apkDir -Filter "*.apk" -File | Sort-Object Name)
 }
 if ($apkFiles.Count -eq 0) {
-    throw "Gradle completed but no debug APKs were found under '$apkDir'."
+    throw "Gradle completed but no $apkVariant APKs were found under '$apkDir'."
 }
 
 Write-Host ""
-Write-Host "Android debug APKs are ready:" -ForegroundColor Green
+Write-Host "Android $apkVariant APKs are ready:" -ForegroundColor Green
 foreach ($apkFile in $apkFiles) {
     Write-Host ("  - {0} ({1:N1} MiB)" -f $apkFile.FullName, ($apkFile.Length / 1MB))
 }

@@ -29,6 +29,8 @@
         android:theme="@style/Theme.Sonora"
         android:usesCleartextTraffic="false">
 
+        <profileable android:shell="true" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
