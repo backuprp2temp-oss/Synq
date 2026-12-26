@@ -13,7 +13,7 @@ const ANDROID_MUSIC_VERSION: &str = "7.27.52";
 const ANDROID_MUSIC_UA: &str =
     "com.google.android.apps.youtube.music/7.27.52 (Linux; U; Android 14)";
 const ANDROID_SDK_VERSION: u32 = 34;
-const TIMED_TIMEOUT: Duration = Duration::from_secs(10);
+const TIMED_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Public lyrics lookup has its own guest client and does not need a playback account.
 pub struct YouTubeLyrics {
@@ -108,26 +108,35 @@ impl LyricsProvider for YouTubeLyrics {
         {
             return Ok(vec![catalog::hit(SOURCE, query, sheet)]);
         }
-        // Videos can lack lyrics even when the corresponding album recording has them. The search
-        // goes out signed out so it stays out of the account's search history.
-        let tracks = self
-            .api
-            .search_songs_with(&format!("{} {}", query.title, query.artist), false)
-            .await?
-            .into_iter()
-            .map(super::wire::track)
-            .collect();
-        let mut hits = Vec::new();
-        for (id, mut hit) in catalog::candidates(SOURCE, query, tracks) {
-            if query.id_for("youtube") == Some(id.as_str()) {
-                continue;
-            }
-            if let Some(sheet) = self.sheet(&id).await? {
-                hit.lyrics = sheet;
-                hits.push(hit);
-            }
+        // On Android, YouTube's `POST /youtubei/v1/search` frequently 403s or drops TLS sockets,
+        // so fall back to the other lyrics sources instead of stalling the lookup on a search.
+        #[cfg(feature = "android")]
+        {
+            Ok(Vec::new())
         }
-        Ok(hits)
+        #[cfg(not(feature = "android"))]
+        {
+            // Videos can lack lyrics even when the corresponding album recording has them. The
+            // search goes out signed out so it stays out of the account's search history.
+            let tracks = self
+                .api
+                .search_songs_with(&format!("{} {}", query.title, query.artist), false)
+                .await?
+                .into_iter()
+                .map(super::wire::track)
+                .collect();
+            let mut hits = Vec::new();
+            for (id, mut hit) in catalog::candidates(SOURCE, query, tracks) {
+                if query.id_for("youtube") == Some(id.as_str()) {
+                    continue;
+                }
+                if let Some(sheet) = self.sheet(&id).await? {
+                    hit.lyrics = sheet;
+                    hits.push(hit);
+                }
+            }
+            Ok(hits)
+        }
     }
 }
 
