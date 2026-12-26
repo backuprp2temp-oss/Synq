@@ -13,10 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Person
+import org.sonora.app.ui.components.ResonanceIcons
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -164,7 +161,7 @@ fun SessionsScreen(
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    painter = ResonanceIcons.chevronLeft,
                     contentDescription = stringResource(R.string.common_back),
                 )
             }
@@ -285,7 +282,7 @@ fun SessionsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(imageVector = Icons.Rounded.Person, contentDescription = null)
+                        Icon(painter = ResonanceIcons.user, contentDescription = null)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(text = member.name, style = MaterialTheme.typography.bodyLarge)
                             val role = buildList {
@@ -306,7 +303,7 @@ fun SessionsScreen(
                         if (state.isHost && member.id != state.selfId) {
                             IconButton(onClick = { onKick(member.id) }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Close,
+                                    painter = ResonanceIcons.close,
                                     contentDescription = stringResource(
                                         R.string.sessions_kick,
                                         member.name,

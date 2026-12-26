@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.DeleteSweep
+import org.sonora.app.ui.components.ResonanceIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,16 +49,40 @@ import org.sonora.app.ui.downloads.DownloadActions
  * older one shows the day and the year. A play the provider reported without a time shows
  * nothing.
  */
+@Volatile
+private var cachedLocale: Locale? = null
+private var hourFormatter: DateTimeFormatter? = null
+private var dayFormatter: DateTimeFormatter? = null
+private var fullDateFormatter: DateTimeFormatter? = null
+
+private fun dateFormattersFor(locale: Locale): Triple<DateTimeFormatter, DateTimeFormatter, DateTimeFormatter> {
+    val existingHour = hourFormatter
+    val existingDay = dayFormatter
+    val existingFull = fullDateFormatter
+    if (cachedLocale == locale && existingHour != null && existingDay != null && existingFull != null) {
+        return Triple(existingHour, existingDay, existingFull)
+    }
+    val h = DateTimeFormatter.ofPattern("HH:mm", locale)
+    val d = DateTimeFormatter.ofPattern("d MMM", locale)
+    val f = DateTimeFormatter.ofPattern("d MMM yyyy", locale)
+    cachedLocale = locale
+    hourFormatter = h
+    dayFormatter = d
+    fullDateFormatter = f
+    return Triple(h, d, f)
+}
+
 internal fun playedAtLabel(playedAt: Long?): String? {
     if (playedAt == null) return null
     val local = Instant.ofEpochSecond(playedAt).atZone(ZoneId.systemDefault())
     val today = LocalDate.now()
-    val pattern = when {
-        local.toLocalDate() == today -> "HH:mm"
-        local.year == today.year -> "d MMM"
-        else -> "d MMM yyyy"
+    val (hourFmt, dayFmt, fullFmt) = dateFormattersFor(Locale.getDefault())
+    val formatter = when {
+        local.toLocalDate() == today -> hourFmt
+        local.year == today.year -> dayFmt
+        else -> fullFmt
     }
-    return local.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+    return local.format(formatter)
 }
 
 /** The listening history, with the plays the listener made and the provider reported. */
@@ -89,7 +111,7 @@ fun HistoryScreen(
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    painter = ResonanceIcons.chevronLeft,
                     contentDescription = stringResource(R.string.common_back),
                 )
             }
@@ -103,7 +125,7 @@ fun HistoryScreen(
             if (state.plays.isNotEmpty()) {
                 IconButton(onClick = { confirmingClear = true }) {
                     Icon(
-                        imageVector = Icons.Rounded.DeleteSweep,
+                        painter = ResonanceIcons.trash,
                         contentDescription = stringResource(R.string.history_clear),
                     )
                 }

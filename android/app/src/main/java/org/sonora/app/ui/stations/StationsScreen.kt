@@ -10,11 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.PlaylistAdd
+import org.sonora.app.ui.components.ResonanceIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -72,7 +68,7 @@ fun StationsScreen(
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    painter = ResonanceIcons.chevronLeft,
                     contentDescription = stringResource(R.string.common_back),
                 )
             }
@@ -85,13 +81,13 @@ fun StationsScreen(
             )
             IconButton(onClick = onImport) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    painter = ResonanceIcons.listPlus,
                     contentDescription = stringResource(R.string.stations_import),
                 )
             }
             IconButton(onClick = onAdd) {
                 Icon(
-                    imageVector = Icons.Rounded.Add,
+                    painter = ResonanceIcons.plus,
                     contentDescription = stringResource(R.string.station_new),
                 )
             }

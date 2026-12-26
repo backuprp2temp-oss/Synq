@@ -17,11 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Radio
+import org.sonora.app.ui.components.ResonanceIcons
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
@@ -645,7 +641,7 @@ private fun DetailTopBar(
     ) {
         IconButton(onClick = onBack) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                painter = ResonanceIcons.chevronLeft,
                 contentDescription = stringResource(R.string.common_back),
             )
         }
@@ -951,7 +947,7 @@ private fun DetailContent(
                     ) {
                         Button(onClick = { onPlayTrack(song.track) }) {
                             Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
+                                painter = ResonanceIcons.play,
                                 contentDescription = null,
                             )
                             Text(
@@ -961,7 +957,7 @@ private fun DetailContent(
                         }
                         Button(onClick = { onQueueTrack(song.track) }) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                painter = ResonanceIcons.listPlus,
                                 contentDescription = null,
                             )
                             Text(
@@ -978,7 +974,7 @@ private fun DetailContent(
                         ) {
                             Button(onClick = { onStartRadio(RadioSeedKind.TRACK, trackId) }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Radio,
+                                    painter = ResonanceIcons.radio,
                                     contentDescription = null,
                                 )
                                 Text(

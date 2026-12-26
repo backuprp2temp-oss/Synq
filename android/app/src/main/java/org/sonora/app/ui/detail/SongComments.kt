@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Favorite
+import org.sonora.app.ui.components.ResonanceIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -236,7 +234,7 @@ private fun CommentRow(
             if (onLike != null) {
                 IconButton(onClick = { onLike(comment, !comment.liked) }) {
                     Icon(
-                        imageVector = Icons.Rounded.Favorite,
+                        painter = ResonanceIcons.heartFilled,
                         contentDescription = stringResource(
                             if (comment.liked) R.string.comments_unlike else R.string.comments_like,
                         ),
@@ -256,7 +254,7 @@ private fun CommentRow(
             if (onDelete != null) {
                 IconButton(onClick = onDelete) {
                     Icon(
-                        imageVector = Icons.Rounded.Delete,
+                        painter = ResonanceIcons.trash,
                         contentDescription = stringResource(R.string.comments_delete),
                     )
                 }

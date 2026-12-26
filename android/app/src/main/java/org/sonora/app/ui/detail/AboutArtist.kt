@@ -12,8 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Favorite
+import org.sonora.app.ui.components.ResonanceIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -228,7 +227,7 @@ fun ArtistFavoritesButton(
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 4.dp),
     ) {
-        Icon(imageVector = Icons.Rounded.Favorite, contentDescription = null)
+        Icon(painter = ResonanceIcons.heartFilled, contentDescription = null)
         Text(
             text = pluralStringResource(R.plurals.artist_favorite_songs_count, count, count),
             modifier = Modifier.padding(start = 8.dp),

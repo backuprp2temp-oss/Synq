@@ -11,14 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
+import org.sonora.app.ui.components.ResonanceIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -194,7 +187,7 @@ fun RemoteDevicesScreen(
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    painter = ResonanceIcons.chevronLeft,
                     contentDescription = stringResource(R.string.common_back),
                 )
             }
@@ -277,7 +270,7 @@ fun RemoteDevicesScreen(
                                 if (jam.owner && !member.you) {
                                     IconButton(onClick = { onKickJam(member.id) }) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Close,
+                                            painter = ResonanceIcons.close,
                                             contentDescription = stringResource(
                                                 R.string.sessions_kick,
                                                 member.name,
@@ -317,7 +310,7 @@ fun RemoteDevicesScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(imageVector = Icons.Rounded.Cast, contentDescription = null)
+                            Icon(painter = ResonanceIcons.speaker, contentDescription = null)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(text = device.name, style = MaterialTheme.typography.bodyLarge)
                                 Text(
@@ -336,25 +329,25 @@ fun RemoteDevicesScreen(
                         ) {
                             IconButton(onClick = { onControl(device.id, "previous") }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.SkipPrevious,
+                                    painter = ResonanceIcons.skipBack,
                                     contentDescription = stringResource(R.string.now_playing_previous),
                                 )
                             }
                             IconButton(onClick = { onControl(device.id, "play") }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.PlayArrow,
+                                    painter = ResonanceIcons.play,
                                     contentDescription = stringResource(R.string.now_playing_play),
                                 )
                             }
                             IconButton(onClick = { onControl(device.id, "pause") }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Pause,
+                                    painter = ResonanceIcons.pause,
                                     contentDescription = stringResource(R.string.now_playing_pause),
                                 )
                             }
                             IconButton(onClick = { onControl(device.id, "next") }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.SkipNext,
+                                    painter = ResonanceIcons.skipForward,
                                     contentDescription = stringResource(R.string.now_playing_next),
                                 )
                             }

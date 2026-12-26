@@ -11,10 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.ExpandMore
+import org.sonora.app.ui.components.ResonanceIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -106,7 +103,7 @@ fun SmartPlaylistScreen(
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    painter = ResonanceIcons.chevronLeft,
                     contentDescription = stringResource(R.string.common_back),
                 )
             }
@@ -301,7 +298,7 @@ private fun RuleConditionCard(
                 }
                 IconButton(onClick = onRemove) {
                     Icon(
-                        imageVector = Icons.Rounded.Delete,
+                        painter = ResonanceIcons.trash,
                         contentDescription = stringResource(R.string.smart_rules_remove_condition),
                     )
                 }
@@ -472,7 +469,7 @@ private fun ChoiceMenu(
         OutlinedButton(onClick = { open = true }) {
             Text(label)
             Icon(
-                imageVector = Icons.Rounded.ExpandMore,
+                painter = ResonanceIcons.chevronDown,
                 contentDescription = null,
             )
         }
