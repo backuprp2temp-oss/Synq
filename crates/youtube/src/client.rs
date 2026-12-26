@@ -532,27 +532,27 @@ impl MusicApi for YouTubeClient {
     }
 
     async fn search_albums(&self, query: &str) -> Result<Vec<Album>> {
-        Ok(self
-            .api
-            .search_albums_with(query, false)
-            .await?
-            .into_iter()
-            .map(wire::album)
-            .collect())
+        Ok(
+            search::retry_transient(|| self.api.search_albums_with(query, false))
+                .await?
+                .into_iter()
+                .map(wire::album)
+                .collect(),
+        )
     }
 
     async fn search_artists(&self, query: &str) -> Result<Vec<SavedArtist>> {
-        subscriptions::search(&self.api, query).await
+        search::retry_transient(|| subscriptions::search(&self.api, query)).await
     }
 
     async fn search_playlists(&self, query: &str) -> Result<Vec<Playlist>> {
-        Ok(self
-            .api
-            .search_playlists_with(query, false)
-            .await?
-            .into_iter()
-            .map(|playlist| wire::playlist(playlist, false, false))
-            .collect())
+        Ok(
+            search::retry_transient(|| self.api.search_playlists_with(query, false))
+                .await?
+                .into_iter()
+                .map(|playlist| wire::playlist(playlist, false, false))
+                .collect(),
+        )
     }
 
     async fn home(&self) -> Result<HomeFeed> {

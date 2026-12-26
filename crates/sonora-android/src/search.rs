@@ -9,7 +9,6 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use logic::search::Hit;
-use rusqlite::Connection;
 use storage::Database;
 
 use crate::dto::{SearchHistoryDto, SearchHitDto, SearchSuggestionsDto};
@@ -71,9 +70,9 @@ impl SearchHistory {
     }
 
     /// A connection to the search history.
-    fn open(&self) -> Result<Connection> {
+    fn open(&self) -> Result<storage::Pooled> {
         self.database
-            .open()
+            .pooled()
             .context("cannot open the search history")
     }
 }
@@ -97,8 +96,28 @@ pub(crate) async fn suggest(query: &str) -> Result<SearchSuggestionsDto> {
     })
 }
 
-/// The first failure of a search, when one of its kinds did not answer.
+/// Returns an error only when every search category failed, so one dropped category
+/// still lets the remaining results appear immediately.
 pub(crate) fn failure(found: &music::Found) -> Option<anyhow::Error> {
+    if found.tracks.is_ok()
+        || found.albums.is_ok()
+        || found.playlists.is_ok()
+        || found.artists.is_ok()
+    {
+        if let Err(err) = &found.tracks {
+            log::warn!("search: tracks failed (showing partial results): {err:#}");
+        }
+        if let Err(err) = &found.albums {
+            log::warn!("search: albums failed (showing partial results): {err:#}");
+        }
+        if let Err(err) = &found.playlists {
+            log::warn!("search: playlists failed (showing partial results): {err:#}");
+        }
+        if let Err(err) = &found.artists {
+            log::warn!("search: artists failed (showing partial results): {err:#}");
+        }
+        return None;
+    }
     let reason = found
         .tracks
         .as_ref()
