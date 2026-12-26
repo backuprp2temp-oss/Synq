@@ -1,6 +1,7 @@
 package org.sonora.app.core
 
 import android.app.Application
+import android.content.Context
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +57,8 @@ class AppUpdateController(
     private val application: Application,
     private val scope: CoroutineScope,
 ) {
+    private val preferences =
+        application.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
     private val mutableState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
     private val mutablePromptVisible = MutableStateFlow(false)
     private var autoChecked = false
@@ -70,11 +73,18 @@ class AppUpdateController(
     /**
      * Checks GitHub Releases for a newer Android version.
      *
-     * When [automatic] is true, runs at most once per app launch and stays completely silent
+     * When [automatic] is true, runs at most once per cooldown window and stays completely silent
      * when offline, up to date, or when the user already dismissed that version.
      */
     fun checkForUpdates(automatic: Boolean = false) {
-        if (automatic && autoChecked) return
+        if (automatic) {
+            if (autoChecked) return
+            val lastCheck = preferences.getLong(KEY_LAST_AUTO_CHECK_MS, 0L)
+            if (System.currentTimeMillis() - lastCheck < AUTO_CHECK_COOLDOWN_MS) {
+                autoChecked = true
+                return
+            }
+        }
         if (mutableState.value is AppUpdateState.Checking ||
             mutableState.value is AppUpdateState.Downloading
         ) {
@@ -82,6 +92,7 @@ class AppUpdateController(
         }
         if (automatic) {
             autoChecked = true
+            preferences.edit().putLong(KEY_LAST_AUTO_CHECK_MS, System.currentTimeMillis()).apply()
         }
         val previous = mutableState.value
         if (!automatic) {
@@ -163,5 +174,11 @@ class AppUpdateController(
             dismissedVersion = version
         }
         mutablePromptVisible.value = false
+    }
+
+    companion object {
+        private const val PREFERENCES = "sonora_updater"
+        private const val KEY_LAST_AUTO_CHECK_MS = "last_auto_check_ms"
+        private const val AUTO_CHECK_COOLDOWN_MS = 12L * 60L * 60L * 1000L
     }
 }

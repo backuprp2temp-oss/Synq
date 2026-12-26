@@ -45,7 +45,29 @@ pub(crate) struct RemoteStatusDto {
 }
 
 /// Handle stored in `SessionServices` when a provider supports remote playback control.
-pub(crate) struct RemoteHandle(pub Arc<Connect>);
+///
+/// Initialization is deferred until the listener opens remote devices or enables Cast,
+/// so cold start never spawns an idle HTTP client or discovery task.
+pub(crate) struct RemoteHandle {
+    connect: OnceLock<Option<Arc<Connect>>>,
+    factory: Box<dyn Fn() -> Option<Arc<Connect>> + Send + Sync>,
+}
+
+impl RemoteHandle {
+    pub(crate) fn lazy<F>(factory: F) -> Self
+    where
+        F: Fn() -> Option<Arc<Connect>> + Send + Sync + 'static,
+    {
+        Self {
+            connect: OnceLock::new(),
+            factory: Box::new(factory),
+        }
+    }
+
+    pub(crate) fn get(&self) -> Option<Arc<Connect>> {
+        self.connect.get_or_init(|| (self.factory)()).clone()
+    }
+}
 
 #[derive(Default)]
 struct RemoteState {
@@ -66,7 +88,7 @@ fn state() -> &'static Mutex<RemoteState> {
 fn active_connect() -> Option<Arc<Connect>> {
     let active = crate::runtime::active_session().ok()?;
     let handle = active.services.get::<RemoteHandle>()?;
-    Some(Arc::clone(&handle.0))
+    handle.get()
 }
 
 fn ensure_listener(connect: &Arc<Connect>) {

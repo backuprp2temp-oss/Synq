@@ -3,10 +3,16 @@ package org.sonora.app
 import android.app.Application
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -24,7 +30,7 @@ import org.sonora.app.playback.PlaybackCache
 
 /** Owns the process-wide native client and starts native initialization early. */
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
-class SonoraApplication : Application() {
+class SonoraApplication : Application(), ImageLoaderFactory {
     /** The shared, thread-safe boundary around the Rust core. */
     val coreClient: SonoraCoreClient by lazy { SonoraCoreClient(this) }
 
@@ -83,8 +89,26 @@ class SonoraApplication : Application() {
      */
     internal val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+        .memoryCache {
+            MemoryCache.Builder(this)
+                .maxSizePercent(0.20)
+                .build()
+        }
+        .diskCache {
+            DiskCache.Builder()
+                .directory(File(cacheDir, "image_cache"))
+                .maxSizeBytes(120L * 1024L * 1024L)
+                .build()
+        }
+        .respectCacheHeaders(false)
+        .crossfade(false)
+        .build()
+
     override fun onCreate() {
         super.onCreate()
+        // Initialize the native core first; secondary background tasks wait until it is ready
+        // so cold-start coroutines do not contend on appSettings or initializeMutex.
         applicationScope.launch {
             try {
                 coreClient.initialize()
@@ -93,38 +117,53 @@ class SonoraApplication : Application() {
             } catch (error: Exception) {
                 Log.e("core", "Native initialization failed on launch", error)
             }
-            // The files on the device are read once the native core is ready, so the library
-            // holds them beside the provider's own rows from the first read.
-            try {
-                localLibrary.scan()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Log.w("local", "Initial local library scan failed", error)
-            }
-        }
-        // The songs that are kept follow the setting as the listener changes it. The cache
-        // reads and writes its files, so the work happens away from the thread that draws.
-        applicationScope.launch(Dispatchers.IO) {
-            appSettings.state.collect { settings ->
-                playbackCache.apply(settings)
-            }
-        }
-        // The rule of a listen reaches the native core, so a song counts as played at the
-        // same moment it does on the desktop.
-        applicationScope.launch {
-            appSettings.state
-                .map { settings -> settings.scrobblePercent to settings.scrobbleFullPlay }
-                .distinctUntilChanged()
-                .collect { (percent, fullPlay) ->
-                    try {
-                        coreClient.setScrobbleThreshold(percent, fullPlay)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        Log.w("scrobble", "The rule of a listen could not be set", error)
+            // Start observing the scrobble threshold only after native init completes.
+            applicationScope.launch {
+                appSettings.state
+                    .map { settings -> settings.scrobblePercent to settings.scrobbleFullPlay }
+                    .distinctUntilChanged()
+                    .collect { (percent, fullPlay) ->
+                        try {
+                            coreClient.setScrobbleThreshold(percent, fullPlay)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Log.w("scrobble", "The rule of a listen could not be set", error)
+                        }
                     }
+            }
+            // Let the first frame and Home feed settle before disk cleanup and MediaStore scans.
+            applicationScope.launch(Dispatchers.IO) {
+                delay(400L)
+                try {
+                    downloadStore.cleanPartials()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w("downloads", "Partial download cleanup failed", error)
                 }
+                try {
+                    appSettings.state.collect { settings ->
+                        playbackCache.apply(settings)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w("playback", "Playback cache configuration failed", error)
+                }
+            }
+            // The files on the device are read once the native core is ready, so the library
+            // holds them beside the provider's own rows without competing with first frame.
+            applicationScope.launch(Dispatchers.IO) {
+                delay(600L)
+                try {
+                    localLibrary.scan()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w("local", "Initial local library scan failed", error)
+                }
+            }
         }
     }
 }

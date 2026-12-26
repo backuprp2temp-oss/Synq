@@ -1,5 +1,6 @@
 package org.sonora.app.core
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
@@ -15,6 +16,33 @@ import kotlinx.coroutines.withTimeout
 
 /** Removes the browser-session state that must never outlive Sonora's account flow. */
 internal object BrowserSessionCleaner {
+    private const val PREFERENCES = "sonora_browser_session"
+    private const val KEY_DIRTY = "dirty"
+
+    /** Whether a browser sign-in flow has opened since the last completed cleanup. */
+    fun needsCleanup(context: Context): Boolean =
+        context.applicationContext
+            .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .getBoolean(KEY_DIRTY, false)
+
+    /** Records that WebView session state may exist and should be cleaned up. */
+    fun markDirty(context: Context) {
+        context.applicationContext
+            .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_DIRTY, true)
+            .apply()
+    }
+
+    /** Records that WebView session state has been cleared. */
+    fun markClean(context: Context) {
+        context.applicationContext
+            .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_DIRTY, false)
+            .apply()
+    }
+
     /**
      * Waits until Android has removed the account-flow cookies and web-storage records.
      *
@@ -23,13 +51,14 @@ internal object BrowserSessionCleaner {
      * provider is treated as an already-clean state. Every completion path is bounded and reports
      * its result exactly once.
      */
-    suspend fun clear(webView: WebView? = null) {
+    suspend fun clear(webView: WebView? = null, context: Context? = null) {
         withContext(NonCancellable) {
             withContext(Dispatchers.Main.immediate) {
                 val failure = awaitCleanup { complete ->
                     startCleanup(webView, complete)
                 }
                 if (failure != null) throw failure
+                context?.let(::markClean)
             }
         }
     }

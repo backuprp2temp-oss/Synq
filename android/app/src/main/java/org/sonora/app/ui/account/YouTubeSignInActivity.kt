@@ -100,6 +100,7 @@ class YouTubeSignInActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        BrowserSessionCleaner.markDirty(this)
         try {
             CookieManager.getInstance().setAcceptCookie(true)
         } catch (_: Exception) {
@@ -125,9 +126,12 @@ class YouTubeSignInActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        val appContext = applicationContext
         BrowserSessionCleaner.clearAsync { failure ->
             if (failure != null) {
                 Log.w("account", "The browser session could not be cleared", failure)
+            } else {
+                BrowserSessionCleaner.markClean(appContext)
             }
         }
         super.onDestroy()

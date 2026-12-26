@@ -344,12 +344,21 @@ fn session_dto(key: &AccountKey, catalog: &provider_session::CatalogSession) -> 
 /// A provider ranks an artist's catalogue around the songs the page already lists, so the
 /// catalogue read needs those songs. The page is read again whenever the listener opens it,
 /// so the memory holds one page per artist and is dropped when the session changes.
+/// Maximum number of artist top-track lists retained for catalogue ranking.
+const MAX_ARTIST_PAGES: usize = 24;
+
 pub(crate) fn remember_artist_top_tracks(id: &str, tracks: Vec<music::Track>) {
     let active = match runtime() {
         Ok(active) => active,
         Err(_) => return,
     };
     if let Ok(mut pages) = active.artist_pages.lock() {
+        if pages.len() >= MAX_ARTIST_PAGES
+            && !pages.contains_key(id)
+            && let Some(evict) = pages.keys().next().cloned()
+        {
+            pages.remove(&evict);
+        }
         pages.insert(id.to_owned(), tracks);
     }
 }
@@ -395,12 +404,8 @@ pub(crate) async fn prepare_youtube_session(
     account_id: &str,
 ) -> Result<YouTubeSignInDto> {
     let active = runtime()?;
-    let _transition = active.transition.write().await;
-    active
-        .prepared
-        .lock()
-        .map_err(|_| anyhow::anyhow!("the native provider lock is poisoned"))?
-        .take();
+    // Perform the slow network validation outside the transition write lock so concurrent
+    // reads (home, library, search, stream resolution) are not blocked during sign-in.
     let (opened, account) = active
         .signed_in
         .open_session(cookie_header, account_id)
@@ -412,6 +417,7 @@ pub(crate) async fn prepare_youtube_session(
         session: session.clone(),
         opened,
     };
+    let _transition = active.transition.write().await;
     *active
         .prepared
         .lock()
@@ -921,12 +927,11 @@ impl AccountBackend for YouTubeSignedInAccount {
 fn open_guest_session(guest: Arc<GuestClient>, source: Arc<dyn SourceResolver>) -> OpenedSession {
     let mut services = SessionServices::default();
     services.insert(Arc::new(AndroidSourceResolver(source)));
-    if let Ok(handle) = crate::core::handle() {
+    services.insert(Arc::new(crate::remote::RemoteHandle::lazy(|| {
+        let handle = crate::core::handle().ok()?;
         let _entered = handle.enter();
-        services.insert(Arc::new(crate::remote::RemoteHandle(youtube::start_cast(
-            "sonora-android".to_owned(),
-        ))));
-    }
+        Some(youtube::start_cast("sonora-android".to_owned()))
+    })));
     OpenedSession {
         catalog: guest_catalog(&guest),
         services,
@@ -943,12 +948,11 @@ fn open_signed_session(
     let api = client.api();
     let mut services = SessionServices::default();
     services.insert(Arc::new(AndroidSourceResolver(source)));
-    if let Ok(handle) = crate::core::handle() {
+    services.insert(Arc::new(crate::remote::RemoteHandle::lazy(|| {
+        let handle = crate::core::handle().ok()?;
         let _entered = handle.enter();
-        services.insert(Arc::new(crate::remote::RemoteHandle(youtube::start_cast(
-            "sonora-android".to_owned(),
-        ))));
-    }
+        Some(youtube::start_cast("sonora-android".to_owned()))
+    })));
     OpenedSession {
         catalog: provider_session::CatalogSession {
             profile: UserProfile {

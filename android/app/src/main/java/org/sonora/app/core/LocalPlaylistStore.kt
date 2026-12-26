@@ -155,7 +155,7 @@ class LocalPlaylistStore(context: Context) {
     private fun read(): List<LocalPlaylist> {
         if (!file.isFile) return emptyList()
         return try {
-            val raw = file.readText(Charsets.UTF_8)
+            val raw = file.bufferedReader(Charsets.UTF_8).use { it.readText() }
             CoreJson.json.decodeFromString(StoredLocalPlaylists.serializer(), raw).playlists
         } catch (_: Exception) {
             emptyList()
@@ -168,9 +168,9 @@ class LocalPlaylistStore(context: Context) {
                 StoredLocalPlaylists.serializer(),
                 StoredLocalPlaylists(playlists = playlists),
             )
-            tempFile.writeText(raw, Charsets.UTF_8)
+            tempFile.bufferedWriter(Charsets.UTF_8).use { it.write(raw) }
             if (!tempFile.renameTo(file)) {
-                file.writeText(raw, Charsets.UTF_8)
+                file.bufferedWriter(Charsets.UTF_8).use { it.write(raw) }
                 tempFile.delete()
             }
         } catch (_: Exception) {

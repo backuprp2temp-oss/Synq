@@ -29,12 +29,6 @@ class DownloadStore(context: Context) {
     /** The songs the listener downloaded, in the order they were asked for. */
     val downloads: StateFlow<List<DownloadEntry>> = mutableDownloads.asStateFlow()
 
-    init {
-        // A body that was still arriving when the app was taken away is of no use to anyone,
-        // so it is taken away with it.
-        cleanPartials()
-    }
-
     /**
      * The download of one song, when the account in use has it.
      *
@@ -135,7 +129,7 @@ class DownloadStore(context: Context) {
     }
 
     /** Takes the bodies that were still arriving away, since they were never finished. */
-    private fun cleanPartials() {
+    internal fun cleanPartials() {
         val root = root()
         if (!root.isDirectory) return
         root.walkTopDown()
